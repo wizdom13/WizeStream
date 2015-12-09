@@ -11,12 +11,6 @@
     android:id="@+id/videoitem_detail"
     android:background="@color/background_gray">
 
-    <ProgressBar android:id="@+id/detailProgressBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
-        android:indeterminate="true"/>
-
     <ImageView android:id="@+id/detailThumbnailView"
         android:contentDescription="@string/detailThumbnailViewDescription"
         android:layout_width="match_parent"
@@ -29,8 +23,7 @@
         android:background="@android:color/black"
         android:src="@drawable/dummy_thumbnail_dark"/>
 
-
-    <org.schabi.newpipe.views.DetailScrollView
+    <ScrollView
         android:id="@+id/detailMainContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -45,6 +38,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="250dp"
                 android:background="?attr/selectableItemBackground">
+
+                <ProgressBar android:id="@+id/detailProgressBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_centerInParent="true"
+                    android:indeterminate="true"/>
 
                 <android.support.design.widget.FloatingActionButton
                     android:id="@+id/playVideoButton"
@@ -221,5 +220,5 @@
                     android:text="@string/showSimilarVideosButtonText"/>
             </RelativeLayout>
         </RelativeLayout>
-    </org.schabi.newpipe.views.DetailScrollView>
+    </ScrollView>
 </RelativeLayout>
