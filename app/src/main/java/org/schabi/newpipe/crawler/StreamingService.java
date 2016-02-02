@@ -27,11 +27,11 @@ public interface StreamingService {
         public String name = "";
     }
     ServiceInfo getServiceInfo();
-    VideoExtractor getExtractorInstance(String url, Downloader downloader) throws IOException, CrawlingException;
+    VideoExtractor getExtractorInstance(String url, Downloader downloader)
+            throws IOException, CrawlingException;
     SearchEngine getSearchEngineInstance();
 
-    /**When a VIEW_ACTION is caught this function will test if the url delivered within the calling
-    Intent was meant to be watched with this Service.
-    Return false if this service shall not allow to be called through ACTIONs.*/
-    boolean acceptUrl(String videoUrl);
+    UrlIdHandler getUrlIdHandler();
+
+
 }
