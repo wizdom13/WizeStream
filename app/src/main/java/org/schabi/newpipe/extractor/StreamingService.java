@@ -22,16 +22,25 @@ import java.io.IOException;
  * along with NewPipe.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-public interface StreamingService {
-    class ServiceInfo {
+public abstract class StreamingService {
+    public class ServiceInfo {
         public String name = "";
     }
-    ServiceInfo getServiceInfo();
-    StreamExtractor getExtractorInstance(String url, Downloader downloader)
+
+    private int serviceId;
+
+    public StreamingService(int id) {
+        serviceId = id;
+    }
+
+    public abstract ServiceInfo getServiceInfo();
+
+    public abstract StreamExtractor getExtractorInstance(String url, Downloader downloader)
             throws IOException, ExtractionException;
-    SearchEngine getSearchEngineInstance();
+    public abstract SearchEngine getSearchEngineInstance(Downloader downloader);
+    public abstract StreamUrlIdHandler getUrlIdHandlerInstance();
 
-    StreamUrlIdHandler getUrlIdHandler();
-
-
+    public final int getServiceId() {
+        return serviceId;
+    }
 }
