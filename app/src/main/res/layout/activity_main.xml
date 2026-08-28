@@ -32,8 +32,8 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/main_bottom_navigation_height"
             android:layout_gravity="bottom"
-            android:background="?attr/colorSurface"
-            android:elevation="8dp"
+            android:background="?attr/colorSurfaceContainer"
+            android:elevation="0dp"
             android:visibility="gone"
             app:itemActiveIndicatorStyle="@style/wizestreamBottomNavigationActiveIndicator"
             app:itemIconTint="@color/tab_layout_material_item_color"
@@ -41,7 +41,7 @@
             app:itemPaddingTop="@dimen/main_bottom_navigation_item_padding_top"
             app:itemRippleColor="?attr/colorControlHighlight"
             app:itemTextColor="@color/tab_layout_material_item_color"
-            app:labelVisibilityMode="selected" />
+            app:labelVisibilityMode="labeled" />
 
         <org.schabi.newpipe.views.ThemedSplashOverlay
             android:id="@+id/themed_splash_overlay"
