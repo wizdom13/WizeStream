@@ -12,7 +12,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.snackbar.Snackbar
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
@@ -25,11 +24,13 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginInstallPolicy
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginNsfwPreferences
 import org.schabi.newpipe.plugin.PluginUpdateCoordinator
 import org.schabi.newpipe.plugin.PluginUpdateDialogFragment
 import org.schabi.newpipe.plugin.PluginUpdateNotifications
 import org.schabi.newpipe.plugin.PluginUpdateSource
 import org.schabi.newpipe.plugin.PluginUpdateState
+import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.util.NavigationHelper
 
 /**
@@ -85,11 +86,19 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             }
             false
         }
-        requirePreference<SwitchPreferenceCompat>(R.string.plugins_show_nsfw_key).setOnPreferenceChangeListener { _, _ ->
-            // the value is stored after this callback returns
-            view?.post { rebuild() }
-            true
+        requirePreference<SwitchPreferenceCompat>(R.string.plugins_show_nsfw_key).apply {
+            isPersistent = false
+            setOnPreferenceChangeListener { _, value ->
+                if (value == true) {
+                    PluginNsfwConsentDialog.show(this@PluginSettingsFragment)
+                } else if (PluginNsfwPreferences.canEnable(requireContext())) {
+                    PluginNsfwPreferences.hide(requireContext())
+                    rebuild()
+                }
+                false
+            }
         }
+        childFragmentManager.setFragmentResultListener(PluginNsfwConsentDialog.TAG, this) { _, _ -> rebuild() }
         rebuild()
         refreshRepositories()
     }
@@ -174,7 +183,12 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             isChecked = enabled
             isEnabled = PluginManager.isPlatformSupported() && canManage
         }
-        requirePreference<SwitchPreferenceCompat>(R.string.plugins_show_nsfw_key).isVisible = enabled && canManage
+        requirePreference<SwitchPreferenceCompat>(R.string.plugins_show_nsfw_key).apply {
+            isVisible = enabled
+            isChecked = PluginNsfwPreferences.isVisible(context)
+            isEnabled = PluginNsfwPreferences.canEnable(context)
+            setSummary(if (KidsMode.isEnabled(context)) R.string.plugins_nsfw_kids_mode_summary else R.string.plugins_show_nsfw_summary)
+        }
         if (!PluginManager.isEnabled(context)) {
             return
         }
@@ -252,8 +266,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             )
         }
 
-        val showNsfw = PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean(getString(R.string.plugins_show_nsfw_key), false)
+        val showNsfw = PluginNsfwPreferences.isVisible(context)
         val availableCategory = category(R.string.plugins_available)
         val notInstalled = availableEntries()
             .filter { (_, entry) ->
@@ -516,6 +529,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
     }
 
     private fun confirmInstall(repoUrl: String, entry: PluginRepository.Entry) {
+        if (entry.isNsfw && !PluginNsfwPreferences.isVisible(requireContext())) return
         if (PluginManager.requiresLocalPackage(repoUrl, entry)) {
             sourceActions.chooseLocalPackage(repoUrl, entry)
             return
@@ -557,6 +571,11 @@ class PluginSettingsFragment : BasePreferenceFragment() {
     private fun performInstall(entry: PluginRepository.Entry, action: () -> Unit) {
         val context = requireContext().applicationContext
         if (busy || !PluginManager.isEnabled(context) || !PluginManager.canManage(context)) return
+        if (entry.isNsfw && !PluginNsfwPreferences.isVisible(context) &&
+            PluginManager.getInstalled(context).none { it.pluginId == entry.pluginId && it.publicKey == entry.publicKey }
+        ) {
+            return
+        }
         installing = true
         rebuild()
         Toast.makeText(context, getString(R.string.plugin_installing, entry.name), Toast.LENGTH_SHORT).show()

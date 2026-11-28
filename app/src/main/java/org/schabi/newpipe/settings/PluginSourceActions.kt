@@ -14,7 +14,6 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
-import androidx.preference.PreferenceManager
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
@@ -30,6 +29,7 @@ import org.schabi.newpipe.extractor.plugin.PluginPackage
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginInstallPolicy
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginNsfwPreferences
 import org.schabi.newpipe.plugin.PluginSourceResolver
 import org.schabi.newpipe.plugin.PluginUpdateSource
 import org.schabi.newpipe.plugin.PreparedLocalPluginCatalog
@@ -340,7 +340,7 @@ internal class PluginSourceActions(
         source: PluginUpdateSource,
         accept: (PluginUpdateSource?) -> Unit
     ) {
-        if (!canAct()) return
+        if (!canChoose(entry)) return
         val context = fragment.requireContext()
         val padding = (24 * context.resources.displayMetrics.density).toInt()
         val follow = MaterialCheckBox(context).apply {
@@ -365,7 +365,7 @@ internal class PluginSourceActions(
                 .setView(content)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.install) { _, _ ->
-                    if (canAct()) accept(source.takeIf { follow.isChecked })
+                    if (canChoose(entry)) accept(source.takeIf { follow.isChecked })
                 }
                 .create()
         )
@@ -488,23 +488,24 @@ internal class PluginSourceActions(
     }
 
     private fun confirmDirectInstall(entry: PluginRepository.Entry, label: String, accept: () -> Unit) {
-        if (!canAct()) return
+        if (!canChoose(entry)) return
         show(
             MaterialAlertDialogBuilder(fragment.requireContext())
                 .setTitle(R.string.plugins_direct_install_title)
                 .setMessage(fragment.getString(R.string.plugins_direct_install_warning, entryLabel(entry), label))
                 .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.install) { _, _ -> if (canAct()) accept() }
+                .setPositiveButton(R.string.install) { _, _ -> if (canChoose(entry)) accept() }
                 .create()
         )
     }
 
     private fun visibleEntries(entries: List<PluginRepository.Entry>): List<PluginRepository.Entry> {
         val context = fragment.requireContext()
-        val showNsfw = PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean(fragment.getString(R.string.plugins_show_nsfw_key), false)
+        val showNsfw = PluginNsfwPreferences.isVisible(context)
         return entries.filter { !it.isNsfw || showNsfw }
     }
+
+    private fun canChoose(entry: PluginRepository.Entry): Boolean = canAct() && (!entry.isNsfw || PluginNsfwPreferences.isVisible(fragment.requireContext()))
 
     private fun entryLabel(entry: PluginRepository.Entry): String = "${entry.name} ${entry.versionName}\n${entry.pluginId}"
 
