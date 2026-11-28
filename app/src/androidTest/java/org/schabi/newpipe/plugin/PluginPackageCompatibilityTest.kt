@@ -39,21 +39,24 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItemExtractor
 import org.schabi.newpipe.extractor.channel.ChannelInfoItemsCollector
+import org.schabi.newpipe.extractor.channel.ChannelTabInfo
 import org.schabi.newpipe.extractor.downloader.CancellableCall
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
-import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItemExtractor
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItemsCollector
@@ -72,19 +75,25 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItemExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.feed.FeedDatabaseManager
+import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.testUtil.TestDatabase
 import org.schabi.newpipe.util.PluginObjectInputStream
 import org.schabi.newpipe.util.PluginStateClassLoader
 import org.schabi.newpipe.util.SerializedCache
 
 /**
- * Executes an unmodified, publisher-signed package against the installed Android host.
- * Preparation downloads pinned bytes into test-only generated assets; all requests made
- * by the plugin during these tests are answered by OfflineDownloader, never the network.
+ * Executes separately compiled and signed generic packages against the installed Android host.
+ * The fixture build creates test-only assets for both plugin contracts; all requests made
+ * by these plugins are answered by OfflineDownloader, never the network.
  */
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 24)
-class PipePipePackageCompatibilityTest {
+class PluginPackageCompatibilityTest {
+    @get:Rule
+    val databaseRule = TestDatabase()
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = instrumentation.targetContext
     private val assets get() = instrumentation.context.assets
@@ -133,20 +142,20 @@ class PipePipePackageCompatibilityTest {
     }
 
     @Test
-    fun publishedPackageLoadsAndRestoresPluginOwnedSavedState() {
-        val fixture = loadTwitch()
-        assertEquals(59_460_859, fixture.service.serviceId)
-        assertEquals("Twitch", fixture.service.serviceInfo.name)
+    fun legacyPackageLoadsAndRestoresPluginOwnedSavedState() {
+        val fixture = loadLegacy()
+        assertEquals(161_026_463, fixture.service.serviceId)
+        assertEquals("Legacy fixture", fixture.service.serviceInfo.name)
         assertTrue(fixture.service.javaClass.classLoader is DexClassLoader)
         assertEquals("live", fixture.service.kioskList.defaultKioskId)
-        assertTrue(fixture.service.streamLHFactory.acceptUrl("https://twitch.tv/videos/9001"))
+        assertTrue(fixture.service.streamLHFactory.acceptUrl(LEGACY_STREAM_URL))
         assertEquals((0..10).toList(), ServiceList.builtIn().map { it.serviceId })
-        assertSame(fixture.service, NewPipe.getService(59_460_859))
+        assertSame(fixture.service, NewPipe.getService(161_026_463))
         assertEquals(12, ServiceList.all().map { it.serviceId }.toSet().size)
         assertNotNull(PluginManager.getIcon(context, fixture.service.serviceId))
         assertFalse(fixture.file.canWrite())
 
-        val enumClass = requireNotNull(PluginManager.findPluginClass("mohr.jonas.twitch.data.TwitchChannelTabLinkType"))
+        val enumClass = requireNotNull(PluginManager.findPluginClass("org.example.fixture.FixtureTab"))
         val value = requireNotNull(enumClass.enumConstants).first { it.toString() == "LIVE" } as Serializable
         val bytes = ByteArrayOutputStream().also { output ->
             ObjectOutputStream(output).use { it.writeObject(value) }
@@ -182,7 +191,7 @@ class PipePipePackageCompatibilityTest {
 
     @Test
     fun pluginRuntimeProvidesPlatformTypedHelpersWithoutRewritingSignedPackage() {
-        val fixture = loadTwitch()
+        val fixture = loadLegacy()
         val pluginLoader = requireNotNull(fixture.service.javaClass.classLoader)
         val runtimeLoader = PluginRuntimeLoader.parentForPlugins(context)
         assertSame(runtimeLoader, pluginLoader.parent)
@@ -227,14 +236,14 @@ class PipePipePackageCompatibilityTest {
         assertSame(hostDuration.javaClass, Class.forName("j$.time.Duration", false, runtimeLoader))
 
         // The compatibility runtime is separate: no plugin DEX or signature input is patched.
-        assertArrayEquals(assets.open("twitch-5.ppp").use { it.readBytes() }, fixture.file.readBytes())
+        assertArrayEquals(assets.open("legacy-fixture.ppp").use { it.readBytes() }, fixture.file.readBytes())
         PluginPackage.verify(fixture.file, fixture.entry.sha256, fixture.entry.signature, fixture.entry.publicKey)
         assertTrue(offline.requests.isEmpty())
     }
 
     @Test
     fun serializedCollectionsPreserveSharedHostIdentityAcrossSavedStateReaders() {
-        val fixture = loadTwitch()
+        val fixture = loadLegacy()
         val pluginLoader = requireNotNull(fixture.service.javaClass.classLoader)
         val runtimeLoader = PluginRuntimeLoader.parentForPlugins(context)
         val hostFactory = Class.forName("j$.util.DesugarCollections", true, PluginManager::class.java.classLoader)
@@ -267,33 +276,15 @@ class PipePipePackageCompatibilityTest {
     }
 
     @Test
-    fun publishedPluginCollectorsUseCompatibleHostDefaults() {
-        val fixture = loadTwitch()
-        val handler = SearchQueryHandler(SEARCH_URL, SEARCH_URL, "fixture", emptyList(), emptyList())
-        val outer = fixture.service.getSearchExtractor(handler)
+    fun legacyPluginCollectorsUseCompatibleHostDefaults() {
+        val fixture = loadLegacy()
         val id = fixture.service.serviceId
-        val channel = ChannelInfoItem(id, "https://twitch.tv/fixture", "Fixture channel").apply {
-            description = "Saved channel"
-            subscriberCount = 123
-            thumbnailUrl = "https://images.example.invalid/avatar.png"
-        }
-        val stream = StreamInfoItem(id, STREAM_URL, "Fixture live lesson", StreamType.LIVE_STREAM).apply {
-            uploaderName = "Fixture streamer"
-            duration = -1
-            viewCount = 456
-            thumbnailUrl = "https://images.example.invalid/live.png"
-        }
-        val playlist = PlaylistInfoItem(id, "https://twitch.tv/directory/category/fixture", "Fixture category").apply {
-            uploaderName = "Fixture streamer"
-            streamCount = -1
-            thumbnailUrl = "https://images.example.invalid/category.png"
-        }
         val channels = ChannelInfoItemsCollector(id)
-        channels.commit(actualCollectorExtractor(fixture, 1, outer, channel) as ChannelInfoItemExtractor)
+        channels.commit(fixtureItem(fixture, "FixtureChannelItem") as ChannelInfoItemExtractor)
         val streams = StreamInfoItemsCollector(id)
-        streams.commit(actualCollectorExtractor(fixture, 2, outer, stream) as StreamInfoItemExtractor)
+        streams.commit(fixtureItem(fixture, "FixtureStreamItem") as StreamInfoItemExtractor)
         val playlists = PlaylistInfoItemsCollector(id)
-        playlists.commit(actualCollectorExtractor(fixture, 4, outer, playlist) as PlaylistInfoItemExtractor)
+        playlists.commit(fixtureItem(fixture, "FixturePlaylistItem") as PlaylistInfoItemExtractor)
         assertTrue(channels.errors.toString(), channels.errors.isEmpty())
         assertTrue(streams.errors.toString(), streams.errors.isEmpty())
         assertTrue(playlists.errors.toString(), playlists.errors.isEmpty())
@@ -306,10 +297,10 @@ class PipePipePackageCompatibilityTest {
     }
 
     @Test
-    fun publishedPluginExtractsSearchItemsWithoutNetwork() {
-        val fixture = loadTwitch()
+    fun legacyPluginExtractsSearchItemsWithoutNetwork() {
+        val fixture = loadLegacy()
         val query = fixture.service.searchQHFactory.fromQuery("fixture course", emptyList(), emptyList())
-        assertTrue(query.url, query.url.contains("term=fixture+course"))
+        assertTrue(query.url, query.url.contains("q=fixture+course"))
         val info = SearchInfo.getInfo(fixture.service, query)
         assertTrue(info.errors.toString(), info.errors.isEmpty())
         assertEquals(
@@ -320,12 +311,13 @@ class PipePipePackageCompatibilityTest {
         assertEquals(2, info.relatedItems.count { it is StreamInfoItem })
         assertEquals(1, info.relatedItems.count { it is PlaylistInfoItem })
         assertTrue(info.relatedItems.all { it.serviceId == fixture.service.serviceId })
-        assertEquals(listOf("home", "search"), offline.requests)
+        assertEquals(listOf("legacy-search"), offline.requests)
+        assertTrue(offline.asynchronousRequests.isEmpty())
     }
 
     @Test
-    fun publishedPluginExtractsDefaultKioskWithoutNetwork() {
-        val fixture = loadTwitch()
+    fun legacyPluginExtractsDefaultKioskWithoutNetwork() {
+        val fixture = loadLegacy()
         val extractor = requireNotNull(fixture.service.kioskList.defaultKioskExtractor)
         extractor.fetchPage()
         val info = KioskInfo.getInfo(extractor)
@@ -337,13 +329,14 @@ class PipePipePackageCompatibilityTest {
         assertEquals(456L, item.viewCount)
         assertEquals(StreamType.LIVE_STREAM, item.streamType)
         assertEquals(fixture.service.serviceId, item.serviceId)
-        assertEquals(listOf("home", "kiosk"), offline.requests)
+        assertEquals(listOf("legacy-kiosk"), offline.requests)
+        assertTrue(offline.asynchronousRequests.isEmpty())
     }
 
     @Test
-    fun publishedPluginBuildsPlayableHlsStreamInfoWithoutNetwork() {
-        val fixture = loadTwitch()
-        val info = StreamInfo.getInfo(fixture.service, STREAM_URL)
+    fun legacyPluginBuildsPlayableHlsStreamInfoWithoutNetwork() {
+        val fixture = loadLegacy()
+        val info = StreamInfo.getInfo(fixture.service, LEGACY_STREAM_URL)
         assertTrue(info.errors.toString(), info.errors.isEmpty())
         assertEquals("Fixture live lesson", info.name)
         assertEquals("Fixture streamer", info.uploaderName)
@@ -352,23 +345,20 @@ class PipePipePackageCompatibilityTest {
         assertEquals(HLS_URL, info.videoStreams.single().content)
         assertEquals(DeliveryMethod.HLS, info.videoStreams.single().deliveryMethod)
         assertEquals(fixture.service.serviceId, info.serviceId)
-        assertEquals(listOf("home", "stream", "channel", "sidebar", "token", "hls"), offline.requests)
+        assertEquals(listOf("legacy-stream"), offline.requests)
+        assertTrue(offline.asynchronousRequests.isEmpty())
     }
 
     @Test
-    fun publishedNativeDexCanCallAllItsApi23InterfaceCompanions() {
-        val fixture = loadPublishedNative()
-        val html = assets.open("plugin-fixtures/native-search.html").bufferedReader().use { it.readText() }
-        val card = requireNotNull(Jsoup.parse(html, "https://www.pornhub.com/").selectFirst(".videoblock"))
-        val type = Class.forName(
-            "org.wizestream.plugin.pornhub.PornHubStreamItemExtractor",
-            true,
-            fixture.service.javaClass.classLoader
-        )
+    fun nativeDexCanCallAllItsApi23InterfaceCompanions() {
+        val fixture = loadNative()
+        val card = requireNotNull(Jsoup.parse("<article data-name=\"Shared DOM lesson\"></article>").selectFirst("article"))
+        val type = Class.forName("org.example.fixture.FixtureStreamItem", true, fixture.service.javaClass.classLoader)
         val extractor = type.getConstructor(Element::class.java).newInstance(card) as StreamInfoItemExtractor
+        assertEquals("Shared DOM lesson", extractor.name)
         // These methods are concrete D8 forwarding methods in the unmodified signed
         // package. Call them directly, outside the host's compatibility adapters.
-        assertEquals("https://media.example.com/native-poster.jpg", extractor.thumbnailUrl)
+        assertEquals("https://media.example.invalid/native-poster.jpg", extractor.thumbnailUrl)
         assertNull(extractor.albumUrl)
         assertNull(extractor.shortDescription)
         assertNull(extractor.upcomingStatus)
@@ -383,8 +373,8 @@ class PipePipePackageCompatibilityTest {
     }
 
     @Test
-    fun publishedNativePluginExtractsSearchWithSharedInterfaceDefaults() {
-        val fixture = loadPublishedNative()
+    fun nativePluginExtractsSearchWithSharedInterfaceDefaults() {
+        val fixture = loadNative()
         val query = fixture.service.searchQHFactory.fromQuery("fixture query", emptyList(), emptyList())
         val info = SearchInfo.getInfo(fixture.service, query)
         assertTrue(info.errors.toString(), info.errors.isEmpty())
@@ -392,19 +382,20 @@ class PipePipePackageCompatibilityTest {
         assertEquals("Native fixture lesson", item.name)
         assertEquals(NATIVE_STREAM_URL, item.url)
         assertEquals("Fixture uploader", item.uploaderName)
-        assertEquals("https://www.pornhub.com/model/fixture-uploader", item.uploaderUrl)
+        assertEquals(NATIVE_CHANNEL_URL, item.uploaderUrl)
         assertEquals(125L, item.duration)
         assertEquals(1_250L, item.viewCount)
-        assertEquals("https://media.example.com/native-poster.jpg", item.thumbnailUrl)
+        assertEquals("https://media.example.invalid/native-poster.jpg", item.thumbnailUrl)
         assertNotNull(item.uploadDate)
         assertFalse(item.isShortFormContent)
         assertFalse(item.requiresMembership())
         assertEquals(listOf("native-search"), offline.requests)
+        assertEquals(listOf(query.url), offline.asynchronousRequests)
     }
 
     @Test
-    fun publishedNativePluginExtractsStreamAndPreservesMediaHeaders() {
-        val fixture = loadPublishedNative()
+    fun nativePluginExtractsStreamAndPreservesMediaHeaders() {
+        val fixture = loadNative()
         val info = StreamInfo.getInfo(fixture.service, NATIVE_STREAM_URL)
         assertTrue(info.errors.toString(), info.errors.isEmpty())
         assertEquals("Native fixture lesson", info.name)
@@ -415,15 +406,107 @@ class PipePipePackageCompatibilityTest {
         assertNotNull(info.uploadDate)
         val video = info.videoStreams.single()
         assertEquals(DeliveryMethod.PROGRESSIVE_HTTP, video.deliveryMethod)
-        assertEquals("https://media.example.com/native-video.mp4?token=fixture", video.content)
+        assertEquals("https://media.example.invalid/native-video.mp4?token=fixture", video.content)
         assertEquals("720p", video.resolution)
         assertEquals(false, video.cacheable)
         assertEquals(NATIVE_STREAM_URL, requireNotNull(video.requestHeaders)["Referer"])
-        assertEquals("https://www.pornhub.com", requireNotNull(video.requestHeaders)["Origin"])
+        assertEquals(NATIVE_BASE_URL, requireNotNull(video.requestHeaders)["Origin"])
         val caption = info.subtitles.single()
         assertEquals(NATIVE_STREAM_URL, requireNotNull(caption.requestHeaders)["Referer"])
         assertEquals(false, caption.cacheable)
         assertEquals(listOf("native-stream"), offline.requests)
+        assertEquals(listOf(NATIVE_STREAM_URL), offline.asynchronousRequests)
+    }
+
+    @Test
+    fun nativeUndatedChannelUploadsAppearInWhatsNew() {
+        assertUndatedChannelUploadsReachFeed(
+            loadNative(),
+            NATIVE_CHANNEL_URL,
+            listOf(
+                "$NATIVE_BASE_URL/watch/first",
+                "$NATIVE_BASE_URL/watch/second"
+            ),
+            listOf("native-channel", "native-channel-videos")
+        )
+    }
+
+    @Test
+    fun legacyUndatedChannelUploadsAppearInWhatsNew() {
+        assertUndatedChannelUploadsReachFeed(
+            loadLegacy(),
+            LEGACY_CHANNEL_URL,
+            listOf(
+                "$LEGACY_BASE_URL/watch/first",
+                "$LEGACY_BASE_URL/watch/second"
+            ),
+            listOf("legacy-channel", "legacy-channel-videos")
+        )
+    }
+
+    private fun assertUndatedChannelUploadsReachFeed(
+        fixture: LoadedFixture,
+        channelUrl: String,
+        expectedUrls: List<String>,
+        expectedRequests: List<String>
+    ) {
+        assertTrue(fixture.service.javaClass.classLoader is DexClassLoader)
+        val channel = ChannelInfo.getInfo(fixture.service, channelUrl)
+        assertTrue(channel.errors.toString(), channel.errors.isEmpty())
+        val tab = ChannelTabInfo.getInfo(fixture.service, channel.tabs.single())
+        assertTrue(tab.errors.toString(), tab.errors.isEmpty())
+        val uploads = tab.relatedItems.map { it as StreamInfoItem }
+        assertEquals(expectedUrls, uploads.map { it.url })
+        assertTrue(uploads.all { it.serviceId == fixture.service.serviceId })
+        assertTrue(uploads.all { it.streamType == StreamType.VIDEO_STREAM && it.uploadDate == null })
+
+        val profileId = ProfileManager.getActiveProfileId(context)
+        val database = databaseRule.database
+        val subscriptionId = database.subscriptionDAO().insert(
+            SubscriptionEntity.from(channel).apply { this.profileId = profileId }
+        )
+        val manager = FeedDatabaseManager(context, profileId)
+        assertSame(database, manager.database())
+        manager.upsertAll(subscriptionId, uploads, uploaderAvatarUrl = channel.avatarUrl)
+        val firstMemberships = database.feedDAO().getMemberships(subscriptionId)
+            .associate { it.streamId to it.firstDiscoveredAt }
+        assertEquals(expectedUrls.size, firstMemberships.size)
+        assertTrue(firstMemberships.values.all { it > 0 })
+
+        fun feed(serviceId: Int) = requireNotNull(
+            manager.getStreams(
+                FeedGroupEntity.GROUP_ALL_ID,
+                includePlayedStreams = true,
+                includePartiallyPlayedStreams = true,
+                includeFutureStreams = false,
+                scope = FeedScope(serviceId, SubscriptionEntity.YOUTUBE_MODE_REGULAR)
+            ).blockingGet()
+        ).map { it.stream }
+
+        for (scope in listOf(fixture.service.serviceId, FeedScope.ALL_SERVICES)) {
+            val restored = feed(scope)
+            assertEquals(expectedUrls.toSet(), restored.map { it.url }.toSet())
+            assertTrue(restored.all { it.serviceId == fixture.service.serviceId })
+            assertTrue("Discovery must not invent a publication date", restored.all { it.uploadDate == null })
+            assertTrue(restored.all { it.uploaderUrl == channel.url })
+        }
+        assertTrue(feed(ServiceList.YouTube.serviceId).isEmpty())
+
+        // Refresh and normal retention processing must neither duplicate these rows nor
+        // replace their original discovery timestamps with a fresh publication date.
+        manager.upsertAll(subscriptionId, uploads, uploaderAvatarUrl = channel.avatarUrl)
+        manager.removeOrphansOrOlderStreams()
+        assertEquals(
+            firstMemberships,
+            database.feedDAO().getMemberships(subscriptionId).associate { it.streamId to it.firstDiscoveredAt }
+        )
+        assertEquals(expectedUrls.toSet(), feed(fixture.service.serviceId).map { it.url }.toSet())
+        assertTrue(uploads.all { it.uploadDate == null })
+        assertEquals(expectedRequests, offline.requests)
+        assertEquals(
+            if (fixture.manifest.host == "wizestream") listOf(channelUrl, "$channelUrl/videos") else emptyList<String>(),
+            offline.asynchronousRequests
+        )
     }
 
     @Test
@@ -433,7 +516,7 @@ class PipePipePackageCompatibilityTest {
         assertTrue("The native compatibility job must generate native-example.ppp", nativePresent || !requireNative)
         assumeTrue("Native example fixture is generated only by compatibility jobs", nativePresent)
         val profile = requireNotNull(ProfileManager.createProfile(context, "Native fixture"))
-        val fixture = loadFixture("native-example.ppp", "native-index.json", NATIVE_REPOSITORY) { preferences ->
+        val fixture = loadFixture("native-example.ppp", "native-index.json", TEMPLATE_REPOSITORY) { preferences ->
             preferences.sharedPreferences.edit().putString("base_url", "https://example.invalid/profile-fixture").commit()
         }
         assertEquals("wizestream", fixture.manifest.host)
@@ -463,19 +546,16 @@ class PipePipePackageCompatibilityTest {
         assertTrue(offline.requests.isEmpty())
     }
 
-    private fun loadTwitch(): LoadedFixture {
-        val fixture = loadFixture("twitch-5.ppp", "plugin-fixtures/twitch-5-index.json", TWITCH_REPOSITORY)
-        assertEquals(5, fixture.manifest.versionCode)
-        assertEquals("1.2.1", fixture.manifest.versionName)
-        assertEquals("BHXTB1DqhMt9/MVbz63M5/YPOkEtuDPh72ueB4DqUsc=", fixture.entry.publicKey)
-        return fixture
+    private fun loadLegacy(): LoadedFixture = loadFixture("legacy-fixture.ppp", "legacy-index.json", LEGACY_REPOSITORY).also {
+        assertEquals("org.example.fixture.legacy", it.manifest.pluginId)
+        assertEquals("1.1", it.manifest.apiVersion)
     }
 
-    private fun loadPublishedNative(): LoadedFixture = loadFixture(
-        "pornhub-6.ppp",
-        "plugin-fixtures/pornhub-6-index.json",
-        PUBLISHED_NATIVE_REPOSITORY
-    )
+    private fun loadNative(): LoadedFixture = loadFixture("native-fixture.ppp", "native-fixture-index.json", NATIVE_REPOSITORY).also {
+        assertEquals("org.example.fixture.native", it.manifest.pluginId)
+        assertEquals("wizestream", it.manifest.host)
+        assertEquals("2.0", it.manifest.apiVersion)
+    }
 
     // Class.forName literals can be rewritten to desugared types in the minified test APK.
     private fun platformClass(name: String): Class<*> = ClassLoader.getSystemClassLoader().loadClass(name)
@@ -537,7 +617,7 @@ class PipePipePackageCompatibilityTest {
         val bytes = try {
             assets.open(packageAsset).use { it.readBytes() }
         } catch (missing: IOException) {
-            throw AssertionError("Run scripts/prepare-plugin-test-fixtures.py before building Android tests", missing)
+            throw AssertionError("Build :app:pluginSdkJar, then run ./gradlew -p plugin-test-fixtures prepareFixtures before building Android tests", missing)
         }
         val profileId = ProfileManager.getActiveProfileId(context)
         val preferencesFile = AndroidPluginPreferences.fileName(entry.pluginId, profileId)
@@ -557,24 +637,12 @@ class PipePipePackageCompatibilityTest {
         return LoadedFixture(service, manifest, entry, file, preferences)
     }
 
-    /** Real anonymous classes from the published DEX, independent of URL-building behavior. */
-    private fun actualCollectorExtractor(fixture: LoadedFixture, number: Int, outer: Any, item: InfoItem): Any {
-        val type = Class.forName(
-            "mohr.jonas.twitch.extractors.TwitchSearchExtractor\$$number",
-            true,
-            fixture.service.javaClass.classLoader
-        )
-        val constructor = type.declaredConstructors.single()
-        constructor.isAccessible = true
-        val arguments = constructor.parameterTypes.map { parameter ->
-            when {
-                parameter.isInstance(item) -> item
-                parameter.isInstance(outer) -> outer
-                else -> throw AssertionError("Unexpected published extractor constructor parameter: $parameter")
-            }
-        }.toTypedArray()
-        return constructor.newInstance(*arguments)
-    }
+    /** Instantiate actual fixture DEX, with no fixture implementation on the host classpath. */
+    private fun fixtureItem(fixture: LoadedFixture, name: String): Any = Class.forName(
+        "org.example.fixture.$name",
+        true,
+        fixture.service.javaClass.classLoader
+    ).getConstructor().newInstance()
 
     private data class LoadedFixture(
         val service: StreamingService,
@@ -590,47 +658,28 @@ class PipePipePackageCompatibilityTest {
 
     private inner class OfflineDownloader : Downloader() {
         val requests = mutableListOf<String>()
+        val asynchronousRequests = mutableListOf<String>()
 
         override fun execute(request: Request): Response {
             val url = request.url()
-            if (url == "https://www.pornhub.com/video/search?search=fixture+query&page=1") {
-                requests += "native-search"
-                return response(request, "native-search.html")
+            val contract = when {
+                url.startsWith("$LEGACY_BASE_URL/") -> "legacy"
+                url.startsWith("$NATIVE_BASE_URL/") -> "native"
+                else -> throw AssertionError("Unexpected network request in offline plugin test: ${request.httpMethod()} $url")
             }
-            if (url == NATIVE_STREAM_URL) {
-                requests += "native-stream"
-                return response(request, "native-stream.html")
+            val base = if (contract == "legacy") LEGACY_BASE_URL else NATIVE_BASE_URL
+            val kind = when (url.removePrefix(base)) {
+                "/search?q=fixture+course", "/search?q=fixture+query" -> "search"
+                "/kiosk/live" -> "kiosk"
+                "/watch/lesson" -> "stream"
+                "/channel/fixture" -> "channel"
+                "/channel/fixture/videos" -> "channel-videos"
+                else -> throw AssertionError("Unexpected offline fixture endpoint: $url")
             }
-            if (url == "https://twitch.tv") {
-                requests += "home"
-                return Response(
-                    200,
-                    "OK",
-                    mapOf("set-cookie" to listOf("unique_id_durable=fixture-device; Path=/")),
-                    "",
-                    byteArrayOf(),
-                    url
-                )
-            }
-            if (url.startsWith("https://usher.ttvnw.net/api/v2/channel/hls/")) {
-                requests += "hls"
-                return response(request, "twitch-master.m3u8")
-            }
-            if (url == "https://gql.twitch.tv/gql") {
-                val body = request.dataToSend()?.toString(Charsets.UTF_8).orEmpty()
-                val kind = when {
-                    body.contains("SearchResultsPage_SearchResults") -> "search"
-                    body.contains("HomeOfflineCarousel") -> "channel"
-                    body.contains("SideNav") -> "sidebar"
-                    body.contains("streamPlaybackAccessToken") -> "token"
-                    body.contains("streams(first:") -> "kiosk"
-                    body.contains("user(login:") -> "stream"
-                    else -> throw AssertionError("Unexpected offline Twitch GraphQL operation: $body")
-                }
-                requests += kind
-                return response(request, "twitch-$kind.json")
-            }
-            throw AssertionError("Unexpected network request in offline plugin test: ${request.httpMethod()} $url")
+            assertEquals("GET", request.httpMethod())
+            requests += "$contract-$kind"
+            val asset = if (kind == "channel" || kind == "channel-videos") "$kind.json" else "$contract-$kind.json"
+            return response(request, asset)
         }
 
         private fun response(request: Request, name: String): Response {
@@ -639,7 +688,12 @@ class PipePipePackageCompatibilityTest {
         }
 
         override fun executeAsync(request: Request, callback: AsyncCallback): CancellableCall {
-            assertTrue("Unexpected asynchronous request: ${request.url()}", request.url().startsWith("https://www.pornhub.com/"))
+            assertTrue(
+                "Unexpected asynchronous request: ${request.url()}",
+                request.url().startsWith("$NATIVE_BASE_URL/") ||
+                    request.url().startsWith("$LEGACY_BASE_URL/")
+            )
+            asynchronousRequests += request.url()
             callback.onSuccess(execute(request))
             // Complete synchronously without constructing a network client. A timeout or
             // cancellation would be a test failure, never a real network operation.
@@ -682,12 +736,15 @@ class PipePipePackageCompatibilityTest {
     }
 
     companion object {
-        private const val TWITCH_REPOSITORY = "https://github.com/MohrJonas/TwitchPipePipePlugin/releases/download/repo/index.json"
+        private const val LEGACY_REPOSITORY = "https://example.invalid/legacy-fixtures/index.json"
         private const val NATIVE_REPOSITORY = "https://example.invalid/native-fixtures/index.json"
-        private const val PUBLISHED_NATIVE_REPOSITORY = "https://github.com/wizdom13/PornHub-WizeStream-Plugin/releases/download/repo/index.json"
-        private const val NATIVE_STREAM_URL = "https://www.pornhub.com/view_video.php?viewkey=phfixture123"
-        private const val SEARCH_URL = "https://twitch.tv/search?term=fixture"
-        private const val STREAM_URL = "https://twitch.tv/fixture?_type=stream&_channelId=42&_pagination=eyJvZmZzZXQiOjAsInNpemUiOjIwfQ=="
+        private const val TEMPLATE_REPOSITORY = "https://example.invalid/template-fixtures/index.json"
+        private const val LEGACY_BASE_URL = "https://legacy.example.invalid"
+        private const val NATIVE_BASE_URL = "https://native.example.invalid"
+        private const val LEGACY_STREAM_URL = "$LEGACY_BASE_URL/watch/lesson"
+        private const val NATIVE_STREAM_URL = "$NATIVE_BASE_URL/watch/lesson"
+        private const val LEGACY_CHANNEL_URL = "$LEGACY_BASE_URL/channel/fixture"
+        private const val NATIVE_CHANNEL_URL = "$NATIVE_BASE_URL/channel/fixture"
         private const val HLS_URL = "https://media.example.invalid/live/720p.m3u8"
         private val MAP_FIELDS = listOf("loaded", "loadedPackageHashes", "icons", "loadErrors")
 

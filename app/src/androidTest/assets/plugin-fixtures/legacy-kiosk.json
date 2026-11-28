@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "type": "stream",
+      "name": "Fixture live lesson",
+      "url": "/watch/lesson",
+      "thumbnail": "https://media.example.invalid/live-poster.jpg",
+      "uploader": "Fixture streamer",
+      "uploaderUrl": "/channel/fixture",
+      "duration": -1,
+      "views": 456,
+      "streamType": "LIVE_STREAM",
+      "uploadDate": null
+    }
+  ]
+}
