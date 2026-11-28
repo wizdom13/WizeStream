@@ -55,6 +55,24 @@ publisher, WizeStream displays the highest compatible version once. Repository o
 version numbers. A newer version with an unsupported API or Android requirement does not hide an
 older compatible version. The WizeStream catalog participates in the same selection rules.
 
+### Adult plugin visibility
+
+**Show NSFW plugins** is off by default. Enabling it displays an adult-content warning
+and requires **I am 18 or older** before entries marked as NSFW appear in the available
+catalog, project/URL choices, or local-file choices. Canceling or dismissing the warning
+keeps them hidden. Turning the setting off is immediate; enabling it again requires a
+new confirmation. Older enabled preferences without that confirmation remain hidden.
+
+In a Kids Mode profile, the switch is always **off and disabled**, including while a
+parent has temporarily unlocked settings. The saved adult choice is preserved while
+Kids Mode is active. The warning records a self-declaration; it does not collect
+a birth date or verify identity.
+
+This setting controls available plugin choices; it does not disable installed services.
+Scheduled and manual update checks retain their existing eligibility rules. Choosing a
+local NSFW package still requires adult visibility. **Show age restricted content**
+remains a separate playback setting and is not enabled by this confirmation.
+
 ### Plugin update checks
 
 Use **Settings → Plugins → Check for updates now** to review compatible updates for installed

@@ -39,7 +39,11 @@
     <string name="plugins_add_awesome_repository">Add awesome-pipepipe-plugins</string>
     <string name="plugins_add_awesome_repository_summary">Community-curated plugin repository</string>
     <string name="plugins_show_nsfw_title">Show NSFW plugins</string>
-    <string name="plugins_show_nsfw_summary">List plugins marked as NSFW in the available plugins</string>
+    <string name="plugins_show_nsfw_summary">List plugins marked as NSFW after confirming you are 18 or older</string>
+    <string name="plugins_nsfw_warning_title">Show adult plugins?</string>
+    <string name="plugins_nsfw_warning_message">NSFW plugins may provide adult and sexually explicit content. You must be 18 or older to show these plugins.</string>
+    <string name="plugins_nsfw_warning_accept">I am 18 or older</string>
+    <string name="plugins_nsfw_kids_mode_summary">Off in Kids Mode. Adult plugin choices are hidden.</string>
     <string name="plugin_installed_other_publisher">A plugin with this identity is already installed from another publisher.</string>
     <string name="plugins_title">Plugins</string>
     <string name="plugins_summary">Install and manage compatible service plugins</string>

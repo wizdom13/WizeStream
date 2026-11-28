@@ -75,6 +75,7 @@ import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginNsfwPreferences
 import org.schabi.newpipe.plugin.PluginUpdateCoordinator
 import org.schabi.newpipe.plugin.PluginUpdateDialogFragment
 import org.schabi.newpipe.plugin.PluginUpdateSource
@@ -198,6 +199,77 @@ class PluginSourceActionsTest {
         assertEquals(CATALOG_URL, fixture.remoteInstalls.single().source)
         assertEquals(PLUGIN_ID, fixture.remoteInstalls.single().entry.pluginId)
         assertEquals(before, PluginManager.getRepositories(context))
+    }
+
+    @Test
+    fun projectNsfwChoicesRequireAdultConfirmationEvenWithALegacyEnabledPreference() {
+        val adult = signedFixture(nsfw = true)
+        fixture.resolve = { listOf(ResolvedPluginSource(adult.repository())) }
+        preferences.edit().putBoolean(context.getString(R.string.plugins_show_nsfw_key), true).commit()
+
+        openProject()
+        val hidden = latestDialog()
+        assertTrue(message(hidden).startsWith(context.getString(R.string.plugins_source_no_plugins)))
+        assertTrue(fixture.remoteInstalls.isEmpty())
+        click(hidden, AlertDialog.BUTTON_POSITIVE)
+
+        assertTrue(PluginNsfwPreferences.confirmAdult(context, ProfileManager.getActiveProfileId(context)))
+        openProject()
+        val warning = latestDialog()
+        assertEquals(context.getString(R.string.install), warning.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        click(warning, AlertDialog.BUTTON_POSITIVE)
+        assertEquals(1, fixture.remoteInstalls.size)
+        assertTrue(fixture.remoteInstalls.single().entry.isNsfw)
+
+        PluginNsfwPreferences.hide(context)
+        openProject()
+        assertTrue(message(latestDialog()).startsWith(context.getString(R.string.plugins_source_no_plugins)))
+        assertEquals(1, fixture.remoteInstalls.size)
+    }
+
+    @Test
+    fun parentUnlockedKidsModeHidesAdultProjectChoicesButKeepsOrdinaryChoices() {
+        assertTrue(PluginNsfwPreferences.confirmAdult(context, ProfileManager.getActiveProfileId(context)))
+        lockParentAccess()
+        KidsMode.grantParentAccess()
+        assertTrue(KidsMode.isEnabled(context))
+        assertTrue(PluginManager.canManage(context))
+        assertTrue(preferences.getBoolean(context.getString(R.string.plugins_show_nsfw_key), false))
+
+        val adult = signedFixture(nsfw = true)
+        fixture.resolve = { listOf(ResolvedPluginSource(adult.repository())) }
+        openProject()
+        val hidden = latestDialog()
+        assertTrue(message(hidden).startsWith(context.getString(R.string.plugins_source_no_plugins)))
+        assertTrue(fixture.remoteInstalls.isEmpty())
+        click(hidden, AlertDialog.BUTTON_POSITIVE)
+
+        fixture.resolve = { listOf(ResolvedPluginSource(fixture.signed.repository())) }
+        openProject()
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        assertEquals(1, fixture.remoteInstalls.size)
+        assertFalse(fixture.remoteInstalls.single().entry.isNsfw)
+    }
+
+    @Test
+    fun pendingAdultInstallConfirmationsRecheckKidsModeEvenAfterParentUnlock() {
+        val adult = signedFixture(nsfw = true)
+        val profile = ProfileManager.getActiveProfileId(context)
+        for (source in listOf(null, PluginUpdateSource(CATALOG_URL, PROJECT_URL))) {
+            assertTrue(PluginNsfwPreferences.confirmAdult(context, profile))
+            fixture.resolve = { listOf(ResolvedPluginSource(adult.repository(), updateSource = source)) }
+            openProject()
+            val warning = latestDialog()
+            assertEquals(context.getString(R.string.install), warning.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+
+            lockParentAccess()
+            KidsMode.grantParentAccess()
+            assertTrue(PluginManager.canManage(context))
+            click(warning, AlertDialog.BUTTON_POSITIVE)
+            assertTrue(fixture.remoteInstalls.isEmpty())
+            assertTrue(fixture.remoteUpdates.isEmpty())
+            assertTrue(KidsMode.setEnabled(context, profile, false))
+        }
     }
 
     @Test
@@ -651,6 +723,38 @@ class PluginSourceActionsTest {
         assertFalse(actions.isBusy)
         click(error, AlertDialog.BUTTON_POSITIVE)
         assertFalse(error.isShowing)
+    }
+
+    @Test
+    fun localCompanionNsfwChoicesRequireTheSameAdultConfirmationAsProjectChoices() {
+        val adult = signedFixture(nsfw = true)
+        fixture.documents[PACKAGE_URI] = adult.bytes
+        fixture.documents[CATALOG_URI] = adult.catalog.toByteArray()
+        preferences.edit().putBoolean(context.getString(R.string.plugins_show_nsfw_key), true).commit()
+
+        fun selectPackageAndCompanion() {
+            actions.chooseLocalPackage()
+            returnDocument(nextPicker(), PACKAGE_URI)
+            drain()
+            click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+            returnDocument(nextPicker(), CATALOG_URI)
+            drain()
+        }
+
+        selectPackageAndCompanion()
+        val hidden = latestDialog()
+        assertTrue(message(hidden).startsWith(context.getString(R.string.plugins_source_no_plugins)))
+        assertTrue(fixture.localInstalls.isEmpty())
+        click(hidden, AlertDialog.BUTTON_POSITIVE)
+
+        assertTrue(PluginNsfwPreferences.confirmAdult(context, ProfileManager.getActiveProfileId(context)))
+        selectPackageAndCompanion()
+        val warning = latestDialog()
+        assertEquals(context.getString(R.string.install), warning.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        click(warning, AlertDialog.BUTTON_POSITIVE)
+        assertEquals(1, fixture.localInstalls.size)
+        assertTrue(fixture.localInstalls.single().entry.isNsfw)
+        assertEquals(PACKAGE_URI, fixture.localInstalls.single().uri)
     }
 
     @Test
