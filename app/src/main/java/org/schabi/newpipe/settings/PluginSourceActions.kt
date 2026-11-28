@@ -8,25 +8,30 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceManager
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.io.InputStream
+import org.bouncycastle.util.encoders.Hex
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.DialogEditTextBinding
 import org.schabi.newpipe.extractor.plugin.PluginException
+import org.schabi.newpipe.extractor.plugin.PluginPackage
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginInstallPolicy
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.plugin.PluginSourceResolver
+import org.schabi.newpipe.plugin.PluginUpdateSource
 import org.schabi.newpipe.plugin.PreparedLocalPluginCatalog
 import org.schabi.newpipe.plugin.ResolvedPluginSource
 import org.schabi.newpipe.util.external_communication.ShareUtils
@@ -45,7 +50,8 @@ internal class PluginSourceActions(
     private val openInput: (Uri) -> InputStream = {
         fragment.requireContext().contentResolver.openInputStream(it)
             ?: throw PluginException("Cannot read the selected file")
-    }
+    },
+    private val installRemoteWithUpdates: ((String, PluginRepository.Entry, PluginUpdateSource?) -> Unit)? = null
 ) {
     private enum class Picker { REPOSITORY, PACKAGE, COMPANION }
 
@@ -87,6 +93,96 @@ internal class PluginSourceActions(
     fun showAddRepository() = showUrlDialog(addRepository = true)
 
     fun showInstallFromProject() = showUrlDialog(addRepository = false)
+
+    fun showUpdateSources(plugin: PluginManager.InstalledPlugin) {
+        if (isBusy || !canAct()) return
+        val direct = PluginManager.getDirectUpdateSources(fragment.requireContext())
+            .filter { it.pluginId == plugin.pluginId && it.publicKey == plugin.publicKey }
+        val detail = direct.joinToString("\n") { it.source.projectUrl ?: it.source.catalogUrl }
+            .ifEmpty { fragment.getString(R.string.plugin_updates_source_none) }
+        val builder = MaterialAlertDialogBuilder(fragment.requireContext())
+            .setTitle(fragment.getString(R.string.plugin_updates_sources) + " · " + plugin.name)
+            .setMessage(fragment.getString(R.string.plugin_updates_sources_summary) + "\n\n" + detail)
+            .setPositiveButton(R.string.plugin_updates_add_source) { _, _ -> showUpdateSourceUrl(plugin) }
+            .setNegativeButton(R.string.cancel, null)
+        if (direct.isNotEmpty()) {
+            builder.setNeutralButton(R.string.plugin_updates_remove_source) { _, _ ->
+                if (canAct()) {
+                    show(
+                        MaterialAlertDialogBuilder(fragment.requireContext())
+                            .setMessage(fragment.getString(R.string.plugin_updates_source_remove_confirm, plugin.name))
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                if (canAct()) {
+                                    runCatching { PluginManager.revokeUpdateSource(fragment.requireContext(), plugin.pluginId) }
+                                        .onSuccess { onChanged() }
+                                        .onFailure { showError(it.message.orEmpty()) }
+                                }
+                            }.create()
+                    )
+                }
+            }
+        }
+        show(builder.create())
+    }
+
+    private fun showUpdateSourceUrl(plugin: PluginManager.InstalledPlugin) {
+        if (!canAct()) return
+        val binding = DialogEditTextBinding.inflate(fragment.layoutInflater)
+        binding.dialogEditText.hint = fragment.getString(R.string.plugins_source_url_hint)
+        binding.dialogEditText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        if (!PluginManager.isLocalRepository(plugin.repositoryUrl)) binding.dialogEditText.setText(plugin.repositoryUrl)
+        val dialog = MaterialAlertDialogBuilder(fragment.requireContext())
+            .setTitle(R.string.plugin_updates_add_source)
+            .setMessage(R.string.plugin_updates_source_help)
+            .setView(binding.root)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.plugins_source_continue, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (!canAct()) return@setOnClickListener
+                val url = binding.dialogEditText.text.toString().trim()
+                if (runCatching { PluginInstallPolicy.requireHttps(url) }.isFailure) {
+                    binding.dialogEditText.error = fragment.getString(R.string.plugins_source_https_only)
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                background({ resolve(url) }) { sources ->
+                    val matching = sources.filter { source ->
+                        source.entries.any { entry ->
+                            entry.pluginId == plugin.pluginId && entry.publicKey == plugin.publicKey &&
+                                runCatching {
+                                    val digest = Hex.decode(entry.sha256)
+                                    digest.size == 32 && PluginPackage.verifySignature(digest, entry.signature, plugin.publicKey)
+                                }.getOrDefault(false)
+                        }
+                    }
+                    if (matching.isEmpty()) {
+                        showError(fragment.getString(R.string.plugin_updates_source_missing))
+                    } else {
+                        choose(fragment.getString(R.string.plugins_choose_repository), matching, { it.repository.url }) { resolved ->
+                            val source = resolved.updateSource ?: PluginUpdateSource(resolved.repository.url)
+                            show(
+                                MaterialAlertDialogBuilder(fragment.requireContext())
+                                    .setTitle(R.string.plugin_updates_add_source)
+                                    .setMessage(fragment.getString(R.string.plugin_updates_source_confirm, source.projectUrl ?: source.catalogUrl, plugin.name))
+                                    .setNegativeButton(R.string.cancel, null)
+                                    .setPositiveButton(R.string.plugin_updates_source_approve) { _, _ ->
+                                        if (canAct()) {
+                                            runCatching { PluginManager.approveUpdateSource(fragment.requireContext(), plugin, source) }
+                                                .onSuccess { onChanged() }
+                                                .onFailure { showError(it.message.orEmpty()) }
+                                        }
+                                    }.create()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        show(dialog)
+    }
 
     fun addRepository(url: String) {
         if (isBusy || !canAct()) return
@@ -227,8 +323,52 @@ internal class PluginSourceActions(
         val entries = visibleEntries(source.entries)
         choose(fragment.getString(R.string.plugins_choose_plugin), entries, ::entryLabel) { entry ->
             val label = "${source.repository.url}\n${entry.packageUrl}"
-            confirmDirectInstall(entry, label) { installRemote(source.repository.url, entry) }
+            val updateSource = source.updateSource
+            if (updateSource == null || installRemoteWithUpdates == null) {
+                confirmDirectInstall(entry, label) { installRemote(source.repository.url, entry) }
+            } else {
+                confirmRemoteInstall(entry, label, updateSource) { approved ->
+                    installRemoteWithUpdates.invoke(source.repository.url, entry, approved)
+                }
+            }
         }
+    }
+
+    private fun confirmRemoteInstall(
+        entry: PluginRepository.Entry,
+        label: String,
+        source: PluginUpdateSource,
+        accept: (PluginUpdateSource?) -> Unit
+    ) {
+        if (!canAct()) return
+        val context = fragment.requireContext()
+        val padding = (24 * context.resources.displayMetrics.density).toInt()
+        val follow = MaterialCheckBox(context).apply {
+            id = R.id.plugin_update_source_follow
+            setText(R.string.plugin_updates_source_follow)
+            isChecked = true
+        }
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, 0, padding, 0)
+            addView(follow)
+            addView(
+                TextView(context).apply {
+                    text = context.getString(R.string.plugin_updates_source, source.projectUrl ?: source.catalogUrl)
+                }
+            )
+        }
+        show(
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.plugins_direct_install_title)
+                .setMessage(fragment.getString(R.string.plugins_direct_install_warning, entryLabel(entry), label))
+                .setView(content)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.install) { _, _ ->
+                    if (canAct()) accept(source.takeIf { follow.isChecked })
+                }
+                .create()
+        )
     }
 
     private fun launch(next: Request) {

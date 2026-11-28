@@ -15,7 +15,8 @@ import org.schabi.newpipe.extractor.plugin.PluginRepository
 /** A catalog to review, optionally restricted to the individual package the user requested. */
 data class ResolvedPluginSource(
     val repository: PluginRepository,
-    val entries: List<PluginRepository.Entry> = repository.plugins
+    val entries: List<PluginRepository.Entry> = repository.plugins,
+    val updateSource: PluginUpdateSource? = null
 )
 
 /**
@@ -30,10 +31,30 @@ object PluginSourceResolver {
     @JvmStatic
     fun resolve(input: String, fetchText: (String) -> String): List<ResolvedPluginSource> = Discovery(fetchText).resolve(https(input.trim()))
 
+    /** Resolve future versions by identity, without retaining the initially selected .ppp name. */
+    fun resolveUpdateSource(source: PluginUpdateSource, fetchText: (String) -> String): List<PluginRepository> = Discovery(fetchText).resolveUpdateSource(PluginUpdateSources.normalize(source)).map { it.repository }
+
+    /** Uses only a caller-supplied source URL; never a package URL declared inside a catalog. */
+    internal fun canonicalProjectUrl(input: String): String? {
+        val url = https(input.trim())
+        val uri = URI(url)
+        val parts = uri.rawPath.trim('/').split('/')
+        val project = if (uri.host == "api.github.com" && parts.size >= 3 && parts[0] == "repos") {
+            Project(Host.GITHUB, "${decode(parts[1])}/${decode(parts[2]).removeSuffix(".git")}")
+        } else {
+            source(url).project
+        }
+        return project?.url
+    }
+
     private enum class Host { GITHUB, GITLAB }
 
     private data class Project(val host: Host, val path: String) {
         val webPath: String get() = encodePath(path)
+        val url: String get() = when (host) {
+            Host.GITHUB -> "https://github.com/$webPath"
+            Host.GITLAB -> "https://gitlab.com/$webPath"
+        }
         val api: String
             get() = when (host) {
                 Host.GITHUB -> "https://api.github.com/repos/$webPath"
@@ -69,6 +90,16 @@ object PluginSourceResolver {
                 source.project?.let { discover(it, source.release, source.latest) }
             }
 
+            return results(source, canonicalProjectUrl(url) ?: source.project?.url)
+        }
+
+        fun resolveUpdateSource(provenance: PluginUpdateSource): List<ResolvedPluginSource> {
+            catalog(provenance.catalogUrl)
+            provenance.projectUrl?.let { source(it).project }?.let { discover(it, null, false) }
+            return results(Source(provenance.catalogUrl), provenance.projectUrl)
+        }
+
+        private fun results(source: Source, projectUrl: String?): List<ResolvedPluginSource> {
             val results = catalogs.mapNotNull { candidate ->
                 attempt {
                     val text = read(candidate) ?: return@attempt null
@@ -86,7 +117,7 @@ object PluginSourceResolver {
                         if (declaredEntries.isNotEmpty() && entries.isEmpty()) {
                             throw PluginException("Catalog contains no valid signed HTTPS plugin entries")
                         }
-                        ResolvedPluginSource(repository, entries)
+                        ResolvedPluginSource(repository, entries, PluginUpdateSource(candidate, projectUrl))
                     }
                 }
             }

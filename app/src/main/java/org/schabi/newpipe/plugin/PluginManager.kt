@@ -21,6 +21,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.Collections
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.CookieJar
@@ -111,7 +112,7 @@ object PluginManager {
     }
 
     @JvmStatic
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(context: Context, enabled: Boolean) = synchronized(mutationLock) {
         requireManagementAccess(context)
         if (enabled && !isPlatformSupported()) {
             throw PluginException(context.getString(R.string.plugins_android_version))
@@ -193,7 +194,13 @@ object PluginManager {
         "invalid-publisher-state"
     }
 
-    private fun saveInstalled(context: Context, plugins: List<InstalledPlugin>, pin: Pair<String, String>? = null) {
+    private fun saveInstalled(
+        context: Context,
+        plugins: List<InstalledPlugin>,
+        pin: Pair<String, String>? = null,
+        updateSource: PluginUpdateSource? = null,
+        revokedUpdatePlugin: String? = null
+    ) {
         checkedInstalled(context)
         val array = JsonArray()
         plugins.forEach { plugin ->
@@ -213,12 +220,98 @@ object PluginManager {
                 }
             )
         }
-        val editor = state(context).edit().putString(KEY_INSTALLED, JsonWriter.string(array))
+        val preferences = state(context)
+        val editor = preferences.edit().putString(KEY_INSTALLED, JsonWriter.string(array))
         if (pin != null) {
             val publishers = trustedPublishers(context).apply { put(pin.first, pin.second) }
             editor.putString(KEY_PUBLISHERS, JsonWriter.string(publishers))
         }
+        if (updateSource != null) {
+            val publisher = requireNotNull(pin)
+            PluginUpdateSources.approve(preferences, editor, publisher.first, publisher.second, updateSource)
+        }
+        revokedUpdatePlugin?.let { PluginUpdateSources.revoke(preferences, editor, it) }
         if (!editor.commit()) throw IOException("Cannot save plugin installation state")
+    }
+
+    /** Configured remote catalogs and explicitly approved direct sources, never receipt URLs. */
+    fun getApprovedUpdateSources(context: Context, installed: InstalledPlugin): List<ApprovedPluginUpdateSource> = synchronized(mutationLock) {
+        if (!isEnabled(context) || !canManage(context) || !matchesInstalled(context, installed)) return@synchronized emptyList()
+        val preferences = state(context)
+        val revision = PluginUpdateSources.revision(preferences)
+        val configured = getRepositories(context).filterNot(::isLocalRepository).map { catalog ->
+            ApprovedPluginUpdateSource(
+                installed.pluginId,
+                installed.publicKey,
+                PluginUpdateSource(PluginUpdateSources.normalizeCatalog(catalog)),
+                revision,
+                false
+            )
+        }
+        val direct = PluginUpdateSources.read(preferences).filter {
+            it.pluginId == installed.pluginId && it.publicKey == installed.publicKey
+        }.map { ApprovedPluginUpdateSource(it.pluginId, it.publicKey, it.source, revision, true) }
+        (configured + direct).distinct()
+    }
+
+    fun getDirectUpdateSources(context: Context): List<ApprovedPluginUpdateSource> = synchronized(mutationLock) {
+        if (!canManage(context)) return@synchronized emptyList()
+        val installed = checkedInstalled(context).associateBy { it.pluginId }
+        val preferences = state(context)
+        val revision = PluginUpdateSources.revision(preferences)
+        PluginUpdateSources.read(preferences).filter { installed[it.pluginId]?.publicKey == it.publicKey }
+            .map { ApprovedPluginUpdateSource(it.pluginId, it.publicKey, it.source, revision, true) }
+    }
+
+    fun approveUpdateSource(context: Context, installed: InstalledPlugin, source: PluginUpdateSource) = synchronized(mutationLock) {
+        requireManagementAccess(context)
+        if (!isEnabled(context)) throw PluginException("Plugins are disabled")
+        if (!matchesInstalled(context, installed)) throw PluginException("The installed plugin changed; check for updates again")
+        val preferences = state(context)
+        val editor = preferences.edit()
+        PluginUpdateSources.approve(preferences, editor, installed.pluginId, installed.publicKey, source)
+        if (!editor.commit()) throw IOException("Cannot save the plugin update source")
+    }
+
+    fun revokeUpdateSource(context: Context, pluginId: String) = synchronized(mutationLock) {
+        requireManagementAccess(context)
+        val preferences = state(context)
+        val editor = preferences.edit()
+        PluginUpdateSources.revoke(preferences, editor, pluginId)
+        if (!editor.commit()) throw IOException("Cannot remove the plugin update source")
+    }
+
+    fun isUpdateSourceApproved(context: Context, installed: InstalledPlugin, snapshot: ApprovedPluginUpdateSource): Boolean = synchronized(mutationLock) {
+        snapshot in getApprovedUpdateSources(context, installed)
+    }
+
+    fun resolveUpdateSource(context: Context, snapshot: ApprovedPluginUpdateSource): List<PluginRepository> = resolveUpdateSource(context, snapshot, ::fetchSourceText)
+
+    internal fun resolveUpdateSource(
+        context: Context,
+        snapshot: ApprovedPluginUpdateSource,
+        fetchText: (String) -> String
+    ): List<PluginRepository> {
+        requireCurrentUpdateSource(context, snapshot)
+        return PluginSourceResolver.resolveUpdateSource(snapshot.source) { url ->
+            // A source removed during discovery must not start more network requests.
+            if (!isCurrentUpdateSource(context, snapshot)) throw CancellationException("The plugin update source is no longer approved")
+            fetchText(url)
+        }.also { requireCurrentUpdateSource(context, snapshot) }
+    }
+
+    private fun matchesInstalled(context: Context, baseline: InstalledPlugin): Boolean = checkedInstalled(context).any {
+        it.pluginId == baseline.pluginId && it.publicKey == baseline.publicKey &&
+            it.versionCode == baseline.versionCode && it.sha256.equals(baseline.sha256, ignoreCase = true)
+    }
+
+    private fun isCurrentUpdateSource(context: Context, snapshot: ApprovedPluginUpdateSource): Boolean = synchronized(mutationLock) {
+        val installed = checkedInstalled(context).firstOrNull { it.pluginId == snapshot.pluginId } ?: return@synchronized false
+        isUpdateSourceApproved(context, installed, snapshot)
+    }
+
+    private fun requireCurrentUpdateSource(context: Context, snapshot: ApprovedPluginUpdateSource) {
+        if (!isCurrentUpdateSource(context, snapshot)) throw PluginException("The plugin update source is no longer approved")
     }
 
     @JvmStatic
@@ -235,14 +328,27 @@ object PluginManager {
         val canonical = PluginLocalSources.requireRemoteUrl(url.trim())
         val updated = (userRepositories(context) + canonical).distinct().filter { it != BUILTIN_REPOSITORY }
         if (!isEnabled(context)) throw PluginException("Plugins are disabled")
-        check(state(context).edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated))).commit())
+        val preferences = state(context)
+        val editor = preferences.edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated)))
+        PluginUpdateSources.invalidate(preferences, editor)
+        check(editor.commit())
     }
 
     @JvmStatic
     fun removeRepository(context: Context, url: String) = synchronized(mutationLock) {
         requireManagementAccess(context)
-        val updated = userRepositories(context).filter { it != url }
-        check(state(context).edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated))).commit())
+        val source = PluginLocalSources.requireSource(url)
+        val updated = userRepositories(context).filter {
+            if (isLocalRepository(it) || isLocalRepository(source)) {
+                it != source
+            } else {
+                PluginUpdateSources.normalizeCatalog(it) != PluginUpdateSources.normalizeCatalog(source)
+            }
+        }
+        val preferences = state(context)
+        val editor = preferences.edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated)))
+        PluginUpdateSources.removeRepository(preferences, editor, source)
+        check(editor.commit())
         if (isLocalRepository(url) && !PluginLocalSources.deleteCatalog(context, url)) {
             Log.w(TAG, "Could not remove an unused local repository snapshot")
         }
@@ -265,7 +371,10 @@ object PluginManager {
             val updated = (userRepositories(context) + catalog.source).distinct()
             requireManagementAccess(context)
             if (!isEnabled(context)) throw PluginException("Plugins are disabled")
-            check(state(context).edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated))).commit())
+            val preferences = state(context)
+            val editor = preferences.edit().putString(KEY_REPOSITORIES, JsonWriter.string(JsonArray(updated)))
+            PluginUpdateSources.invalidate(preferences, editor)
+            check(editor.commit())
             catalog.source
         } catch (error: Exception) {
             if (created) PluginLocalSources.deleteCatalog(context, catalog.source)
@@ -410,7 +519,7 @@ object PluginManager {
     fun installLocalPackage(context: Context, source: String, entry: PluginRepository.Entry, prepared: PreparedPluginPackage) {
         PluginLocalSources.requireSource(source)
         if (requiresLocalPackage(entry) && !isLocalRepository(source)) throw PluginException("Local package metadata requires a local repository identity")
-        installVerified(context, source, entry, prepared::openStream)
+        installVerified(context, source, entry, openInput = prepared::openStream)
     }
 
     fun installLocalPackage(context: Context, source: String, entry: PluginRepository.Entry, input: InputStream) {
@@ -418,9 +527,15 @@ object PluginManager {
     }
 
     @Throws(IOException::class, PluginException::class)
-    fun install(context: Context, repositoryUrl: String, entry: PluginRepository.Entry) {
+    fun install(context: Context, repositoryUrl: String, entry: PluginRepository.Entry) = install(context, repositoryUrl, entry, null)
+
+    /** Optional source consent is saved in the same transaction as the verified installation. */
+    @Throws(IOException::class, PluginException::class)
+    fun install(context: Context, repositoryUrl: String, entry: PluginRepository.Entry, updateSource: PluginUpdateSource?) {
         requireManagementAccess(context)
         if (!isEnabled(context)) throw PluginException("Plugins are disabled")
+        val approvedSource = updateSource?.let(PluginUpdateSources::normalize)
+        val sourceRevision = approvedSource?.let { synchronized(mutationLock) { PluginUpdateSources.revision(state(context)) } }
         val source = PluginLocalSources.requireSource(repositoryUrl)
         if (requiresLocalPackage(source, entry)) throw PluginException("Select the local plugin package for this catalog entry")
         builtInServiceName(entry.pluginId, entry.name)?.let {
@@ -429,7 +544,67 @@ object PluginManager {
         PluginInstallPolicy.requireCompatible(entry, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT)
         PluginInstallPolicy.checkPublisher(trustedPublisher(context, entry.pluginId), entry.publicKey)
         val bytes = download(entry.packageUrl, MAX_PACKAGE_SIZE)
-        installVerified(context, source, entry) { bytes.inputStream() }
+        val consentGuard: (() -> Unit)? = sourceRevision?.let { expected ->
+            {
+                if (PluginUpdateSources.revision(state(context)) != expected) {
+                    throw PluginException("Plugin update sources changed; confirm the installation again")
+                }
+            }
+        }
+        installVerified(context, source, entry, updateSource = approvedSource, updateGuard = consentGuard) { bytes.inputStream() }
+    }
+
+    /**
+     * Install only the reviewed update to an unchanged existing package. The candidate must come
+     * from [resolveUpdateSource]; a project may explicitly link a catalog on another HTTPS host.
+     */
+    fun installUpdate(
+        context: Context,
+        installedBaseline: InstalledPlugin,
+        sourceSnapshot: ApprovedPluginUpdateSource,
+        repositoryUrl: String,
+        entry: PluginRepository.Entry
+    ) = installUpdate(context, installedBaseline, sourceSnapshot, repositoryUrl, entry) {
+        download(entry.packageUrl, MAX_PACKAGE_SIZE)
+    }
+
+    /** Injectable transport exercises the same pre-download and final transaction guards. */
+    internal fun installUpdate(
+        context: Context,
+        installedBaseline: InstalledPlugin,
+        sourceSnapshot: ApprovedPluginUpdateSource,
+        repositoryUrl: String,
+        entry: PluginRepository.Entry,
+        downloadPackage: () -> ByteArray
+    ) {
+        val guard = { requireReviewedUpdate(context, installedBaseline, sourceSnapshot, repositoryUrl, entry) }
+        synchronized(mutationLock) { guard() }
+        val bytes = downloadPackage()
+        if (bytes.size > MAX_PACKAGE_SIZE) throw PluginException("Package is too large")
+        installVerified(context, repositoryUrl, entry, updateGuard = guard) { bytes.inputStream() }
+    }
+
+    private fun requireReviewedUpdate(
+        context: Context,
+        baseline: InstalledPlugin,
+        snapshot: ApprovedPluginUpdateSource,
+        repositoryUrl: String,
+        entry: PluginRepository.Entry
+    ) {
+        requireManagementAccess(context)
+        if (!isEnabled(context)) throw PluginException("Plugins are disabled")
+        if (!matchesInstalled(context, baseline)) throw PluginException("The installed plugin changed; check for updates again")
+        if (!isUpdateSourceApproved(context, baseline, snapshot)) throw PluginException("The plugin update source is no longer approved")
+        val catalog = PluginUpdateSources.normalizeCatalog(repositoryUrl)
+        if (snapshot.source.projectUrl == null && catalog != snapshot.source.catalogUrl) {
+            throw PluginException("The update catalog is not the approved source")
+        }
+        PluginLocalSources.requireRemoteUrl(entry.packageUrl)
+        if (entry.pluginId != baseline.pluginId || entry.publicKey != baseline.publicKey || entry.versionCode <= baseline.versionCode) {
+            throw PluginException("The update does not match the installed plugin and publisher")
+        }
+        PluginInstallPolicy.checkPublisher(trustedPublisher(context, baseline.pluginId), entry.publicKey)
+        PluginInstallPolicy.requireCompatible(entry, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT)
     }
 
     /** Also used by instrumentation tests with signed fixture bytes; never executes a package. */
@@ -438,21 +613,32 @@ object PluginManager {
         repositoryUrl: String,
         entry: PluginRepository.Entry,
         bytes: ByteArray
+    ) = installDownloaded(context, repositoryUrl, entry, bytes, null)
+
+    internal fun installDownloaded(
+        context: Context,
+        repositoryUrl: String,
+        entry: PluginRepository.Entry,
+        bytes: ByteArray,
+        updateSource: PluginUpdateSource?
     ) {
         PluginLocalSources.requireRemoteUrl(repositoryUrl)
         PluginLocalSources.requireRemoteUrl(entry.packageUrl)
         if (bytes.size > MAX_PACKAGE_SIZE) throw PluginException("Package is too large")
-        installVerified(context, repositoryUrl, entry) { bytes.inputStream() }
+        installVerified(context, repositoryUrl, entry, updateSource = updateSource) { bytes.inputStream() }
     }
 
     private fun installVerified(
         context: Context,
         source: String,
         entry: PluginRepository.Entry,
+        updateSource: PluginUpdateSource? = null,
+        updateGuard: (() -> Unit)? = null,
         openInput: () -> InputStream
     ) = synchronized(mutationLock) {
         requireManagementAccess(context)
         if (!isEnabled(context)) throw PluginException("Plugins are disabled")
+        updateGuard?.invoke()
         PluginInstallPolicy.requireHttps(entry.packageUrl)
         PluginInstallPolicy.requireCompatible(entry, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT)
         val existing = checkedInstalled(context).firstOrNull { it.pluginId == entry.pluginId }
@@ -481,6 +667,7 @@ object PluginManager {
                     )
             }
             if (conflict != null) throw PluginException("Service is already supplied by ${conflict.name}")
+            updateGuard?.invoke()
             val fileName = "${manifest.pluginId}-${manifest.versionCode}-${entry.sha256.take(16)}.ppp"
             val target = File(dir, fileName)
             if (target.exists()) {
@@ -496,7 +683,8 @@ object PluginManager {
             )
             requireManagementAccess(context)
             if (!isEnabled(context)) throw PluginException("Plugins are disabled")
-            saveInstalled(context, updated, entry.pluginId to entry.publicKey)
+            updateGuard?.invoke()
+            saveInstalled(context, updated, entry.pluginId to entry.publicKey, updateSource)
         } finally {
             temporary.delete()
         }
@@ -504,7 +692,7 @@ object PluginManager {
 
     fun uninstall(context: Context, pluginId: String) = synchronized(mutationLock) {
         requireManagementAccess(context)
-        saveInstalled(context, checkedInstalled(context).filter { it.pluginId != pluginId })
+        saveInstalled(context, checkedInstalled(context).filter { it.pluginId != pluginId }, revokedUpdatePlugin = pluginId)
         // Deliberately keep publisher pins, profile preferences and all saved service data.
         cleanupUnusedPackages(context)
     }
