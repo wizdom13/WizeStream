@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_updates_title">Plugin updates</string>
+    <string name="plugin_updates_automatic">Automatically check for plugin updates</string>
+    <string name="plugin_updates_automatic_summary">Check approved sources about once a day. Ask before downloading and installing updates.</string>
+    <string name="plugin_updates_automatic_consent">Allow WizeStream to check your configured repositories and approved plugin update sources in the background? Updates are downloaded and installed only after you accept them.</string>
+    <string name="plugin_updates_check_now">Check for updates now</string>
+    <string name="plugin_updates_checking">Checking for plugin updates…</string>
+    <string name="plugin_updates_none">No compatible plugin updates found</string>
+    <string name="plugin_updates_review">Review available updates</string>
+    <string name="plugin_updates_prompt">Select the plugins to download and update.</string>
+    <string name="plugin_updates_selected">Update selected</string>
+    <string name="plugin_updates_later">Later</string>
+    <string name="plugin_updates_versions">%1$s → %2$s</string>
+    <string name="plugin_updates_source">Update source: %s</string>
+    <string name="plugin_updates_sources">Manage update sources</string>
+    <string name="plugin_updates_sources_summary">Updates are checked in configured remote repositories and any publisher source you approve for this plugin.</string>
+    <string name="plugin_updates_add_source">Add publisher update source</string>
+    <string name="plugin_updates_remove_source">Remove publisher update source</string>
+    <string name="plugin_updates_source_confirm">Check %1$s for future updates to %2$s? Only packages signed by the plugin’s existing publisher can replace it.</string>
+    <string name="plugin_updates_source_approve">Allow update checks</string>
+    <string name="plugin_updates_source_remove_confirm">Stop checking this publisher source for %s? Configured repositories can still offer updates from the same publisher.</string>
+    <string name="plugin_updates_source_missing">No matching signed plugin was found at this source. Use the publisher’s catalog or public project URL.</string>
+    <string name="plugin_updates_source_none">No additional publisher source is configured. Local files need a matching remote repository or an approved publisher source for online updates.</string>
+    <string name="plugin_updates_source_follow">Check for future updates from this source</string>
+    <string name="plugin_updates_source_help">Enter the publisher’s stable index.json or public GitHub/GitLab project URL. This source is used only for updates to this plugin.</string>
+    <string name="plugin_updates_in_progress">Updating plugins…</string>
+    <string name="plugin_updates_installing">Updating %s…</string>
+    <string name="plugin_updates_finished">Plugin update results</string>
+    <string name="plugin_updates_installed">Installed; restart to activate</string>
+    <string name="plugin_updates_updated">Updated</string>
+    <string name="plugin_updates_failed">Update failed: %s</string>
+    <string name="plugin_updates_skipped">Not updated: %s</string>
+    <string name="plugin_updates_canceled">Canceled</string>
+    <string name="plugin_updates_pending">Waiting</string>
+    <string name="plugin_updates_download_cancel">Stop remaining updates</string>
+    <string name="plugin_updates_restart_message">Restart WizeStream to activate the installed updates.</string>
+    <string name="plugin_updates_restart_now">Restart now</string>
+    <string name="plugin_updates_check_failures">Some sources could not be checked. You can try again.</string>
+    <string name="plugin_updates_last_check">Last check: %s</string>
+    <string name="plugin_updates_notification_channel">Plugin updates</string>
+    <string name="plugin_updates_notification_description">Available plugin updates and installation progress</string>
+    <string name="plugin_updates_notification_available">Plugin updates are available</string>
+    <string name="plugin_updates_notification_review">Tap to review and choose updates</string>
+    <string name="plugin_updates_notification_finished">Plugin updates finished</string>
+    <string name="plugin_updates_notification_results">Tap to view the results</string>
+    <plurals name="plugin_updates_available_count">
+        <item quantity="one">%d plugin update available</item>
+        <item quantity="other">%d plugin updates available</item>
+    </plurals>
+</resources>

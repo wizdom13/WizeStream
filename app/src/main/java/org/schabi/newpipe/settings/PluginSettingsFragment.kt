@@ -6,6 +6,8 @@ package org.schabi.newpipe.settings
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateUtils
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
@@ -23,6 +25,11 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginInstallPolicy
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginUpdateCoordinator
+import org.schabi.newpipe.plugin.PluginUpdateDialogFragment
+import org.schabi.newpipe.plugin.PluginUpdateNotifications
+import org.schabi.newpipe.plugin.PluginUpdateSource
+import org.schabi.newpipe.plugin.PluginUpdateState
 import org.schabi.newpipe.util.NavigationHelper
 
 /**
@@ -39,16 +46,21 @@ class PluginSettingsFragment : BasePreferenceFragment() {
     private var repositoryFetch: Disposable? = null
     private var refreshing = false
     private var installing = false
+    private var updates = PluginUpdateState()
     private val sourceActions = PluginSourceActions(
         fragment = this,
         knownRepositories = { repositories },
         onChanged = {
             rebuild()
             refreshRepositories()
+            if (PluginManager.isEnabled(requireContext()) && PluginManager.canManage(requireContext())) {
+                PluginUpdateCoordinator.checkNow(requireContext())
+            }
         },
         onBusyChanged = { rebuild() },
         installRemote = ::install,
-        installLocal = ::installLocal
+        installLocal = ::installLocal,
+        installRemoteWithUpdates = ::installWithUpdateSource
     )
     private val busy: Boolean get() = installing || sourceActions.isBusy
 
@@ -66,6 +78,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                 confirmEnable(enabledSwitch)
             } else {
                 PluginManager.setEnabled(requireContext(), false)
+                PluginUpdateCoordinator.initialize(requireContext())
                 enabledSwitch.isChecked = false
                 rebuild()
                 showRestartHint()
@@ -79,6 +92,14 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         }
         rebuild()
         refreshRepositories()
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        PluginUpdateCoordinator.observe(requireContext()).observe(viewLifecycleOwner) {
+            updates = it
+            rebuild()
+        }
     }
 
     override fun onDestroyView() {
@@ -102,6 +123,14 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         rebuild()
         if (PluginManager.isRestartRequired(requireContext())) showRestartHint()
         if (repositories.isEmpty() && !refreshing) refreshRepositories()
+        updates = PluginUpdateCoordinator.state(requireContext())
+        val intent = requireActivity().intent
+        if (intent.getBooleanExtra(PluginUpdateNotifications.EXTRA_REVIEW, false) &&
+            PluginManager.isEnabled(requireContext()) && PluginManager.canManage(requireContext())
+        ) {
+            intent.removeExtra(PluginUpdateNotifications.EXTRA_REVIEW)
+            view?.post { if (isAdded) PluginUpdateDialogFragment.show(parentFragmentManager) }
+        }
     }
 
     override fun onDestroy() {
@@ -116,6 +145,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.plugins_warning_accept) { _, _ ->
                 PluginManager.setEnabled(requireContext(), true)
+                PluginUpdateCoordinator.initialize(requireContext())
                 enabledSwitch.isChecked = true
                 rebuild()
                 refreshRepositories()
@@ -175,6 +205,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             }
         )
         if (sourceActions.isBusy) sources.addPreference(info(getString(R.string.plugins_source_loading)))
+        addUpdatePreferences()
         val installedCategory = category(R.string.plugins_installed)
         if (installed.isEmpty()) {
             installedCategory.addPreference(info(getString(R.string.plugins_none_installed)))
@@ -184,7 +215,13 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             val available = availableEntries().firstOrNull {
                 it.second.pluginId == plugin.pluginId && it.second.publicKey == plugin.publicKey
             }
-            val updatable = available != null &&
+            val availableUpdate = updates.offers.firstOrNull { it.installed.pluginId == plugin.pluginId }
+            val localUpdate = available?.takeIf { (source, entry) ->
+                PluginManager.requiresLocalPackage(source, entry) && entry.versionCode > plugin.versionCode &&
+                    PluginManager.compatibilityError(entry) == null &&
+                    (availableUpdate == null || entry.versionCode >= availableUpdate.entry.versionCode)
+            }
+            val updatable = availableUpdate != null || available != null &&
                 available.second.versionCode > plugin.versionCode &&
                 PluginManager.compatibilityError(available.second) == null
             installedCategory.addPreference(
@@ -200,10 +237,15 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                         } == plugin.versionCode -> getString(R.string.plugin_status_loaded, plugin.versionName)
 
                         else -> getString(R.string.plugin_status_pending, plugin.versionName)
-                    } + if (updatable) " · " + getString(R.string.plugin_update) + " " + available!!.second.versionName else ""
+                    } + if (updatable) {
+                        " · " + getString(R.string.plugin_update) + " " +
+                            (localUpdate?.second?.versionName ?: availableUpdate?.entry?.versionName ?: available!!.second.versionName)
+                    } else {
+                        ""
+                    }
                     isEnabled = !busy
                     setOnPreferenceClickListener {
-                        showInstalledActions(plugin, if (updatable) available else null)
+                        showInstalledActions(plugin, updatable, localUpdate)
                         true
                     }
                 }
@@ -322,6 +364,86 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         }
     }
 
+    private fun addUpdatePreferences() {
+        val context = requireContext()
+        val category = category(R.string.plugin_updates_title)
+        category.addPreference(
+            SwitchPreferenceCompat(context).apply {
+                key = "plugins_automatic_updates"
+                isPersistent = false
+                isIconSpaceReserved = false
+                isSingleLineTitle = false
+                setTitle(R.string.plugin_updates_automatic)
+                setSummary(R.string.plugin_updates_automatic_summary)
+                isChecked = PluginUpdateCoordinator.isAutomaticChecksEnabled(context)
+                isEnabled = !busy
+                setOnPreferenceChangeListener { _, value ->
+                    if (value == true) {
+                        AlertDialog.Builder(context)
+                            .setTitle(R.string.plugin_updates_automatic)
+                            .setMessage(R.string.plugin_updates_automatic_consent)
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.plugins_warning_accept) { _, _ ->
+                                if (PluginManager.isEnabled(context) && PluginManager.canManage(context)) {
+                                    setAutomaticUpdateChecks(true)
+                                }
+                            }.show()
+                    } else {
+                        setAutomaticUpdateChecks(false)
+                    }
+                    false
+                }
+            }
+        )
+        category.addPreference(
+            Preference(context).apply {
+                key = "plugins_check_updates"
+                isIconSpaceReserved = false
+                isSingleLineTitle = false
+                setTitle(if (updates.checking) R.string.plugin_updates_checking else R.string.plugin_updates_check_now)
+                if (updates.lastCheckedAt > 0) {
+                    summary = getString(
+                        R.string.plugin_updates_last_check,
+                        DateUtils.getRelativeTimeSpanString(updates.lastCheckedAt)
+                    )
+                }
+                isEnabled = !busy && !updates.checking && updates.batch?.finished != false
+                setOnPreferenceClickListener {
+                    PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = true)
+                    true
+                }
+            }
+        )
+        if (updates.offers.isNotEmpty() || updates.batch != null) {
+            category.addPreference(
+                Preference(context).apply {
+                    key = "plugins_review_updates"
+                    isIconSpaceReserved = false
+                    isSingleLineTitle = false
+                    title = when {
+                        updates.batch?.finished == true -> getString(R.string.plugin_updates_finished)
+                        updates.batch != null -> getString(R.string.plugin_updates_in_progress)
+                        else -> resources.getQuantityString(R.plurals.plugin_updates_available_count, updates.offers.size, updates.offers.size)
+                    }
+                    setSummary(R.string.plugin_updates_review)
+                    isEnabled = !busy
+                    setOnPreferenceClickListener {
+                        PluginUpdateDialogFragment.show(parentFragmentManager)
+                        true
+                    }
+                }
+            )
+        }
+    }
+
+    private fun setAutomaticUpdateChecks(enabled: Boolean) {
+        runCatching {
+            PluginUpdateCoordinator.setAutomaticChecksEnabled(requireContext(), enabled)
+            if (enabled) PluginUpdateCoordinator.onAppLaunch(requireContext())
+        }.onFailure { sourceActions.showError(it.message ?: it.javaClass.simpleName) }
+        rebuild()
+    }
+
     private fun sourceAction(key: String, title: Int, summary: Int, action: () -> Unit) = Preference(requireContext()).apply {
         this.key = key
         setTitle(title)
@@ -415,6 +537,11 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         performInstall(entry) { PluginManager.install(context, repoUrl, entry) }
     }
 
+    private fun installWithUpdateSource(repoUrl: String, entry: PluginRepository.Entry, source: PluginUpdateSource?) {
+        val context = requireContext().applicationContext
+        performInstall(entry) { PluginManager.install(context, repoUrl, entry, source) }
+    }
+
     private fun installLocal(source: String, entry: PluginRepository.Entry, uri: Uri) {
         val context = requireContext().applicationContext
         performInstall(entry) {
@@ -441,6 +568,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                     installing = false
                     if (!isAdded) return@subscribe
                     rebuild()
+                    PluginUpdateCoordinator.initialize(context)
                     showRestartHint()
                 }, { e ->
                     installing = false
@@ -453,12 +581,20 @@ class PluginSettingsFragment : BasePreferenceFragment() {
 
     private fun showInstalledActions(
         plugin: PluginManager.InstalledPlugin,
-        update: Pair<String, PluginRepository.Entry>?
+        updateAvailable: Boolean,
+        localUpdate: Pair<String, PluginRepository.Entry>?
     ) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        if (update != null) {
-            actions += getString(R.string.plugin_update) to { install(update.first, update.second) }
+        if (updateAvailable) {
+            actions += getString(R.string.plugin_update) to {
+                if (localUpdate != null) {
+                    install(localUpdate.first, localUpdate.second)
+                } else {
+                    PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = true, pluginId = plugin.pluginId)
+                }
+            }
         }
+        actions += getString(R.string.plugin_updates_sources) to { sourceActions.showUpdateSources(plugin) }
         val serviceId = PluginManager.getInstalled(requireContext())
             .firstOrNull { it.pluginId == plugin.pluginId }
             ?.let { installedPluginServiceId(plugin.pluginId) }

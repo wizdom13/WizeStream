@@ -146,6 +146,7 @@ open class App :
         StateSaver.init(this)
         initNotificationChannels()
         if (!safeModeActive) {
+            org.schabi.newpipe.plugin.PluginUpdateCoordinator.initialize(this)
             org.schabi.newpipe.download.AutomaticDownloads.initialize(this)
             org.schabi.newpipe.download.schedule.DownloadWindow.schedule(this)
             AiSListSyncWorker.initialize(this)
