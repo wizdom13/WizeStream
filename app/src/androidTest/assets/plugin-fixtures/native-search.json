@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "type": "stream",
+      "name": "Native fixture lesson",
+      "url": "/watch/lesson",
+      "thumbnail": "https://media.example.invalid/native-poster.jpg",
+      "uploader": "Fixture uploader",
+      "uploaderUrl": "/channel/fixture",
+      "duration": 125,
+      "views": 1250,
+      "streamType": "VIDEO_STREAM",
+      "uploadDate": "2025-01-02T03:04:05Z"
+    }
+  ]
+}

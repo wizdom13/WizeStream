@@ -1,0 +1,13 @@
+{
+  "pluginId": "org.example.fixture.legacy",
+  "name": "Legacy fixture",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "host": "pipepipe",
+  "apiVersion": "1.1",
+  "icon": "icon.png",
+  "minAndroidSdk": 24,
+  "author": "WizeStream test suite",
+  "entryClass": "org.example.fixture.LegacyFixturePlugin",
+  "description": "Generic legacy compatibility test fixture."
+}

@@ -1,0 +1,15 @@
+{
+  "pluginId": "org.example.fixture.native",
+  "name": "Native fixture",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "host": "wizestream",
+  "apiVersion": "2.0",
+  "icon": "icon.png",
+  "minHostVersionCode": 1052000,
+  "minAndroidSdk": 24,
+  "requiredCapabilities": ["profile-preferences"],
+  "author": "WizeStream test suite",
+  "entryClass": "org.example.fixture.NativeFixturePlugin",
+  "description": "Generic native compatibility test fixture."
+}
