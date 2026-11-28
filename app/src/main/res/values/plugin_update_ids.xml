@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="plugin_update_source_follow" type="id" />
+    <item name="plugin_update_items" type="id" />
+    <item name="plugin_update_status" type="id" />
+</resources>

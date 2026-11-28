@@ -4,6 +4,7 @@
  */
 package org.schabi.newpipe.settings
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
@@ -25,10 +26,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.preference.Preference
+import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
+import androidx.work.impl.WorkManagerImpl
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
+import com.grack.nanojson.JsonParser
 import com.grack.nanojson.JsonWriter
 import io.reactivex.rxjava3.android.plugins.RxAndroidPlugins
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
@@ -39,6 +44,9 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.OkHttpClient
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.bouncycastle.util.encoders.Base64
@@ -53,6 +61,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -62,9 +71,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import org.schabi.newpipe.BuildConfig
+import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.plugin.PluginRepository
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginUpdateCoordinator
+import org.schabi.newpipe.plugin.PluginUpdateDialogFragment
+import org.schabi.newpipe.plugin.PluginUpdateSource
 import org.schabi.newpipe.plugin.ResolvedPluginSource
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
@@ -90,9 +103,11 @@ class PluginSourceActionsTest {
         previousPreferences = listOf(
             preferences,
             context.getSharedPreferences("plugins", Context.MODE_PRIVATE),
+            context.getSharedPreferences("plugin_updates", Context.MODE_PRIVATE),
             context.getSharedPreferences(KidsMode.PREFERENCES, Context.MODE_PRIVATE)
         ).associateWith { it.all.toMap() }
         previousFiles = listOf(
+            File(context.filesDir, "plugins"),
             File(context.filesDir, "plugin-repositories"),
             File(context.cacheDir, "plugin-imports")
         ).associateWith { directory -> directory.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name } }
@@ -183,6 +198,183 @@ class PluginSourceActionsTest {
         assertEquals(CATALOG_URL, fixture.remoteInstalls.single().source)
         assertEquals(PLUGIN_ID, fixture.remoteInstalls.single().entry.pluginId)
         assertEquals(before, PluginManager.getRepositories(context))
+    }
+
+    @Test
+    fun directInstallCheckboxForwardsApprovedProvenanceOnlyAfterInstallConfirmation() {
+        val provenance = PluginUpdateSource(CATALOG_URL, PROJECT_URL)
+        fixture.resolve = { listOf(ResolvedPluginSource(fixture.signed.repository(), updateSource = provenance)) }
+        val repositories = PluginManager.getRepositories(context)
+        openProject()
+        val canceled = latestDialog()
+        assertTrue(canceled.findViewById<MaterialCheckBox>(R.id.plugin_update_source_follow)!!.isChecked)
+        click(canceled, AlertDialog.BUTTON_NEGATIVE)
+        assertTrue(fixture.remoteUpdates.isEmpty())
+        assertTrue(fixture.remoteInstalls.isEmpty())
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+
+        openProject()
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        val accepted = fixture.remoteUpdates.single()
+        assertEquals(CATALOG_URL, accepted.source)
+        assertEquals(PLUGIN_ID, accepted.entry.pluginId)
+        assertEquals(provenance, accepted.updateSource)
+        assertTrue(fixture.remoteInstalls.isEmpty())
+        assertEquals(repositories, PluginManager.getRepositories(context))
+        // Source consent belongs to the successful installer transaction, not this dialog.
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+    }
+
+    @Test
+    fun uncheckedDirectInstallForwardsNoNewConsentAndPreservesAnExistingSourceGrant() {
+        val installed = installFixture()
+        val previous = PluginUpdateSource("https://legacy.example/plugins/index.json")
+        PluginManager.approveUpdateSource(context, installed, previous)
+        val originalApproval = PluginManager.getDirectUpdateSources(context).single()
+        val newer = signedFixture(versionCode = 2, versionName = "2.0")
+        fixture.resolve = { listOf(ResolvedPluginSource(newer.repository(), updateSource = PluginUpdateSource(CATALOG_URL, PROJECT_URL))) }
+
+        openProject()
+        val warning = latestDialog()
+        val checkbox = warning.findViewById<MaterialCheckBox>(R.id.plugin_update_source_follow)!!
+        checkbox.performClick()
+        assertFalse(checkbox.isChecked)
+        click(warning, AlertDialog.BUTTON_POSITIVE)
+        val accepted = fixture.remoteUpdates.single()
+        assertNull(accepted.updateSource)
+        assertEquals(originalApproval, PluginManager.getDirectUpdateSources(context).single())
+        PluginManager.installDownloaded(context, accepted.source, accepted.entry, newer.bytes, accepted.updateSource)
+        assertEquals(2, PluginManager.getInstalled(context).single().versionCode)
+        assertEquals(originalApproval, PluginManager.getDirectUpdateSources(context).single())
+    }
+
+    @Test
+    fun legacyRemoteOriginIsOnlyAPrefilledSuggestionUntilItsSourceIsExplicitlyApproved() {
+        val installed = installFixture()
+        val repositories = PluginManager.getRepositories(context)
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        val input = openUpdateSourceInput(installed)
+        assertEquals(CATALOG_URL, input.findViewById<EditText>(R.id.dialogEditText)!!.text.toString())
+        assertTrue(fixture.resolved.isEmpty())
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        click(input, AlertDialog.BUTTON_POSITIVE)
+        drain()
+        val approval = latestDialog()
+        assertTrue(message(approval).contains(CATALOG_URL))
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        click(approval, AlertDialog.BUTTON_NEGATIVE)
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        assertEquals(0, fixture.changed)
+
+        click(openUpdateSourceInput(installed), AlertDialog.BUTTON_POSITIVE)
+        drain()
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        assertEquals(PluginUpdateSource(CATALOG_URL), PluginManager.getDirectUpdateSources(context).single().source)
+        assertEquals(repositories, PluginManager.getRepositories(context))
+        assertEquals(1, fixture.changed)
+    }
+
+    @Test
+    fun localInstallationNeedsAnExplicitRemoteUrlBeforeAnUpdateSourceCanBeApproved() {
+        val catalog = fixture.signed.catalog.byteInputStream().use { PluginManager.prepareLocalCatalog(it) }
+        fixture.signed.bytes.inputStream().use { PluginManager.installLocalPackage(context, catalog.source, catalog.entries.single(), it) }
+        val installed = PluginManager.getInstalled(context).single()
+        val input = openUpdateSourceInput(installed)
+        val url = input.findViewById<EditText>(R.id.dialogEditText)!!
+        assertEquals("", url.text.toString())
+        click(input, AlertDialog.BUTTON_POSITIVE)
+        assertNotNull(url.error)
+        assertTrue(input.isShowing)
+        assertTrue(fixture.resolved.isEmpty())
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+
+        url.setText(CATALOG_URL)
+        click(input, AlertDialog.BUTTON_POSITIVE)
+        drain()
+        assertEquals(listOf(CATALOG_URL), fixture.resolved)
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        assertEquals(PluginUpdateSource(CATALOG_URL), PluginManager.getDirectUpdateSources(context).single().source)
+        assertEquals(catalog.source, PluginManager.getInstalled(context).single().repositoryUrl)
+    }
+
+    @Test
+    fun updateSourceApprovalRejectsAnotherPublisherAndAnInvalidDigestSignature() {
+        val installed = installFixture()
+        val invalid = JsonParser.`object`().from(fixture.signed.catalog).apply {
+            getArray("plugins").getObject(0)["signature"] = Base64.toBase64String(ByteArray(64))
+        }
+        for (candidate in listOf(signedFixture(publisherSeed = 1), fixture.signed.copy(catalog = JsonWriter.string(invalid)))) {
+            fixture.resolve = { listOf(ResolvedPluginSource(candidate.repository(), updateSource = PluginUpdateSource(CATALOG_URL, PROJECT_URL))) }
+            click(openUpdateSourceInput(installed), AlertDialog.BUTTON_POSITIVE)
+            drain()
+            val error = latestDialog()
+            assertTrue(message(error).contains(context.getString(R.string.plugin_updates_source_missing)))
+            assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+            assertEquals(0, fixture.changed)
+            click(error, AlertDialog.BUTTON_POSITIVE)
+        }
+    }
+
+    @Test
+    fun removingAnApprovedSourceRequiresConfirmationAndInvalidatesItsOfferSnapshot() {
+        val installed = installFixture()
+        PluginManager.approveUpdateSource(context, installed, PluginUpdateSource(CATALOG_URL, PROJECT_URL))
+        val approved = PluginManager.getDirectUpdateSources(context).single()
+        val repositories = PluginManager.getRepositories(context)
+        actions.showUpdateSources(installed)
+        assertTrue(message(latestDialog()).contains(PROJECT_URL))
+        click(latestDialog(), AlertDialog.BUTTON_NEUTRAL)
+        click(latestDialog(), AlertDialog.BUTTON_NEGATIVE)
+        assertEquals(approved, PluginManager.getDirectUpdateSources(context).single())
+
+        actions.showUpdateSources(installed)
+        click(latestDialog(), AlertDialog.BUTTON_NEUTRAL)
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        assertFalse(PluginManager.isUpdateSourceApproved(context, installed, approved))
+        assertEquals(repositories, PluginManager.getRepositories(context))
+        assertEquals(1, fixture.changed)
+    }
+
+    @Test
+    fun parentLockBeforeDirectInstallConfirmationPreventsBothInstallCallbacks() {
+        fixture.resolve = { listOf(ResolvedPluginSource(fixture.signed.repository(), updateSource = PluginUpdateSource(CATALOG_URL, PROJECT_URL))) }
+        openProject()
+        val warning = latestDialog()
+        lockParentAccess()
+        click(warning, AlertDialog.BUTTON_POSITIVE)
+        assertTrue(fixture.remoteUpdates.isEmpty())
+        assertTrue(fixture.remoteInstalls.isEmpty())
+        assertTrue(PluginManager.getInstalled(context).isEmpty())
+    }
+
+    @Test
+    fun parentLockBeforeSourceApprovalPreventsGrantingUpdatePermission() {
+        val installed = installFixture()
+        click(openUpdateSourceInput(installed), AlertDialog.BUTTON_POSITIVE)
+        drain()
+        val confirmation = latestDialog()
+        lockParentAccess()
+        click(confirmation, AlertDialog.BUTTON_POSITIVE)
+        KidsMode.grantParentAccess()
+        assertTrue(PluginManager.getDirectUpdateSources(context).isEmpty())
+        assertEquals(0, fixture.changed)
+    }
+
+    @Test
+    fun parentLockBeforeSourceRemovalPreventsRevokingItsGrant() {
+        val installed = installFixture()
+        PluginManager.approveUpdateSource(context, installed, PluginUpdateSource(CATALOG_URL))
+        val approved = PluginManager.getDirectUpdateSources(context).single()
+        actions.showUpdateSources(installed)
+        click(latestDialog(), AlertDialog.BUTTON_NEUTRAL)
+        val confirmation = latestDialog()
+        lockParentAccess()
+        click(confirmation, AlertDialog.BUTTON_POSITIVE)
+        KidsMode.grantParentAccess()
+        assertEquals(approved, PluginManager.getDirectUpdateSources(context).single())
+        assertEquals(0, fixture.changed)
     }
 
     @Test
@@ -557,6 +749,55 @@ class PluginSourceActionsTest {
     }
 
     @Test
+    @SuppressLint("RestrictedApi") // Use the same isolated WorkManager delegate as other UI tests.
+    fun installedPluginUpdateFromANewerLocalCatalogStillOpensThePackageDocumentPicker() {
+        val installed = installFixture()
+        val newer = signedFixture(versionCode = 2, versionName = "2.0")
+        val catalog = newer.catalog.byteInputStream().use { PluginManager.prepareLocalCatalog(it) }
+        val localSource = PluginManager.addLocalRepository(context, catalog)
+        val client = OkHttpClient.Builder().eventListener(object : EventListener() {
+            override fun callStart(call: Call) {
+                // PluginManager clears interceptors; this retained callback stops before network.
+                throw IllegalStateException("Offline catalog fixture")
+            }
+        }).build()
+        val downloader = Mockito.mock(DownloaderImpl::class.java)
+        Mockito.`when`(downloader.client).thenReturn(client)
+        val workManager = Mockito.mock(WorkManagerImpl::class.java)
+        val previousWorkManager = WorkManagerImpl.getInstance()
+        WorkManagerImpl.setDelegate(workManager)
+        try {
+            Mockito.mockStatic(DownloaderImpl::class.java).use { downloadClass ->
+                downloadClass.`when`<DownloaderImpl> { DownloaderImpl.getInstance() }.thenReturn(downloader)
+                val screen = PluginSettingsFragment()
+                mount(screen, "settings")
+                drain()
+                val installedCategory = (0 until screen.preferenceScreen.preferenceCount)
+                    .map { screen.preferenceScreen.getPreference(it) }
+                    .filterIsInstance<PreferenceGroup>()
+                    .single { it.title.toString() == context.getString(R.string.plugins_installed) }
+                val row = (0 until installedCategory.preferenceCount).map { installedCategory.getPreference(it) }
+                    .single { it.title.toString() == installed.name }
+                assertTrue(row.summary.toString().contains(context.getString(R.string.plugin_update) + " 2.0"))
+                row.onPreferenceClickListener!!.onPreferenceClick(row)
+                val menu = latestDialog().listView
+                val update = (0 until menu.adapter.count).single { menu.adapter.getItem(it).toString() == context.getString(R.string.plugin_update) }
+                menu.performItemClick(menu.adapter.getView(update, null, menu), update, menu.adapter.getItemId(update))
+                shadowOf(Looper.getMainLooper()).idle()
+                val request = nextPicker()
+                assertNull(activity.supportFragmentManager.findFragmentByTag(PluginUpdateDialogFragment.TAG))
+                assertFalse(PluginUpdateCoordinator.state(context).checking)
+                assertEquals(listOf(installed), PluginManager.getInstalled(context))
+                assertTrue(localSource in PluginManager.getRepositories(context))
+                Mockito.verifyNoInteractions(workManager)
+                returnDocument(request, null, Activity.RESULT_CANCELED)
+            }
+        } finally {
+            WorkManagerImpl.setDelegate(previousWorkManager)
+        }
+    }
+
+    @Test
     @Config(sdk = [23])
     fun restoredEnablePreferenceCannotExposeSourceActionsOnAndroidSix() {
         actions.showAddRepository()
@@ -579,6 +820,17 @@ class PluginSourceActionsTest {
         input.findViewById<EditText>(R.id.dialogEditText)!!.setText(PROJECT_URL)
         click(input, AlertDialog.BUTTON_POSITIVE)
         drain()
+    }
+
+    private fun installFixture(): PluginManager.InstalledPlugin {
+        PluginManager.installDownloaded(context, CATALOG_URL, fixture.signed.repository().plugins.single(), fixture.signed.bytes)
+        return PluginManager.getInstalled(context).single()
+    }
+
+    private fun openUpdateSourceInput(installed: PluginManager.InstalledPlugin): AlertDialog {
+        actions.showUpdateSources(installed)
+        click(latestDialog(), AlertDialog.BUTTON_POSITIVE)
+        return latestDialog()
     }
 
     private fun openRepositoryPicker() {
@@ -681,6 +933,9 @@ class PluginSourceActionsTest {
                 session.opened += uri
                 session.openFailure?.let { throw it }
                 requireNotNull(session.documents[uri]).inputStream()
+            },
+            installRemoteWithUpdates = { source, entry, updateSource ->
+                session.remoteUpdates += UpdateInstall(source, entry, updateSource)
             }
         )
 
@@ -704,12 +959,15 @@ class PluginSourceActionsTest {
 
     private data class Install(val owner: SourceFragment, val source: String, val entry: PluginRepository.Entry, val uri: Uri? = null)
 
+    private data class UpdateInstall(val source: String, val entry: PluginRepository.Entry, val updateSource: PluginUpdateSource?)
+
     private class Session(val signed: SignedFixture) {
         var changed = 0
         var openFailure: RuntimeException? = null
         val opened = mutableListOf<Uri>()
         val resolved = mutableListOf<String>()
         val remoteInstalls = mutableListOf<Install>()
+        val remoteUpdates = mutableListOf<UpdateInstall>()
         val localInstalls = mutableListOf<Install>()
         var repositories: Map<String, Result<PluginRepository>> = emptyMap()
         var resolve: (String) -> List<ResolvedPluginSource> = { listOf(ResolvedPluginSource(signed.repository(it))) }
@@ -721,7 +979,7 @@ class PluginSourceActionsTest {
     }
 
     /** Authentic digest/signature metadata; this fixture's placeholder DEX is never executed. */
-    private fun signedFixture(versionCode: Int = 1, versionName: String = "1.0", nsfw: Boolean = false): SignedFixture {
+    private fun signedFixture(versionCode: Int = 1, versionName: String = "1.0", nsfw: Boolean = false, publisherSeed: Int = 0): SignedFixture {
         val manifest = JsonObject().apply {
             put("pluginId", PLUGIN_ID)
             put("name", "Fixture plugin")
@@ -742,7 +1000,7 @@ class PluginSourceActionsTest {
             buffer.toByteArray()
         }
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        val key = Ed25519PrivateKeyParameters(ByteArray(32) { it.toByte() }, 0)
+        val key = Ed25519PrivateKeyParameters(ByteArray(32) { (it + publisherSeed).toByte() }, 0)
         val signature = Ed25519Signer().run {
             init(true, key)
             update(digest, 0, digest.size)

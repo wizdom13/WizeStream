@@ -187,6 +187,7 @@ public class MainActivity extends AppCompatActivity {
     private NativePipController nativePipController;
     private ChangelogPromptController changelogPromptController;
     private GitHubStarPromptController githubStarPromptController;
+    private org.schabi.newpipe.plugin.PluginUpdatePromptController pluginUpdatePromptController;
     private org.schabi.newpipe.support.CommunityReviewPromptController
             communityReviewPromptController;
     private boolean searchNavigationActive;
@@ -319,6 +320,8 @@ public class MainActivity extends AppCompatActivity {
         githubStarPromptController = new GitHubStarPromptController(this);
         communityReviewPromptController =
                 new org.schabi.newpipe.support.CommunityReviewPromptController(this);
+        pluginUpdatePromptController =
+                new org.schabi.newpipe.plugin.PluginUpdatePromptController(this);
     }
 
     @Override
@@ -898,6 +901,9 @@ public class MainActivity extends AppCompatActivity {
             }
             if (communityReviewPromptController != null) {
                 communityReviewPromptController.onNewIntent(intent);
+            }
+            if (pluginUpdatePromptController != null) {
+                pluginUpdatePromptController.onNewIntent(intent);
             }
             // Return if launched from a launcher (e.g. Nova Launcher, Pixel Launcher ...)
             // to not destroy the already created backstack
