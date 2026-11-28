@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Only the dedicated AndroidJUnit4 compatibility test APK uses these rules.
 # Its inherited test libraries reference optional desktop/JUnit5 integrations that
-# are unavailable on Android and unused by PipePipePackageCompatibilityTest.
+# are unavailable on Android and unused by PluginPackageCompatibilityTest.
 
 # JNA's optional AWT window/component helpers.
 -dontwarn java.awt.Component

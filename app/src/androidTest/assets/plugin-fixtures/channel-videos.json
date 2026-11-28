@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "type": "stream",
+      "name": "First undated lesson",
+      "url": "/watch/first",
+      "thumbnail": "https://media.example.invalid/native-poster.jpg",
+      "uploader": "Fixture uploader",
+      "uploaderUrl": "/channel/fixture",
+      "duration": 125,
+      "views": 1250,
+      "streamType": "VIDEO_STREAM",
+      "uploadDate": null
+    },
+    {
+      "type": "stream",
+      "name": "Second undated lesson",
+      "url": "/watch/second",
+      "thumbnail": "https://media.example.invalid/native-poster.jpg",
+      "uploader": "Fixture uploader",
+      "uploaderUrl": "/channel/fixture",
+      "duration": 125,
+      "views": 1250,
+      "streamType": "VIDEO_STREAM",
+      "uploadDate": null
+    }
+  ]
+}

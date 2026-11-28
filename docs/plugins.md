@@ -39,13 +39,7 @@ On an earlier build that already supports plugins, add the JSON URL with **Add r
 Released builds through 1.52.2 require the raw JSON URL. The Unreleased source actions also
 recognize supported project, release, and browser catalog links.
 
-An optional publisher repository for Twitch is:
-
-```text
-https://github.com/MohrJonas/TwitchPipePipePlugin/releases/download/repo/index.json
-```
-
-The [publisher repository](https://github.com/MohrJonas/TwitchPipePipePlugin) and
+Publisher repositories and the
 [community catalog](https://github.com/InfinityLoop1308/awesome-pipepipe-plugins) are maintained
 outside WizeStream. Adding an extra repository is an explicit user action; WizeStream does not
 silently subscribe to a publisher because a saved playlist references its service.
@@ -134,12 +128,10 @@ so their SDK interfaces and date/time APIs match the app. Their manifest still r
 or newer. The compiler profile and the device requirement are separate: keep the template's
 compiler settings and raise `minAndroidSdk` when a service needs a newer Android version.
 
-One older published Twitch archive requires special handling: version code 4, SHA-256
-`f44371de1ec69c32fbf37cd61f5ce00d2b676005233437b0d1fad3fdb1263681`, calls an Android API added
-in Android 13/API 33. WizeStream blocks those exact bytes on older systems. The publisher's
-version code 5 provides a fallback for older Android versions. If the community catalog still
-lists version 4, add the publisher repository above to obtain its newer compatible release. This exception does not
-change the minimum for other plugins.
+Compatibility exceptions can raise the Android minimum for an exact verified archive whose
+compiled code requires a newer platform API than its manifest declares. They are keyed by the
+archive's SHA-256 digest and do not change the requirement for other releases or plugins. If an
+older package is incompatible with the device, obtain a compatible signed release from its publisher.
 
 ### Profiles and optional authentication
 
@@ -340,9 +332,16 @@ signature. Do not publish ephemeral CI signing keys as a maintained repository i
 
 The host tests cover signed-package verification, metadata and compatibility rejection, duplicate
 providers, stable IDs, profile isolation, and plugin-defined saved objects. Android fixture tests
-load the publisher's signed Twitch package and a native package built from this template. These
-tests exercise package/runtime integration without relying on a live website; live extraction
-and playback need separate service-specific checks.
+load locally built, signed generic packages for both supported plugin contracts, together with
+the native template. These tests exercise package/runtime integration, media headers, and undated
+subscription feeds without downloading optional service plugins or contacting a live website.
+Provider-specific extraction and playback checks belong in each plugin's own repository.
+
+Build the generic test packages with `./gradlew :app:pluginSdkJar`, followed by
+`./gradlew -p plugin-test-fixtures prepareFixtures`. The
+[`plugin-test-fixtures`](../plugin-test-fixtures/README.md) project documents its compile-only
+legacy contract and native compiler configuration. Generated packages are Android test assets
+only; CI builds them locally and shares them between test jobs.
 
 Test the minimum supported Android version and a minified release host. Debug builds alone may
 hide missing classes caused by shrinking, Java APIs unavailable on older Android, or binary API
