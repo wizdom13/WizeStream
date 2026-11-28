@@ -55,6 +55,46 @@ publisher, WizeStream displays the highest compatible version once. Repository o
 version numbers. A newer version with an unsupported API or Android requirement does not hide an
 older compatible version. The WizeStream catalog participates in the same selection rules.
 
+### Plugin update checks
+
+Use **Settings → Plugins → Check for updates now** to review compatible updates for installed
+plugins. The review lists each plugin's installed version, available version, and source. Select
+the updates to install; WizeStream downloads packages only after **Update selected** is accepted.
+Updates retain the installed plugin identity and trusted publisher key, and every downloaded
+package still passes the digest, signature, manifest, Android, and host compatibility checks.
+
+**Automatically check for plugin updates** is off until enabled. After confirming it, WizeStream
+checks approved sources approximately daily and when the app opens if a check is due. Android
+may defer background work. Manual and automatic update checks share state; automatic checks do
+not install packages. A foreground review waits while playback, fullscreen, or another dialog is
+active. Background notifications open the same review, and updates remain accessible in Plugins
+when notification permission is unavailable. **Later** postpones the same automatic offer for a
+day; an explicit check can still show it.
+
+Accepted updates run sequentially and keep their exact reviewed package metadata across process
+restarts. Each plugin has its own success or failure result. **Stop remaining updates** lets the
+current package finish and skips the remaining packages. An uninstall, revoked source, changed
+installed version, disabled plugins, or loss of parent access prevents a stale offer from being
+committed. Successful updates offer **Restart now** or **Later**; loaded plugins continue using
+their previous code until WizeStream restarts.
+
+The built-in catalog and added remote repositories are update sources. For a direct project or
+URL installation, **Check for future updates from this source** in the installation confirmation
+also approves a publisher source for that plugin, without adding its catalog to repository
+browsing. The host retains a supported project's provenance so later checks can discover newer
+release catalogs instead of being restricted to the initially selected package filename.
+
+For an existing installation, open its menu and choose **Manage update sources** to approve or
+remove a publisher source. Old installation receipts are not silently converted into update
+subscriptions: the host cannot tell whether an unconfigured receipt came from a direct install
+or from a repository that was deliberately removed. Removing a repository also revokes associated
+publisher-source approvals and invalidates pending offers. A local file can receive online updates
+through a matching configured remote catalog or a publisher source explicitly approved here.
+
+Plugin packages and update-source consent are device-wide. Plugin settings and logins keep their
+existing profile scope. Update controls and installation require the existing parent access when
+Kids Mode protects settings. No new plugin API, package format, or database schema is required.
+
 Installation, updates, disabling, and uninstalling take effect after a process restart.
 Saved subscriptions, history, and playlists are preserved when a plugin is unavailable.
 Follow the missing-service message to restore its plugin; removing the package does not delete
@@ -106,8 +146,10 @@ remote repository. Import a newer catalog to discover its updated entries, and s
 package when installing from storage. Every entry from a local catalog requires you to select
 the matching `.ppp` file. Package URLs inside that imported JSON are metadata for this path;
 WizeStream does not download them, even when they use HTTPS. To receive updates for a plugin
-installed directly, add its publisher's repository
-separately or repeat the direct installation with a newer signed version. Restart when prompted.
+installed directly, approve its publisher source in the installation confirmation or through
+**Manage update sources**, add its publisher's repository, or repeat the direct installation with
+a newer signed version. A local companion catalog never supplies remote update consent by itself.
+Restart when prompted.
 
 ### Android support
 

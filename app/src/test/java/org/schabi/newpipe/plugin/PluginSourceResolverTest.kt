@@ -21,6 +21,7 @@ class PluginSourceResolverTest {
         val source = fixture.resolve(url).single()
 
         assertEquals(url, source.repository.url)
+        assertEquals(PluginUpdateSource(url), source.updateSource)
         assertEquals("https://publisher.example/plugins/stable/packages/first.ppp", source.entries.single().packageUrl)
         assertEquals(listOf(url), fixture.requests)
     }
@@ -36,6 +37,7 @@ class PluginSourceResolverTest {
 
         val source = fixture.resolve("https://github.com/owner/plugins.git/").single()
         assertEquals(raw, source.repository.url)
+        assertEquals(PluginUpdateSource(raw, githubWeb), source.updateSource)
         assertEquals("https://raw.githubusercontent.com/owner/plugins/production/first.ppp", source.entries.single().packageUrl)
         assertFalse(fixture.requests.any { "/main/" in it || "ref=main" in it })
     }
@@ -102,6 +104,7 @@ class PluginSourceResolverTest {
         val fixture = Fixture(index to catalog("Two plugins", entry("example.first", "first.ppp"), entry("example.second", "second.ppp")))
 
         val source = fixture.resolve(packageUrl).single()
+        assertEquals(PluginUpdateSource(index, githubWeb), source.updateSource)
         assertEquals(listOf("example.first"), source.entries.map { it.pluginId })
         assertEquals(2, source.repository.plugins.size)
         assertFalse(packageUrl in fixture.requests)
@@ -195,6 +198,7 @@ class PluginSourceResolverTest {
 
         val source = fixture.resolve(requested).single()
         assertEquals(index, source.repository.url)
+        assertEquals(PluginUpdateSource(index, web), source.updateSource)
         assertEquals(packageUrl, source.entries.single().packageUrl)
         assertFalse(requested in fixture.requests)
     }
@@ -238,6 +242,7 @@ class PluginSourceResolverTest {
         for (input in listOf(versioned, "$web/-/releases/permalink/latest/downloads/index.json")) {
             val source = fixture.resolve(input).single()
             assertEquals(actual, source.repository.url)
+            assertEquals(PluginUpdateSource(actual, web), source.updateSource)
             assertEquals("https://cdn.example/v2/nested/first.ppp", source.entries.single().packageUrl)
             assertFalse(input in fixture.requests)
         }
@@ -254,6 +259,7 @@ class PluginSourceResolverTest {
 
         val source = fixture.resolve(input).single()
         assertEquals(raw, source.repository.url)
+        assertEquals("https://gitlab.com/group/subgroup/plugins", source.updateSource!!.projectUrl)
         assertEquals(raw.replace("index.json", "first.ppp"), source.entries.single().packageUrl)
         assertFalse(input in fixture.requests)
     }
@@ -269,6 +275,7 @@ class PluginSourceResolverTest {
 
         val source = fixture.resolve(api).single()
         assertEquals(raw, source.repository.url)
+        assertEquals(githubWeb, source.updateSource!!.projectUrl)
         assertEquals(raw.replace("index.json", "first.ppp"), source.entries.single().packageUrl)
     }
 
@@ -352,14 +359,83 @@ class PluginSourceResolverTest {
         }
     }
 
+    @Test
+    fun approvedPinnedPackageSourceFindsFutureVersionsWithoutKeepingTheOldPackageNameFilter() {
+        val pinnedCatalog = "$githubWeb/releases/download/v1/index.json"
+        val original = catalog("Version one", entry("example.first", "plugin-1.ppp"))
+        val installed = Fixture(pinnedCatalog to original)
+            .resolve("$githubWeb/releases/download/v1/plugin-1.ppp").single()
+        val newerCatalog = "$githubWeb/releases/download/v2/index.json"
+        val newer = entry("example.first", "plugin-2.ppp").apply { put("versionCode", 2) }
+        val updates = Fixture(
+            pinnedCatalog to original,
+            "$githubApi/releases/latest" to githubRelease("v2", newerCatalog),
+            newerCatalog to catalog("Version two", newer)
+        )
+
+        val repositories = updates.resolveUpdates(installed.updateSource!!)
+        assertEquals(listOf(pinnedCatalog, newerCatalog), repositories.map { it.url })
+        assertEquals(2, repositories.flatMap { it.plugins }.maxOf { it.versionCode })
+        assertTrue(repositories.last().plugins.single().packageUrl.endsWith("plugin-2.ppp"))
+        assertFalse(updates.requests.any { it.endsWith(".ppp") })
+        assertTrue(updates.requests.size <= 16)
+    }
+
+    @Test
+    fun arbitraryCatalogPackageLinksNeverGrantPermissionToDiscoverAnotherProject() {
+        val url = "https://publisher.example/index.json"
+        val contents = catalog("Publisher", entry("example.first", "$githubWeb/releases/download/v1/first.ppp"))
+        val fixture = Fixture(url to contents)
+        val provenance = fixture.resolve(url).single().updateSource!!
+        assertEquals(PluginUpdateSource(url), provenance)
+        fixture.requests.clear()
+        assertEquals(listOf(url), fixture.resolveUpdates(provenance).map { it.url })
+        assertEquals(listOf(url), fixture.requests)
+    }
+
+    @Test
+    fun gitlabPinnedAliasRetainsItsProjectWhenTheNextCatalogMovesToAnotherReleaseDirectory() {
+        val web = "https://gitlab.com/group/plugins"
+        val api = "https://gitlab.com/api/v4/projects/group%2Fplugins"
+        val first = "https://cdn.example/version-one/index.json"
+        val second = "https://cdn.example/version-two/index.json"
+        val alias = "$web/-/releases/v1/downloads/index.json"
+        val original = Fixture(
+            "$api/releases/v1" to """{"tag_name":"v1","assets":{"links":[{"name":"index.json","url":"$first","direct_asset_url":"$alias"}]}}""",
+            first to catalog("Version one", entry("example.first", "first.ppp"))
+        ).resolve(alias).single()
+        val fixture = Fixture(
+            "$api/releases/permalink/latest" to """{"tag_name":"v2","assets":{"links":[{"name":"index.json","url":"$second"}]}}""",
+            second to catalog("Version two", entry("example.first", "second.ppp").apply { put("versionCode", 2) })
+        )
+
+        val source = original.updateSource!!
+        assertEquals(PluginUpdateSource(first, web), source)
+        assertEquals(listOf(second), fixture.resolveUpdates(source).map { it.url })
+        assertFalse(alias in fixture.requests)
+    }
+
+    @Test
+    fun localUpdateSourcesAreRejectedBeforeNetworkDiscovery() {
+        val fixture = Fixture()
+        for (url in listOf("local:01234567-89ab-cdef-0123-456789abcdef", "https://local-import.invalid/index.json")) {
+            assertThrows(PluginException::class.java) { fixture.resolveUpdates(PluginUpdateSource(url)) }
+        }
+        assertTrue(fixture.requests.isEmpty())
+    }
+
     private class Fixture(vararg responses: Pair<String, String>) {
         val requests = mutableListOf<String>()
         val responses = responses.toMap()
         var fallback: (String) -> String? = { null }
 
-        fun resolve(input: String): List<ResolvedPluginSource> = PluginSourceResolver.resolve(input) { url ->
+        fun resolve(input: String): List<ResolvedPluginSource> = PluginSourceResolver.resolve(input, ::fetch)
+
+        fun resolveUpdates(source: PluginUpdateSource) = PluginSourceResolver.resolveUpdateSource(source, ::fetch)
+
+        private fun fetch(url: String): String {
             requests += url
-            responses[url] ?: fallback(url) ?: throw IOException("HTTP 404: $url")
+            return responses[url] ?: fallback(url) ?: throw IOException("HTTP 404: $url")
         }
     }
 
