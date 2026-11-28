@@ -60,7 +60,7 @@ import org.schabi.newpipe.util.ServiceHelper
 class UndatedSubscriptionFeedTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val profile = ProfileManager.DEFAULT_PROFILE_ID
-    private val plugins = listOf(FixtureService(73421, "XVideos"), FixtureService(84532, "PornHub"))
+    private val plugins = listOf(FixtureService(73421, "First plugin fixture"), FixtureService(84532, "Second plugin fixture"))
     private lateinit var database: AppDatabase
     private val subscriptions get() = database.subscriptionDAO()
     private val feed get() = database.feedDAO()

@@ -146,6 +146,9 @@ jobs:
       - name: Build the documented WizeStream plugin template
         run: ./gradlew -p plugin-template generateSigningKey repositoryIndex --stacktrace --max-workers=2
 
+      - name: Build generic plugin compatibility fixtures
+        run: ./gradlew -p plugin-test-fixtures prepareFixtures --stacktrace --max-workers=2
+
       - name: Upload plugin SDK
         uses: actions/upload-artifact@v7
         with:
@@ -158,7 +161,15 @@ jobs:
           name: native-plugin-test-package
           path: plugin-template/build/repo/*
 
+      - name: Upload generic plugin test packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: generic-plugin-test-packages
+          path: app/build/generated/plugin-test-assets/*
+          if-no-files-found: error
+
   test-android:
+    needs: build-and-test-jvm
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -234,8 +245,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Prepare pinned external plugin test fixtures
-        run: python3 scripts/prepare-plugin-test-fixtures.py
+      - name: Download locally built generic plugin test packages
+        uses: actions/download-artifact@v8
+        with:
+          name: generic-plugin-test-packages
+          path: app/build/generated/plugin-test-assets
 
       - name: Cache Android emulator
         id: avd-cache
@@ -319,8 +333,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Prepare pinned external plugin test fixtures
-        run: python3 scripts/prepare-plugin-test-fixtures.py
+      - name: Download locally built generic plugin test packages
+        uses: actions/download-artifact@v8
+        with:
+          name: generic-plugin-test-packages
+          path: app/build/generated/plugin-test-assets
 
       - name: Download native plugin built from the documented template
         uses: actions/download-artifact@v8
@@ -330,10 +347,11 @@ jobs:
 
       - name: Prepare native plugin test assets
         run: |
+          mkdir -p app/build/generated/plugin-test-assets
           cp app/build/generated/native-plugin-package/wizestream-example-1.ppp app/build/generated/plugin-test-assets/native-example.ppp
           cp app/build/generated/native-plugin-package/index.json app/build/generated/plugin-test-assets/native-index.json
 
-      - name: Test external packages against the minified host
+      - name: Test generic plugin packages against the minified host
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -345,7 +363,7 @@ jobs:
           script: >-
             ./gradlew connectedPluginCompatibilityAndroidTest
             -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
-            -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PipePipePackageCompatibilityTest
+            -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PluginPackageCompatibilityTest
             -Pandroid.testInstrumentationRunnerArguments.requireNativePluginFixture=true
             --stacktrace --max-workers=2
             '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'

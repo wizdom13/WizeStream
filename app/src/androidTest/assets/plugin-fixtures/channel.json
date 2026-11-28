@@ -1,0 +1,6 @@
+{
+  "name": "Fixture channel",
+  "description": "Fixture channel description",
+  "subscribers": 123,
+  "avatar": "https://media.example.invalid/avatar.png"
+}

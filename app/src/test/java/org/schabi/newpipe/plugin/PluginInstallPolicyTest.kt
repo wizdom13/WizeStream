@@ -15,20 +15,24 @@ import org.schabi.newpipe.extractor.plugin.PluginRepository
 
 class PluginInstallPolicyTest {
     @Test
-    fun exactPublishedTwitch4ArchiveRequiresAndroid13WhileOtherPackagesUseDeclaredMinimum() {
+    fun exactArchiveCompatibilityFloorDoesNotChangeOtherPackagesDeclaredMinimum() {
+        val affectedDigest = "f44371de1ec69c32fbf37cd61f5ce00d2b676005233437b0d1fad3fdb1263681"
         val affected = entry(
-            "mohr.jonas.twitch",
-            "Twitch",
+            "org.example.fixture.legacy",
+            "Legacy fixture",
             4,
-            sha256 =
-                "f44371de1ec69c32fbf37cd61f5ce00d2b676005233437b0d1fad3fdb1263681"
+            sha256 = affectedDigest
         )
         listOf(24, 32).forEach { sdk ->
             assertThrows(PluginException::class.java) { PluginInstallPolicy.requireCompatible(affected, 1051000, sdk) }
+            assertThrows(PluginException::class.java) {
+                PluginInstallPolicy.requireCompatible(manifest("org.example.fixture.legacy", "Legacy fixture"), affectedDigest.uppercase(), 1051000, sdk)
+            }
         }
         PluginInstallPolicy.requireCompatible(affected, 1051000, 33)
-        PluginInstallPolicy.requireCompatible(entry("mohr.jonas.twitch", "Twitch", 5), 1051000, 24)
-        PluginInstallPolicy.requireCompatible(entry("mohr.jonas.twitch", "Twitch", 4), 1051000, 24)
+        PluginInstallPolicy.requireCompatible(entry("org.example.fixture.legacy", "Legacy fixture", 5), 1051000, 24)
+        PluginInstallPolicy.requireCompatible(entry("org.example.fixture.legacy", "Legacy fixture", 4), 1051000, 24)
+        PluginInstallPolicy.requireCompatible(manifest("org.example.fixture.legacy", "Legacy fixture"), "0".repeat(64), 1051000, 24)
     }
 
     @Test
@@ -41,8 +45,8 @@ class PluginInstallPolicyTest {
 
     @Test
     fun aNewerPublisherReleaseReplacesAStaleCommunityListingWithoutADuplicateRow() {
-        val community = "https://community.example/index.json" to entry("mohr.jonas.twitch", "Twitch", 4)
-        val publisher = "https://publisher.example/index.json" to entry("mohr.jonas.twitch", "Twitch", 5)
+        val community = "https://community.example/index.json" to entry("org.example.fixture.legacy", "Legacy fixture", 4)
+        val publisher = "https://publisher.example/index.json" to entry("org.example.fixture.legacy", "Legacy fixture", 5)
         assertEquals(listOf(publisher), PluginInstallPolicy.preferredEntries(listOf(community, publisher), 1051000))
     }
 
@@ -82,7 +86,7 @@ class PluginInstallPolicyTest {
         builtIns.values.forEach { name ->
             assertEquals(name, PluginInstallPolicy.builtInName("another.publisher.service", " ${name.uppercase()} ", builtIns))
         }
-        assertNull(PluginInstallPolicy.builtInName("mohr.jonas.twitch", "Twitch", builtIns))
+        assertNull(PluginInstallPolicy.builtInName("org.example.fixture.legacy", "Legacy fixture", builtIns))
     }
 
     @Test
@@ -131,9 +135,9 @@ class PluginInstallPolicyTest {
 
     @Test
     fun serviceIdsMatchPipePipeAndDoNotDependOnInstallOrder() {
-        assertEquals(59460859, PluginInstallPolicy.serviceId("mohr.jonas.twitch"))
+        assertEquals(161026463, PluginInstallPolicy.serviceId("org.example.fixture.legacy"))
         assertEquals(608649692, PluginInstallPolicy.serviceId("com.example.other"))
-        assertEquals(59460859, PluginInstallPolicy.serviceId("mohr.jonas.twitch"))
+        assertEquals(161026463, PluginInstallPolicy.serviceId("org.example.fixture.legacy"))
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.schabi.newpipe.plugin
 
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
 import org.schabi.newpipe.extractor.plugin.PluginException
 import org.schabi.newpipe.extractor.plugin.PluginManifest
 import org.schabi.newpipe.extractor.plugin.PluginRepository
@@ -26,29 +27,24 @@ internal object PluginInstallPolicy {
 
     fun requireCompatible(entry: PluginRepository.Entry, hostVersionCode: Int, androidSdk: Int) {
         WizeStreamPluginApi.requireCompatible(entry, hostVersionCode)
-        requireAndroid(entry.pluginId, entry.versionCode, entry.sha256, entry.minAndroidSdk, androidSdk)
+        requireAndroid(entry.sha256, entry.minAndroidSdk, androidSdk)
     }
 
     fun requireCompatible(manifest: PluginManifest, sha256: String, hostVersionCode: Int, androidSdk: Int) {
         WizeStreamPluginApi.requireCompatible(manifest, hostVersionCode)
-        requireAndroid(manifest.pluginId, manifest.versionCode, sha256, manifest.minAndroidSdk, androidSdk)
+        requireAndroid(sha256, manifest.minAndroidSdk, androidSdk)
     }
 
-    private fun requireAndroid(pluginId: String, versionCode: Int, sha256: String, declared: Int, androidSdk: Int) {
-        // This published archive invokes URLEncoder.encode(String, Charset), added in API 33.
-        // Scope the exception to its verified bytes; version 5 uses the older Android overload.
-        val knownTwitch4 = pluginId == "mohr.jonas.twitch" && versionCode == 4 && sha256.equals(
-            "f44371de1ec69c32fbf37cd61f5ce00d2b676005233437b0d1fad3fdb1263681",
-            ignoreCase = true
-        )
-        val minimum = maxOf(24, declared, if (knownTwitch4) 33 else 24)
+    // Compatibility exceptions identify exact verified bytes, never a service or publisher.
+    // This archive invokes URLEncoder.encode(String, Charset), which requires API 33.
+    private val archiveAndroidMinimums = mapOf(
+        "f44371de1ec69c32fbf37cd61f5ce00d2b676005233437b0d1fad3fdb1263681" to 33
+    )
+
+    private fun requireAndroid(sha256: String, declared: Int, androidSdk: Int) {
+        val minimum = maxOf(24, declared, archiveAndroidMinimums[sha256.lowercase(Locale.ROOT)] ?: 24)
         if (androidSdk < minimum) {
-            val message = if (knownTwitch4 && minimum == 33) {
-                "This plugin version requires Android 13 or newer. Install a newer plugin release."
-            } else {
-                "This plugin version requires Android API $minimum or newer"
-            }
-            throw PluginException(message)
+            throw PluginException("This plugin version requires Android API $minimum or newer")
         }
     }
 

@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "type": "channel",
+      "name": "Fixture channel",
+      "url": "/channel/fixture",
+      "thumbnail": "https://media.example.invalid/avatar.png",
+      "subscribers": 123,
+      "description": "Fixture channel description",
+      "streamCount": -1
+    },
+    {
+      "type": "stream",
+      "name": "Fixture live lesson",
+      "url": "/watch/lesson",
+      "thumbnail": "https://media.example.invalid/live-poster.jpg",
+      "uploader": "Fixture streamer",
+      "uploaderUrl": "/channel/fixture",
+      "duration": -1,
+      "views": 456,
+      "streamType": "LIVE_STREAM",
+      "uploadDate": null
+    },
+    {
+      "type": "playlist",
+      "name": "Fixture category",
+      "url": "/playlist/fixture",
+      "thumbnail": "https://media.example.invalid/category.png",
+      "uploader": "Fixture streamer",
+      "uploaderUrl": "/channel/fixture",
+      "streamCount": -1
+    },
+    {
+      "type": "stream",
+      "name": "Fixture recording",
+      "url": "/watch/recording",
+      "thumbnail": "https://media.example.invalid/live-poster.jpg",
+      "uploader": "Fixture streamer",
+      "uploaderUrl": "/channel/fixture",
+      "duration": 300,
+      "views": 456,
+      "streamType": "VIDEO_STREAM",
+      "uploadDate": "2025-01-02T03:04:05Z"
+    }
+  ]
+}
