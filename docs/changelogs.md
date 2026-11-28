@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Adult plugin visibility
+
+- Require an adult-content warning and explicit confirmation of being 18 or older before showing NSFW plugin choices.
+- Keep Show NSFW plugins off and disabled in Kids Mode, including when a parent temporarily unlocks settings.
+
 ### Plugin updates
 
 - Add optional automatic plugin update checks and a combined review to select which updates to download and install.
