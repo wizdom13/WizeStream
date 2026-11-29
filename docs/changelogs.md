@@ -9,6 +9,11 @@ Release history is listed newest first. The number beside each release is its An
 - Load every page of a finite remote playlist before saving it locally, preserving its original order and repeated songs even when the screen is filtered or sorted.
 - Allow playlist loading to be cancelled and avoid saving a partial playlist when a later page fails to load.
 
+### Compact stream rows
+
+- Keep video titles, channel names and statistics close together, with consistent thumbnail spacing in standard lists and local playlists.
+- Preserve channel navigation with bounded touch expansion, while titles, statistics and surrounding row space retain their video actions.
+
 ## WizeStream 1.55.0 (`1055000`)
 
 ### Subscription service filters
