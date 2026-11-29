@@ -84,9 +84,16 @@ internal class PlayerMetadataController(
                     if (tag.item.isLiveTv) player.liveQualityController.onItemLoaded()
                     localMetadataController.cancel()
                     sponsorBlockController.updateSegments(emptyList())
-                    thumbnailController.load(emptyList())
+                    if (tag.item.isRadio) {
+                        thumbnailController.loadRadio(
+                            player.radioNowPlayingController.currentSnapshot()
+                                ?: org.schabi.newpipe.player.radio.RadioNowPlaying(tag.item, null)
+                        )
+                    } else {
+                        thumbnailController.load(emptyList())
+                    }
                     player.notifyMetadataUpdateToListeners()
-                    player.UIs().call { ui -> ui.onMetadataChanged(tag) }
+                    player.UIs().call { ui -> ui.onMetadataChanged(player.presentationMetadata ?: tag) }
                 } else {
                     updateMetadataForLocalMedia(tag.item)
                 }

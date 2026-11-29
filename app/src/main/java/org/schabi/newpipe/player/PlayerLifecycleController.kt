@@ -76,6 +76,7 @@ internal class PlayerLifecycleController(
 
         player.setPlayQueueForLifecycle(queue)
         queue.init()
+        player.radioNowPlayingController.bindQueue(queue)
         player.exoPlayer.shuffleModeEnabled = queue.isShuffled
         sleepTimerController.onQueueReplaced()
         reloadPlayQueueManager()
@@ -285,6 +286,7 @@ internal class PlayerLifecycleController(
         // a surface-detach timeout while the player is deliberately shutting down; surfacing that
         // expected teardown failure would show an erroneous playback error to the user.
         player.videoAdjustments.detach()
+        player.radioNowPlayingController.detach()
         player.playbackInformation.detach()
         player.abRepeat.detach()
         exoPlayer?.removeListener(player.subtitleTiming)

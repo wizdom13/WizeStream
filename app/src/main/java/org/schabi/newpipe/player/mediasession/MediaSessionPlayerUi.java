@@ -11,7 +11,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
-import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player.RepeatMode;
 import androidx.media3.session.CommandButton;
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession;
@@ -38,6 +37,8 @@ public class MediaSessionPlayerUi extends PlayerUi
     private final MediaLibrarySession mediaSession;
     @NonNull
     private final androidx.media3.common.Player browserPlayer;
+    @Nullable
+    private MetadataSessionPlayer metadataPlayer;
 
     private final String ignoreHardwareMediaButtonsKey;
     @NonNull
@@ -66,7 +67,9 @@ public class MediaSessionPlayerUi extends PlayerUi
         super.initPlayer();
         destroyPlayer(); // release previously used resources
 
-        mediaSession.setPlayer(getForwardingPlayer());
+        metadataPlayer = new MetadataSessionPlayer(getForwardingPlayer(),
+                player::resolvedMediaMetadata);
+        mediaSession.setPlayer(metadataPlayer);
 
         // listen to changes to ignore_hardware_media_buttons_key
         updateShouldIgnoreHardwareMediaButtons(player.getPrefs());
@@ -85,13 +88,17 @@ public class MediaSessionPlayerUi extends PlayerUi
         if (mediaSession.getPlayer() != browserPlayer) {
             mediaSession.setPlayer(browserPlayer);
         }
+        if (metadataPlayer != null) {
+            metadataPlayer.close();
+            metadataPlayer = null;
+        }
         prevNotificationActions = List.of();
     }
 
     @Override
     public void onThumbnailLoaded(@Nullable final Bitmap bitmap) {
         super.onThumbnailLoaded(bitmap);
-        // Artwork is published through the Media3 MediaItem metadata. The custom notification
+        // Artwork is published through the resolved Media3 metadata. The custom notification
         // continues to use the already-loaded bitmap directly.
     }
 
@@ -189,16 +196,6 @@ public class MediaSessionPlayerUi extends PlayerUi
                 } else {
                     super.seekTo(mediaItemIndex, positionMs);
                 }
-            }
-
-            @NonNull
-            @Override
-            public MediaMetadata getMediaMetadata() {
-                // Preserve the MediaItem metadata until the resolved tag is available.
-                // Overriding it with WizeStream's "Unknown" display fallback can make
-                // Android System UI lose the video's title and artist during transitions.
-                return MediaSessionMetadataPolicy.merge(
-                        super.getMediaMetadata(), player.getCurrentMetadata());
             }
         };
     }
@@ -342,12 +339,18 @@ public class MediaSessionPlayerUi extends PlayerUi
     @Override
     public void onMetadataChanged(@NonNull final StreamInfo info) {
         super.onMetadataChanged(info);
+        if (metadataPlayer != null) {
+            metadataPlayer.refreshMetadata();
+        }
         updateMediaSessionActions();
     }
 
     @Override
     public void onMetadataChanged(@NonNull final MediaItemTag tag) {
         super.onMetadataChanged(tag);
+        if (metadataPlayer != null) {
+            metadataPlayer.refreshMetadata();
+        }
         updateMediaSessionActions();
     }
 

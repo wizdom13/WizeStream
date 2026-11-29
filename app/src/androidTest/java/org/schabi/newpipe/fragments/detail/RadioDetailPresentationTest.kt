@@ -72,6 +72,12 @@ class RadioDetailPresentationTest {
                         PlayQueueItem.liveTv("قناة الأخبار", "https://tv.example/live.m3u8", "أخبار", "application/x-mpegURL", null)
                     }
                     controller.bind(item, null)
+                    if (radio) {
+                        binding.radioNowPlaying.visibility = View.VISIBLE
+                        binding.radioSongTitle.text = "عنوان أغنية طويل لاختبار عرض النص دون اقتطاعه"
+                        binding.radioSongArtist.text = "اسم الفنان الذي يؤدي هذه الأغنية"
+                        binding.radioSongAlbum.text = "الألبوم: مجموعة الموسيقى العربية"
+                    }
                 }
                 try {
                     awaitAttached(scenario) { binding.root }
@@ -98,6 +104,8 @@ class RadioDetailPresentationTest {
                             binding.directStreamBackground,
                             binding.directStreamPip,
                             binding.directStreamPopup,
+                            binding.radioCopySong,
+                            binding.radioSearchSong,
                             binding.directStreamCopyDetails
                         ).filter { it.isShown }
                         assertTrue(buttons.size >= 7)
@@ -109,6 +117,14 @@ class RadioDetailPresentationTest {
                                 text.getLineBottom(text.lineCount - 1) <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom
                             )
                             for (line in 0 until text.lineCount) assertEquals("Ellipsized: ${button.text}", 0, text.getEllipsisCount(line))
+                        }
+                        if (radio) {
+                            listOf(binding.radioSongTitle, binding.radioSongArtist, binding.radioSongAlbum).forEach { label ->
+                                assertEquals(View.LAYOUT_DIRECTION_RTL, label.layoutDirection)
+                                val text = requireNotNull(label.layout)
+                                assertTrue(text.getLineBottom(text.lineCount - 1) <= label.height - label.compoundPaddingTop - label.compoundPaddingBottom)
+                                for (line in 0 until text.lineCount) assertEquals(0, text.getEllipsisCount(line))
+                            }
                         }
                         binding.root.scrollTo(0, binding.root.getChildAt(0).height)
                         assertFalse(binding.root.canScrollVertically(1))
