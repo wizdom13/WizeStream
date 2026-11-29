@@ -20,7 +20,6 @@
 
 package org.schabi.newpipe;
 
-import android.app.AlertDialog;
 import android.app.PictureInPictureUiState;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -51,6 +50,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.ActionBarDrawerToggle;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -1789,7 +1789,7 @@ public class MainActivity extends AppCompatActivity {
             return; // dialog was already shown in the past, no need to show it again
         }
 
-        final var dialog = new AlertDialog.Builder(this)
+        final var dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.api23_requirement_dialog_title)
                 .setCancelable(false)
                 .setMessage(R.string.api23_requirement_dialog_message)

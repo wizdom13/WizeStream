@@ -15,6 +15,7 @@ import androidx.fragment.app.DialogFragment;
 import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.DownloadLoadingDialogBinding;
+import org.schabi.newpipe.util.ThemeHelper;
 
 /**
  * This class contains a dialog which shows a loading indicator and has a customizable title.
@@ -43,6 +44,7 @@ public class LoadingDialog extends DialogFragment {
     @Override
     public void onCreate(@Nullable final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setStyle(STYLE_NO_TITLE, ThemeHelper.getDialogTheme(requireContext()));
         if (DEBUG) {
             Log.d(TAG, "onCreate() called with: "
                     + "savedInstanceState = [" + savedInstanceState + "]");

@@ -6,14 +6,18 @@
 package org.schabi.newpipe.download
 
 import android.app.Application
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Looper
 import android.view.View
 import android.widget.RadioButton
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.collection.SparseArrayCompat
 import androidx.preference.PreferenceManager
+import com.google.android.material.card.MaterialCardView
 import com.livefront.bridge.Bridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +43,7 @@ import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.util.PermissionHelper
 import org.schabi.newpipe.util.StreamItemAdapter.StreamInfoWrapper
+import org.schabi.newpipe.util.ThemeHelper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -130,6 +135,26 @@ class HlsDownloadDialogTest {
             assertEquals(View.VISIBLE, root.findViewById<View>(R.id.audio_output_format_spinner).visibility)
             assertTrue(root.findViewById<View>(R.id.threads).isEnabled)
         }
+    }
+
+    @Test
+    fun roundedDownloadSurfaceKeepsTheToolbarCancelAction() = withDialog(info(video(DeliveryMethod.HLS, "Auto"))) { dialog, root ->
+        val windowDialog = dialog.requireDialog()
+        assertTrue(root is MaterialCardView)
+        assertTrue(root.clipToOutline)
+        assertEquals(
+            ThemeHelper.resolveColorFromAttr(windowDialog.context, com.google.android.material.R.attr.colorSurface),
+            (root as MaterialCardView).cardBackgroundColor.defaultColor
+        )
+        val window = requireNotNull(windowDialog.window)
+        assertTrue(window.isFloating)
+        assertEquals(Color.TRANSPARENT, (window.decorView.background as ColorDrawable).color)
+        val toolbar = root.findViewById<Toolbar>(R.id.toolbar)
+        val cancel = (0 until toolbar.childCount).map(toolbar::getChildAt)
+            .single { it.contentDescription == root.context.getString(R.string.cancel) }
+        assertTrue(cancel.performClick())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(windowDialog.isShowing)
     }
 
     private fun withDialog(source: StreamInfo, test: (DownloadDialog, View) -> Unit) {

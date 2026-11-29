@@ -22,6 +22,8 @@ import androidx.media3.common.C;
 import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.common.PlaybackException;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.ListRadioIconItemBinding;
 import org.schabi.newpipe.databinding.SingleChoiceDialogViewBinding;
@@ -97,7 +99,7 @@ public final class VideoDetailPlayerCrasher {
         final SingleChoiceDialogViewBinding binding =
                 SingleChoiceDialogViewBinding.inflate(inflater);
 
-        final AlertDialog alertDialog = new AlertDialog.Builder(themeWrapperContext)
+        final AlertDialog alertDialog = new MaterialAlertDialogBuilder(themeWrapperContext)
                 .setTitle("Choose an exception")
                 .setView(binding.getRoot())
                 .setCancelable(true)
