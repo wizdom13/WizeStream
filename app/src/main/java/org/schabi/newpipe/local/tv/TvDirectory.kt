@@ -6,6 +6,7 @@ import java.text.Collator
 import java.util.Locale
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
+import org.schabi.newpipe.player.playqueue.DirectStreamDescriptor
 
 internal enum class TvDirectorySource(val key: String, val title: String) {
     IPTV_ORG("iptv-org", "IPTV-org"),
@@ -71,8 +72,22 @@ internal object TvDirectory {
         val supported = result.channels.filter { channel ->
             val host = channel.url.toHttpUrlOrNull()?.host.orEmpty().removePrefix("www.")
             host !in setOf("youtube.com", "youtu.be", "m.youtube.com", "dailymotion.com", "dai.ly")
-        }.map {
-            it.copy(name = directoryName(it.name).ifBlank { it.name }, country = selection.country.code, tvgId = directoryId(it.tvgId))
+        }.map { channel ->
+            channel.copy(
+                name = directoryName(channel.name).ifBlank { channel.name },
+                country = selection.country.code,
+                tvgId = directoryId(channel.tvgId),
+                origins = channel.urls.map { url ->
+                    TvStreamOrigin(
+                        url,
+                        if (selection.source == TvDirectorySource.IPTV_ORG) DirectStreamDescriptor.Source.IPTV_ORG else DirectStreamDescriptor.Source.FREE_TV,
+                        selection.source.title,
+                        selection.address,
+                        channel.tvgId,
+                        selection.country.code
+                    )
+                }
+            )
         }
         if (supported.isEmpty()) throw IOException("No supported channels in this directory")
         val channels = combineTvChannels(supported)
@@ -109,7 +124,8 @@ internal fun combineTvChannels(channels: List<TvChannel>): List<TvChannel> {
         val added = channel.urls.filter { seenUrls.add(it) }
         if (added.isEmpty() && existing == null) continue
         if (existing == null) {
-            output[key] = channel.copy(url = added.first(), alternatives = added.drop(1).take(31))
+            val retained = added.take(32)
+            output[key] = channel.copy(url = retained.first(), alternatives = retained.drop(1), origins = channel.origins.filter { it.url in retained })
             if (channel.country.isNotEmpty()) names.putIfAbsent(nameKey, key)
         } else {
             val urls = (existing.urls + added).distinct().take(32)
@@ -117,7 +133,8 @@ internal fun combineTvChannels(channels: List<TvChannel>): List<TvChannel> {
                 alternatives = urls.drop(1),
                 logo = existing.logo ?: channel.logo,
                 group = (existing.group.split(';') + channel.group.split(';')).map(String::trim).filter(String::isNotEmpty).distinct().joinToString("; ").take(128),
-                tvgId = existing.tvgId.ifEmpty { channel.tvgId }
+                tvgId = existing.tvgId.ifEmpty { channel.tvgId },
+                origins = (existing.origins + channel.origins).filter { it.url in urls }.distinctBy { it.url }
             )
             if (channel.country.isNotEmpty()) names.putIfAbsent(nameKey, key)
         }
