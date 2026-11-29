@@ -5,11 +5,14 @@
 package org.schabi.newpipe.info_list
 
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.LocalItem
+import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
+import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -47,9 +50,13 @@ object StreamUploaderBinding {
     }
 
     @JvmStatic
-    fun bind(root: View, item: StreamStatisticsEntry, builder: LocalItemBuilder) {
-        val stream = item.streamEntity
-        // History can resolve sparse uploader URLs from the video. Keep that existing lookup
+    fun bind(root: View, item: StreamStatisticsEntry, builder: LocalItemBuilder) = bindLocal(root, item, item.streamEntity, builder)
+
+    @JvmStatic
+    fun bind(root: View, item: PlaylistStreamEntry, builder: LocalItemBuilder) = bindLocal(root, item, item.streamEntity, builder)
+
+    private fun bindLocal(root: View, item: LocalItem, stream: StreamEntity, builder: LocalItemBuilder) {
+        // Local rows can resolve sparse uploader URLs from the video. Keep that existing lookup
         // and re-read the builder on click so contextual selection mode still owns its actions.
         val canOpen = LocalUploaderNavigation.canOpenChannel(stream) && builder.onUploaderSelectedListener != null
         val action: (() -> Unit)? = if (canOpen) {
@@ -70,6 +77,7 @@ object StreamUploaderBinding {
         val label = uploaderName?.takeIf { it.isNotBlank() }
         val canOpen = onSelected != null
 
+        clearTouchDelegate(root)
         clearInteraction(target)
         clearInteraction(container)
         clearInteraction(avatar)
@@ -91,7 +99,6 @@ object StreamUploaderBinding {
             ""
         }
         target.visibility = if (name.text.isNotEmpty() || hasAvatar) View.VISIBLE else View.GONE
-        alignStackedMetadata(root, target, avatar, name)
 
         target.isEnabled = canOpen
         target.isClickable = canOpen
@@ -116,11 +123,18 @@ object StreamUploaderBinding {
         }
         if (onSelected != null) {
             target.setOnClickListener { onSelected() }
+            target.setOnLongClickListener { root.performLongClick() }
+            // Inline portrait cards already have a full-sized visual target. Stacked rows keep
+            // the avatar alongside both labels and delegate its action to the same named target.
+            if (root is ViewGroup && avatar.parent !== target) {
+                root.touchDelegate = StreamUploaderTouchDelegate(root, target, avatar, container)
+            }
         }
     }
 
     @JvmStatic
     fun clear(root: View) {
+        clearTouchDelegate(root)
         root.findViewById<View>(R.id.itemUploaderLink)?.let { target ->
             clearInteraction(target)
             target.isEnabled = false
@@ -134,23 +148,16 @@ object StreamUploaderBinding {
         view.cancelLongPress()
         view.isPressed = false
         view.setOnClickListener(null)
+        view.setOnLongClickListener(null)
         view.isClickable = false
+        view.isLongClickable = false
         view.isFocusable = false
     }
 
-    private fun alignStackedMetadata(root: View, target: View, avatar: View, name: View) {
-        val details = root.findViewById<View>(R.id.itemAdditionalDetails) ?: return
-        val params = details.layoutParams as ConstraintLayout.LayoutParams
-        if (params.startToStart != target.id) return
-        val nameParams = name.layoutParams as ConstraintLayout.LayoutParams
-        val indent = target.paddingStart + if (avatar.visibility == View.VISIBLE) {
-            avatar.layoutParams.width + nameParams.marginStart
-        } else {
-            nameParams.goneStartMargin.coerceAtLeast(0)
-        }
-        if (params.marginStart != indent) {
-            params.marginStart = indent
-            details.layoutParams = params
+    private fun clearTouchDelegate(root: View) {
+        (root.touchDelegate as? StreamUploaderTouchDelegate)?.let {
+            it.cancel()
+            root.touchDelegate = null
         }
     }
 }

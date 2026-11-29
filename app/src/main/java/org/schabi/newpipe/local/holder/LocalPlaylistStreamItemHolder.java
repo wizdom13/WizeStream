@@ -12,6 +12,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.LocalItem;
 import org.schabi.newpipe.database.playlist.PlaylistStreamEntry;
 import org.schabi.newpipe.extractor.stream.StreamType;
+import org.schabi.newpipe.info_list.StreamUploaderBinding;
 import org.schabi.newpipe.ktx.ViewUtils;
 import org.schabi.newpipe.local.LocalItemBuilder;
 import org.schabi.newpipe.local.LocalUploaderNavigation;
@@ -78,11 +79,15 @@ public class LocalPlaylistStreamItemHolder extends LocalItemHolder {
         itemUploaderView.setText(item.getStreamEntity().getUploader());
         itemMembersOnlyView.setVisibility(item.getStreamEntity().getRequiresMembership()
                 ? View.VISIBLE : View.GONE);
-        CoilHelper.INSTANCE.loadAvatar(itemUploaderAvatarView,
-                item.getStreamEntity().getUploaderAvatarUrl());
-        bindUploaderNavigation(itemUploaderRoot, item,
-                LocalUploaderNavigation.canOpenChannel(item.getStreamEntity()),
-                item.getStreamEntity().getUploader());
+        if (itemView.findViewById(R.id.itemUploaderLink) != null) {
+            StreamUploaderBinding.bind(itemView, item, itemBuilder);
+        } else {
+            CoilHelper.INSTANCE.loadAvatar(itemUploaderAvatarView,
+                    item.getStreamEntity().getUploaderAvatarUrl());
+            bindUploaderNavigation(itemUploaderRoot, item,
+                    LocalUploaderNavigation.canOpenChannel(item.getStreamEntity()),
+                    item.getStreamEntity().getUploader());
+        }
 
         final String sourceName = item.getStreamEntity().isLocalMedia()
                 ? itemBuilder.getContext().getString(R.string.local_media_on_device)
