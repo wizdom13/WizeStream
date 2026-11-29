@@ -14,6 +14,10 @@ Release history is listed newest first. The number beside each release is its An
 - Keep video titles, channel names and statistics close together, with consistent thumbnail spacing in standard lists and local playlists.
 - Preserve channel navigation with bounded touch expansion, while titles, statistics and surrounding row space retain their video actions.
 
+### Subscription editor buttons
+
+- Add spacing around the selection and move buttons and keep their heights equal when labels wrap.
+
 ## WizeStream 1.55.0 (`1055000`)
 
 ### Subscription service filters
