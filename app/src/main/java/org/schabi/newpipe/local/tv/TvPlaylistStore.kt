@@ -5,6 +5,9 @@ import android.util.AtomicFile
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -12,7 +15,7 @@ import org.json.JSONObject
 internal data class TvLibrary(val playlists: List<TvPlaylist> = emptyList(), val favorites: Set<String> = emptySet())
 
 /** Private, profile-scoped cached playlists. File writes must run off the UI thread. */
-internal class TvPlaylistStore(context: Context, profile: String) {
+internal class TvPlaylistStore(context: Context, private val profile: String) {
     private val file = AtomicFile(
         File(context.filesDir, "live-tv/${MessageDigest.getInstance("SHA-256").digest(profile.toByteArray()).joinToString("") { "%02x".format(it) }}.json")
     )
@@ -51,16 +54,29 @@ internal class TvPlaylistStore(context: Context, profile: String) {
         try {
             output.write(data)
             file.finishWrite(output)
+            updates.tryEmit(profile)
         } catch (error: Exception) {
             file.failWrite(output)
             throw error
         }
     }
 
-    fun delete(): Unit = synchronized(lock) { file.delete() }
+    fun update(transform: (TvLibrary) -> TvLibrary): TvLibrary = synchronized(lock) {
+        val current = read()
+        val next = transform(current)
+        if (next != current) write(next)
+        next
+    }
+
+    fun delete(): Unit = synchronized(lock) {
+        file.delete()
+        updates.tryEmit(profile)
+    }
 
     companion object {
         private val lock = Any()
+        private val updates = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        val changes = updates.asSharedFlow()
         const val MAX_LIBRARY_BYTES = 8 * 1024 * 1024
     }
 }

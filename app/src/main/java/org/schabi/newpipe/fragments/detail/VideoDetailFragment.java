@@ -47,6 +47,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
@@ -345,6 +346,7 @@ public final class VideoDetailFragment
     private PlayerService playerService;
     private Player player;
     private PreviousPlaybackViewModel previousPlayback;
+    private DirectStreamDetailsController directStreamDetails;
     private final PlayerHolder playerHolder = PlayerHolder.getInstance();
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -363,6 +365,7 @@ public final class VideoDetailFragment
             return;
         }
         player = connectedPlayer;
+        updateDirectStreamDetails();
         if (previousPlayback != null) {
             previousPlayback.bindPlayer(player);
         }
@@ -395,6 +398,7 @@ public final class VideoDetailFragment
     @Override
     public void onPlayerDisconnected() {
         player = null;
+        updateDirectStreamDetails();
         updateMinimizedVideo();
         updatePinnedPlayerLayout();
         // the binding could be null at this point, if the app is finishing
@@ -475,6 +479,9 @@ public final class VideoDetailFragment
     @Override
     public void onPause() {
         super.onPause();
+        if (directStreamDetails != null) {
+            directStreamDetails.dismissInformation();
+        }
         cancelResumeLayoutRestore();
         if (currentWorker != null) {
             currentWorker.dispose();
@@ -500,6 +507,10 @@ public final class VideoDetailFragment
         updateOverlayPlayQueueButtonVisibility();
         applyTitleDisplayPolicy(
                 binding.detailSecondaryControlPanel.getVisibility() != View.GONE);
+        updateDirectStreamDetails();
+        if (directStreamDetails != null) {
+            directStreamDetails.refresh();
+        }
 
         setupBrightness();
 
@@ -848,7 +859,8 @@ public final class VideoDetailFragment
         updateDetailNavigationVisibility();
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems && !isRadioQueue()) {
+            if (showRelatedItems
+                    && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(
                         fullscreen ? View.GONE : View.VISIBLE);
             } else {
@@ -909,6 +921,10 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        if (directStreamDetails != null) {
+            directStreamDetails.close();
+            directStreamDetails = null;
+        }
         clearBottomPlayerViewListeners();
         if (sponsorshipBadge != null) {
             sponsorshipBadge.clear();
@@ -1058,9 +1074,7 @@ public final class VideoDetailFragment
         }
 
         final View.OnClickListener overlayListener = v -> {
-            if (!isRadioQueue()) {
-                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-            }
+            bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         };
         binding.overlayThumbnail.setOnClickListener(overlayListener);
         binding.overlayMetadataLayout.setOnClickListener(overlayListener);
@@ -1670,6 +1684,7 @@ public final class VideoDetailFragment
         showContent();
         LiveTvDetailPresentation.show(binding, item);
         updateLocalOverlay(item);
+        updateDirectStreamDetails();
     }
 
     private void prepareAndHandleRadio(@NonNull final PlayQueueItem item) {
@@ -1690,13 +1705,38 @@ public final class VideoDetailFragment
         showContent();
         RadioDetailPresentation.show(binding, item);
         updateLocalOverlay(item);
-        if (bottomSheetBehavior != null) {
-            bottomSheetBehavior.setDraggable(false);
-            if (bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_EXPANDED) {
-                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-            }
-            setOverlayExpansionClickable(false);
+        DirectMediaDetailState.updateSheet(binding, bottomSheetBehavior, true);
+        updateDirectStreamDetails();
+    }
+
+    private void updateDirectStreamDetails() {
+        if (binding == null) {
+            return;
         }
+        final boolean direct = currentLocalItem != null
+                && (currentLocalItem.isRadio() || currentLocalItem.isLiveTv());
+        if (direct && directStreamDetails == null) {
+            directStreamDetails = new DirectStreamDetailsController(
+                    (AppCompatActivity) requireActivity(), binding.directStreamDetails,
+                    this::playDirectStream, () -> openBackgroundPlayer(false),
+                    () -> openPopupPlayer(false), this::playDirectStream);
+        }
+        if (directStreamDetails != null) {
+            directStreamDetails.bind(direct ? currentLocalItem : null, player);
+            directStreamDetails.setVisible(!isFullscreen());
+        }
+        if (!direct && directStreamDetails != null) {
+            binding.detailThumbnailImageView.setScaleType(
+                    android.widget.ImageView.ScaleType.CENTER_CROP);
+        }
+    }
+
+    private void playDirectStream() {
+        autoPlayEnabled = true;
+        if (player != null) {
+            player.setRecovery();
+        }
+        openVideoPlayer(false);
     }
 
     @NonNull
@@ -1949,7 +1989,8 @@ public final class VideoDetailFragment
             }
         }
         updateDetailNavigationItems();
-        if (showRelatedItems && !isRadioQueue()) {
+        if (showRelatedItems
+                && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
             if (binding.relatedItemsLayout == null) { // phone
                 pageAdapter.updateItem(RELATED_TAB_TAG, RelatedItemsFragment.getInstance(info));
             } else { // tablet + TV
@@ -2096,7 +2137,7 @@ public final class VideoDetailFragment
         }
 
         if (useExternalAudioPlayer
-                && (currentLocalItem == null || !currentLocalItem.isLocalMedia())) {
+                && (currentLocalItem == null || !currentLocalItem.isDirectMedia())) {
             showExternalAudioPlaybackDialog();
         } else {
             openNormalBackgroundPlayer(append);
@@ -2174,6 +2215,10 @@ public final class VideoDetailFragment
      *                                       is locked
      */
     public void openVideoPlayer(final boolean directlyFullscreenIfApplicable) {
+        if (isRadioQueue()) {
+            openBackgroundPlayer(false);
+            return;
+        }
         if (blockUpcomingPlayback()) {
             return;
         }
@@ -2183,7 +2228,7 @@ public final class VideoDetailFragment
         }
 
         if (!isRestoringPreviousPlayback()
-                && (currentLocalItem == null || !currentLocalItem.isLocalMedia())
+                && (currentLocalItem == null || !currentLocalItem.isDirectMedia())
                 && PreferenceManager.getDefaultSharedPreferences(activity)
                 .getBoolean(this.getString(R.string.use_external_video_player_key), false)) {
             showExternalVideoPlaybackDialog();
@@ -2588,6 +2633,12 @@ public final class VideoDetailFragment
             pagerParams.bottomMargin = desiredPagerBottomMargin;
             binding.viewPager.setLayoutParams(pagerParams);
         }
+        final ViewGroup.MarginLayoutParams directParams = (ViewGroup.MarginLayoutParams)
+                binding.directStreamDetails.getRoot().getLayoutParams();
+        if (directParams.bottomMargin != bottomInset) {
+            directParams.bottomMargin = bottomInset;
+            binding.directStreamDetails.getRoot().setLayoutParams(directParams);
+        }
     }
 
     private void updateDetailContentTopMargin(final boolean fullscreen) {
@@ -2611,6 +2662,8 @@ public final class VideoDetailFragment
         setStartMargin(binding.appBarLayout,
                 getDetailContentStartMargin(fullscreen, appBarBaseStartMargin));
         setStartMargin(binding.viewPager,
+                getDetailContentStartMargin(fullscreen, viewPagerBaseStartMargin));
+        setStartMargin(binding.directStreamDetails.getRoot(),
                 getDetailContentStartMargin(fullscreen, viewPagerBaseStartMargin));
     }
 
@@ -2791,6 +2844,7 @@ public final class VideoDetailFragment
         currentLocalItem = org.schabi.newpipe.util.DirectMediaNavigation.item(
                 newServiceId, newUrl, playQueue);
         DirectMediaDetailState.updateSheet(binding, bottomSheetBehavior, isRadioQueue());
+        updateDirectStreamDetails();
     }
 
     private void setErrorImage(final int imageResource) {
@@ -2830,8 +2884,7 @@ public final class VideoDetailFragment
             public void onReceive(final Context context, final Intent intent) {
                 switch (intent.getAction()) {
                     case ACTION_SHOW_MAIN_PLAYER:
-                        bottomSheetBehavior.setState(DirectMediaDetailState.sheetState(
-                                BottomSheetBehavior.STATE_EXPANDED, isRadioQueue()));
+                        bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                         break;
                     case ACTION_HIDE_MAIN_PLAYER:
                         bottomSheetBehavior.setState(BottomSheetBehavior.STATE_HIDDEN);
@@ -2915,7 +2968,8 @@ public final class VideoDetailFragment
         binding.detailSecondaryControlPanel.setVisibility(View.GONE);
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems && !isRadioQueue()) {
+            if (showRelatedItems
+                    && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(
                         isFullscreen() ? View.GONE : View.INVISIBLE);
             } else {
@@ -3272,10 +3326,7 @@ public final class VideoDetailFragment
         final PlayQueueItem queueItem = queue.getItem();
         final boolean radio = DirectMediaDetailState.isRadio(queue);
         if (binding != null && bottomSheetBehavior != null) {
-            bottomSheetBehavior.setDraggable(!radio);
-            if (radio && bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_EXPANDED) {
-                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-            }
+            bottomSheetBehavior.setDraggable(true);
             setOverlayExpansionClickable(
                     bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_COLLAPSED);
         }
@@ -3298,6 +3349,7 @@ public final class VideoDetailFragment
             );
         }
 
+        updateDirectStreamDetails();
         if (radio) {
             updateOverlayPlayQueueButtonVisibility();
             return;
@@ -3337,11 +3389,13 @@ public final class VideoDetailFragment
                     getResources().getConfiguration().orientation);
         }
         setOverlayPlayPauseImage(player != null && player.isPlaying());
+        updateDirectStreamDetails();
         updateMinimizedVideo();
 
         switch (state) {
             case Player.STATE_PLAYING:
-                if (binding.positionView.getAlpha() != 1.0f
+                if (!DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)
+                        && binding.positionView.getAlpha() != 1.0f
                         && player.getPlayQueue() != null
                         && player.getPlayQueue().getItem() != null
                         && player.getPlayQueue().getItem().getUrl().equals(url)) {
@@ -3359,6 +3413,7 @@ public final class VideoDetailFragment
         // A queued callback can outlive the service connection or the fragment view.
         final Player currentPlayer = player;
         if (currentPlayer == null || binding == null || playerDismissed || playQueue == null
+                || DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)
                 || !currentPlayer.isPlaying()) {
             return;
         }
@@ -3511,10 +3566,14 @@ public final class VideoDetailFragment
         // should host the retained surface or fall back to the thumbnail.
         if (binding != null) {
             updateMinimizedVideo();
+            updateDirectStreamDetails();
         }
     }
 
     void refreshFullscreenLayout(final boolean fullscreen) {
+        if (directStreamDetails != null) {
+            directStreamDetails.setVisible(!fullscreen);
+        }
         if (tvFullscreenFocusGuard == null) {
             tvFullscreenFocusGuard = new TvFullscreenFocusGuard(binding);
         }
@@ -3540,7 +3599,8 @@ public final class VideoDetailFragment
         }
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems && !isRadioQueue()) {
+            if (showRelatedItems
+                    && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
             } else {
                 binding.relatedItemsLayout.setVisibility(View.GONE);
@@ -4123,10 +4183,8 @@ public final class VideoDetailFragment
 
         final FrameLayout bottomSheetLayout = activity.findViewById(R.id.fragment_player_holder);
         bottomSheetBehavior = BottomSheetBehavior.from(bottomSheetLayout);
-        bottomSheetBehavior.setState(DirectMediaDetailState.sheetState(
-                lastStableBottomSheetState, isRadioQueue()));
-        updateBottomSheetState(DirectMediaDetailState.sheetState(
-                lastStableBottomSheetState, isRadioQueue()));
+        bottomSheetBehavior.setState(lastStableBottomSheetState);
+        updateBottomSheetState(lastStableBottomSheetState);
         DirectMediaDetailState.updateSheet(binding, bottomSheetBehavior, isRadioQueue());
         if (miniPlayerCorners != null) {
             miniPlayerCorners.release();
@@ -4433,11 +4491,11 @@ public final class VideoDetailFragment
     }
 
     private void setOverlayExpansionClickable(final boolean enable) {
-        final boolean canExpand = enable && !isRadioQueue();
+        final boolean canExpand = enable;
         binding.overlayThumbnail.setClickable(canExpand);
-        binding.overlayThumbnail.setLongClickable(canExpand);
+        binding.overlayThumbnail.setLongClickable(canExpand && !isRadioQueue());
         binding.overlayMetadataLayout.setClickable(canExpand);
-        binding.overlayMetadataLayout.setLongClickable(canExpand);
+        binding.overlayMetadataLayout.setLongClickable(canExpand && !isRadioQueue());
         binding.overlayButtonsLayout.setClickable(canExpand);
     }
 
@@ -4468,6 +4526,13 @@ public final class VideoDetailFragment
     }
 
     private void updateBottomSheetState(final int newState) {
+        if (directStreamDetails != null) {
+            if (newState == BottomSheetBehavior.STATE_EXPANDED) {
+                directStreamDetails.refresh();
+            } else {
+                directStreamDetails.dismissInformation();
+            }
+        }
         bottomSheetState = newState;
         if (newState != BottomSheetBehavior.STATE_DRAGGING
                 && newState != BottomSheetBehavior.STATE_SETTLING) {

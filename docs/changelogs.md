@@ -4,6 +4,12 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Radio and TV details
+
+- Expand radio and TV details with station or channel information, favorites, previous and next controls, sleep timers and live playback information.
+- Keep radio playing in the background while its details are open, and expose TV background, picture-in-picture and popup playback.
+- Preserve original channel identifiers and stream sources for copying and reporting, including imported playlists and grouped alternative streams.
+
 ### Material 3 dialogs
 
 - Use rounded Material 3 dialogs for plugin prompts and remaining confirmation, selection, download and playlist windows, with colors that follow the selected theme.

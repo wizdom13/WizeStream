@@ -670,6 +670,14 @@
                 android:layout_height="match_parent"
                 app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
+            <include
+                android:id="@+id/direct_stream_details"
+                layout="@layout/direct_stream_details"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone"
+                app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+
         </org.schabi.newpipe.views.FocusAwareCoordinator>
 
         <androidx.fragment.app.FragmentContainerView

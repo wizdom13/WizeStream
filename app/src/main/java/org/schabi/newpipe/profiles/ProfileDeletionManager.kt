@@ -49,6 +49,7 @@ object ProfileDeletionManager {
                 .remove(PlaylistCategories.preferenceKey(profileId))
                 .apply()
             org.schabi.newpipe.local.tv.TvPlaylistStore(appContext, profileId).delete()
+            org.schabi.newpipe.local.radio.RadioStationStore(appContext, profileId).delete()
             database.streamDAO().deleteOrphans()
             LearningReminders.cancelNotification(appContext, profileId)
             LearningReminders.initialize(appContext)

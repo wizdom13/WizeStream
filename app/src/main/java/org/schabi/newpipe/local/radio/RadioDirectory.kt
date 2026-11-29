@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONException
+import org.schabi.newpipe.player.playqueue.DirectStreamDescriptor
 
 internal data class RadioFilters(
     val name: String = "",
@@ -119,7 +120,13 @@ internal object RadioDirectory {
                 .map { row.optString(it).trim() }
                 .filter(String::isNotEmpty)
                 .joinToString(" · ")
-            RadioStation(name, url, details, row.optInt("hls") == 1 || isRadioHls(url), secureRadioUrl(row.optString("favicon")))
+            RadioStation(
+                name, url, details, row.optInt("hls") == 1 || isRadioHls(url), secureRadioUrl(row.optString("favicon")),
+                row.optString("stationuuid").trim().take(256), row.optString("country").trim().take(128),
+                row.optString("language").trim().take(256), row.optString("tags").trim().take(512),
+                secureRadioUrl(row.optString("homepage")), row.optString("codec").trim().take(64),
+                row.optInt("bitrate").coerceIn(0, 100_000), DirectStreamDescriptor.Source.RADIO_BROWSER
+            )
         }.distinctBy(RadioStation::url)
     }
 }
