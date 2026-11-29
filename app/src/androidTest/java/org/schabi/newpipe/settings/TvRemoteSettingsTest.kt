@@ -195,9 +195,8 @@ class TvRemoteSettingsTest {
         keys.assign(TvRemoteAction.BOOKMARKS, KeyEvent.KEYCODE_A)
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val main = activity.supportFragmentManager.findFragmentById(R.id.settings_fragment_holder) as MainSettingsFragment
-                val entry = main.findPreference<Preference>("settings_search")!!
-                entry.onPreferenceClickListener!!.onPreferenceClick(entry)
+                val toolbar = activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+                assertTrue(toolbar.menu.performIdentifierAction(R.id.action_search, 0))
                 activity.supportFragmentManager.executePendingTransactions()
             }
             awaitFocus(scenario)

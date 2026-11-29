@@ -98,12 +98,11 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun searchEntryResultsBackRotationAndClearWorkTogether() {
+    fun toolbarSearchResultsBackRotationAndClearWorkTogether() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val main = current(activity) as MainSettingsFragment
-                val entry = main.findPreference<Preference>("settings_search")!!
-                entry.onPreferenceClickListener!!.onPreferenceClick(entry)
+                val toolbar = activity.findViewById<Toolbar>(R.id.toolbar)
+                assertTrue(toolbar.menu.performIdentifierAction(R.id.action_search, 0))
                 activity.supportFragmentManager.executePendingTransactions()
                 assertTrue(current(activity) is PreferenceSearchFragment)
                 query(activity, activity.getString(R.string.list_view_mode))
