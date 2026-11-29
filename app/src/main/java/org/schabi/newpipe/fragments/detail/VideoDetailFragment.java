@@ -1115,7 +1115,7 @@ public final class VideoDetailFragment
                         binding.detailVideoTitleView.getText().toString());
             } else {
                 final String timestampUrl = currentTimestampUrl(currentInfo);
-                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                new MaterialAlertDialogBuilder(requireContext())
                         .setItems(new String[] {getString(R.string.copy_video_title),
                             getString(R.string.copy_timestamped_link)}, (dialog, which) ->
                                 ShareUtils.copyToClipboard(requireContext(), which == 0
@@ -3955,7 +3955,7 @@ public final class VideoDetailFragment
     }
 
     private void showClearingQueueConfirmation(final Runnable onAllow) {
-        new AlertDialog.Builder(activity)
+        new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.clear_queue_confirmation_description)
                 .setNegativeButton(R.string.cancel,
                         (dialog, which) -> cancelPreviousPlaybackRestore())
@@ -3972,7 +3972,7 @@ public final class VideoDetailFragment
             return;
         }
 
-        final AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity);
         builder.setTitle(R.string.select_quality_external_players);
         builder.setNeutralButton(R.string.open_in_browser, (dialog, i) ->
                 ShareUtils.openUrlInBrowser(requireActivity(), url));
@@ -4036,7 +4036,7 @@ public final class VideoDetailFragment
                     .map(audioStream -> Localization.audioTrackName(activity, audioStream))
                     .toArray(CharSequence[]::new);
 
-            new AlertDialog.Builder(activity)
+            new MaterialAlertDialogBuilder(activity)
                     .setTitle(R.string.select_audio_track_external_players)
                     .setNeutralButton(R.string.open_in_browser, (dialog, i) ->
                             ShareUtils.openUrlInBrowser(requireActivity(), url))

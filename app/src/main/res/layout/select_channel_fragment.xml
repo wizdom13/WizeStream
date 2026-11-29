@@ -1,44 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.wizestream.Dialog.Surface"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="13dp">
+    android:layout_height="match_parent">
 
-    <org.schabi.newpipe.views.NewPipeTextView
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginLeft="10dp"
-        android:layout_marginTop="5dp"
-        android:layout_marginEnd="5dp"
-        android:layout_marginRight="5dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/select_a_channel"
-        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-        android:textColor="?attr/colorOnSurface" />
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="13dp">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/items_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        tools:listitem="@layout/select_channel_item" />
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginLeft="10dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginEnd="5dp"
+            android:layout_marginRight="5dp"
+            android:layout_marginBottom="10dp"
+            android:text="@string/select_a_channel"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/items_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:listitem="@layout/select_channel_item" />
 
 
-    <org.schabi.newpipe.views.NewPipeTextView
-        android:id="@+id/empty_state_view"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="10dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:text="@string/no_channel_subscribed_yet"
-        android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:id="@+id/empty_state_view"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="10dp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:text="@string/no_channel_subscribed_yet"
+            android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
-    <ProgressBar
-        android:id="@+id/progressBar"
-        style="@style/MaterialStateProgressIndicator"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="5dp" />
-</LinearLayout>
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="@style/MaterialStateProgressIndicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="5dp" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

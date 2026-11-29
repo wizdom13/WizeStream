@@ -21,7 +21,6 @@ package org.schabi.newpipe.local.feed
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.DatePickerDialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -34,8 +33,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.LinearLayout
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
@@ -45,9 +42,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.evernote.android.state.State
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textview.MaterialTextView
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.Item
 import com.xwray.groupie.OnAsyncUpdateListener
@@ -62,8 +57,6 @@ import java.lang.ref.WeakReference
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
@@ -212,6 +205,9 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         val factory = FeedViewModel.getFactory(requireContext(), groupId)
         viewModel = ViewModelProvider(this, factory)[FeedViewModel::class.java]
+        childFragmentManager.setFragmentResultListener(FeedVisibilityDialog.RESULT_KEY, viewLifecycleOwner) { _, _ ->
+            latestLoadedState?.let { showFilteredFeedItems(it, false) }
+        }
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(::handleResult) }
 
         groupAdapter = GroupieAdapter().apply {
@@ -644,8 +640,6 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     private fun showStreamVisibilityDialog() {
         val context = requireContext()
-        val dialogBuilder = MaterialAlertDialogBuilder(context)
-        val dialogContext = dialogBuilder.context
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         fun preferenceItem(title: Int, key: Int, default: Boolean = true) = VisibilityDialogItem(title, key, preferences.getBoolean(getString(key), default))
 
@@ -678,75 +672,13 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 add(preferenceItem(R.string.members_only, R.string.feed_show_members_only_items_key, DEFAULT_SHOW_MEMBERS_ONLY_IN_FEED))
             }
         }
-        val checkedItems = dialogItems.map { it.checked }.toBooleanArray()
-        val dateKey = getString(R.string.feed_date_filter_epoch_day_key)
-        var selectedDate = readFeedCutoffDate(preferences)
-        val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        val dateButton = MaterialButton(dialogContext)
-        val clearButton = MaterialButton(
-            dialogContext,
-            null,
-            com.google.android.material.R.attr.materialButtonOutlinedStyle
-        ).apply { setText(R.string.feed_date_filter_clear) }
-
-        fun updateDateControls() {
-            dateButton.text = selectedDate?.let { getString(R.string.feed_date_filter_selected, it.format(formatter)) }
-                ?: getString(R.string.feed_date_filter)
-            clearButton.isVisible = selectedDate != null
-        }
-
-        dateButton.setOnClickListener {
-            val start = selectedDate ?: LocalDate.now()
-            DatePickerDialog(
-                context,
-                { _, year, month, day ->
-                    selectedDate = LocalDate.of(year, month + 1, day)
-                    updateDateControls()
-                },
-                start.year,
-                start.monthValue - 1,
-                start.dayOfMonth
-            ).show()
-        }
-        clearButton.setOnClickListener {
-            selectedDate = null
-            updateDateControls()
-        }
-        updateDateControls()
-        val dateControls = LinearLayout(dialogContext).apply {
-            orientation = LinearLayout.VERTICAL
-            val padding = (24 * resources.displayMetrics.density).toInt()
-            setPaddingRelative(padding, 0, padding, 0)
-            addView(
-                MaterialTextView(dialogContext).apply {
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                    text = getString(R.string.feed_default_visibility_help, getString(R.string.filter_all_visible))
-                }
-            )
-            addView(dateButton)
-            addView(clearButton)
-        }
-
-        val dialog = dialogBuilder
-            .setTitle(R.string.feed_default_visibility_title)
-            .setMultiChoiceItems(dialogItems.map { getString(it.title) }.toTypedArray(), checkedItems) { _, which, isChecked ->
-                checkedItems[which] = isChecked
-            }
-            .setPositiveButton(R.string.ok) { _, _ ->
-                preferences.edit {
-                    dialogItems.forEachIndexed { index, item ->
-                        putBoolean(getString(item.key), checkedItems[index])
-                    }
-                    val date = selectedDate
-                    if (date == null) remove(dateKey) else putLong(dateKey, date.toEpochDay())
-                }
-                latestLoadedState?.let { showFilteredFeedItems(it, false) }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        // Keep the explanation and date controls in the same scrolling list as the choices.
-        dialog.listView.addFooterView(dateControls, null, false)
-        dialog.show()
+        FeedVisibilityDialog.show(
+            this,
+            dialogItems.map { it.title }.toIntArray(),
+            dialogItems.map { it.key }.toIntArray(),
+            dialogItems.map { it.checked }.toBooleanArray(),
+            readFeedCutoffDate(preferences)
+        )
     }
 
     private fun readFeedCutoffDate(preferences: SharedPreferences): LocalDate? {
@@ -1415,7 +1347,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             false
         )
 
-        val builder = AlertDialog.Builder(requireContext())
+        val builder = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.feed_load_error)
             .setPositiveButton(R.string.unsubscribe) { _, _ ->
                 SubscriptionManager(requireContext())

@@ -12,6 +12,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.graphics.RectF
+import android.graphics.drawable.InsetDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -31,6 +34,7 @@ import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import androidx.work.impl.WorkManagerImpl
 import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
@@ -47,6 +51,10 @@ import java.util.zip.ZipOutputStream
 import okhttp3.Call
 import okhttp3.EventListener
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.bouncycastle.util.encoders.Base64
@@ -68,6 +76,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import org.schabi.newpipe.BuildConfig
@@ -93,6 +102,7 @@ class PluginSourceActionsTest {
     private lateinit var fixture: Session
     private lateinit var previousPreferences: Map<SharedPreferences, Map<String, *>>
     private lateinit var previousFiles: Map<File, Set<String>>
+    private var applicationFlags = 0
     private val activity get() = controller.get()
     private val fragment get() = activity.supportFragmentManager.findFragmentByTag(SOURCE_TAG) as SourceFragment
     private val actions get() = fragment.actions
@@ -101,6 +111,8 @@ class PluginSourceActionsTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
+        applicationFlags = context.applicationInfo.flags
+        context.applicationInfo.flags = applicationFlags or ApplicationInfo.FLAG_SUPPORTS_RTL
         previousPreferences = listOf(
             preferences,
             context.getSharedPreferences("plugins", Context.MODE_PRIVATE),
@@ -146,6 +158,7 @@ class PluginSourceActionsTest {
             currentSession = null
             RxJavaPlugins.reset()
             RxAndroidPlugins.reset()
+            context.applicationInfo.flags = applicationFlags
         }
     }
 
@@ -902,6 +915,89 @@ class PluginSourceActionsTest {
     }
 
     @Test
+    @SuppressLint("RestrictedApi") // Keep periodic work isolated while exercising real consent.
+    fun automaticUpdateConsentUsesRoundedMaterialAndRequiresConfirmation() {
+        val workManager = Mockito.mock(WorkManagerImpl::class.java, Mockito.RETURNS_MOCKS)
+        val previousWorkManager = WorkManagerImpl.getInstance()
+        WorkManagerImpl.setDelegate(workManager)
+        try {
+            val screen = PluginSettingsFragment()
+            mount(screen, "settings")
+            fun requestConsent() {
+                val toggle = requireNotNull(screen.findPreference<SwitchPreferenceCompat>("plugins_automatic_updates"))
+                assertFalse(toggle.onPreferenceChangeListener!!.onPreferenceChange(toggle, true))
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+
+            assertFalse(PluginUpdateCoordinator.isAutomaticChecksEnabled(context))
+            requestConsent()
+            val canceled = latestDialog()
+            assertRoundedMaterialDialog(canceled)
+            assertEquals(context.getString(R.string.plugin_updates_automatic_consent), message(canceled))
+            click(canceled, AlertDialog.BUTTON_NEGATIVE)
+            assertFalse(PluginUpdateCoordinator.isAutomaticChecksEnabled(context))
+
+            requestConsent()
+            val accepted = latestDialog()
+            assertRoundedMaterialDialog(accepted)
+            assertFalse(PluginUpdateCoordinator.isAutomaticChecksEnabled(context))
+            click(accepted, AlertDialog.BUTTON_POSITIVE)
+            assertTrue(PluginUpdateCoordinator.isAutomaticChecksEnabled(context))
+            assertFalse("Accepting update checks should not open an error dialog", ShadowDialog.getLatestDialog().isShowing)
+        } finally {
+            WorkManagerImpl.setDelegate(previousWorkManager)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w320dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun availablePluginInstallUsesRoundedMaterialAndWrapsTheCompleteUrlInRtl() {
+        val catalogUrl = "https://example.org/" + "long-plugin-project-name/".repeat(6) + "index.json"
+        PluginManager.addRepository(context, catalogUrl)
+        withRepositoryTransport(catalogUrl) {
+            val screen = PluginSettingsFragment()
+            mount(screen, "settings")
+            drain()
+            val available = (0 until screen.preferenceScreen.preferenceCount)
+                .map { screen.preferenceScreen.getPreference(it) }
+                .filterIsInstance<PreferenceGroup>()
+                .single { it.title.toString() == context.getString(R.string.plugins_available) }
+            val row = (0 until available.preferenceCount).map { available.getPreference(it) }
+                .single { it.title.toString().startsWith("Fixture plugin") }
+            assertTrue(row.isEnabled)
+            val installedBefore = PluginManager.getInstalled(context)
+            row.onPreferenceClickListener!!.onPreferenceClick(row)
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = latestDialog()
+            assertRoundedMaterialDialog(dialog)
+            assertEquals(context.getString(R.string.plugin_install_from, "Fixture plugin", catalogUrl), message(dialog))
+            assertEquals(View.LAYOUT_DIRECTION_RTL, dialog.context.resources.configuration.layoutDirection)
+
+            val decor = requireNotNull(dialog.window).decorView
+            decor.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            val width = (320 * decor.resources.displayMetrics.density).toInt()
+            decor.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            decor.layout(0, 0, decor.measuredWidth, decor.measuredHeight)
+            val messageView = requireNotNull(dialog.findViewById<TextView>(android.R.id.message))
+            assertEquals(View.LAYOUT_DIRECTION_RTL, messageView.layoutDirection)
+            val layout = requireNotNull(messageView.layout)
+            assertTrue("The complete repository URL should wrap within the dialog", layout.lineCount > 1)
+            assertEquals(messageView.text.length, layout.getLineEnd(layout.lineCount - 1))
+            for (line in 0 until layout.lineCount) {
+                assertEquals("Repository text must not be ellipsized", 0, layout.getEllipsisCount(line))
+                assertTrue("Repository text must fit its left edge", layout.getLineLeft(line) >= -1f)
+                assertTrue("Repository text must fit its right edge", layout.getLineRight(line) <= layout.width + 1f)
+            }
+            click(dialog, AlertDialog.BUTTON_NEGATIVE)
+            assertEquals(installedBefore, PluginManager.getInstalled(context))
+        }
+    }
+
+    @Test
     @Config(sdk = [23])
     fun restoredEnablePreferenceCannotExposeSourceActionsOnAndroidSix() {
         actions.showAddRepository()
@@ -914,6 +1010,58 @@ class PluginSourceActionsTest {
         mount(screen, "settings")
         SOURCE_KEYS.forEach { assertNull(screen.findPreference<Preference>(it)) }
         assertFalse(requireNotNull(screen.findPreference<SwitchPreferenceCompat>(context.getString(R.string.plugins_enabled_key))).isEnabled)
+    }
+
+    private fun assertRoundedMaterialDialog(dialog: AlertDialog) {
+        val background = requireNotNull(dialog.window).decorView.background
+        assertTrue(background is InsetDrawable)
+        val surface = (background as InsetDrawable).drawable
+        assertTrue(surface is MaterialShapeDrawable)
+        val shape = (surface as MaterialShapeDrawable).shapeAppearanceModel
+        val density = dialog.context.resources.displayMetrics.density
+        val bounds = RectF(0f, 0f, 320f * density, 640f * density)
+        listOf(
+            shape.topLeftCornerSize,
+            shape.topRightCornerSize,
+            shape.bottomLeftCornerSize,
+            shape.bottomRightCornerSize
+        ).forEach { corner ->
+            assertEquals(28f * density, corner.getCornerSize(bounds), 0.01f)
+        }
+    }
+
+    private fun withRepositoryTransport(catalogUrl: String, action: () -> Unit) {
+        val client = Mockito.mock(OkHttpClient::class.java)
+        val builder = Mockito.mock(OkHttpClient.Builder::class.java, Mockito.RETURNS_SELF)
+        Mockito.`when`(client.newBuilder()).thenReturn(builder)
+        Mockito.`when`(builder.interceptors()).thenReturn(mutableListOf())
+        Mockito.`when`(builder.networkInterceptors()).thenReturn(mutableListOf())
+        Mockito.`when`(builder.build()).thenReturn(client)
+        val placeholder = Request.Builder().url(catalogUrl).build()
+        Mockito.`when`(client.newCall(Mockito.any(Request::class.java) ?: placeholder)).thenAnswer { invocation ->
+            val request = invocation.getArgument<Request>(0)
+            val catalog = if (request.url.toString() == catalogUrl) {
+                fixture.signed.catalog
+            } else {
+                """{"formatVersion":1,"name":"Empty fixture","plugins":[]}"""
+            }
+            val response = Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(catalog.toResponseBody())
+                .build()
+            Mockito.mock(Call::class.java).also { call ->
+                Mockito.`when`(call.execute()).thenReturn(response)
+            }
+        }
+        val downloader = Mockito.mock(DownloaderImpl::class.java)
+        Mockito.`when`(downloader.client).thenReturn(client)
+        Mockito.mockStatic(DownloaderImpl::class.java).use { downloadClass ->
+            downloadClass.`when`<DownloaderImpl> { DownloaderImpl.getInstance() }.thenReturn(downloader)
+            action()
+        }
     }
 
     private fun openProject() {

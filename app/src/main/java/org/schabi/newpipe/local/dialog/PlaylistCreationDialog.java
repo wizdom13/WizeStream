@@ -46,7 +46,7 @@ public final class PlaylistCreationDialog extends PlaylistDialog {
     @Override
     public Dialog onCreateDialog(@Nullable final Bundle savedInstanceState) {
         if (getStreamEntities() == null) {
-            return super.onCreateDialog(savedInstanceState);
+            return new MaterialAlertDialogBuilder(requireContext()).create();
         }
 
         final int dialogTheme = ThemeHelper.getDialogTheme(requireContext());

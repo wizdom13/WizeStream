@@ -9,10 +9,10 @@ import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
@@ -148,7 +148,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
     }
 
     private fun confirmEnable(enabledSwitch: SwitchPreferenceCompat) {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.plugins_warning_title)
             .setMessage(R.string.plugins_warning_message)
             .setNegativeButton(R.string.cancel, null)
@@ -344,7 +344,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                         if (url == PluginManager.BUILTIN_REPOSITORY) {
                             return@setOnPreferenceClickListener true
                         }
-                        AlertDialog.Builder(context)
+                        MaterialAlertDialogBuilder(context)
                             .setTitle(R.string.plugins_remove_repository)
                             .setMessage(label)
                             .setNegativeButton(R.string.cancel, null)
@@ -392,7 +392,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                 isEnabled = !busy
                 setOnPreferenceChangeListener { _, value ->
                     if (value == true) {
-                        AlertDialog.Builder(context)
+                        MaterialAlertDialogBuilder(context)
                             .setTitle(R.string.plugin_updates_automatic)
                             .setMessage(R.string.plugin_updates_automatic_consent)
                             .setNegativeButton(R.string.cancel, null)
@@ -534,7 +534,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             sourceActions.chooseLocalPackage(repoUrl, entry)
             return
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(entry.name)
             .setMessage(getString(R.string.plugin_install_from, entry.name, repoUrl))
             .setNegativeButton(R.string.cancel, null)
@@ -626,7 +626,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             }
         }
         actions += getString(R.string.plugin_uninstall) to {
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setMessage(getString(R.string.plugin_uninstall_confirm, plugin.name))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.plugin_uninstall) { _, _ ->
@@ -637,7 +637,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                 }
                 .show()
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(plugin.name)
             .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
             .show()

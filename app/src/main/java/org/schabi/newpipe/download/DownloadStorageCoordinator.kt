@@ -9,7 +9,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.IOException
 import org.schabi.newpipe.R
 import org.schabi.newpipe.error.ErrorInfo
@@ -167,7 +167,7 @@ internal class DownloadStorageCoordinator(
         mime: String?,
         prompt: DownloadConflictPrompt
     ) {
-        val dialog = AlertDialog.Builder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.download_dialog_title)
             .setMessage(prompt.message)
             .setNegativeButton(R.string.cancel, null)

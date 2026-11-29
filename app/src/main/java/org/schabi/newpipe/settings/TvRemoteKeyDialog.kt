@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import androidx.preference.PreferenceManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
 import org.schabi.newpipe.util.TvRemoteAction
 import org.schabi.newpipe.util.TvRemoteKeys
@@ -24,7 +25,7 @@ class TvRemoteKeyDialog : DialogFragment() {
         action = requireNotNull(TvRemoteAction.fromId(requireArguments().getString(ACTION)))
         keys = TvRemoteKeys(PreferenceManager.getDefaultSharedPreferences(requireContext()))
         candidate = savedInstanceState?.getInt(CANDIDATE, KeyEvent.KEYCODE_UNKNOWN)?.takeIf(TvRemoteKeys::isAssignable)
-        val dialog = AlertDialog.Builder(requireContext())
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(action.title)
             .setMessage(R.string.remote_capture)
             .setNegativeButton(R.string.cancel, null)
@@ -67,7 +68,7 @@ class TvRemoteKeyDialog : DialogFragment() {
                 return@setOnClickListener
             }
             val directions = listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
-            AlertDialog.Builder(requireContext()).setTitle(R.string.remote_direction_scope)
+            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.remote_direction_scope)
                 .setItems((directions.map(TvRemoteKeys::label) + getString(R.string.remote_remove)).toTypedArray()) { _, index ->
                     if (index == directions.size) {
                         keys.remove(action)

@@ -19,6 +19,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.widget.TextViewCompat;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.ListRadioIconItemBinding;
 import org.schabi.newpipe.databinding.SingleChoiceDialogViewBinding;
@@ -128,7 +130,7 @@ class NotificationSlot {
         final SingleChoiceDialogViewBinding binding =
                 SingleChoiceDialogViewBinding.inflate(inflater);
 
-        final AlertDialog alertDialog = new AlertDialog.Builder(context)
+        final AlertDialog alertDialog = new MaterialAlertDialogBuilder(context)
                 .setTitle(SLOT_TITLES[i])
                 .setView(binding.getRoot())
                 .setCancelable(true)

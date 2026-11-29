@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -42,12 +43,18 @@ public class FilePickerActivityHelper extends com.nononsenseapps.filepicker.File
             this.setTheme(R.style.FilePickerThemeDark);
         }
         super.onCreate(savedInstanceState);
+        FilePickerDialogTheme.applyToFloatingWindow(this);
     }
 
     @Override
     public void onBackPressed() {
+        final var restored = getSupportFragmentManager().findFragmentById(
+                com.nononsenseapps.filepicker.R.id.fragment);
+        if (restored instanceof CustomFilePickerFragment) {
+            currentFragment = (CustomFilePickerFragment) restored;
+        }
         // If at top most level, normal behaviour
-        if (currentFragment.isBackTop()) {
+        if (currentFragment == null || currentFragment.isBackTop()) {
             super.onBackPressed();
         } else {
             // Else go up
@@ -75,6 +82,17 @@ public class FilePickerActivityHelper extends com.nononsenseapps.filepicker.File
     //////////////////////////////////////////////////////////////////////////*/
 
     public static class CustomFilePickerFragment extends FilePickerFragment {
+        @Override
+        public boolean onOptionsItemSelected(@NonNull final MenuItem item) {
+            if (item.getItemId() == com.nononsenseapps.filepicker.R.id.nnf_action_createdir) {
+                if (allowCreateDir) {
+                    MaterialNewFolderDialog.show(this);
+                }
+                return true;
+            }
+            return super.onOptionsItemSelected(item);
+        }
+
         @Override
         public Uri toUri(@NonNull final File file) {
             // This non-exported picker returns a path to our own activity, not a shared file.

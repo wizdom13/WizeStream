@@ -4,6 +4,12 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Material 3 dialogs
+
+- Use rounded Material 3 dialogs for plugin prompts and remaining confirmation, selection, download and playlist windows, with colors that follow the selected theme.
+- Use Material date and time pickers for feed filters, download schedules and study reminders, retaining pending choices through rotation and saving them only after confirmation.
+- Give the legacy file picker's New folder dialog and floating tablet window the same rounded appearance while preserving folder-name validation.
+
 ### Remote playlist saving
 
 - Load every page of a finite remote playlist before saving it locally, preserving its original order and repeated songs even when the screen is filtered or sorted.

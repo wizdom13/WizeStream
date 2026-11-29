@@ -383,7 +383,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
                     Toast.LENGTH_SHORT).show();
         });
 
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(selectedItem.getName())
                 .setItems(labels.toArray(new String[0]),
                         (dialog, which) -> actions.get(which).run())
@@ -403,7 +403,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
                     final String[] labels = groups.stream()
                             .map(group -> group.getName())
                             .toArray(String[]::new);
-                    new AlertDialog.Builder(requireContext())
+                    new MaterialAlertDialogBuilder(requireContext())
                             .setTitle(R.string.feed_groups_header_title)
                             .setMultiChoiceItems(labels, null, null)
                             .setPositiveButton(R.string.done, (dialog, which) -> {
@@ -445,7 +445,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         final String[] labels = profiles.stream()
                 .map(profile -> ProfileManager.getDisplayName(requireContext(), profile))
                 .toArray(String[]::new);
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.channel_subscribe_to_profile_title)
                 .setItems(labels, (dialog, which) -> {
                     final ProfileRecord profile = profiles.get(which);
