@@ -57,8 +57,9 @@ class SubscriptionChannelsHeaderLayoutTest {
             val groups = SubscriptionGroupsHeaderBinding.inflate(inflater, host, true)
             activity.setContentView(host)
             var channelActions = 0
-            SubscriptionChannelsHeader({ channelActions++ }, { channelActions++ }, { channelActions++ }).apply {
+            val channelsHeader = SubscriptionChannelsHeader({ channelActions++ }, { channelActions++ }, { channelActions++ }, { channelActions++ }).apply {
                 count = 1234
+                serviceFilterName = "SoundCloud"
                 bind(channels, 0)
             }
             var groupActions = 0
@@ -76,9 +77,12 @@ class SubscriptionChannelsHeaderLayoutTest {
             assertEquals(NumberFormat.getIntegerInstance(locale).format(1234), channels.channelsHeaderCount.text.toString())
             assertEquals(context.resources.getQuantityString(R.plurals.subscription_total_count, 1234, 1234), channels.channelsHeaderCount.contentDescription)
             assertTrue(ViewCompat.isAccessibilityHeading(channels.channelsHeaderTitle))
+            assertTrue(channels.channelsHeaderFilter.isSelected)
+            assertEquals(context.getString(R.string.subscription_service_filter_active, "SoundCloud"), channels.channelsHeaderFilter.contentDescription)
 
             // Reuse the same bound views across widths to exercise wrapping and unwrapping.
             for (widthDp in listOf(320, 600, 320)) {
+                channelsHeader.bindControls(channels)
                 measure(host, widthDp)
                 val metrics = "width=$widthDp scale=$scale rtl=$rtl"
                 assertEquals(metrics, configuration.layoutDirection, host.layoutDirection)
@@ -86,7 +90,7 @@ class SubscriptionChannelsHeaderLayoutTest {
                 assertHeader(
                     channels.root,
                     listOf(channels.channelsHeaderTitle, channels.channelsHeaderCount),
-                    listOf(channels.channelsHeaderEdit, channels.channelsHeaderSearch, channels.channelsHeaderCollapse),
+                    listOf(channels.channelsHeaderEdit, channels.channelsHeaderSearch, channels.channelsHeaderFilter, channels.channelsHeaderCollapse),
                     rtl,
                     metrics
                 )
@@ -104,8 +108,19 @@ class SubscriptionChannelsHeaderLayoutTest {
                 val title = bounds(channels.root, channels.channelsHeaderTitle)
                 val count = bounds(channels.root, channels.channelsHeaderCount)
                 assertTrue(metrics, if (rtl) title.left >= count.right else title.right <= count.left)
+
+                channelsHeader.bindControls(channels, editing = true)
+                measure(host, widthDp)
+                assertEquals(View.GONE, channels.channelsHeaderCollapse.visibility)
+                assertHeader(
+                    channels.root,
+                    listOf(channels.channelsHeaderTitle, channels.channelsHeaderCount),
+                    listOf(channels.channelsHeaderEdit, channels.channelsHeaderSearch, channels.channelsHeaderFilter),
+                    rtl,
+                    "$metrics editing=true"
+                )
             }
-            assertEquals(9, channelActions)
+            assertEquals(21, channelActions)
             assertEquals(12, groupActions)
         }
     }

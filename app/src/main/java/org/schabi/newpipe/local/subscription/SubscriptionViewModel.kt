@@ -13,6 +13,7 @@ import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.processors.BehaviorProcessor
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.concurrent.TimeUnit
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.info_list.ItemViewMode
 import org.schabi.newpipe.ktx.throttleLatestDropOverflow
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
@@ -41,6 +42,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private val mutableStateLiveData = MutableLiveData<SubscriptionState>()
     private val mutableFeedGroupsLiveData = MutableLiveData<Pair<List<Group>, Boolean>>()
     private val filterQuery = BehaviorProcessor.createDefault("")
+    private val serviceFilter = BehaviorProcessor.createDefault(SubscriptionServiceFilter.ALL_SERVICES)
     val stateLiveData: LiveData<SubscriptionState> = mutableStateLiveData
     val feedGroupsLiveData: LiveData<Pair<List<Group>, Boolean>> = mutableFeedGroupsLiveData
 
@@ -55,6 +57,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         stateItemsDisposable.dispose()
         feedGroupItemsDisposable.dispose()
         activeProfileId = profileId
+        serviceFilter.onNext(SubscriptionServiceFilter.ALL_SERVICES)
 
         // The ViewModel survives activity recreation when switching profiles. Drop its cached
         // rows before observing the new profile, including when that profile has no subscriptions.
@@ -97,43 +100,51 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     private fun observeSubscriptions(profileId: String): Disposable {
         val subscriptionManager = SubscriptionManager(getApplication(), profileId)
-        // The subscription library belongs to the profile, not the selected browsing service.
-        // Keep service filtering in feeds; otherwise channels silently disappear from this list.
-        val subscriptions = filterQuery.distinctUntilChanged()
-            .switchMap { query ->
-                subscriptionManager.getSubscriptionsForScope(
-                    scope = FeedScope(FeedScope.ALL_SERVICES, 0),
-                    filterQuery = query
-                )
-                    .subscribeOn(Schedulers.io())
-                    // Room also invalidates this query for updates that leave its rows unchanged.
-                    // Snapshot mutable entities before comparison so a later mutation cannot hide it.
-                    .map { channels -> channels.map { it.copy() } }
-                    .distinctUntilChanged()
-                    .throttleLatestDropOverflow(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
-            }
+        // Observe the complete profile so choices and saved order survive filtering.
+        // The explicit screen filter is independent of the selected browsing service.
+        val subscriptions = subscriptionManager.getSubscriptionsForScope(
+            scope = FeedScope(FeedScope.ALL_SERVICES, 0)
+        )
+            .subscribeOn(Schedulers.io())
+            // Snapshot mutable entities before comparison so a later mutation cannot hide it.
+            .map { channels -> channels.map { it.copy() } }
+            .distinctUntilChanged()
+            .throttleLatestDropOverflow(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
         return Flowable.combineLatest(
             subscriptions,
             SubscriptionLayout(getApplication(), profileId).observe(),
-            filterQuery.distinctUntilChanged()
-        ) { entities, saved, query ->
-            val byKey = entities.associateBy(SubscriptionLayout::key)
-            val arranged = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key))
-            // Search shows matching channels only; the stored layout remains untouched.
-            arranged.mapNotNull { entry ->
-                if (entry.separator != null) {
-                    if (ContextualSearchHelper.isActive(query) || entities.isEmpty()) null else SubscriptionSeparatorItem(entry)
-                } else {
-                    byKey[entry.key]?.let { entity ->
-                        ChannelItem(entity.toChannelInfoItem(), entity.uid, ChannelItem.ItemVersion.MINI, feedMuted = entity.feedMuted)
+            filterQuery.distinctUntilChanged(),
+            serviceFilter.distinctUntilChanged()
+        ) { entities, saved, query, serviceId ->
+            val visible = entities.filter {
+                SubscriptionServiceFilter.matches(serviceId, it) && SubscriptionSearch.matches(query, it)
+            }
+            val visibleKeys = visible.map(SubscriptionLayout::key).toSet()
+            val filtered = ContextualSearchHelper.isActive(query) || serviceId != SubscriptionServiceFilter.ALL_SERVICES
+            val arranged = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key)).filter { entry ->
+                if (entry.separator != null) !filtered && visible.isNotEmpty() else entry.key in visibleKeys
+            }
+            SubscriptionRows(visible, arranged, entities.map { it.serviceId }.distinct().sorted())
+        }
+            // Changes to hidden rows must not rebuild an unchanged displayed channel list.
+            .distinctUntilChanged()
+            .map { rows ->
+                val byKey = rows.channels.associateBy(SubscriptionLayout::key)
+                val items = rows.entries.mapNotNull { entry ->
+                    if (entry.separator != null) {
+                        SubscriptionSeparatorItem(entry)
+                    } else {
+                        byKey[entry.key]?.let { entity ->
+                            ChannelItem(entity.toChannelInfoItem(), entity.uid, ChannelItem.ItemVersion.MINI, feedMuted = entity.feedMuted)
+                        }
                     }
                 }
+                SubscriptionState.LoadedState(items, rows.serviceIds)
             }
-        }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe(
-                { mutableStateLiveData.value = SubscriptionState.LoadedState(it) },
+                { mutableStateLiveData.value = it },
                 { mutableStateLiveData.value = SubscriptionState.ErrorState(it) }
             )
     }
@@ -157,8 +168,18 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         filterQuery.onNext(ContextualSearchHelper.normalizeQuery(query))
     }
 
+    fun setServiceFilter(serviceId: Int) {
+        serviceFilter.onNext(serviceId)
+    }
+
+    private data class SubscriptionRows(
+        val channels: List<SubscriptionEntity>,
+        val entries: List<SubscriptionLayout.Entry>,
+        val serviceIds: List<Int>
+    )
+
     sealed class SubscriptionState {
-        data class LoadedState(val subscriptions: List<Group>) : SubscriptionState()
+        data class LoadedState @JvmOverloads constructor(val subscriptions: List<Group>, val serviceIds: List<Int>? = null) : SubscriptionState()
         data class ErrorState(val error: Throwable? = null) : SubscriptionState()
     }
 
