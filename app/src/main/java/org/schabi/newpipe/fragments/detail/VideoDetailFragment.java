@@ -347,6 +347,9 @@ public final class VideoDetailFragment
     private Player player;
     private PreviousPlaybackViewModel previousPlayback;
     private DirectStreamDetailsController directStreamDetails;
+    private RadioNowPlayingDetails radioNowPlayingDetails;
+    @Nullable
+    private PlayQueueItem preparedRadioItem;
     private final PlayerHolder playerHolder = PlayerHolder.getInstance();
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -481,6 +484,9 @@ public final class VideoDetailFragment
         super.onPause();
         if (directStreamDetails != null) {
             directStreamDetails.dismissInformation();
+        }
+        if (radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.dismissSearch();
         }
         cancelResumeLayoutRestore();
         if (currentWorker != null) {
@@ -921,6 +927,11 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        preparedRadioItem = null;
+        if (radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.close();
+            radioNowPlayingDetails = null;
+        }
         if (directStreamDetails != null) {
             directStreamDetails.close();
             directStreamDetails = null;
@@ -1222,6 +1233,9 @@ public final class VideoDetailFragment
     @Override // called from onViewCreated in {@link BaseFragment#onViewCreated}
     protected void initViews(final View rootView, final Bundle savedInstanceState) {
         super.initViews(rootView, savedInstanceState);
+        radioNowPlayingDetails = new RadioNowPlayingDetails(
+                (AppCompatActivity) requireActivity(), getViewLifecycleOwner(), binding);
+        updateDirectStreamDetails();
         applyTitleDisplayPolicy(false);
         org.schabi.newpipe.views.DetailTextRendering.apply(binding.detailContentRootLayout);
         org.schabi.newpipe.views.DetailRenderingDiagnostics.observe(this, rootView);
@@ -1705,8 +1719,12 @@ public final class VideoDetailFragment
         showContent();
         RadioDetailPresentation.show(binding, item);
         updateLocalOverlay(item);
+        preparedRadioItem = item;
         DirectMediaDetailState.updateSheet(binding, bottomSheetBehavior, true);
         updateDirectStreamDetails();
+        if (radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.refreshArtwork();
+        }
     }
 
     private void updateDirectStreamDetails() {
@@ -1715,6 +1733,9 @@ public final class VideoDetailFragment
         }
         final boolean direct = currentLocalItem != null
                 && (currentLocalItem.isRadio() || currentLocalItem.isLiveTv());
+        if (currentLocalItem == null || !currentLocalItem.isRadio()) {
+            preparedRadioItem = null;
+        }
         if (direct && directStreamDetails == null) {
             directStreamDetails = new DirectStreamDetailsController(
                     (AppCompatActivity) requireActivity(), binding.directStreamDetails,
@@ -1724,6 +1745,9 @@ public final class VideoDetailFragment
         if (directStreamDetails != null) {
             directStreamDetails.bind(direct ? currentLocalItem : null, player);
             directStreamDetails.setVisible(!isFullscreen());
+        }
+        if (radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.bind(currentLocalItem, player);
         }
         if (!direct && directStreamDetails != null) {
             binding.detailThumbnailImageView.setScaleType(
@@ -3469,13 +3493,14 @@ public final class VideoDetailFragment
         final PlayQueueItem item = queue.getItem();
         if (item != null && item.isRadio()) {
             playQueue = queue;
-            prepareAndHandleRadio(item);
-            if (binding != null) {
-                binding.overlayTitleTextView.setText(item.getTitle());
-                binding.overlayChannelTextView.setText(isEmpty(item.getUploader())
-                        ? getString(R.string.live_radio) : item.getUploader());
-                LocalMediaThumbnailLoader.INSTANCE.clear(binding.overlayThumbnail);
-                CoilHelper.INSTANCE.loadRadioLogo(binding.overlayThumbnail, tag.getThumbnailUrl());
+            if (preparedRadioItem != item) {
+                prepareAndHandleRadio(item);
+            }
+            if (radioNowPlayingDetails != null) {
+                radioNowPlayingDetails.bind(item, player);
+            } else if (binding != null) {
+                binding.overlayTitleTextView.setText(tag.getTitle());
+                binding.overlayChannelTextView.setText(tag.getUploaderName());
             }
             return;
         }
@@ -4421,6 +4446,13 @@ public final class VideoDetailFragment
         if (currentItem == null) {
             return;
         }
+        if (currentItem.isRadio() && currentItem == currentLocalItem
+                && radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.refreshArtwork();
+            updateOverlayPlayQueueButtonVisibility();
+            setOverlayPlayPauseImage(player.isPlaying());
+            return;
+        }
         if (info != null && info.getServiceId() == currentItem.getServiceId()
                 && Objects.equals(info.getUrl(), currentItem.getUrl())) {
             updateOverlayData(info.getName(), info.getUploaderName(),
@@ -4526,6 +4558,9 @@ public final class VideoDetailFragment
     }
 
     private void updateBottomSheetState(final int newState) {
+        if (newState != BottomSheetBehavior.STATE_EXPANDED && radioNowPlayingDetails != null) {
+            radioNowPlayingDetails.dismissSearch();
+        }
         if (directStreamDetails != null) {
             if (newState == BottomSheetBehavior.STATE_EXPANDED) {
                 directStreamDetails.refresh();

@@ -19,6 +19,8 @@ import kotlin.math.roundToInt
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.helper.VideoCodecPolicy
+import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
+import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.util.ListHelper
 
 /**
@@ -65,17 +67,27 @@ class LiveQualityController(private val player: Player) {
 
     val isLivePlayback: Boolean
         get() {
-            if (!itemReady) {
+            if (!itemReady || currentStreamKey() != streamKey) {
                 return false
             }
-            val info = player.currentStreamInfo.orElse(null) ?: return false
+            // Tracks arrive before the batched metadata callback. Never apply the previous
+            // station's choice to a new item's already available track groups.
+            if (!player.exoPlayerIsNull()) {
+                val playingTag = MediaItemTag.from(player.exoPlayer.currentMediaItem).orElse(null)
+                if (playingTag != null && keyOf(playingTag) != streamKey) return false
+            }
             val metadata = player.currentMetadata
+            if (metadata is LocalMediaItemTag) return metadata.item.isLiveTv
+            val info = player.currentStreamInfo.orElse(null) ?: return false
             return (
                 info.streamType == StreamType.LIVE_STREAM ||
                     org.schabi.newpipe.player.resolver.PlaybackResolver.isManifestOnlyYoutubeLive(info)
                 ) &&
                 (metadata == null || metadata.maybeQuality.isEmpty)
         }
+
+    internal val selectionKey: String?
+        get() = streamKey.takeIf { isLivePlayback }
 
     val isAutoSelected: Boolean
         get() = selected == null
@@ -105,12 +117,11 @@ class LiveQualityController(private val player: Player) {
     }
 
     /**
-     * Called after StreamInfo becomes available. Tracks may already have arrived, so rebuild from
-     * the current Media3 state instead of waiting for another tracks callback.
+     * Called after extractor or direct-item metadata becomes available. Tracks may already have
+     * arrived, so rebuild from the current Media3 state instead of waiting for another callback.
      */
     fun onItemLoaded() {
-        val info = player.currentStreamInfo.orElse(null)
-        val newStreamKey = info?.let { "${it.serviceId}:${it.url}" }
+        val newStreamKey = currentStreamKey()
 
         if (newStreamKey != streamKey) {
             clearLiveOverrideIfApplied()
@@ -133,10 +144,7 @@ class LiveQualityController(private val player: Player) {
 
     fun onTracksChanged(tracks: Tracks) {
         if (!isLivePlayback) {
-            clearLiveOverrideIfApplied()
-            options = emptyList()
-            selected = null
-            appliedOverride = null
+            resetForNewItem()
             return
         }
 
@@ -152,11 +160,13 @@ class LiveQualityController(private val player: Player) {
      * @return the new button label, or null if a stale menu index was supplied.
      */
     fun select(index: Int): String? {
-        if (!isLivePlayback) {
+        if (!isLivePlayback || index < 0 ||
+            !player.exoPlayerIsNull() && C.TRACK_TYPE_VIDEO in player.trackSelector.parameters.disabledTrackTypes
+        ) {
             return null
         }
 
-        val newSelection = if (index <= 0) {
+        val newSelection = if (index == 0) {
             null
         } else {
             options.getOrNull(index - 1) ?: return null
@@ -169,6 +179,12 @@ class LiveQualityController(private val player: Player) {
 
     private fun applySelectedTrack() {
         if (player.exoPlayerIsNull()) {
+            return
+        }
+        if (C.TRACK_TYPE_VIDEO in player.trackSelector.parameters.disabledTrackTypes) {
+            // Listening/background playback has no selected video renderer. Retain the user's
+            // station choice, but discard its concrete group override until video resumes.
+            clearLiveOverrideIfApplied()
             return
         }
 
@@ -191,6 +207,7 @@ class LiveQualityController(private val player: Player) {
             // Do not retain an override for a representation removed by a manifest refresh.
             appliedOverride = null
             clearOverride()
+            if (options.isNotEmpty()) selected = null
             return
         }
         if (appliedOverride?.first === match.first && appliedOverride?.second == match.second) {
@@ -207,6 +224,7 @@ class LiveQualityController(private val player: Player) {
         if (appliedOverride != null || selected != null) {
             clearOverride()
         }
+        appliedOverride = null
         val oldHeight = previousMaxHeight
         if (oldHeight != null && !player.exoPlayerIsNull()) {
             player.trackSelector.setParameters(
@@ -219,8 +237,13 @@ class LiveQualityController(private val player: Player) {
         previousExceedConstraints = null
     }
 
+    private fun currentStreamKey(): String? = player.currentMetadata?.let(::keyOf)
+        ?: player.currentStreamInfo.orElse(null)?.let { "${it.serviceId}:${it.url}" }
+
+    private fun keyOf(tag: MediaItemTag): String = "${tag.serviceId}:${tag.streamUrl}"
+
     private fun applyDefaultSelection() {
-        if (defaultApplied || options.isEmpty()) return
+        if (defaultApplied || options.isEmpty() || C.TRACK_TYPE_VIDEO in player.trackSelector.parameters.disabledTrackTypes) return
         val context = player.context
         val popup = !player.videoPlayerSelected()
         val key = if (popup) R.string.default_popup_resolution_key else R.string.default_resolution_key

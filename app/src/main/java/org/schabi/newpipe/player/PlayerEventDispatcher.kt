@@ -61,13 +61,13 @@ internal class PlayerEventDispatcher(private val player: Player) {
     }
 
     fun notifyMetadataUpdate() {
-        val streamInfo = player.currentStreamInfo
+        val metadata = player.presentationMetadata
+        val streamInfo = Optional.ofNullable(metadata).flatMap { it.maybeStreamInfo }
         streamInfo.ifPresent { info ->
             fragmentListener?.onMetadataUpdate(info, player.playQueue)
             activityListener?.onMetadataUpdate(info, player.playQueue)
         }
 
-        val metadata = player.currentMetadata
         val queue = player.playQueue
         if (streamInfo.isEmpty && metadata != null && queue != null) {
             fragmentListener?.onMetadataUpdate(metadata, queue)
