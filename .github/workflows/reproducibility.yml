@@ -9,6 +9,7 @@ on:
       - pipe
       - feature-**
       - fix-**
+      - radio-tv-details
     paths:
       - ".github/workflows/ci.yml"
       - ".github/workflows/release.yml"

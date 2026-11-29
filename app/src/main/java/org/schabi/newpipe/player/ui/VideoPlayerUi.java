@@ -1198,7 +1198,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         replayHeatmapController.clear();
         dualCaptionController.clear();
         binding.surfaceView.resetUserTransform();
-        binding.qualityTextView.setVisibility(View.GONE);
+        updateQualityLabel(null);
         binding.audioTrackTextView.setVisibility(View.GONE);
         DirectMediaPresentation.updateLiveControls(binding.playbackLiveSync,
                 binding.playbackEndTime, tag.getStreamType());
@@ -1228,6 +1228,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     protected void updateStreamRelatedViews() {
         SponsorBlockContributionMenu.bind(binding.sponsorBlockContributeButton, player);
+        if (DirectMediaPresentation.updateStreamViews(binding, player)) {
+            return;
+        }
         if (!player.getPlaybackPresentationMode().rendersVideo()) {
             binding.qualityTextView.setVisibility(View.GONE);
             binding.audioTrackTextView.setVisibility(View.GONE);
@@ -1315,7 +1318,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         qualityPopupMenu.getMenu().removeGroup(POPUP_MENU_ID_QUALITY);
 
         if (player.isLiveQualityPlayback()) {
-            buildLiveQualityMenu();
+            LiveQualityMenu.bind(qualityPopupMenu, POPUP_MENU_ID_QUALITY, player,
+                    binding.qualityTextView, qualityFeedback::reset, this);
+            updateQualityLabel(null);
             return;
         }
 
@@ -1342,27 +1347,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             qualityPopupMenu.getMenu().add(POPUP_MENU_ID_QUALITY, i, Menu.NONE, MediaFormat
                     .getNameById(videoStream.getFormatId()) + " " + videoStream.getResolution());
         }
-        qualityPopupMenu.setOnMenuItemClickListener(this);
-        qualityPopupMenu.setOnDismissListener(this);
-        updateQualityLabel(null);
-    }
-
-    private void buildLiveQualityMenu() {
-        qualityPopupMenu.getMenu().add(
-                POPUP_MENU_ID_QUALITY,
-                0,
-                Menu.NONE,
-                R.string.auto);
-
-        final List<LiveQualityController.Option> options = player.getLiveQualityOptions();
-        for (int index = 0; index < options.size(); index++) {
-            qualityPopupMenu.getMenu().add(
-                    POPUP_MENU_ID_QUALITY,
-                    index + 1,
-                    Menu.NONE,
-                    options.get(index).getLabel());
-        }
-
         qualityPopupMenu.setOnMenuItemClickListener(this);
         qualityPopupMenu.setOnDismissListener(this);
         updateQualityLabel(null);
@@ -1517,11 +1501,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     private void onQualityItemClick(@NonNull final MenuItem menuItem) {
         if (player.isLiveQualityPlayback()) {
-            qualityFeedback.reset();
-            final String label = player.selectLiveQuality(menuItem.getItemId());
-            if (label != null) {
-                binding.qualityTextView.setText(label);
-            }
+            // LiveQualityMenu owns live selections; ignore a stale VOD menu after a switch.
             return;
         }
 
@@ -1637,6 +1617,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     //endregion
 
     private void updateQualityLabel(@Nullable final Tracks currentTracks) {
+        if (DirectMediaPresentation.updateQuality(binding.qualityTextView, player)) {
+            return;
+        }
         if (player.isLiveQualityPlayback()) {
             binding.qualityTextView.setText(player.getCurrentLiveQualityLabel());
             binding.qualityTextView.setVisibility(

@@ -155,6 +155,9 @@ class Player(
     private val seekController = PlayerSeekController(this)
     private val transportController = PlayerTransportController(this, sleepTimerController)
     private val thumbnailController = PlayerThumbnailController(this)
+    internal val radioNowPlayingController = org.schabi.newpipe.player.radio.RadioNowPlayingController(this)
+    val radioNowPlaying: kotlinx.coroutines.flow.StateFlow<org.schabi.newpipe.player.radio.RadioNowPlaying?>
+        get() = radioNowPlayingController.updates
     private val queueSynchronizer = PlayerQueueSynchronizer(
         this,
         historyController,
@@ -355,6 +358,7 @@ class Player(
 
     fun setExoPlayerForLifecycle(exoPlayer: ExoPlayer) {
         media3Player = exoPlayer
+        radioNowPlayingController.attach(exoPlayer)
         // A new engine starts at full volume; restore the selected channel before preparing media.
         applyPlayerVolume()
     }
@@ -397,6 +401,7 @@ class Player(
     fun destroy() {
         networkDiagnostics.close()
         queueRecovery.close()
+        radioNowPlayingController.close()
         lifecycleController.destroy()
     }
 
@@ -459,6 +464,7 @@ class Player(
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
+        radioNowPlayingController.onPlaybackStateChanged(playbackState)
         stateController.onPlaybackStateChanged(playbackState)
         errorController.onPlaybackStateChanged(playbackState)
         streamController.onPlaybackStateChanged(playbackState)
@@ -590,9 +596,11 @@ class Player(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         audioController.onMediaItemTransition(mediaItem)
+        radioNowPlayingController.synchronize()
     }
 
     override fun onEvents(player: Media3Player, events: Media3Player.Events) {
+        radioNowPlayingController.synchronize()
         media3ListenerController.onEvents(player)
         historyController.onPlaybackEvents()
         if (events.contains(Media3Player.EVENT_POSITION_DISCONTINUITY) ||
@@ -618,7 +626,10 @@ class Player(
 
     override fun onCues(cueGroup: CueGroup) = media3ListenerController.onCues(cueGroup)
 
-    override fun onPlayerError(error: PlaybackException) = errorController.onPlayerError(error)
+    override fun onPlayerError(error: PlaybackException) {
+        radioNowPlayingController.clearTrack()
+        errorController.onPlayerError(error)
+    }
 
     override fun isApproachingPlaybackEdge(timeToEndMillis: Long): Boolean = seekController.isApproachingPlaybackEdge(timeToEndMillis)
 
@@ -699,10 +710,10 @@ class Player(
         get() = metadataController.videoUrlAtCurrentTime()
 
     val videoTitle: String
-        get() = metadataController.videoTitle()
+        get() = presentationMetadata?.title ?: metadataController.videoTitle()
 
     val uploaderName: String
-        get() = metadataController.uploaderName()
+        get() = presentationMetadata?.uploaderName ?: metadataController.uploaderName()
 
     val thumbnail: Bitmap?
         get() = metadataController.thumbnail()
@@ -888,6 +899,26 @@ class Player(
 
     val currentMetadata: MediaItemTag?
         get() = metadataController.currentMetadata
+
+    val presentationMetadata: MediaItemTag?
+        get() = radioNowPlayingController.presentation(currentMetadata)
+
+    fun resolvedMediaMetadata(base: androidx.media3.common.MediaMetadata): androidx.media3.common.MediaMetadata = org.schabi.newpipe.player.radio.RadioPresentationMetadata.merge(
+        base,
+        presentationMetadata,
+        radioNowPlayingController.currentSnapshot()
+    )
+
+    internal fun onRadioPresentationChanged() {
+        val snapshot = radioNowPlayingController.currentSnapshot()
+        if (snapshot != null) {
+            thumbnailController.loadRadio(snapshot)
+        } else {
+            thumbnailController.cancelRadio()
+        }
+        notifyMetadataUpdateToListeners()
+        presentationMetadata?.let { tag -> playerUis.call { it.onMetadataChanged(tag) } }
+    }
 
     val currentItem: PlayQueueItem?
         get() = activeItem

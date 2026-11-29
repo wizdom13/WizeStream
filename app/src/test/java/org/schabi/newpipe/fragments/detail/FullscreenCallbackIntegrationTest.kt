@@ -162,7 +162,7 @@ class FullscreenCallbackIntegrationTest {
         listOf(
             "surfaceView", "screenRotationButton", "videoSurfaceContainer", "playbackSeekBar",
             "loadingPanel", "currentDisplaySeek", "playPauseButton", "touchLockButton", "touchLockOverlay",
-            "commentsButton", "playbackControlRoot", "metadataView", "playerCloseButton"
+            "commentsButton", "playbackControlRoot", "metadataView", "playerCloseButton", "qualityTextView"
         ).forEach { mockField(PlayerBinding::class.java, playerBinding, it) }
         setField(PlayerUi::class.java, ui, "player", player)
         setField(PlayerUi::class.java, ui, "context", activity)
