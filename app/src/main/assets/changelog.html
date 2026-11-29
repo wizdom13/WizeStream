@@ -19,7 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
-<li><a href="#unreleased">Unreleased</a></li>
+<li><a href="#release-1055000">WizeStream 1.55.0 (2026-11-29)</a></li>
 <li><a href="#release-1054000">WizeStream 1.54.0 (2026-11-28)</a></li>
 <li><a href="#release-1053000">WizeStream 1.53.0 (2026-11-27)</a></li>
 <li><a href="#release-1052002">WizeStream 1.52.2 (2026-11-25)</a></li>
@@ -128,8 +128,8 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
-<section id="unreleased">
-<h2>Unreleased</h2>
+<section id="release-1055000" data-version="1.55.0" data-version-code="1055000">
+<h2>WizeStream 1.55.0 (<time datetime="2026-11-29">2026-11-29</time>)</h2>
 <div class="release-notes">
 <h3>Subscription service filters</h3>
 <ul>
@@ -147,13 +147,26 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 </ul>
 <h3>Plugin updates</h3>
 <ul>
-<li>Add optional automatic plugin update checks and a combined review to select which updates to download and install.</li>
+<li>Add optional automatic plugin update checks, off by default, and a combined review to select which updates to download and install.</li>
 <li>Allow plugins installed from projects, URLs, or local files to use an explicitly approved publisher update source, while keeping local package selection available for offline updates.</li>
 <li>Keep accepted update progress across app restarts, show each plugin&#x27;s result, and offer a restart when updated plugins are ready to activate.</li>
 </ul>
 <h3>Local playlists</h3>
 <ul>
-<li>Make content and watch-status filter chips work in local playlists, including searches, while preserving saved order and hidden items during playlist edits.</li>
+<li>Make content, watch-status and Downloaded filter chips work in local playlists, combined with search and sorting, while preserving saved order, duplicate entries and hidden items during playlist edits.</li>
+<li>Restore filter choices after screen recreation and refresh Downloaded results when local media availability changes.</li>
+</ul>
+<h3>Plugin subscription feeds</h3>
+<ul>
+<li>Keep videos from subscribed plugin channels in What&#x27;s New when the service does not provide upload dates.</li>
+</ul>
+<h3>Channel navigation</h3>
+<ul>
+<li>Open uploader channels reliably when tapping channel names and avatars in video lists, including What&#x27;s New.</li>
+</ul>
+<h3>Radio recovery</h3>
+<ul>
+<li>Restore radio station details when playback state is lost after process recreation.</li>
 </ul>
 </div>
 </section>
