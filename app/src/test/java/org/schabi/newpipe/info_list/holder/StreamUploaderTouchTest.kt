@@ -8,15 +8,18 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.graphics.Region
 import android.os.Looper
 import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.time.OffsetDateTime
@@ -38,6 +41,8 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.LocalItem
+import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.stream.StreamWithState
 import org.schabi.newpipe.database.stream.model.StreamEntity
@@ -45,8 +50,12 @@ import org.schabi.newpipe.databinding.ListStreamItemBinding
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.info_list.InfoItemBuilder
+import org.schabi.newpipe.info_list.StreamUploaderBinding
+import org.schabi.newpipe.info_list.StreamUploaderTouchDelegate
 import org.schabi.newpipe.local.LocalItemBuilder
 import org.schabi.newpipe.local.feed.item.StreamItem
+import org.schabi.newpipe.local.holder.LocalPlaylistStreamCardItemHolder
+import org.schabi.newpipe.local.holder.LocalPlaylistStreamItemHolder
 import org.schabi.newpipe.local.holder.LocalStatisticStreamItemHolder
 import org.schabi.newpipe.util.OnClickGesture
 import org.schabi.newpipe.util.image.ImageStrategy
@@ -70,22 +79,26 @@ class StreamUploaderTouchTest {
     fun actualRecyclerViewTapsChooseExactlyOneActionInEveryLayoutAndDirection() {
         for (case in cases()) {
             fixture(case).use { row ->
-                val target = row.bounds(R.id.itemUploaderLink)
+                val region = row.channelRegion()
+                val target = region.bounds
                 assertTrue(case.toString(), target.width() >= 48 && target.height() >= 48)
                 for (id in listOf(R.id.itemUploaderAvatarView, R.id.itemUploaderView)) {
                     row.tap(row.bounds(id))
                     assertEquals(case.toString(), listOf("channel:channel"), row.takeActions())
                 }
-                // The extra vertical padding is part of the channel action, not the video row.
-                row.tap(target.centerX().toFloat(), target.top + 2f)
-                assertEquals(case.toString(), listOf("channel:channel"), row.takeActions())
+                // Exercise both ends of the effective target, including delegated row padding.
+                for (y in listOf(target.top + 1, target.bottom - 1)) {
+                    row.tap(row.channelPointAt(y))
+                    assertEquals(case.toString(), listOf("channel:channel"), row.takeActions())
+                }
                 for (id in listOf(R.id.itemVideoTitleView, R.id.itemThumbnailContainer, R.id.itemAdditionalDetails)) {
+                    assertTrue("$case: video content is outside the channel touch region", Region(region).apply { op(row.bounds(id), Region.Op.INTERSECT) }.isEmpty)
                     row.tap(row.bounds(id))
                     assertEquals(case.toString(), listOf("video:video"), row.takeActions())
                 }
                 val metadata = row.bounds(R.id.itemUploaderRoot)
                 val blankX = if (case.rtl) metadata.left + 1f else metadata.right - 1f
-                assertFalse("The unrelated end of a short-name row is outside the channel target", target.contains(blankX.toInt(), target.centerY()))
+                assertFalse("The unrelated end of a short-name row is outside the channel target", region.contains(blankX.toInt(), target.centerY()))
                 row.tap(blankX, target.centerY().toFloat())
                 assertEquals(case.toString(), listOf("video:video"), row.takeActions())
             }
@@ -99,7 +112,7 @@ class StreamUploaderTouchTest {
             assertEquals(View.GONE, row.view(R.id.itemUploaderAvatarView).visibility)
             val target = row.view(R.id.itemUploaderLink)
             val minimum = target.resources.getDimensionPixelSize(R.dimen.stream_item_uploader_touch_target)
-            assertTrue(target.width >= minimum && target.height >= minimum)
+            assertTrue(row.channelRegion().bounds.width() >= minimum && row.channelRegion().bounds.height() >= minimum)
             assertTrue(target.isEnabled && target.isClickable && target.isFocusable)
             assertEquals(target.context.getString(R.string.open_channel, "A"), target.contentDescription)
             assertFalse(row.view(R.id.itemUploaderView).isClickable)
@@ -107,6 +120,10 @@ class StreamUploaderTouchTest {
             assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, row.view(R.id.itemUploaderView).importantForAccessibility)
             row.tap(row.bounds(R.id.itemUploaderLink))
             assertEquals(listOf("channel:channel"), row.takeActions())
+            row.tap(row.channelPointAt(row.channelRegion().bounds.bottom - 1))
+            assertEquals(listOf("channel:channel"), row.takeActions())
+            row.tap(row.bounds(R.id.itemAdditionalDetails))
+            assertEquals(listOf("video:video"), row.takeActions())
             assertTrue(target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null))
             assertEquals(listOf("channel:channel"), row.takeActions())
 
@@ -122,7 +139,14 @@ class StreamUploaderTouchTest {
             assertFalse(target.isEnabled || target.isClickable || target.isFocusable)
             assertNull(target.contentDescription)
             assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, target.importantForAccessibility)
+            assertNull(row.holder.itemView.touchDelegate)
             row.tap(row.bounds(R.id.itemUploaderView))
+            assertEquals(listOf("video:video"), row.takeActions())
+
+            row.bind(stream(name = " ", avatar = null, channel = ""))
+            assertEquals(View.GONE, target.visibility)
+            assertNull(row.holder.itemView.touchDelegate)
+            row.tap(row.bounds(R.id.itemAdditionalDetails))
             assertEquals(listOf("video:video"), row.takeActions())
 
             row.bind(stream(channel = "next"))
@@ -134,6 +158,105 @@ class StreamUploaderTouchTest {
             row.tap(row.bounds(R.id.itemUploaderView))
             assertEquals(listOf("video:video"), row.takeActions())
             assertFalse(target.isClickable)
+            assertNull(row.holder.itemView.touchDelegate)
+        }
+    }
+
+    @Test
+    fun compactRowsKeepEqualThumbnailGapsForOneAndTwoLineTitles() {
+        for (rtl in listOf(false, true)) {
+            fixture(Case(R.layout.list_stream_item, rtl = rtl)).use { row ->
+                row.bind(stream(title = "Short"))
+                val shortHeight = row.holder.itemView.height
+                val shortOverflow = row.assertIntrinsicCompactHeight("Short title/$rtl")
+                row.bind(stream(title = "First line\nSecond line"))
+                val root = row.holder.itemView
+                assertEquals(2, (row.view(R.id.itemVideoTitleView) as TextView).lineCount)
+                val overflow = row.assertIntrinsicCompactHeight("Two-line title/$rtl")
+                assertEquals("Only intrinsic font metrics may change adjacent row gaps", shortHeight + overflow - shortOverflow, root.height)
+                assertEquals(row.bounds(R.id.itemUploaderView).bottom, row.bounds(R.id.itemAdditionalDetails).top)
+            }
+        }
+    }
+
+    @Test
+    fun missingAvatarsKeepPaddingTargetsWithLargeAndIndependentlySizedText() {
+        for (rtl in listOf(false, true)) {
+            for ((channelSize, metadataSize) in listOf("100" to "100", "50" to "150", "150" to "150")) {
+                fixture(Case(R.layout.list_stream_item, rtl = rtl, fontScale = 1.8f)).use { row ->
+                    val context = row.list.context
+                    val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+                    val channelKey = context.getString(R.string.channel_name_text_size_key)
+                    val metadataKey = context.getString(R.string.video_metadata_text_size_key)
+                    val saved = listOf(channelKey, metadataKey).associateWith { preferences.all[it] }
+                    try {
+                        preferences.edit().putString(channelKey, channelSize).putString(metadataKey, metadataSize).commit()
+                        row.bind(stream(name = "A", avatar = null))
+                        assertEquals(View.GONE, row.view(R.id.itemUploaderAvatarView).visibility)
+                        val region = row.channelRegion()
+                        assertTrue("$rtl/$channelSize/$metadataSize: effective target retains both extents", region.bounds.width() >= 48 && region.bounds.height() >= 48)
+                        val point = row.channelPointAt(region.bounds.bottom - 1)
+                        assertTrue("The delegated padding remains below the enlarged statistics", point.second > row.bounds(R.id.itemAdditionalDetails).bottom)
+                        row.tap(point)
+                        assertEquals(listOf("channel:channel"), row.takeActions())
+                        row.tap(row.bounds(R.id.itemAdditionalDetails))
+                        assertEquals(listOf("video:video"), row.takeActions())
+                        val metadata = row.bounds(R.id.itemUploaderRoot)
+                        val blankX = if (rtl) metadata.left + 1f else metadata.right - 1f
+                        row.tap(blankX, region.bounds.top + 1f)
+                        assertEquals(listOf("video:video"), row.takeActions())
+                        row.bind(stream(name = "A", avatar = null, channel = ""))
+                        assertNull(row.holder.itemView.touchDelegate)
+                        row.tap(point)
+                        assertEquals(listOf("video:video"), row.takeActions())
+                    } finally {
+                        preferences.edit().apply {
+                            saved.forEach { (key, value) -> if (value is String) putString(key, value) else remove(key) }
+                        }.commit()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun delegatedPressesCancelOnRebindRecycleAndScrollingAndRetainRowLongPress() {
+        fixture(Case(R.layout.list_stream_item)).use { row ->
+            val point = row.channelPointAt(row.channelRegion().bounds.bottom - 1)
+            row.touch(MotionEvent.ACTION_DOWN, point.first, point.second)
+            row.touch(MotionEvent.ACTION_CANCEL, point.first, point.second)
+            row.drain()
+            assertTrue(row.takeActions().isEmpty())
+
+            row.touch(MotionEvent.ACTION_DOWN, point.first, point.second)
+            row.bind(stream(channel = "replacement"))
+            row.touch(MotionEvent.ACTION_UP, point.first, point.second)
+            row.drain()
+            assertTrue("A delegated press cannot survive rebinding", row.takeActions().isEmpty())
+
+            row.touch(MotionEvent.ACTION_DOWN, point.first, point.second)
+            (row.holder as StreamMiniInfoItemHolder).recycle()
+            row.touch(MotionEvent.ACTION_UP, point.first, point.second)
+            row.drain()
+            assertNull(row.holder.itemView.touchDelegate)
+            assertTrue("A delegated press cannot survive recycling", row.takeActions().isEmpty())
+
+            row.bind(stream())
+            row.touch(MotionEvent.ACTION_DOWN, point.first, point.second)
+            row.touch(MotionEvent.ACTION_MOVE, point.first, point.second - 30f)
+            row.touch(MotionEvent.ACTION_MOVE, point.first, point.second - 70f)
+            row.touch(MotionEvent.ACTION_UP, point.first, point.second - 70f)
+            row.drain()
+            assertTrue("A delegated avatar/padding press must still allow scrolling", row.list.computeVerticalScrollOffset() > 0)
+            assertTrue(row.takeActions().isEmpty())
+        }
+        fixture(Case(R.layout.list_stream_item)).use { row ->
+            for (id in listOf(R.id.itemVideoTitleView, R.id.itemAdditionalDetails, R.id.itemUploaderAvatarView, R.id.itemUploaderView)) {
+                row.longPress(row.bounds(id))
+                assertEquals("Long pressing a row retains its video action", listOf("held:video"), row.takeActions())
+            }
+            row.longPress(row.channelPointAt(row.channelRegion().bounds.bottom - 1))
+            assertEquals(listOf("held:video"), row.takeActions())
         }
     }
 
@@ -169,19 +292,19 @@ class StreamUploaderTouchTest {
                 row.bind(stream(name = "A long channel name ".repeat(12)))
                 val root = row.bounds(row.holder.itemView)
                 val metadata = row.bounds(R.id.itemUploaderRoot)
-                val target = row.bounds(R.id.itemUploaderLink)
+                val target = row.channelRegion().bounds
                 val details = row.bounds(R.id.itemAdditionalDetails)
                 assertTrue(case.toString(), target.width() >= 48 && target.height() >= 48)
-                assertTrue("$case: target inside metadata row", metadata.contains(target))
+                assertTrue("$case: effective target stays inside the complete row", root.contains(target))
                 assertTrue("$case: details inside metadata row", metadata.contains(details))
-                assertFalse("$case: metadata must remain outside channel hit area", Rect.intersects(target, details))
+                assertTrue("$case: metadata must remain outside channel hit area", Region(row.channelRegion()).apply { op(details, Region.Op.INTERSECT) }.isEmpty)
                 for (id in listOf(R.id.itemVideoTitleView, R.id.itemThumbnailContainer, R.id.itemUploaderView, R.id.itemUploaderAvatarView)) {
                     val bounds = row.bounds(id)
                     assertTrue("$case: ${row.view(id).resources.getResourceEntryName(id)} is visible", bounds.width() > 0 && bounds.height() > 0)
                     assertTrue("$case: $bounds within $root", root.contains(bounds))
                 }
                 assertFalse("$case: title cannot overlap the channel target", Rect.intersects(row.bounds(R.id.itemVideoTitleView), target))
-                row.tap(target)
+                row.tap(row.bounds(R.id.itemUploaderView))
                 assertEquals(listOf("channel:channel"), row.takeActions())
                 row.tap(details)
                 assertEquals(listOf("video:video"), row.takeActions())
@@ -193,9 +316,9 @@ class StreamUploaderTouchTest {
 
     @Test
     fun sharedFeedBindingUsesTheSameBoundedTargetAndClearsMissingUrls() {
-        fixture(Case(R.layout.list_stream_card_item)).use { row ->
+        fixture(Case(R.layout.list_stream_item)).use { row ->
             val entity = StreamEntity(stream()).apply { uploaderAvatarUrl = "https://example.invalid/avatar" }
-            val feed = StreamItem(StreamWithState(entity, null), StreamItem.ItemVersion.CARD).apply {
+            val feed = StreamItem(StreamWithState(entity, null), StreamItem.ItemVersion.NORMAL).apply {
                 onUploaderSelected = { row.actions += "feed:${it.url.substringAfterLast('/')}" }
             }
             fun bind() {
@@ -205,12 +328,82 @@ class StreamUploaderTouchTest {
             bind()
             row.tap(row.bounds(R.id.itemUploaderLink))
             assertEquals(listOf("feed:channel"), row.takeActions())
+            row.tap(row.bounds(R.id.itemUploaderAvatarView))
+            assertEquals(listOf("feed:channel"), row.takeActions())
             row.tap(row.bounds(R.id.itemAdditionalDetails))
             assertEquals(listOf("video:video"), row.takeActions())
             entity.uploaderUrl = null
             bind()
             row.tap(row.bounds(R.id.itemUploaderLink))
             assertEquals(listOf("video:video"), row.takeActions())
+            assertNull(row.holder.itemView.touchDelegate)
+        }
+    }
+
+    @Test
+    fun localPlaylistRowsRetainChannelVideoSelectionAndDragActionsWithCompactSpacing() {
+        for (case in listOf(Case(R.layout.list_stream_playlist_item), Case(R.layout.list_stream_playlist_card_item, width = 640, landscape = true)).flatMap { listOf(it, it.copy(rtl = true)) }) {
+            fixture(case).use { row ->
+                val entity = StreamEntity(stream(title = "Short")).apply { uploaderAvatarUrl = "https://example.invalid/avatar" }
+                val entry = PlaylistStreamEntry(entity, 0, 1, 0)
+                val builder = LocalItemBuilder(row.list.context).apply {
+                    setOnItemSelectedListener(object : OnClickGesture<LocalItem> {
+                        override fun selected(selectedItem: LocalItem) {
+                            row.actions += "playlist-video"
+                        }
+                        override fun held(selectedItem: LocalItem) {
+                            row.actions += "playlist-held"
+                        }
+                        override fun drag(selectedItem: LocalItem, viewHolder: RecyclerView.ViewHolder) {
+                            row.actions += "playlist-drag"
+                        }
+                    })
+                    setOnUploaderSelectedListener { row.actions += "playlist-channel" }
+                }
+                row.list.adapter = object : RecyclerView.Adapter<LocalPlaylistStreamItemHolder>() {
+                    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = if (case.landscape) LocalPlaylistStreamCardItemHolder(builder, parent) else LocalPlaylistStreamItemHolder(builder, parent)
+                    override fun getItemCount() = 20
+                    override fun onBindViewHolder(holder: LocalPlaylistStreamItemHolder, position: Int) = holder.updateFromItem(entry, null, DateTimeFormatter.ISO_LOCAL_DATE)
+                    override fun onViewRecycled(holder: LocalPlaylistStreamItemHolder) = StreamUploaderBinding.clear(holder.itemView)
+                }
+                row.layout()
+                val shortHeight = row.holder.itemView.height
+                val shortOverflow = row.assertIntrinsicCompactHeight("$case/short")
+                entity.title = "First line\nSecond line"
+                (row.holder as LocalPlaylistStreamItemHolder).updateFromItem(entry, null, DateTimeFormatter.ISO_LOCAL_DATE)
+                row.layout()
+                val overflow = row.assertIntrinsicCompactHeight("$case/two-line")
+                assertEquals(case.toString(), shortHeight + overflow - shortOverflow, row.holder.itemView.height)
+                for (id in listOf(R.id.itemUploaderAvatarView, R.id.itemUploaderView)) {
+                    row.tap(row.bounds(id))
+                    assertEquals(case.toString(), listOf("playlist-channel"), row.takeActions())
+                }
+                row.tap(row.channelPointAt(row.channelRegion().bounds.bottom - 1))
+                assertEquals(listOf("playlist-channel"), row.takeActions())
+                for (id in listOf(R.id.itemVideoTitleView, R.id.itemAdditionalDetails, R.id.itemThumbnailContainer)) {
+                    row.tap(row.bounds(id))
+                    assertEquals(case.toString(), listOf("playlist-video"), row.takeActions())
+                }
+                row.longPress(row.bounds(R.id.itemUploaderAvatarView))
+                assertEquals(listOf("playlist-held"), row.takeActions())
+                val handle = row.bounds(R.id.itemHandle)
+                row.touch(MotionEvent.ACTION_DOWN, handle.centerX().toFloat(), handle.centerY().toFloat())
+                assertEquals(listOf("playlist-drag"), row.takeActions())
+                // The actual playlist hands this press to ItemTouchHelper; end our fixture's press.
+                row.touch(MotionEvent.ACTION_CANCEL, handle.centerX().toFloat(), handle.centerY().toFloat())
+                builder.setSelectionToggle { row.actions += "select" }
+                row.tap(row.bounds(R.id.itemUploaderAvatarView))
+                assertEquals(listOf("select"), row.takeActions())
+                row.tap(row.bounds(R.id.itemAdditionalDetails))
+                assertEquals(listOf("select"), row.takeActions())
+                builder.setSelectionToggle(null)
+                entity.sourceType = StreamEntity.SOURCE_TYPE_LOCAL
+                (row.holder as LocalPlaylistStreamItemHolder).updateFromItem(entry, null, DateTimeFormatter.ISO_LOCAL_DATE)
+                row.layout()
+                assertNull(row.holder.itemView.touchDelegate)
+                row.tap(row.bounds(R.id.itemUploaderView))
+                assertEquals(listOf("playlist-video"), row.takeActions())
+            }
         }
     }
 
@@ -265,10 +458,10 @@ class StreamUploaderTouchTest {
         Case(R.layout.list_stream_related_wide_item)
     ).flatMap { listOf(it, it.copy(rtl = true)) }
 
-    private fun stream(name: String = "Channel", avatar: String? = "https://example.invalid/avatar", channel: String = "channel") = StreamInfoItem(
+    private fun stream(name: String = "Channel", avatar: String? = "https://example.invalid/avatar", channel: String = "channel", title: String = "A sample video") = StreamInfoItem(
         0,
         "https://example.invalid/video",
-        "A sample video",
+        title,
         StreamType.VIDEO_STREAM
     ).apply {
         uploaderName = name
@@ -295,7 +488,14 @@ class StreamUploaderTouchTest {
         }
         val actions = mutableListOf<String>()
         val builder = InfoItemBuilder(context).apply {
-            onStreamSelectedListener = OnClickGesture { actions += "video:${it.url.substringAfterLast('/')}" }
+            onStreamSelectedListener = object : OnClickGesture<StreamInfoItem> {
+                override fun selected(selectedItem: StreamInfoItem) {
+                    actions += "video:${selectedItem.url.substringAfterLast('/')}"
+                }
+                override fun held(selectedItem: StreamInfoItem) {
+                    actions += "held:${selectedItem.url.substringAfterLast('/')}"
+                }
+            }
             onChannelSelectedListener = OnClickGesture { actions += "channel:${it.url.substringAfterLast('/')}" }
         }
         list.adapter = object : RecyclerView.Adapter<StreamMiniInfoItemHolder>() {
@@ -326,6 +526,46 @@ class StreamUploaderTouchTest {
         fun view(id: Int): View = holder.itemView.findViewById(id)
         fun bounds(id: Int): Rect = bounds(view(id))
         fun bounds(view: View) = Rect(0, 0, view.width, view.height).apply { list.offsetDescendantRectToMyCoords(view, this) }
+        fun assertIntrinsicCompactHeight(label: String): Int {
+            val root = holder.itemView
+            val title = view(R.id.itemVideoTitleView) as TextView
+            val name = view(R.id.itemUploaderView) as TextView
+            val details = view(R.id.itemAdditionalDetails) as TextView
+            val thumbnail = view(R.id.itemThumbnailContainer)
+            val metadata = view(R.id.itemUploaderRoot)
+            val touchMinimum = root.resources.getDimensionPixelSize(R.dimen.stream_item_uploader_touch_target)
+            val titleHeight = intrinsicTextHeight(title)
+            val metadataHeight = maxOf(
+                view(R.id.itemUploaderAvatarView).height,
+                intrinsicTextHeight(name) + intrinsicTextHeight(details),
+                touchMinimum - root.paddingBottom
+            )
+            val overflow = (titleHeight + metadataHeight - thumbnail.height).coerceAtLeast(0)
+            val geometry = "$label: title=$titleHeight, lineHeight=${title.lineHeight}, font=${title.paint.fontMetricsInt}, metadata=$metadataHeight, thumbnail=${thumbnail.height}"
+            assertEquals("$geometry: title keeps only its intrinsic text and font padding", titleHeight, title.height)
+            assertEquals("$geometry: metadata cannot reserve a separate empty link row", metadataHeight, metadata.height)
+            assertEquals("$geometry: no spacer separates the title and metadata", bounds(title).bottom, bounds(metadata).top)
+            assertEquals("$geometry: row growth must be explained exactly by its content", thumbnail.height + overflow + root.paddingTop + root.paddingBottom, root.height)
+            // API 28's native mdpi font includes 35px for these two title lines. Together with
+            // the compact 36px metadata this needs one pixel beyond the 70px thumbnail.
+            // Do not hide that font padding or allow unrelated layout spacing as a tolerance.
+            assertTrue("$geometry: default mdpi typography allows at most one physical pixel of overflow", overflow in 0..1)
+            return overflow
+        }
+        private fun intrinsicTextHeight(view: TextView): Int = requireNotNull(view.layout).height + view.compoundPaddingTop + view.compoundPaddingBottom
+        fun channelRegion(): Region {
+            val delegate = holder.itemView.touchDelegate as? StreamUploaderTouchDelegate
+            return delegate?.touchRegion?.apply {
+                val root = bounds(holder.itemView)
+                translate(root.left, root.top)
+            }
+                ?: Region(bounds(R.id.itemUploaderLink))
+        }
+        fun channelPointAt(y: Int): Pair<Float, Float> {
+            val region = channelRegion()
+            val x = (region.bounds.left until region.bounds.right).first { region.contains(it, y) }
+            return x + 0.5f to y + 0.5f
+        }
         fun bind(item: StreamInfoItem) {
             (holder as StreamMiniInfoItemHolder).updateFromItem(item, null)
             layout()
@@ -336,9 +576,17 @@ class StreamUploaderTouchTest {
             drain()
         }
         fun tap(rect: Rect) = tap(rect.centerX().toFloat(), rect.centerY().toFloat())
+        fun tap(point: Pair<Float, Float>) = tap(point.first, point.second)
         fun tap(x: Float, y: Float) {
             touch(MotionEvent.ACTION_DOWN, x, y)
             touch(MotionEvent.ACTION_UP, x, y)
+            drain()
+        }
+        fun longPress(rect: Rect) = longPress(rect.centerX().toFloat() to rect.centerY().toFloat())
+        fun longPress(point: Pair<Float, Float>) {
+            touch(MotionEvent.ACTION_DOWN, point.first, point.second)
+            shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getLongPressTimeout().toLong() + 50, TimeUnit.MILLISECONDS)
+            touch(MotionEvent.ACTION_UP, point.first, point.second)
             drain()
         }
         fun touch(action: Int, x: Float, y: Float) {

@@ -17,6 +17,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.LocalItem;
 import org.schabi.newpipe.database.stream.model.StreamStateEntity;
 import org.schabi.newpipe.info_list.ItemViewMode;
+import org.schabi.newpipe.info_list.StreamUploaderBinding;
 import org.schabi.newpipe.learning.VideoNoteBadges;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.local.holder.LocalBookmarkPlaylistItemHolder;
@@ -676,6 +677,7 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
     @Override
     public void onViewRecycled(@NonNull final RecyclerView.ViewHolder holder) {
         holder.itemView.setSelected(false);
+        StreamUploaderBinding.clear(holder.itemView);
         noteBadges.clear(holder.itemView);
         super.onViewRecycled(holder);
     }

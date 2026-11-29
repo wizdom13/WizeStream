@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceManager
 import com.xwray.groupie.viewbinding.BindableItem
+import com.xwray.groupie.viewbinding.GroupieViewHolder
 import java.lang.ref.WeakReference
 import java.util.concurrent.TimeUnit
 import org.schabi.newpipe.MainActivity
@@ -80,6 +81,11 @@ data class StreamItem(
     }
 
     override fun initializeViewBinding(view: View) = ListStreamItemBinding.bind(view)
+
+    override fun unbind(viewHolder: GroupieViewHolder<ListStreamItemBinding>) {
+        StreamUploaderBinding.clear(viewHolder.itemView)
+        super.unbind(viewHolder)
+    }
 
     override fun bind(viewBinding: ListStreamItemBinding, position: Int, payloads: MutableList<Any>) {
         if (payloads.contains(UPDATE_RELATIVE_TIME)) {
