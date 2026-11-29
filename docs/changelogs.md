@@ -24,6 +24,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Add spacing around the selection and move buttons and keep their heights equal when labels wrap.
 
+### Settings search
+
+- Remove the duplicate Search settings row and use the toolbar search action throughout Settings.
+
 ## WizeStream 1.55.0 (`1055000`)
 
 ### Subscription service filters
