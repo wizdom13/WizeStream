@@ -116,6 +116,7 @@ public class VideoDetailProgressCallbackTest {
             when(player.getPlayQueue()).thenReturn(queue);
             when(queue.getItem()).thenReturn(item);
             when(item.getUrl()).thenReturn(URL);
+            when(item.getSourceType()).thenReturn(PlayQueueItem.SourceType.REMOTE);
         }
     }
 }

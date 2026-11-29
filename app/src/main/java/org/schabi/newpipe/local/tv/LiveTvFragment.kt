@@ -22,14 +22,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.schabi.newpipe.R
-import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
-import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ThemeHelper
@@ -137,6 +136,22 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
             }
         }
         ready = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            TvPlaylistStore.changes.collectLatest { changedProfile ->
+                if (!libraryReady || changedProfile != profile) return@collectLatest
+                val target = profile
+                val context = context ?: return@collectLatest
+                val current = try {
+                    withContext(Dispatchers.IO) { TvPlaylistStore(context, target).read() }
+                } catch (_: IOException) {
+                    return@collectLatest
+                }
+                if (ready && profile == target && ProfileManager.getActiveProfileId(context) == target) {
+                    library = current
+                    render()
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -225,7 +240,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
 
     private fun render() {
         if (!ready) return
-        val visible = combineTvChannels(library.playlists.filter { sourceId == null || it.id == sourceId }.flatMap { it.channels }).filter {
+        val visible = combineTvChannels(library.playlists.filter { sourceId == null || it.id == sourceId }.flatMap { it.channelsWithOrigins() }).filter {
             (group.isEmpty() || group in it.group.split(';').map(String::trim)) && (!favoritesOnly || it.urls.any(library.favorites::contains)) &&
                 org.schabi.newpipe.local.search.ContextualSearchHelper.matches(query, it.name, it.group)
         }
@@ -238,9 +253,13 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         view?.findViewById<TextView>(R.id.tv_favorites)?.setText(if (favoritesOnly) R.string.tv_all_channels else R.string.tv_favorites)
     }
 
-    private suspend fun persist(next: TvLibrary, target: String = profile) {
+    private suspend fun persist(target: String = profile, transform: (TvLibrary) -> TvLibrary) {
         val context = requireContext()
-        withContext(Dispatchers.IO) { TvPlaylistStore(context, target).write(next) }
+        val next = withContext(Dispatchers.IO) {
+            TvPlaylistStore(context, target).update { current ->
+                if (ProfileManager.getActiveProfileId(context) == target && ProfileManager.getProfile(context, target) != null) transform(current) else current
+            }
+        }
         if (target == profile && ProfileManager.getActiveProfileId(context) == target) {
             library = next
             render()
@@ -249,7 +268,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
 
     private suspend fun addPlaylist(playlist: TvPlaylist, skipped: Int, target: String) {
         if (target != profile) return
-        persist(library.withPlaylist(playlist), target)
+        persist(target) { it.withPlaylist(playlist) }
         if (target == profile) status?.text = getString(R.string.tv_imported, playlist.channels.size, skipped)
     }
 
@@ -282,9 +301,11 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
             }.awaitAll()
         }
         if (target != profile || ProfileManager.getActiveProfileId(requireContext()) != target) return
-        var next = library
-        results.filterNotNull().forEach { next = next.withPlaylist(it) }
-        if (next != library) persist(next, target) else render()
+        if (results.any { it != null }) {
+            persist(target) { current -> results.filterNotNull().fold(current) { next, playlist -> next.withPlaylist(playlist) } }
+        } else {
+            render()
+        }
         if (results.any { it == null }) status?.setText(R.string.tv_directory_cached)
     }
 
@@ -373,9 +394,11 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
                     .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete) { _, _ ->
                         runWork {
                             sourceId = null
-                            val remaining = library.playlists.filterNot { it.id == playlist.id }
-                            val urls = remaining.flatMap { it.channels }.flatMap { it.urls }.toSet()
-                            persist(TvLibrary(remaining, library.favorites.intersect(urls)))
+                            persist { current ->
+                                val remaining = current.playlists.filterNot { it.id == playlist.id }
+                                val urls = remaining.flatMap { it.channels }.flatMap { it.urls }.toSet()
+                                TvLibrary(remaining, current.favorites.intersect(urls))
+                            }
                         }
                     }.showTracked()
             }
@@ -384,16 +407,20 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
 
     private fun channelActions(channel: TvChannel) {
         if (work?.isActive == true || !libraryReady) return
+        val target = profile
         val saved = channel.urls.any(library.favorites::contains)
         val options = mutableListOf(getString(if (saved) R.string.tv_remove_favorite else R.string.tv_save_favorite))
         if (channel.alternatives.isNotEmpty()) options.add(getString(R.string.tv_choose_stream))
         MaterialAlertDialogBuilder(requireContext()).setTitle(channel.name)
             .setItems(options.toTypedArray()) { _, which ->
+                if (ProfileManager.getActiveProfileId(requireContext()) != target) return@setItems
                 if (which == 1) {
                     chooseStream(channel)
                 } else {
                     runWork {
-                        persist(library.copy(favorites = if (saved) library.favorites - channel.urls.toSet() else library.favorites + channel.urls))
+                        persist(target) { current ->
+                            current.copy(favorites = if (saved) current.favorites - channel.urls.toSet() else current.favorites + channel.urls)
+                        }
                     }
                 }
             }.setNegativeButton(R.string.cancel, null).showTracked()
@@ -414,18 +441,9 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     private fun MaterialAlertDialogBuilder.showTracked(): androidx.appcompat.app.AlertDialog = show().also(::trackDialog)
 
     private fun play(channel: TvChannel, stream: String = channel.url) {
+        if (ProfileManager.getActiveProfileId(requireContext()) != profile) return
         val visible = channels?.currentList ?: return
-        val items = visible.map {
-            val url = if (it == channel) stream else it.url
-            val path = url.toHttpUrlOrNull()?.encodedPath.orEmpty()
-            val mime = when {
-                it.hls || path.endsWith(".m3u8", true) -> "application/x-mpegURL"
-                path.endsWith(".mpd", true) -> "application/dash+xml"
-                else -> null
-            }
-            PlayQueueItem.liveTv(it.name, url, it.group, mime, it.logo)
-        }
-        val index = visible.indexOf(channel)
-        if (index >= 0) NavigationHelper.playOnMainPlayer(requireContext(), LocalMediaPlayQueue(items, index), false)
+        val queue = TvPlaybackQueue.create(visible, channel, stream, profile) ?: return
+        NavigationHelper.playOnMainPlayer(requireContext(), queue, false)
     }
 }

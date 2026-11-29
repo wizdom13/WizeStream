@@ -60,27 +60,21 @@ internal object DirectMediaDetailState {
     } == true
 
     @JvmStatic
-    fun needsRefresh(current: PlayQueueItem?, incoming: PlayQueueItem?): Boolean = incoming?.isDirectMedia == true && incoming !== current
+    fun isRadioOrTv(serviceId: Int, url: String?, queue: PlayQueue?): Boolean = DirectMediaNavigation.item(serviceId, url, queue)?.isLiveTv == true || isRadio(serviceId, url, queue)
 
     @JvmStatic
-    fun sheetState(state: Int, radio: Boolean): Int = if (radio && state != BottomSheetBehavior.STATE_HIDDEN) {
-        BottomSheetBehavior.STATE_COLLAPSED
-    } else {
-        state
-    }
+    fun needsRefresh(current: PlayQueueItem?, incoming: PlayQueueItem?): Boolean = incoming?.isDirectMedia == true && incoming !== current
 
     @JvmStatic
     fun updateSheet(binding: FragmentVideoDetailBinding?, behavior: BottomSheetBehavior<FrameLayout>?, radio: Boolean) {
         if (behavior == null) return
-        behavior.isDraggable = !radio
-        val state = sheetState(behavior.state, radio)
-        if (state != behavior.state) behavior.state = state
-        val canExpand = !radio && state == BottomSheetBehavior.STATE_COLLAPSED
+        behavior.isDraggable = true
+        val canExpand = behavior.state == BottomSheetBehavior.STATE_COLLAPSED
         binding?.let {
             it.overlayThumbnail.isClickable = canExpand
-            it.overlayThumbnail.isLongClickable = canExpand
+            it.overlayThumbnail.isLongClickable = canExpand && !radio
             it.overlayMetadataLayout.isClickable = canExpand
-            it.overlayMetadataLayout.isLongClickable = canExpand
+            it.overlayMetadataLayout.isLongClickable = canExpand && !radio
             it.overlayButtonsLayout.isClickable = canExpand
         }
     }

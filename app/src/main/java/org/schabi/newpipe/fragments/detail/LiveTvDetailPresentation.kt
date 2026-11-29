@@ -10,6 +10,7 @@ internal object LiveTvDetailPresentation {
     @JvmStatic
     fun show(binding: FragmentVideoDetailBinding, channel: PlayQueueItem) {
         RadioDetailPresentation.show(binding, channel)
+        binding.detailThumbnailImageView.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
         org.schabi.newpipe.util.image.CoilHelper.loadThumbnail(binding.detailThumbnailImageView, channel.localThumbnailUrl)
         binding.detailUploaderTextView.setText(R.string.live_tv)
         binding.detailSubChannelTextView.text = channel.uploader

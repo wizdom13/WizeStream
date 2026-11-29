@@ -22,11 +22,13 @@ internal data class TvChannel(
     val hls: Boolean = false,
     val tvgId: String = "",
     val country: String = "",
-    val alternatives: List<String> = emptyList()
+    val alternatives: List<String> = emptyList(),
+    val origins: List<TvStreamOrigin> = emptyList()
 ) {
     val urls: List<String> get() = listOf(url) + alternatives
     fun json(): JSONObject = JSONObject().put("name", name).put("url", url).put("group", group).put("logo", logo).put("hls", hls)
         .put("tvgId", tvgId).put("country", country).put("alternatives", JSONArray(alternatives))
+        .put("origins", JSONArray().apply { origins.forEach { put(it.json()) } })
 
     companion object {
         fun parse(json: JSONObject): TvChannel? {
@@ -35,6 +37,8 @@ internal data class TvChannel(
             val alternatives = json.optJSONArray("alternatives") ?: JSONArray()
             if (alternatives.length() > 31) throw TvPlaylistLimitException()
             val streams = (0 until alternatives.length()).mapNotNull { tvUrl(alternatives.optString(it)) }.distinct().filterNot { it == url }
+            val origins = json.optJSONArray("origins") ?: JSONArray()
+            if (origins.length() > 32) throw TvPlaylistLimitException()
             return TvChannel(
                 name,
                 url,
@@ -43,7 +47,9 @@ internal data class TvChannel(
                 json.optBoolean("hls"),
                 json.optString("tvgId").take(256),
                 json.optString("country").takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty(),
-                streams
+                streams,
+                (0 until origins.length()).mapNotNull { origins.optJSONObject(it)?.let(TvStreamOrigin::parse) }
+                    .filter { it.url == url || it.url in streams }.distinctBy { it.url }
             )
         }
     }

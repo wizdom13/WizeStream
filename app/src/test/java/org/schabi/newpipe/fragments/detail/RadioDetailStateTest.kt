@@ -14,6 +14,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -42,8 +43,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.framework
+import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.spy
+import org.mockito.Mockito.verify
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -64,6 +67,7 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 import org.schabi.newpipe.util.DirectMediaNavigation
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.InfoCache
+import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.image.ImageStrategy
 import org.schabi.newpipe.util.image.PreferredImageQuality
 
@@ -122,6 +126,7 @@ class RadioDetailStateTest {
         try {
             if (::errors.isInitialized) errors.dispose()
             if (::fragment.isInitialized) {
+                (fieldValue(fragment, "directStreamDetails") as? DirectStreamDetailsController)?.close()
                 fieldValue(fragment, "currentWorker")?.let { (it as io.reactivex.rxjava3.disposables.Disposable).dispose() }
                 fragment.playQueue?.dispose()
             }
@@ -154,9 +159,10 @@ class RadioDetailStateTest {
         assertEquals(View.GONE, binding.viewPager.visibility)
         assertEquals(View.GONE, binding.detailControlsDownload.visibility)
         assertFalse(fragment.isErrorPanelVisible)
-        assertEquals(BottomSheetBehavior.STATE_COLLAPSED, sheet.state)
-        assertFalse(sheet.isDraggable)
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
+        assertTrue(sheet.isDraggable)
         assertFalse(binding.overlayMetadataLayout.isClickable)
+        assertEquals(View.VISIBLE, binding.directStreamDetails.root.visibility)
     }
 
     @Test
@@ -193,14 +199,21 @@ class RadioDetailStateTest {
         val selected = stack.peek() as StackItem
         assertTrue(selected.playQueue.item!!.isRadio)
         assertEquals(station.url, selected.playQueue.item!!.url)
-        assertEquals(BottomSheetBehavior.STATE_COLLAPSED, sheet.state)
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
     }
 
     @Test
-    fun videoRadioVideoTransitionsClearSavedRadioStateAndRestoreExpansion() {
+    fun radioTvVideoTransitionsClearSourceControlsAndKeepExpansionAvailable() {
         bind(VideoDetailFragment.getInstance(station.serviceId, station.url, station.title, queue(station)))
         mockStatic(ExtractorHelper::class.java).use { extractor ->
             fragment.doInitialLoadLogic()
+            extractor.verifyNoInteractions()
+            val channel = PlayQueueItem.liveTv("Channel", "https://tv.example/live.m3u8", "News", "application/x-mpegURL", null)
+            fragment.selectAndLoadVideo(channel.serviceId, channel.url, channel.title, queue(channel))
+            assertEquals(View.VISIBLE, binding.directStreamDetails.directStreamTvModes.visibility)
+            assertEquals(View.GONE, binding.viewPager.visibility)
+            assertEquals("Channel", binding.detailVideoTitleView.text.toString())
+            assertTrue(sheet.isDraggable)
             extractor.verifyNoInteractions()
             val url = "https://video.example/next"
             val title = "Next video"
@@ -217,8 +230,9 @@ class RadioDetailStateTest {
             assertNull(fragment.currentLocalItem)
             assertSame(video, fragment.playQueue)
             assertTrue(sheet.isDraggable)
-            assertTrue(binding.overlayMetadataLayout.isClickable)
-            assertEquals(BottomSheetBehavior.STATE_EXPANDED, DirectMediaDetailState.sheetState(BottomSheetBehavior.STATE_EXPANDED, false))
+            assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
+            assertEquals(View.GONE, binding.directStreamDetails.root.visibility)
+            assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP, binding.detailThumbnailImageView.scaleType)
 
             val restoredVideo = VideoDetailFragment()
             StateSaver.restoreInstanceState(restoredVideo, save(fragment))
@@ -226,8 +240,47 @@ class RadioDetailStateTest {
             assertEquals(0, restoredVideo.serviceId)
             fragment.selectAndLoadVideo(station.serviceId, station.url, station.title, queue(station))
             assertStation()
-            assertFalse(sheet.isDraggable)
+            assertTrue(sheet.isDraggable)
+            assertEquals(View.VISIBLE, binding.directStreamDetails.root.visibility)
+            assertEquals(View.GONE, binding.directStreamDetails.directStreamTvModes.visibility)
         }
+    }
+
+    @Test
+    fun tappingTheCollapsedRadioMetadataExpandsDetailsWithoutStartingVideoOrAnExtractor() {
+        bind(VideoDetailFragment.getInstance(station.serviceId, station.url, station.title, queue(station)))
+        mockStatic(ExtractorHelper::class.java).use { extractor ->
+            fragment.doInitialLoadLogic()
+            VideoDetailFragment::class.java.getDeclaredMethod("setOnClickListeners").apply { isAccessible = true }.invoke(fragment)
+            sheet.state = BottomSheetBehavior.STATE_COLLAPSED
+            DirectMediaDetailState.updateSheet(binding, sheet, true)
+            assertTrue(binding.overlayMetadataLayout.isClickable)
+            assertTrue(binding.overlayMetadataLayout.performClick())
+            assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
+            assertTrue(sheet.isDraggable)
+            assertEquals(View.VISIBLE, binding.directStreamDetails.root.visibility)
+            assertTrue(PlayerHolder.getInstance().player.isEmpty)
+            assertNull(shadowOf(activity.application).nextStartedService)
+            extractor.verifyNoInteractions()
+        }
+    }
+
+    @Test
+    fun aRestoredRadioPlayActionUsesBackgroundPlaybackEvenWithExternalPlayerPreferences() {
+        bind(VideoDetailFragment.getInstance(station.serviceId, station.url, station.title, queue(station)))
+        fragment.doInitialLoadLogic()
+        val holder = mock(PlayerHolder::class.java)
+        field(fragment, "playerHolder", holder)
+        PreferenceManager.getDefaultSharedPreferences(activity).edit()
+            .putBoolean(activity.getString(R.string.use_external_audio_player_key), true)
+            .putBoolean(activity.getString(R.string.use_external_video_player_key), true)
+            .apply()
+        mockStatic(NavigationHelper::class.java).use { navigation ->
+            fragment.openVideoPlayer(true)
+            navigation.verify { NavigationHelper.playOnBackgroundPlayer(activity, fragment.playQueue, true) }
+            navigation.verifyNoMoreInteractions()
+        }
+        verify(holder).startService(false, fragment)
     }
 
     @Test

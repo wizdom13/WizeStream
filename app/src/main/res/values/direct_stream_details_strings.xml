@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="direct_stream_previous_station">Previous station</string>
+    <string name="direct_stream_next_station">Next station</string>
+    <string name="direct_stream_previous_channel">Previous channel</string>
+    <string name="direct_stream_next_channel">Next channel</string>
+    <string name="direct_stream_audio_player">Audio player</string>
+    <string name="direct_stream_watch">Watch channel</string>
+    <string name="direct_stream_source">Source: %1$s</string>
+    <string name="direct_stream_custom_source">Custom stream</string>
+    <string name="direct_stream_unknown_source">Source unavailable</string>
+    <string name="direct_stream_channel_id">Channel ID: %1$s</string>
+    <string name="direct_stream_iptv_channel_id">IPTV-org channel ID: %1$s</string>
+    <string name="direct_stream_copy_id">Copy channel ID</string>
+    <string name="direct_stream_copy_details">Copy details</string>
+    <string name="direct_stream_detail_value">%1$s: %2$s</string>
+    <string name="direct_stream_favorite_failed">Could not update the saved station or channel. Try again.</string>
+    <string name="direct_stream_pip_unavailable">Picture-in-picture is unavailable. Try Popup or return to video playback.</string>
+</resources>
