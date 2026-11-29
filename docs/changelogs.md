@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Remote playlist saving
+
+- Load every page of a finite remote playlist before saving it locally, preserving its original order and repeated songs even when the screen is filtered or sorted.
+- Allow playlist loading to be cancelled and avoid saving a partial playlist when a later page fails to load.
+
 ## WizeStream 1.55.0 (`1055000`)
 
 ### Subscription service filters
