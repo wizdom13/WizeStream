@@ -6,8 +6,8 @@ package org.schabi.newpipe.settings
 
 import android.content.SharedPreferences
 import android.os.Bundle
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
 import org.schabi.newpipe.util.TvRemoteAction
 import org.schabi.newpipe.util.TvRemoteKeys
@@ -26,7 +26,7 @@ class TvRemoteSettingsFragment : BasePreferenceFragment(), SharedPreferences.OnS
             }
         }
         findPreference<Preference>("tv_remote_reset")!!.setOnPreferenceClickListener {
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.remote_reset)
                 .setMessage(R.string.remote_reset_message)
                 .setNegativeButton(R.string.cancel, null)

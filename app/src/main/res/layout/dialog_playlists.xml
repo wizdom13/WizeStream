@@ -1,72 +1,78 @@
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.wizestream.Dialog.Surface"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="?attr/colorSurfaceContainerHigh">
+    android:layout_height="match_parent">
 
     <RelativeLayout
-        android:id="@+id/newPlaylist"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
-        <ImageView
-            android:id="@+id/newPlaylistIcon"
-            android:layout_width="48dp"
-            android:layout_height="28dp"
-            android:layout_alignParentLeft="true"
-            android:layout_centerVertical="true"
-            android:layout_marginLeft="12dp"
-            android:layout_marginRight="12dp"
-            android:src="@drawable/ic_playlist_add"
-            android:tint="?attr/colorPrimary"
-            tools:ignore="ContentDescription,RtlHardcoded" />
+        <RelativeLayout
+            android:id="@+id/newPlaylist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/newPlaylistIcon"
+                android:layout_width="48dp"
+                android:layout_height="28dp"
+                android:layout_alignParentLeft="true"
+                android:layout_centerVertical="true"
+                android:layout_marginLeft="12dp"
+                android:layout_marginRight="12dp"
+                android:src="@drawable/ic_playlist_add"
+                android:tint="?attr/colorPrimary"
+                tools:ignore="ContentDescription,RtlHardcoded" />
+
+            <org.schabi.newpipe.views.NewPipeTextView
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_toRightOf="@+id/newPlaylistIcon"
+                android:gravity="left|center"
+                android:text="@string/create_playlist"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                android:textColor="?attr/colorOnSurface"
+                tools:ignore="RtlHardcoded" />
+        </RelativeLayout>
 
         <org.schabi.newpipe.views.NewPipeTextView
+            android:id="@+id/playlist_duplicate"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_toRightOf="@+id/newPlaylistIcon"
-            android:gravity="left|center"
-            android:text="@string/create_playlist"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-            android:textColor="?attr/colorOnSurface"
-            tools:ignore="RtlHardcoded" />
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/newPlaylist"
+            android:layout_marginHorizontal="@dimen/video_item_search_padding"
+            android:layout_marginBottom="@dimen/video_item_search_padding"
+            android:gravity="center"
+            android:text="@string/duplicate_in_playlist"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:text="@tools:sample/lorem[20]"
+            tools:visibility="visible" />
+
+        <View
+            android:id="@+id/separator"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_below="@+id/playlist_duplicate"
+            android:layout_marginLeft="@dimen/video_item_search_padding"
+            android:layout_marginRight="@dimen/video_item_search_padding"
+            android:background="?attr/colorOutlineVariant" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/playlist_list"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/separator"
+            android:scrollbars="vertical"
+            android:visibility="gone"
+            tools:listitem="@layout/list_playlist_mini_item"
+            tools:visibility="visible" />
     </RelativeLayout>
-
-    <org.schabi.newpipe.views.NewPipeTextView
-        android:id="@+id/playlist_duplicate"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/newPlaylist"
-        android:layout_marginHorizontal="@dimen/video_item_search_padding"
-        android:layout_marginBottom="@dimen/video_item_search_padding"
-        android:gravity="center"
-        android:text="@string/duplicate_in_playlist"
-        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="13sp"
-        android:visibility="gone"
-        tools:text="@tools:sample/lorem[20]"
-        tools:visibility="visible" />
-
-    <View
-        android:id="@+id/separator"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_below="@+id/playlist_duplicate"
-        android:layout_marginLeft="@dimen/video_item_search_padding"
-        android:layout_marginRight="@dimen/video_item_search_padding"
-        android:background="?attr/colorOutlineVariant" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/playlist_list"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/separator"
-        android:scrollbars="vertical"
-        android:visibility="gone"
-        tools:listitem="@layout/list_playlist_mini_item"
-        tools:visibility="visible" />
-</RelativeLayout>
+</com.google.android.material.card.MaterialCardView>

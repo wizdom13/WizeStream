@@ -4,5 +4,9 @@
 
     <application
         android:name=".DebugApp"
-        tools:replace="android:name" />
+        tools:replace="android:name">
+        <activity
+            android:name=".util.FilePickerTestActivity"
+            android:exported="false" />
+    </application>
 </manifest>

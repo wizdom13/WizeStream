@@ -103,16 +103,22 @@
         <item name="alertDialogTheme">@style/FilePickerAlertDialogThemeDark</item>
     </style>
 
-    <style name="FilePickerAlertDialogThemeLight" parent="Theme.AppCompat.DayNight.Dialog.Alert">
-        <item name="colorPrimary">@color/light_youtube_primary_color</item>
-        <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
-        <item name="colorAccent">@color/light_settings_accent_color</item>
+    <!-- Only the nested dialog uses a full Material theme; the legacy picker keeps its toolbar. -->
+    <style name="FilePickerAlertDialogThemeLight" parent="LightDialogTheme">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MaterialAlertDialog</item>
     </style>
 
-    <style name="FilePickerAlertDialogThemeDark" parent="Theme.AppCompat.DayNight.Dialog.Alert">
-        <item name="colorPrimary">@color/dark_youtube_primary_color</item>
-        <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
-        <item name="colorAccent">@color/dark_settings_accent_color</item>
+    <style name="FilePickerAlertDialogThemeDark" parent="DarkDialogTheme">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MaterialAlertDialog</item>
+    </style>
+
+    <style name="FilePickerAlertDialogThemeBlack" parent="FilePickerAlertDialogThemeDark">
+        <item name="colorSurface">@color/black_background_color</item>
+        <item name="colorSurfaceContainerLowest">@color/black_m3_surface_container_lowest_color</item>
+        <item name="colorSurfaceContainerLow">@color/black_m3_surface_container_low_color</item>
+        <item name="colorSurfaceContainer">@color/black_m3_surface_container_color</item>
+        <item name="colorSurfaceContainerHigh">@color/black_m3_surface_container_high_color</item>
+        <item name="colorSurfaceContainerHighest">@color/black_m3_surface_container_highest_color</item>
     </style>
 
     <!--

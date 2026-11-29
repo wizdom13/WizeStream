@@ -14,13 +14,16 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
-import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.nononsenseapps.filepicker.Utils;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.download.schedule.DownloadWindowDialog;
+import org.schabi.newpipe.download.schedule.DownloadWindowPreference;
 import org.schabi.newpipe.streams.io.NoFileManagerSafeGuard;
 import org.schabi.newpipe.streams.io.StoredDirectoryHelper;
 import org.schabi.newpipe.util.FilePickerActivityHelper;
@@ -183,11 +186,20 @@ public class DownloadSettingsFragment extends BasePreferenceFragment {
     }
 
     private void showMessageDialog(@StringRes final int title, @StringRes final int message) {
-        new AlertDialog.Builder(ctx)
+        new MaterialAlertDialogBuilder(ctx)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.ok), null)
                 .show();
+    }
+
+    @Override
+    public void onDisplayPreferenceDialog(@NonNull final Preference preference) {
+        if (preference instanceof DownloadWindowPreference) {
+            DownloadWindowDialog.show(this, (DownloadWindowPreference) preference);
+        } else {
+            super.onDisplayPreferenceDialog(preference);
+        }
     }
 
     @Override

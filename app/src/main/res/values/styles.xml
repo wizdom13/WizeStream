@@ -17,6 +17,7 @@
     <!-- Base Theme -->
     <style name="Base.V21" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="viewInflaterClass">org.schabi.newpipe.util.AppFontViewInflater</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MaterialAlertDialog</item>
         <item name="main_navigation_background_color">?attr/colorSurfaceContainer</item>
         <item name="actionColor">?attr/colorOnSurface</item>
         <item name="floatingActionButtonStyle">@style/FloatingActionButtonTheme</item>
@@ -336,11 +337,39 @@
 
     <!-- Dialogs -->
     <!-- Inherit the active palette instead of installing a complete fixed-color theme. -->
+    <style name="ThemeOverlay_wizestream_MaterialAlertDialog"
+        parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="viewInflaterClass">org.schabi.newpipe.util.AppFontViewInflater</item>
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.wizestream</item>
+        <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
+        <item name="colorBackgroundFloating">?attr/colorSurface</item>
+        <item name="windowBackground">?attr/colorSurface</item>
+        <item name="actionColor">?attr/colorOnSurface</item>
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+    </style>
+
+    <style name="MaterialAlertDialog.wizestream" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.wizestream.Dialog</item>
+    </style>
+
+    <style name="ShapeAppearance.wizestream.Dialog"
+        parent="ShapeAppearance.Material3.Corner.ExtraLarge" />
+
+    <!-- MaterialCardView enables outline clipping on API 21+ without the API 31 XML attribute. -->
+    <style name="Widget.wizestream.Dialog.Surface" parent="Widget.Material3.CardView.Filled">
+        <item name="shapeAppearance">@style/ShapeAppearance.wizestream.Dialog</item>
+        <item name="cardBackgroundColor">?attr/colorSurface</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardUseCompatPadding">false</item>
+        <item name="cardPreventCornerOverlap">false</item>
+    </style>
+
     <style name="ThemeOverlay_wizestream_Dialog" parent="ThemeOverlay.Material3.Dialog">
         <item name="viewInflaterClass">org.schabi.newpipe.util.AppFontViewInflater</item>
         <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
-        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="windowBackground">?attr/colorSurface</item>
         <item name="android:textColorPrimary">?attr/colorOnSurface</item>
         <item name="android:textColorSecondary">?attr/colorOnSurfaceVariant</item>
@@ -357,10 +386,9 @@
     </style>
 
     <style name="ThemeOverlay_wizestream_StreamActionDialog"
-        parent="ThemeOverlay_wizestream_Dialog">
+        parent="ThemeOverlay_wizestream_MaterialAlertDialog">
         <item name="colorSurface">?attr/colorSurfaceContainer</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
-        <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="windowBackground">?attr/colorSurface</item>
         <item name="android:textColorPrimary">?attr/colorOnSurface</item>
         <item name="android:textColorSecondary">?attr/colorOnSurfaceVariant</item>

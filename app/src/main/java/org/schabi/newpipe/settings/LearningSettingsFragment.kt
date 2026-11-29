@@ -5,12 +5,13 @@
 
 package org.schabi.newpipe.settings
 
-import android.app.TimePickerDialog
 import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
 import java.util.Calendar
 import org.schabi.newpipe.R
 import org.schabi.newpipe.learning.LearningMode
@@ -44,12 +45,7 @@ class LearningSettingsFragment : BasePreferenceFragment() {
             true
         }
         requirePreference<Preference>(R.string.learning_reminder_time_key).setOnPreferenceClickListener {
-            val selectedProfile = profileId
-            val minute = LearningReminders.minuteOfDay(requireContext(), selectedProfile)
-            TimePickerDialog(requireContext(), { _, hour, minuteOfHour ->
-                LearningReminders.setMinuteOfDay(requireContext(), selectedProfile, hour * 60 + minuteOfHour)
-                refreshPreferences()
-            }, minute / 60, minute % 60, DateFormat.is24HourFormat(requireContext())).show()
+            showReminderTimePicker()
             true
         }
         refreshPreferences()
@@ -58,10 +54,34 @@ class LearningSettingsFragment : BasePreferenceFragment() {
     override fun onResume() {
         super.onResume()
         profileId = ProfileManager.getActiveProfileId(requireContext())
+        (childFragmentManager.findFragmentByTag(TIME_PICKER_TAG) as? MaterialTimePicker)?.let(::bindReminderTimePicker)
         refreshPreferences()
         if (LearningReminders.isEnabled(requireContext(), profileId) && !NotificationHelper.areNotificationsEnabledOnDevice(requireContext())) {
             Snackbar.make(listView, R.string.notifications_disabled, Snackbar.LENGTH_LONG)
                 .setAction(R.string.settings) { NotificationHelper.openSystemNotificationSettings(requireContext()) }.show()
+        }
+    }
+
+    private fun showReminderTimePicker() {
+        if (childFragmentManager.isStateSaved || childFragmentManager.findFragmentByTag(TIME_PICKER_TAG) != null) return
+        val minute = LearningReminders.minuteOfDay(requireContext(), profileId)
+        val picker = MaterialTimePicker.Builder()
+            .setTitleText(R.string.learning_reminder_time_title)
+            .setTimeFormat(if (DateFormat.is24HourFormat(requireContext())) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
+            .setHour(minute / 60)
+            .setMinute(minute % 60)
+            .build()
+        picker.requireArguments().putString(PICKER_PROFILE, profileId)
+        bindReminderTimePicker(picker)
+        picker.show(childFragmentManager, TIME_PICKER_TAG)
+    }
+
+    private fun bindReminderTimePicker(picker: MaterialTimePicker) {
+        val selectedProfile = requireNotNull(picker.requireArguments().getString(PICKER_PROFILE))
+        picker.clearOnPositiveButtonClickListeners()
+        picker.addOnPositiveButtonClickListener {
+            LearningReminders.setMinuteOfDay(requireContext(), selectedProfile, picker.hour * 60 + picker.minute)
+            refreshPreferences()
         }
     }
 
@@ -87,5 +107,10 @@ class LearningSettingsFragment : BasePreferenceFragment() {
             isEnabled = enabled && reminder.isChecked
             summary = DateFormat.getTimeFormat(context).format(time.time)
         }
+    }
+
+    companion object {
+        internal const val TIME_PICKER_TAG = "learning_reminder_time_picker"
+        private const val PICKER_PROFILE = "profile"
     }
 }

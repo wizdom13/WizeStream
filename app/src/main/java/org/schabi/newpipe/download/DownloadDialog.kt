@@ -18,11 +18,11 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.DialogFragment
 import androidx.preference.PreferenceManager
 import com.evernote.android.state.State
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.livefront.bridge.Bridge
 import java.io.IOException
 import org.schabi.newpipe.MainActivity
@@ -273,7 +273,7 @@ class DownloadDialog() :
         setupDownloadOptions()
         dialogBinding.companionCaption.setOnClickListener {
             val options = arrayOf(getString(R.string.companion_caption_off), *subtitleStreamsAdapter.getAll().map { it.displayLanguageName + " (" + it.languageTag + ")" }.toTypedArray())
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(dialogContext)
+            MaterialAlertDialogBuilder(dialogContext)
                 .setTitle(R.string.companion_caption_title)
                 .setSingleChoiceItems(options, companionCaptionIndex + 1) { choice, index ->
                     companionCaptionIndex = index - 1
@@ -643,7 +643,7 @@ class DownloadDialog() :
     }
 
     private fun showFailedDialog(@StringRes message: Int) {
-        AlertDialog.Builder(dialogContext)
+        MaterialAlertDialogBuilder(dialogContext)
             .setTitle(R.string.general_error)
             .setMessage(message)
             .setNegativeButton(getString(R.string.ok), null)
