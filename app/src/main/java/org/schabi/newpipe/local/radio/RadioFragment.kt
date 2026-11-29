@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -28,11 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONException
 import org.schabi.newpipe.R
-import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
-import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.player.playqueue.DirectStreamDescriptor
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ThemeHelper
@@ -54,6 +50,9 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     private lateinit var filterPreferences: RadioFilterPreferences
     private var profileId = ""
     private var directoryResults: List<RadioStation>? = null
+    private val savedListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == profileId && savedOnly && view != null) showSaved()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +66,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     override fun onViewCreated(view: View, state: Bundle?) {
         super.onViewCreated(view, state)
         val context = requireContext()
-        preferences = context.getSharedPreferences("live_radio_stations", Context.MODE_PRIVATE)
+        preferences = context.getSharedPreferences(RadioStationStore.PREFERENCES, Context.MODE_PRIVATE)
         header = view.findViewById(R.id.radio_header)
         val search = view.findViewById<View>(R.id.radio_search)
         nameInput = view.findViewById<NewPipeEditText>(R.id.radio_search_input).apply {
@@ -104,12 +103,23 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         stationList = view.findViewById<RecyclerView>(R.id.radio_stations).apply {
             adapter = stations
         }
+        preferences.registerOnSharedPreferenceChangeListener(savedListener)
         if (savedOnly) showSaved() else loadDirectory()
     }
 
     override fun onResume() {
         super.onResume()
         ThemeHelper.setTitleToAppCompatActivity(activity, getString(R.string.live_radio))
+        val active = ProfileManager.getActiveProfileId(requireContext())
+        if (active != profileId) {
+            profileId = active
+            filters = filterPreferences.read(active)
+            directoryResults = null
+            nameInput.setText("")
+            updateFilterControls()
+            if (savedOnly) showSaved() else loadDirectory()
+            return
+        }
         val synced = filterPreferences.read(profileId).copy(name = filters.name)
         if (synced != filters) {
             filters = synced
@@ -117,6 +127,13 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
             updateFilterControls()
             if (!savedOnly) loadDirectory()
         }
+    }
+
+    override fun onDestroyView() {
+        preferences.unregisterOnSharedPreferenceChangeListener(savedListener)
+        searchJob?.cancel()
+        stationList.adapter = null
+        super.onDestroyView()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -202,27 +219,16 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         header.setExpanded(true, false)
     }
 
-    private fun savedStations(): List<RadioStation> = try {
-        val json = JSONArray(preferences.getString(profileId, "[]"))
-        (0 until json.length()).mapNotNull { json.optJSONObject(it)?.let(RadioStation::fromJson) }
-    } catch (_: JSONException) {
-        emptyList()
-    }
-
-    private fun saveStations(items: List<RadioStation>) {
-        val json = JSONArray()
-        items.forEach { json.put(it.json()) }
-        preferences.edit { putString(profileId, json.toString()) }
-        if (savedOnly) showSaved()
-    }
+    private fun savedStations(): List<RadioStation> = RadioStationStore(requireContext(), profileId).read()
 
     private fun showStationActions(station: RadioStation) {
+        val target = profileId
         val saved = savedStations()
         val exists = saved.any { it.url == station.url }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(station.name)
             .setItems(arrayOf(getString(if (exists) R.string.radio_remove_saved else R.string.radio_save_station))) { _, _ ->
-                saveStations(if (exists) saved.filterNot { it.url == station.url } else saved + station)
+                RadioStationStore(requireContext(), target).setFavorite(station, !exists)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -259,6 +265,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     }
 
     private fun showAddStation() {
+        val target = profileId
         val name = input(R.string.radio_station_name)
         val address = input(R.string.radio_stream_url).apply {
             editText?.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -278,7 +285,10 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
                 url == null -> address.error = getString(R.string.radio_https_required)
 
                 else -> {
-                    saveStations(savedStations().filterNot { it.url == url } + RadioStation(title, url, hls = isRadioHls(url)))
+                    RadioStationStore(requireContext(), target).setFavorite(
+                        RadioStation(title, url, hls = isRadioHls(url), source = DirectStreamDescriptor.Source.CUSTOM),
+                        true
+                    )
                     showSaved()
                     dialog.dismiss()
                 }
@@ -310,7 +320,8 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     }
 
     private fun play(station: RadioStation) {
-        val item = PlayQueueItem.radioStation(station.name, station.url, station.details, station.hls, station.logoUrl)
-        NavigationHelper.playOnBackgroundPlayer(requireContext(), LocalMediaPlayQueue(listOf(item), 0), false)
+        if (ProfileManager.getActiveProfileId(requireContext()) != profileId) return
+        val queue = RadioPlaybackQueue.create(stations.currentList, station, profileId) ?: return
+        NavigationHelper.playOnBackgroundPlayer(requireContext(), queue, false)
     }
 }

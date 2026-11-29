@@ -18,6 +18,8 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class PlayQueueItem implements Serializable {
+    // Keep queue items saved before source descriptors readable after an app update.
+    private static final long serialVersionUID = 1909254840894440756L;
     public static final long RECOVERY_UNSET = Long.MIN_VALUE;
     public static final int LOCAL_SERVICE_ID = -1;
     public static final int RADIO_SERVICE_ID = -2;
@@ -62,6 +64,8 @@ public class PlayQueueItem implements Serializable {
     private final long localMediaId;
     @Nullable
     private final String localThumbnailUrl;
+    @Nullable
+    private DirectStreamDescriptor directStreamDescriptor;
 
     private boolean isAutoQueued;
 
@@ -294,6 +298,15 @@ public class PlayQueueItem implements Serializable {
     @Nullable
     public String getLocalThumbnailUrl() {
         return localThumbnailUrl;
+    }
+
+    @Nullable
+    public DirectStreamDescriptor getDirectStreamDescriptor() {
+        return directStreamDescriptor;
+    }
+
+    public void setDirectStreamDescriptor(@Nullable final DirectStreamDescriptor descriptor) {
+        directStreamDescriptor = descriptor;
     }
 
     public long getRecoveryPosition() {

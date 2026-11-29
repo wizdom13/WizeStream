@@ -663,6 +663,14 @@
             android:layout_marginBottom="@dimen/video_detail_navigation_height"
             app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
+        <include
+            android:id="@+id/direct_stream_details"
+            layout="@layout/direct_stream_details"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/detail_navigation"
             android:layout_width="match_parent"
