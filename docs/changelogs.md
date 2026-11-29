@@ -9,6 +9,10 @@ Release history is listed newest first. The number beside each release is its An
 - Require an adult-content warning and explicit confirmation of being 18 or older before showing NSFW plugin choices.
 - Keep Show NSFW plugins off and disabled in Kids Mode, including when a parent temporarily unlocks settings.
 
+### Thumbnail duration labels
+
+- Keep duration labels close to the bottom of video thumbnails when watch progress is shown, preserving a small gap above the progress bar across video lists, local playlists and What's New.
+
 ### Plugin updates
 
 - Add optional automatic plugin update checks and a combined review to select which updates to download and install.
