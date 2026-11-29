@@ -127,7 +127,7 @@ class StreamUploaderDestinationTest {
     }
 
     @Test(timeout = 60_000)
-    fun globalSearchUploaderTapOpensOneChannelWithoutOpeningAVideo() {
+    fun globalSearchUploaderAvatarTapOpensOneChannelWithoutOpeningAVideo() {
         launch().use { scenario ->
             var playerBefore: androidx.fragment.app.Fragment? = null
             var backStackBefore = 0
@@ -147,7 +147,11 @@ class StreamUploaderDestinationTest {
                 // to dismiss the initial suggestions and keyboard before touching its result.
                 search.handleResult(
                     SearchInfo(0, SearchQueryHandler("", "", "fixture", emptyList(), null), "fixture").apply {
-                        relatedItems = listOf(stream())
+                        relatedItems = listOf(
+                            stream().apply {
+                                uploaderAvatarUrl = "android.resource://${context.packageName}/${R.drawable.placeholder_person}"
+                            }
+                        )
                         metaInfo = emptyList()
                     }
                 )
@@ -163,7 +167,11 @@ class StreamUploaderDestinationTest {
             }
             scenario.onActivity { activity ->
                 cacheChannel()
-                tap(activity, requireNotNull(channelTarget(requireNotNull(searchList(activity)))))
+                val label = requireNotNull(channelTarget(requireNotNull(searchList(activity))))
+                val avatar = (label.parent as View).findViewById<View>(R.id.itemUploaderAvatarView)
+                assertEquals(View.VISIBLE, avatar.visibility)
+                // Compact rows delegate the sibling avatar to the same named channel action.
+                tap(activity, avatar)
             }
             waitFor(scenario) { activity -> activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) is ChannelFragment }
             scenario.onActivity { activity ->
