@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.55.0 (`1055000`)
+
 ### Subscription service filters
 
 - Filter subscribed channels by service, including saved plugin services, from the channel header in browsing and edit modes.
@@ -20,13 +22,26 @@ Release history is listed newest first. The number beside each release is its An
 
 ### Plugin updates
 
-- Add optional automatic plugin update checks and a combined review to select which updates to download and install.
+- Add optional automatic plugin update checks, off by default, and a combined review to select which updates to download and install.
 - Allow plugins installed from projects, URLs, or local files to use an explicitly approved publisher update source, while keeping local package selection available for offline updates.
 - Keep accepted update progress across app restarts, show each plugin's result, and offer a restart when updated plugins are ready to activate.
 
 ### Local playlists
 
-- Make content and watch-status filter chips work in local playlists, including searches, while preserving saved order and hidden items during playlist edits.
+- Make content, watch-status and Downloaded filter chips work in local playlists, combined with search and sorting, while preserving saved order, duplicate entries and hidden items during playlist edits.
+- Restore filter choices after screen recreation and refresh Downloaded results when local media availability changes.
+
+### Plugin subscription feeds
+
+- Keep videos from subscribed plugin channels in What's New when the service does not provide upload dates.
+
+### Channel navigation
+
+- Open uploader channels reliably when tapping channel names and avatars in video lists, including What's New.
+
+### Radio recovery
+
+- Restore radio station details when playback state is lost after process recreation.
 
 ## WizeStream 1.54.0 (`1054000`)
 
