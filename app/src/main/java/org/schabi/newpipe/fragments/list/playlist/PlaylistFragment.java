@@ -58,7 +58,6 @@ import org.schabi.newpipe.info_list.dialog.StreamDialogDefaultEntry;
 import org.schabi.newpipe.learning.LearningContentManager;
 import org.schabi.newpipe.learning.LearningMode;
 import org.schabi.newpipe.learning.LearningPlaylistNotesDialog;
-import org.schabi.newpipe.local.dialog.PlaylistDialog;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.local.playlist.RemotePlaylistManager;
 import org.schabi.newpipe.profiles.ProfileManager;
@@ -109,6 +108,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     private final BookmarkActionGuard bookmarkActionGuard = new BookmarkActionGuard();
     private Disposable streamStateWorker;
     private Disposable bookmarkMetadataUpdater;
+    private RemotePlaylistSaveController playlistSaveController;
 
     private RemotePlaylistManager remotePlaylistManager;
     private LearningContentManager learningContentManager;
@@ -190,6 +190,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     protected void initViews(final View rootView, final Bundle savedInstanceState) {
         super.initViews(rootView, savedInstanceState);
         binding = FragmentPlaylistBinding.bind(rootView);
+        playlistSaveController = new RemotePlaylistSaveController(this);
         historyRecordManager = new HistoryRecordManager(requireContext());
         StreamFilterControls.bind(binding.streamFilterChips, selectedStreamFilters,
                 true, selection -> {
@@ -286,6 +287,10 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
 
     @Override
     public void onDestroyView() {
+        if (playlistSaveController != null) {
+            playlistSaveController.close();
+            playlistSaveController = null;
+        }
         binding = null;
         headerBinding = null;
         playlistControlBinding = null;
@@ -314,6 +319,9 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
 
     @Override
     public void startLoading(final boolean forceLoad) {
+        if (playlistSaveController != null) {
+            playlistSaveController.cancel();
+        }
         unfilteredItems.clear();
         streamStates.clear();
         if (streamStateWorker != null) {
@@ -376,16 +384,8 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         } else if (itemId == R.id.menu_item_bookmark) {
             onBookmarkClicked();
         } else if (itemId == R.id.menu_item_append_playlist) {
-            if (currentInfo != null) {
-                disposables.add(PlaylistDialog.createCorrespondingDialog(
-                        getContext(),
-                        getPlayQueue()
-                                .getStreams()
-                                .stream()
-                                .map(StreamEntity::new)
-                                .collect(Collectors.toList()),
-                        dialog -> dialog.show(getFM(), TAG)
-                ));
+            if (currentInfo != null && playlistSaveController != null) {
+                playlistSaveController.start(currentInfo, unfilteredItems);
             }
         } else if (itemId == R.id.menu_item_download_playlist) {
             beginBulkDownload();
