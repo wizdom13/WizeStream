@@ -4,6 +4,13 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Voice-over translation
+
+- Add experimental, per-video Yandex voice-over translation for public YouTube videos up to four hours long, with explicit language choices and consent before sending a request.
+- Show translation progress, cancellation, and clear outcomes when sign-in or original-audio upload would be required.
+- Keep translated audio aligned with pause, seeks, speed, repeat, and main, popup, or background playback while preserving captions and restoring original audio when translation stops or buffers.
+- Cancel requests on queue-item or profile changes, including repeated videos, and keep native audio choices available in both player audio menus.
+
 ### Material 3 dialogs
 
 - Use rounded Material 3 dialogs for plugin prompts and remaining confirmation, selection, download and playlist windows, with colors that follow the selected theme.

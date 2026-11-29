@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="voice_over_menu_group" type="id" />
+    <item name="voice_over_translation" type="id" />
+    <item name="voice_over_stop" type="id" />
+</resources>

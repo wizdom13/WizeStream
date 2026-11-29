@@ -29,7 +29,7 @@ internal class PlaybackParametersController(private val player: Player) {
             // information belonging to this item, including lives misclassified by an extractor.
             val liveTimeline = tag?.streamUrl == streamUrl && engine != null &&
                 engine.isCurrentMediaItemLive && engine.isCurrentMediaItemDynamic
-            return !isLivePlayback(streamType, liveTimeline)
+            return !isLivePlayback(streamType, liveTimeline) && !player.isVoiceOverPlaybackActive
         }
 
     fun setStream(item: PlayQueueItem?) {

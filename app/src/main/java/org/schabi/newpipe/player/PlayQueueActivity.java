@@ -582,7 +582,10 @@ public final class PlayQueueActivity extends AppCompatActivity
             return;
         }
         PlaybackParameterDialog.newInstance(player.getPlaybackSpeed(), player.getPlaybackPitch(),
-                player.getPlaybackSkipSilence(), player.getPlaybackSkipSilenceAvailable(), this)
+                player.getPlaybackSkipSilence(), player.getPlaybackSkipSilenceAvailable(),
+                player.isVoiceOverPlaybackActive()
+                        ? R.string.skip_silence_unavailable_voice_over
+                        : R.string.skip_silence_unavailable_live, this)
                 .show(getSupportFragmentManager(), TAG);
     }
 
@@ -851,26 +854,34 @@ public final class PlayQueueActivity extends AppCompatActivity
         final Optional<AudioStream> selectedAudioStream = Optional.ofNullable(player)
                 .flatMap(Player::getSelectedAudioStream);
 
-        if (availableStreams == null || availableStreams.size() < 2
-                || selectedAudioStream.isEmpty()) {
+        final boolean voiceOverAvailable = player != null
+                && org.schabi.newpipe.player.ui.VoiceOverMenu.available(player);
+        if (!voiceOverAvailable && (availableStreams == null || availableStreams.size() < 2
+                || selectedAudioStream.isEmpty())) {
             audioTrackSelector.setVisible(false);
         } else {
             final SubMenu audioTrackMenu = audioTrackSelector.getSubMenu();
             audioTrackMenu.clear();
 
-            for (int i = 0; i < availableStreams.size(); i++) {
-                final AudioStream audioStream = availableStreams.get(i);
-                audioTrackMenu.add(MENU_ID_AUDIO_TRACK, i, Menu.NONE,
-                        Localization.audioTrackName(this, audioStream));
+            if (availableStreams != null) {
+                for (int i = 0; i < availableStreams.size(); i++) {
+                    final AudioStream audioStream = availableStreams.get(i);
+                    audioTrackMenu.add(MENU_ID_AUDIO_TRACK, i, Menu.NONE,
+                            Localization.audioTrackName(this, audioStream));
+                }
             }
+            org.schabi.newpipe.player.ui.VoiceOverMenu.add(audioTrackMenu,
+                    queueControlBinding.getRoot(), player);
 
-            final AudioStream s = selectedAudioStream.get();
-            final String trackName = Localization.audioTrackName(this, s);
+            final String trackName = player.getHasVoiceOverSession()
+                    ? org.schabi.newpipe.player.ui.VoiceOverMenu.label(this, player)
+                    : selectedAudioStream.map(s -> Localization.audioTrackName(this, s))
+                            .orElse(getString(R.string.voice_over_audio_menu_title));
             audioTrackSelector.setTitle(
                     getString(R.string.play_queue_audio_track, trackName));
 
-            final String shortName = s.getAudioLocale() != null
-                    ? s.getAudioLocale() : trackName;
+            final String shortName = selectedAudioStream.map(AudioStream::getAudioLocale)
+                    .orElse(trackName);
             audioTrackSelector.setTitleCondensed(
                     shortName.substring(0, Math.min(shortName.length(), 2)));
             audioTrackSelector.setVisible(true);
@@ -889,7 +900,11 @@ public final class PlayQueueActivity extends AppCompatActivity
         player.getCurrentMetadata().getMaybeAudioTrack().ifPresent(audioTrack -> {
             final List<AudioStream> availableStreams = audioTrack.getAudioStreams();
             final int selectedStreamIndex = audioTrack.getSelectedAudioStreamIndex();
-            if (selectedStreamIndex == itemId || availableStreams.size() <= itemId) {
+            if (itemId < 0 || availableStreams.size() <= itemId) {
+                return;
+            }
+            player.stopVoiceOver();
+            if (selectedStreamIndex == itemId) {
                 return;
             }
 

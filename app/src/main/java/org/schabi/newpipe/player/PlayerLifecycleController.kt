@@ -76,6 +76,7 @@ internal class PlayerLifecycleController(
 
         player.setPlayQueueForLifecycle(queue)
         queue.init()
+        player.observeVoiceOverQueue(queue)
         player.exoPlayer.shuffleModeEnabled = queue.isShuffled
         sleepTimerController.onQueueReplaced()
         reloadPlayQueueManager()
@@ -208,6 +209,7 @@ internal class PlayerLifecycleController(
     }
 
     fun smoothStopForImmediateReusing() {
+        player.stopVoiceOver()
         player.exoPlayer.stop()
         setRecovery()
         player.UIs().call(PlayerUi::smoothStopForImmediateReusing)
@@ -275,12 +277,16 @@ internal class PlayerLifecycleController(
             errorController.resetRecovery()
         }
         if (!preserveQueue) {
+            player.stopVoiceOver()
             playbackParametersController.clearLiveCatchup()
         }
         historyController.stopLearningSession()
         val exoPlayer = player.getExoPlayer()
         val trackSelector = player.getTrackSelectorForLifecycle()
         val loadController = player.getLoadControllerForLifecycle()
+        // Silence and detach the companion before the primary engine is released. Recovery
+        // retains the translated source and rebinds it to the replacement engine.
+        player.attachVoiceOver(null)
         // Stop receiving playback errors before UIs detach their video surfaces. Media3 may report
         // a surface-detach timeout while the player is deliberately shutting down; surfacing that
         // expected teardown failure would show an erroneous playback error to the user.

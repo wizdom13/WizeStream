@@ -97,6 +97,10 @@ public class PlaybackParameterDialog extends DialogFragment {
     @State
     boolean skipSilenceAvailable = true;
 
+    @State
+    @StringRes
+    int skipSilenceUnavailableLabel = R.string.skip_silence_unavailable_live;
+
     private DialogPlaybackParameterBinding binding;
 
     public static PlaybackParameterDialog newInstance(
@@ -106,9 +110,22 @@ public class PlaybackParameterDialog extends DialogFragment {
             final boolean skipSilenceAvailable,
             final Callback callback
     ) {
+        return newInstance(playbackTempo, playbackPitch, playbackSkipSilence,
+                skipSilenceAvailable, R.string.skip_silence_unavailable_live, callback);
+    }
+
+    public static PlaybackParameterDialog newInstance(
+            final double playbackTempo,
+            final double playbackPitch,
+            final boolean playbackSkipSilence,
+            final boolean skipSilenceAvailable,
+            @StringRes final int skipSilenceUnavailableLabel,
+            final Callback callback
+    ) {
         final PlaybackParameterDialog dialog = new PlaybackParameterDialog();
         dialog.callback = callback;
         dialog.skipSilenceAvailable = skipSilenceAvailable;
+        dialog.skipSilenceUnavailableLabel = skipSilenceUnavailableLabel;
 
         dialog.initialTempo = playbackTempo;
         dialog.initialPitchPercent = playbackPitch;
@@ -155,6 +172,10 @@ public class PlaybackParameterDialog extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable final Bundle savedInstanceState) {
         Bridge.restoreInstanceState(this, savedInstanceState);
+        if (skipSilenceUnavailableLabel == 0) {
+            // Older saved dialogs only disabled silence skipping for live streams.
+            skipSilenceUnavailableLabel = R.string.skip_silence_unavailable_live;
+        }
 
         final MaterialAlertDialogBuilder dialogBuilder =
                 new MaterialAlertDialogBuilder(requireActivity());
@@ -299,7 +320,7 @@ public class PlaybackParameterDialog extends DialogFragment {
         setAndUpdateSkipSilence(skipSilence);
         binding.skipSilenceCheckbox.setEnabled(skipSilenceAvailable);
         binding.skipSilenceCheckbox.setText(skipSilenceAvailable
-                ? R.string.skip_silence_checkbox : R.string.skip_silence_unavailable_live);
+                ? R.string.skip_silence_checkbox : skipSilenceUnavailableLabel);
         binding.skipSilenceCheckbox.setOnCheckedChangeListener((compoundButton, isChecked) -> {
             skipSilence = isChecked;
             updateCallback();

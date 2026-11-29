@@ -80,7 +80,6 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.seekbarpreview.SeekbarPreviewThumbnailHelper;
 import org.schabi.newpipe.player.seekbarpreview.SeekbarPreviewThumbnailHolder;
 import org.schabi.newpipe.util.DeviceUtils;
-import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.sync.RemotePlaybackCastUi;
 import org.schabi.newpipe.util.external_communication.KoreUtils;
@@ -1230,7 +1229,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         SponsorBlockContributionMenu.bind(binding.sponsorBlockContributeButton, player);
         if (!player.getPlaybackPresentationMode().rendersVideo()) {
             binding.qualityTextView.setVisibility(View.GONE);
-            binding.audioTrackTextView.setVisibility(View.GONE);
+            buildAudioTrackMenu();
             binding.surfaceView.setVisibility(View.GONE);
             binding.endScreen.setVisibility(player.getPlaybackPresentationMode().allowsVisualizer()
                     ? View.GONE : View.VISIBLE);
@@ -1275,6 +1274,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 case VIDEO_STREAM:
                 case POST_LIVE_STREAM:
                     ArchivePresentation.show(binding);
+                    buildAudioTrackMenu();
                     if (player.isLiveQualityPlayback()) {
                         updateQualityLabel(null);
                         break;
@@ -1287,7 +1287,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                     }
 
                     buildQualityMenu();
-                    buildAudioTrackMenu();
 
                     binding.qualityTextView.setVisibility(View.VISIBLE);
                     binding.surfaceView.setVisibility(View.VISIBLE);
@@ -1372,30 +1371,20 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         buildAudioTrackMenu(false);
     }
 
+    public void onVoiceOverStateChanged() {
+        buildAudioTrackMenu();
+    }
+
     private void buildAudioTrackMenu(final boolean showAll) {
         if (audioTrackPopupMenu == null) {
             return;
         }
-        audioTrackPopupMenu.getMenu().removeGroup(POPUP_MENU_ID_AUDIO_TRACK);
-
-        final List<AudioStream> availableStreams = Optional.ofNullable(player.getCurrentMetadata())
-                .flatMap(MediaItemTag::getMaybeAudioTrack)
-                .map(MediaItemTag.AudioTrack::getAudioStreams)
-                .orElse(null);
-        if (availableStreams == null || availableStreams.size() < 2) {
-            return;
-        }
-
-        org.schabi.newpipe.player.ui.PlaybackLanguageMenu.audio(context,
-                audioTrackPopupMenu.getMenu(), POPUP_MENU_ID_AUDIO_TRACK, availableStreams, showAll,
+        PlayerAudioTrackMenu.bind(audioTrackPopupMenu.getMenu(), POPUP_MENU_ID_AUDIO_TRACK,
+                binding.audioTrackTextView, player, showAll,
                 () -> binding.audioTrackTextView.post(() -> {
                     buildAudioTrackMenu(true);
                     showPopupMenu(audioTrackPopupMenu, binding.audioTrackTextView);
                 }));
-        player.getSelectedAudioStream()
-                .ifPresent(s -> binding.audioTrackTextView.setText(
-                        Localization.audioTrackName(context, s)));
-        binding.audioTrackTextView.setVisibility(View.VISIBLE);
         audioTrackPopupMenu.setOnMenuItemClickListener(this);
         audioTrackPopupMenu.setOnDismissListener(this);
     }
@@ -1572,7 +1561,11 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 currentMetadata.getMaybeAudioTrack().get();
         final List<AudioStream> availableStreams = audioTrack.getAudioStreams();
         final int selectedStreamIndex = audioTrack.getSelectedAudioStreamIndex();
-        if (selectedStreamIndex == menuItemIndex || availableStreams.size() <= menuItemIndex) {
+        if (menuItemIndex < 0 || availableStreams.size() <= menuItemIndex) {
+            return;
+        }
+        player.stopVoiceOver();
+        if (selectedStreamIndex == menuItemIndex) {
             return;
         }
 

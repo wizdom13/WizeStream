@@ -1200,6 +1200,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                 PlaybackParameterDialog.newInstance(player.getPlaybackSpeed(),
                                 player.getPlaybackPitch(), player.getPlaybackSkipSilence(),
                                 player.getPlaybackSkipSilenceAvailable(),
+                                player.isVoiceOverPlaybackActive()
+                                        ? R.string.skip_silence_unavailable_voice_over
+                                        : R.string.skip_silence_unavailable_live,
                                 player::setPlaybackParameters)
                         .withChannelSkippingAction(player.getCurrentStreamInfo()
                                 .filter(info -> info.getStreamType() == StreamType.VIDEO_STREAM

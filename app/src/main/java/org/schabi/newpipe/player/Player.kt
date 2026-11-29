@@ -257,6 +257,32 @@ class Player(
         streamItemDisposable
     )
 
+    val voiceOver = org.schabi.newpipe.player.voiceover.VoiceOverController(this)
+
+    val isVoiceOverPlaybackActive: Boolean get() = voiceOver.isPlaybackActive
+    val hasVoiceOverSession: Boolean get() = voiceOver.hasSession
+    val currentVoiceOverTarget: org.schabi.newpipe.player.voiceover.VoiceOverTarget?
+        get() = voiceOver.currentTarget()
+
+    fun stopVoiceOver() = voiceOver.stop()
+
+    fun attachVoiceOver(engine: ExoPlayer?) = voiceOver.attach(engine)
+
+    fun observeVoiceOverQueue(queue: PlayQueue) = voiceOver.observeQueue(queue)
+
+    fun onVoiceOverPlaybackModeChanged() {
+        playbackParametersController.refreshSkipSilence()
+        updateAudioTunneling()
+        applyPlayerVolume()
+    }
+
+    fun onVoiceOverStateChanged() {
+        notifyAudioTrackUpdateToListeners()
+        playerUis.call { ui ->
+            if (ui is VideoPlayerUi) ui.onVoiceOverStateChanged()
+        }
+    }
+
     private fun qualityResolver() = object : VideoPlaybackResolver.QualityResolver {
         override fun getDefaultResolutionIndex(
             sortedVideos: MutableList<VideoStream>
@@ -348,6 +374,7 @@ class Player(
 
     fun setPlayQueueForLifecycle(queue: PlayQueue) {
         activePlayQueue = queue
+        voiceOver.bind(queue.item)
         // The previous engine has been released, and the new queue has not been prepared yet.
         audioController.beginItem(queue.item)
         queueRecovery.bind(queue)
@@ -355,12 +382,14 @@ class Player(
 
     fun setExoPlayerForLifecycle(exoPlayer: ExoPlayer) {
         media3Player = exoPlayer
+        voiceOver.attach(exoPlayer)
         // A new engine starts at full volume; restore the selected channel before preparing media.
         applyPlayerVolume()
     }
 
     fun clearExoPlayerForLifecycle() {
         streamController.onPlayerReleasing()
+        voiceOver.attach(null)
         media3Player = null
     }
 
@@ -397,6 +426,7 @@ class Player(
     fun destroy() {
         networkDiagnostics.close()
         queueRecovery.close()
+        voiceOver.release()
         lifecycleController.destroy()
     }
 
@@ -539,7 +569,7 @@ class Player(
         ) && !audioController.volume.isEnabled && !audioController.equalizerState.isEnabled &&
             !audioController.isVolumeBoostEnabled &&
             !playbackPresentationMode.allowsVisualizer() &&
-            !videoAdjustments.effectsPipelinePrepared
+            !videoAdjustments.effectsPipelinePrepared && !voiceOver.isPlaybackActive
         trackSelector.parameters = trackSelector.buildUponParameters()
             .setTunnelingEnabled(tunnelingEnabled)
             .build()
@@ -555,13 +585,14 @@ class Player(
         }
 
     fun applyPlayerVolume() {
-        val exoPlayer = media3Player ?: return
         val equalizerHeadroom = audioController.equalizerHeadroomMultiplier
-        exoPlayer.volume = audioController.volume.effectiveVolume(
+        val volume = audioController.volume.effectiveVolume(
             audioController.isMuted,
             sleepTimerController.volumeMultiplier,
             equalizerHeadroom
         )
+        voiceOver.setBaseVolume(volume)
+        media3Player?.volume = volume * voiceOver.originalGain
     }
 
     fun startSleepTimer(durationMillis: Long, fadeOut: Boolean) = sleepTimerController.startDuration(durationMillis, fadeOut)
@@ -589,10 +620,12 @@ class Player(
     override fun onMetadata(metadata: androidx.media3.common.Metadata) = historyController.onRadioMetadata(metadata)
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        voiceOver.onMediaChanged()
         audioController.onMediaItemTransition(mediaItem)
     }
 
     override fun onEvents(player: Media3Player, events: Media3Player.Events) {
+        voiceOver.onMediaChanged()
         media3ListenerController.onEvents(player)
         historyController.onPlaybackEvents()
         if (events.contains(Media3Player.EVENT_POSITION_DISCONTINUITY) ||
@@ -833,7 +866,10 @@ class Player(
 
     fun setPlaybackQuality(quality: String?) = streamController.setPlaybackQuality(quality)
 
-    fun setAudioTrack(audioTrackId: String?) = streamController.setAudioTrack(audioTrackId)
+    fun setAudioTrack(audioTrackId: String?) {
+        voiceOver.stop()
+        streamController.setAudioTrack(audioTrackId)
+    }
 
     val context: Context
         get() = appContext
@@ -894,6 +930,7 @@ class Player(
 
     fun setCurrentItemForPlaybackSynchronization(item: PlayQueueItem) {
         activeItem = item
+        voiceOver.bind(item)
         audioController.beginItem(item)
     }
 

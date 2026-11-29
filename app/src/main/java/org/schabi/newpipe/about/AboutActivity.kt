@@ -139,6 +139,14 @@ class AboutActivity : AppCompatActivity() {
          */
         private val SOFTWARE_COMPONENTS = arrayListOf(
             SoftwareComponent(
+                "vot.js (Yandex translation protocol)",
+                "2024",
+                "FOSWLY",
+                "https://github.com/FOSWLY/vot.js",
+                License("MIT License", "MIT", "vot-license.html"),
+                "3.2.5"
+            ),
+            SoftwareComponent(
                 "RE2/J",
                 "2009",
                 "The Go Authors and RE2/J contributors",

@@ -2112,5 +2112,35 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="danmaku_hold_drag_title">Hold and drag danmaku messages</string>
     <string name="danmaku_hold_drag_summary">Touch a moving message to pause it, drag vertically, and hold to copy its full text. Disable for uninterrupted video gestures.</string>
     <string name="danmaku_copied">Chat message copied</string>
+    <string name="voice_over_title">Voice-over translation (experimental)</string>
+    <string name="voice_over_audio_menu_title">Audio</string>
+    <string name="voice_over_disclosure">Send this public video’s URL, duration, and chosen languages to Yandex to generate a voice translation? WizeStream does not send your YouTube cookies or upload original audio. Translation may take several minutes and plays only on this device; it is not included in casts or downloads.</string>
+    <string name="voice_over_source_language">Original language</string>
+    <string name="voice_over_target_language">Translate to</string>
+    <string name="voice_over_detect_language">Detect automatically</string>
+    <string name="voice_over_translate">Translate</string>
+    <string name="voice_over_stop">Stop translation</string>
+    <string name="voice_over_stopped">Translation stopped.</string>
+    <string name="voice_over_waiting">Translating…</string>
+    <string name="voice_over_active">Voice-over: %1$s</string>
+    <string name="voice_over_unavailable">Translation unavailable</string>
+    <string name="voice_over_video_changed">The current video or profile changed. Open voice-over translation again.</string>
+    <string name="voice_over_starting">Requesting translation from Yandex…</string>
+    <string name="voice_over_queued">Waiting for Yandex to start the translation. You can keep watching or cancel.</string>
+    <string name="voice_over_translating">Yandex is preparing the translation. It will play when complete, following the video’s current position and pause state.</string>
+    <string name="voice_over_preparing">Loading translated audio…</string>
+    <string name="voice_over_playing">Playing the voice translation with the original audio lowered. Silence skipping is temporarily unavailable.</string>
+    <string name="voice_over_paused">Translation is ready and follows the video’s pause state.</string>
+    <string name="voice_over_buffering">Waiting for translated audio to catch up. Original audio is restored while buffering.</string>
+    <string name="voice_over_ended">The translated audio has ended. Rewinding or repeating the video also replays the translation.</string>
+    <string name="voice_over_needs_upload">Yandex requires original audio for this video. WizeStream does not upload audio, so this video cannot be translated.</string>
+    <string name="voice_over_needs_login">Yandex requires sign-in for this video. Account access is not supported by voice-over translation.</string>
+    <string name="voice_over_network_error">Could not reach the translation service. Check your connection and retry.</string>
+    <string name="voice_over_timeout">The translation did not finish in time. You can request it again later.</string>
+    <string name="voice_over_audio_error">The translated audio could not be played. Original audio has been restored.</string>
+    <string name="voice_over_unsupported">This video or language choice is not supported. Choose another public YouTube video up to four hours long.</string>
+    <string name="voice_over_provider_error">Yandex could not complete this translation. You can retry or choose another video.</string>
+    <string name="voice_over_estimate">Estimated wait: %1$s</string>
+    <string name="skip_silence_unavailable_voice_over">Fast-forward during silence (unavailable during voice translation)</string>
 </resources>
 

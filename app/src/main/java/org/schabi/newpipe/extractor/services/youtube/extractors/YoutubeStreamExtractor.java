@@ -2676,6 +2676,9 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     @Nonnull
     @Override
     public Privacy getPrivacy() {
+        if (playerResponse.getObject("videoDetails").getBoolean("isPrivate")) {
+            return Privacy.PRIVATE;
+        }
         return playerMicroFormatRenderer.getBoolean("isUnlisted")
                 ? Privacy.UNLISTED
                 : Privacy.PUBLIC;
