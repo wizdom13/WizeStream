@@ -13,10 +13,10 @@ import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.grack.nanojson.JsonWriter
 import com.jakewharton.processphoenix.ProcessPhoenix
 import java.time.ZonedDateTime
@@ -143,7 +143,7 @@ class ErrorActivity : AppCompatActivity() {
     }
 
     private fun openSafeModeDialog() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.crash_recovery_enter_title)
             .setMessage(R.string.crash_recovery_enter_message)
             .setNegativeButton(android.R.string.cancel, null)
@@ -165,7 +165,7 @@ class ErrorActivity : AppCompatActivity() {
     }
 
     private fun openPrivacyPolicyDialog(context: Context, action: String) {
-        AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setIcon(android.R.drawable.ic_dialog_alert)
             .setTitle(R.string.privacy_policy_title)
             .setMessage(R.string.start_accept_privacy_policy)

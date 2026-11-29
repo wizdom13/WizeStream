@@ -21,6 +21,7 @@ import org.schabi.newpipe.database.stream.model.StreamEntity;
 import org.schabi.newpipe.local.LocalItemListAdapter;
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager;
 import org.schabi.newpipe.profiles.ProfileManager;
+import org.schabi.newpipe.util.ThemeHelper;
 
 import java.util.List;
 
@@ -51,6 +52,12 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
     /*//////////////////////////////////////////////////////////////////////////
     // LifeCycle - Creation
     //////////////////////////////////////////////////////////////////////////*/
+
+    @Override
+    public void onCreate(@Nullable final Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setStyle(STYLE_NO_TITLE, ThemeHelper.getDialogTheme(requireContext()));
+    }
 
     @Override
     public View onCreateView(@NonNull final LayoutInflater inflater, final ViewGroup container,

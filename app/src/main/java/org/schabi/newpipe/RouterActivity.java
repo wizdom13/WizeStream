@@ -42,6 +42,7 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.preference.PreferenceManager;
 
 import com.evernote.android.state.State;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.livefront.bridge.Bridge;
 
 import org.schabi.newpipe.database.stream.model.StreamEntity;
@@ -286,7 +287,7 @@ public class RouterActivity extends AppCompatActivity {
 
     protected void showUnsupportedUrlDialog(final String url) {
         final Context context = getThemeWrapperContext();
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.unsupported_url)
                 .setMessage(R.string.unsupported_url_dialog_message)
                 .setIcon(R.drawable.ic_share)
@@ -443,7 +444,7 @@ public class RouterActivity extends AppCompatActivity {
             }
         };
 
-        alertDialogChoice = new AlertDialog.Builder(themeWrapperContext)
+        alertDialogChoice = new MaterialAlertDialogBuilder(themeWrapperContext)
                 .setTitle(R.string.preferred_open_action_share_menu_title)
                 .setView(binding.getRoot())
                 .setCancelable(true)
