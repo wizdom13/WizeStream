@@ -24,6 +24,10 @@ Release history is listed newest first. The number beside each release is its An
 - Allow plugins installed from projects, URLs, or local files to use an explicitly approved publisher update source, while keeping local package selection available for offline updates.
 - Keep accepted update progress across app restarts, show each plugin's result, and offer a restart when updated plugins are ready to activate.
 
+### Local playlists
+
+- Make content and watch-status filter chips work in local playlists, including searches, while preserving saved order and hidden items during playlist edits.
+
 ## WizeStream 1.54.0 (`1054000`)
 
 ### Settings layout

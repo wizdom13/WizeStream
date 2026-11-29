@@ -206,7 +206,7 @@ jobs:
             ram-size: 4096M
             avd-cache-version: v2
             pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
-            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.player.info.PlaybackInformationViewTest,org.schabi.newpipe.local.subscription.SubscriptionChannelsHeaderLayoutTest,org.schabi.newpipe.local.playlist.PlaylistCompactControlsLayoutTest,org.schabi.newpipe.settings.InterfacePreferencesTest,org.schabi.newpipe.local.subscription.SubscriptionImportShortcutTest,org.schabi.newpipe.local.subscription.SubscriptionNameScrollingTest,org.schabi.newpipe.player.ui.ChapterNavigationControlsTest,org.schabi.newpipe.views.FloatingMainNavigationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsIntegrationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsLayoutTest,org.schabi.newpipe.player.ui.DualCaptionLanguagePickerTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest,org.schabi.newpipe.local.subscription.SubscriptionEditorPlayerClearanceTest,org.schabi.newpipe.themes.CustomAccentColorsDeviceTest,org.schabi.newpipe.info_list.holder.StreamUploaderDestinationTest,org.schabi.newpipe.info_list.holder.StreamUploaderAlignmentTest,org.schabi.newpipe.local.subscription.SubscriptionProfileRefreshTest
+            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.player.info.PlaybackInformationViewTest,org.schabi.newpipe.local.subscription.SubscriptionChannelsHeaderLayoutTest,org.schabi.newpipe.local.playlist.PlaylistCompactControlsLayoutTest,org.schabi.newpipe.settings.InterfacePreferencesTest,org.schabi.newpipe.local.subscription.SubscriptionImportShortcutTest,org.schabi.newpipe.local.subscription.SubscriptionNameScrollingTest,org.schabi.newpipe.player.ui.ChapterNavigationControlsTest,org.schabi.newpipe.views.FloatingMainNavigationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsIntegrationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsLayoutTest,org.schabi.newpipe.player.ui.DualCaptionLanguagePickerTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest,org.schabi.newpipe.local.subscription.SubscriptionEditorPlayerClearanceTest,org.schabi.newpipe.themes.CustomAccentColorsDeviceTest,org.schabi.newpipe.info_list.holder.StreamUploaderDestinationTest,org.schabi.newpipe.info_list.holder.StreamUploaderAlignmentTest,org.schabi.newpipe.local.subscription.SubscriptionProfileRefreshTest,org.schabi.newpipe.local.playlist.PlaylistSelectionUiTest
     permissions:
       contents: read
     steps:
@@ -351,6 +351,15 @@ jobs:
           cp app/build/generated/native-plugin-package/wizestream-example-1.ppp app/build/generated/plugin-test-assets/native-example.ppp
           cp app/build/generated/native-plugin-package/index.json app/build/generated/plugin-test-assets/native-index.json
 
+      - name: Build minified plugin compatibility APKs before starting the emulator
+        run: >-
+          ./gradlew assemblePluginCompatibility assemblePluginCompatibilityAndroidTest
+          -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
+          -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PluginPackageCompatibilityTest
+          -Pandroid.testInstrumentationRunnerArguments.requireNativePluginFixture=true
+          --stacktrace --max-workers=2
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
       - name: Test generic plugin packages against the minified host
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -360,13 +369,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: >-
-            ./gradlew connectedPluginCompatibilityAndroidTest
-            -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
-            -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PluginPackageCompatibilityTest
-            -Pandroid.testInstrumentationRunnerArguments.requireNativePluginFixture=true
-            --stacktrace --max-workers=2
-            '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+          script: bash scripts/connected-plugin-compatibility-tests.sh
 
       - name: Upload plugin compatibility reports
         uses: actions/upload-artifact@v7
@@ -376,4 +379,5 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/**
             app/build/outputs/androidTest-results/connected/**
+            app/build/outputs/plugin-compatibility-diagnostics/**
           if-no-files-found: ignore

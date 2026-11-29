@@ -25,7 +25,6 @@ public class LocalPlaylistShuffleIntegrationTest {
         assertTrue(menu.contains("@+id/menu_item_shuffle_playlist"));
         assertTrue(fragment.contains("getCompletePlaylistPlayQueue()"));
         assertTrue(fragment.contains("playQueue.shuffleFromStart()"));
-        assertTrue(fragment.contains("contextualSearchQuery) ? unfilteredItems"));
     }
 
     @Test
