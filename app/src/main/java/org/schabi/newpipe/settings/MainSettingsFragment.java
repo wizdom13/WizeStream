@@ -12,11 +12,6 @@ public class MainSettingsFragment extends BasePreferenceFragment {
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
         addPreferencesFromResourceRegistry();
 
-        findPreference("settings_search").setOnPreferenceClickListener(preference -> {
-            ((SettingsActivity) requireActivity()).openSettingsSearch();
-            return true;
-        });
-
         // Hide debug preferences in RELEASE build variant
         if (!DEBUG) {
             getPreferenceScreen().removePreference(
