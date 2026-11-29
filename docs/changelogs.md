@@ -4,11 +4,13 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.56.0 (`1056000`)
+
 ### Radio now playing and live TV quality
 
-- Show song titles, artists and embedded artwork supplied by radio streams in the player, notification and system media controls, with station details as the fallback.
+- Show song titles, artists and embedded artwork supplied by radio streams in the player, miniplayer, notifications and system media controls, with station details as the fallback.
 - Copy the current song or choose a service to search for it, independently of song-history recording.
-- Offer Auto and available video qualities for supported live TV manifests, retaining the choice through manifest refreshes and audio playback.
+- Offer Auto and manual video quality for live TV streams with multiple supported variants, retaining the choice through manifest refreshes and temporary background/audio playback.
 
 ### Radio and TV details
 
