@@ -1,5 +1,6 @@
 package org.schabi.newpipe.util
 
+import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.download.DownloadedAvailabilityIndex
@@ -61,6 +62,14 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
     fun matches(entry: StreamStatisticsEntry): Boolean = matches(
         entry.toStreamInfoItem(),
         StreamStateEntity(entry.streamId, entry.progressMillis),
+        includeAudio = true,
+        contentCategory = entry.streamEntity.contentCategory
+    )
+
+    fun matches(entry: PlaylistStreamEntry): Boolean = matches(
+        entry.streamEntity.toStreamInfoItem(),
+        // Playlist queries use zero when there is no saved state, including unknown durations.
+        entry.progressMillis.takeIf { it > 0 }?.let { StreamStateEntity(entry.streamId, it) },
         includeAudio = true,
         contentCategory = entry.streamEntity.contentCategory
     )

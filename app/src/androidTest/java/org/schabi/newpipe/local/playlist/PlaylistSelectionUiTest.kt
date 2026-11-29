@@ -18,6 +18,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -29,6 +30,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.chip.Chip
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.io.File
 import org.hamcrest.Description
@@ -43,11 +45,16 @@ import org.junit.Test
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.database.stream.model.StreamStateEntity
+import org.schabi.newpipe.download.DownloadedAvailabilityIndex
+import org.schabi.newpipe.download.OfflineDownloadFixture
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.learning.LearningMode
 import org.schabi.newpipe.local.LocalItemListAdapter
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.settings.SettingsActivity
 import org.schabi.newpipe.testUtil.TestDatabase
@@ -225,6 +232,161 @@ class PlaylistSelectionUiTest {
         }
     }
 
+    @Test
+    fun streamFilterChipsCombineWithSearchAndRestoreAfterRecreation() {
+        prepareFilterEntries()
+        withPlaylist { scenario, fragment ->
+            clickChip(scenario, fragment, R.id.filter_live)
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[1]))
+            scenario.onActivity {
+                assertEquals(listOf("https://example.test/video/hidden"), fragment.playQueue.streams.map { it.url })
+                val completeQueue = LocalPlaylistFragment::class.java.getDeclaredMethod("getCompletePlaylistPlayQueue").apply { isAccessible = true }.invoke(fragment) as PlayQueue
+                assertEquals("Whole-playlist shuffle must still include hidden entries", originalIds.size, completeQueue.streams.size)
+            }
+
+            clickChip(scenario, fragment, R.id.filter_videos)
+            assertDisplayedIds(scenario, fragment, originalIds)
+            clickChip(scenario, fragment, R.id.filter_live)
+            clickChip(scenario, fragment, R.id.filter_unwatched)
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+            scenario.onActivity { fragment.setContextualSearchQuery("different") }
+            assertDisplayedIds(scenario, fragment, emptyList())
+            scenario.onActivity { fragment.setContextualSearchQuery("") }
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+            clickChip(scenario, fragment, R.id.filter_watch_all)
+            clickChip(scenario, fragment, R.id.filter_partially_watched)
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[3]))
+
+            scenario.recreate()
+            lateinit var restored: LocalPlaylistFragment
+            scenario.onActivity { activity ->
+                restored = activity.supportFragmentManager.findFragmentById(R.id.settings_fragment_holder) as LocalPlaylistFragment
+                activity.findViewById<AppBarLayout>(R.id.settings_app_bar).setExpanded(false, false)
+                assertTrue(restored.requireView().findViewById<Chip>(R.id.filter_videos).isChecked)
+                assertTrue(restored.requireView().findViewById<Chip>(R.id.filter_partially_watched).isChecked)
+            }
+            assertDisplayedIds(scenario, restored, listOf(originalIds[3]))
+            clickChip(scenario, restored, R.id.filter_watched)
+            assertDisplayedIds(scenario, restored, listOf(originalIds[3], originalIds[4]))
+            clickChip(scenario, restored, R.id.filter_watch_all)
+            clickChip(scenario, restored, R.id.filter_all)
+            assertDisplayedIds(scenario, restored, originalIds)
+            assertEquals("Filtering must never rewrite the playlist", originalIds, persistedIds())
+        }
+    }
+
+    @Test
+    fun chipFilteredBatchEditsPreserveHiddenEntriesAndDuplicateOccurrences() {
+        prepareFilterEntries()
+        withPlaylist { scenario, fragment ->
+            clickChip(scenario, fragment, R.id.filter_videos)
+            clickChip(scenario, fragment, R.id.filter_unwatched)
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+            onView(withId(R.id.collection_select_move)).perform(click())
+            waitFor { selecting(scenario, fragment) }
+            tapRow(scenario, fragment, 0)
+            clickChip(scenario, fragment, R.id.filter_partially_watched)
+            waitFor { !selecting(scenario, fragment) }
+            assertEquals(originalIds, persistedIds())
+            clickChip(scenario, fragment, R.id.filter_partially_watched)
+            onView(withId(R.id.collection_select_move)).perform(click())
+            waitFor { selecting(scenario, fragment) }
+            chooseAction(R.id.selection_all, R.string.collection_select_all)
+            chooseAction(R.id.playlist_selection_move, R.string.playlist_reorder_selected)
+            onView(withText(R.string.collection_move_end)).inRoot(isDialog()).perform(click())
+            val moved = listOf(originalIds[1], originalIds[3], originalIds[4], originalIds[0], originalIds[2])
+            waitFor { persistedIds() == moved && !selecting(scenario, fragment) }
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+            onView(withId(R.id.collection_select_move)).perform(click())
+            waitFor { selecting(scenario, fragment) }
+            tapRow(scenario, fragment, 1)
+            chooseAction(R.id.playlist_selection_remove, R.string.playlist_remove_selected)
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
+            val remaining = moved.dropLast(1)
+            waitFor { persistedIds() == remaining && !selecting(scenario, fragment) }
+            clickChip(scenario, fragment, R.id.filter_watch_all)
+            clickChip(scenario, fragment, R.id.filter_all)
+            assertDisplayedIds(scenario, fragment, remaining)
+            assertEquals(1, persistedIds().count { it == originalIds[0] })
+        }
+    }
+
+    @Test
+    fun deletingAChipFilteredLocalVideoKeepsHiddenRowsInTheSavedPlaylist() {
+        prepareFilterEntries()
+        withPlaylist { scenario, fragment ->
+            clickChip(scenario, fragment, R.id.filter_watched)
+            assertDisplayedIds(scenario, fragment, listOf(originalIds[4]))
+            tapRow(scenario, fragment, 0, longPress = true)
+            onView(withText(R.string.delete)).inRoot(isDialog()).perform(click())
+            val remaining = originalIds.dropLast(1)
+            waitFor { persistedIds() == remaining }
+            assertDisplayedIds(scenario, fragment, emptyList())
+            clickChip(scenario, fragment, R.id.filter_watch_all)
+            assertDisplayedIds(scenario, fragment, remaining)
+        }
+    }
+
+    @Test
+    fun downloadedFilterTracksLocalFileAvailabilityAfterRecreation() {
+        val download = OfflineDownloadFixture(context)
+        try {
+            val duplicate = checkNotNull(database.streamDAO().getStreamDirect(originalIds[0]))
+            database.streamDAO().update(duplicate.copy(url = download.source))
+            download.register()
+            DownloadedAvailabilityIndex.invalidate(context)
+            waitFor { DownloadedAvailabilityIndex.isAvailable(duplicate.serviceId, download.source) }
+
+            withPlaylist { scenario, fragment ->
+                clickChip(scenario, fragment, R.id.filter_downloaded)
+                assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
+                scenario.recreate()
+                lateinit var restored: LocalPlaylistFragment
+                scenario.onActivity { activity ->
+                    restored = activity.supportFragmentManager.findFragmentById(R.id.settings_fragment_holder) as LocalPlaylistFragment
+                    activity.findViewById<AppBarLayout>(R.id.settings_app_bar).setExpanded(false, false)
+                    assertTrue(restored.requireView().findViewById<Chip>(R.id.filter_downloaded).isChecked)
+                }
+                assertDisplayedIds(scenario, restored, listOf(originalIds[0], originalIds[2]))
+
+                assertTrue(download.video.delete())
+                DownloadedAvailabilityIndex.invalidate(context)
+                waitFor { !DownloadedAvailabilityIndex.isAvailable(duplicate.serviceId, download.source) }
+                assertDisplayedIds(scenario, restored, emptyList())
+                clickChip(scenario, restored, R.id.filter_downloaded)
+                assertDisplayedIds(scenario, restored, originalIds)
+                assertEquals("Losing a local copy must not remove saved playlist occurrences", originalIds, persistedIds())
+            }
+        } finally {
+            download.close()
+            DownloadedAvailabilityIndex.invalidate(context)
+        }
+    }
+
+    private fun prepareFilterEntries() {
+        val live = checkNotNull(database.streamDAO().getStreamDirect(originalIds[1]))
+        database.streamDAO().update(live.copy(streamType = StreamType.LIVE_STREAM, duration = -1))
+        database.streamStateDAO().upsert(StreamStateEntity(originalIds[3], 20_000, profile))
+        database.streamStateDAO().upsert(StreamStateEntity(originalIds[4], 60_000, profile))
+        // Watch status from another profile must not affect this playlist's chips.
+        database.streamStateDAO().upsert(StreamStateEntity(originalIds[0], 60_000, "other-profile"))
+    }
+
+    private fun clickChip(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, id: Int) {
+        scenario.onActivity { fragment.requireView().findViewById<Chip>(id).performClick() }
+    }
+
+    private fun assertDisplayedIds(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, expected: List<Long>) {
+        waitFor {
+            var displayed = emptyList<Long>()
+            scenario.onActivity { displayed = adapter(fragment).itemsList.map { (it as PlaylistStreamEntry).streamId } }
+            displayed == expected
+        }
+    }
+
     private fun withPlaylist(mode: LocalPlaylistSortMode = LocalPlaylistSortMode.PLAYLIST_ORDER, block: (ActivityScenario<SettingsActivity>, LocalPlaylistFragment) -> Unit) {
         LocalPlaylistSortPreferences.set(context, profile, playlistId, mode)
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
@@ -240,7 +402,7 @@ class PlaylistSelectionUiTest {
         }
     }
 
-    private fun tapRow(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, itemIndex: Int) {
+    private fun tapRow(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, itemIndex: Int, longPress: Boolean = false) {
         var position = RecyclerView.NO_POSITION
         scenario.onActivity {
             val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
@@ -264,7 +426,7 @@ class PlaylistSelectionUiTest {
                 val parent = view.parent as? RecyclerView ?: return false
                 return parent.id == R.id.items_list && parent.getChildAdapterPosition(view) == position
             }
-        }).perform(click())
+        }).perform(if (longPress) longClick() else click())
     }
 
     private fun chooseAction(id: Int, title: Int) {
