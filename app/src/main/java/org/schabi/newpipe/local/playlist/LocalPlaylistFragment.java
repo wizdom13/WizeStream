@@ -50,10 +50,12 @@ import org.schabi.newpipe.database.playlist.PlaylistStreamEntry;
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity;
 import org.schabi.newpipe.database.stream.model.StreamEntity;
 import org.schabi.newpipe.databinding.DialogEditTextBinding;
+import org.schabi.newpipe.databinding.ListStreamFilterChipsBinding;
 import org.schabi.newpipe.databinding.LocalPlaylistHeaderBinding;
 import org.schabi.newpipe.databinding.PlaylistControlBinding;
 import org.schabi.newpipe.download.BulkDownloadDialog;
 import org.schabi.newpipe.download.BulkDownloadItem;
+import org.schabi.newpipe.download.DownloadedAvailabilityIndex;
 import org.schabi.newpipe.error.ErrorInfo;
 import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
@@ -82,6 +84,8 @@ import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.StreamFilterControls;
+import org.schabi.newpipe.util.StreamFilterSelection;
 import org.schabi.newpipe.util.debounce.DebounceSavable;
 import org.schabi.newpipe.util.debounce.DebounceSaver;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
@@ -113,6 +117,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     private org.schabi.newpipe.local.history.ListFastScroller fastScroller;
     @State
     protected String contextualSearchQuery = "";
+    @State
+    protected String selectedStreamFilters = "";
     private java.util.Map<Long, String> noteSearchText = Collections.emptyMap();
     @State
     protected boolean standaloneSearchExpanded;
@@ -123,6 +129,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     private View editToggle;
     private View selectMove;
     private PlaylistControlBinding playlistControlBinding;
+    private ListStreamFilterChipsBinding streamFilterBinding;
 
     private ItemTouchHelper itemTouchHelper;
     @State
@@ -211,6 +218,26 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         super.initViews(rootView, savedInstanceState);
         fastScroller = org.schabi.newpipe.local.history.ListFastScroller.attach(itemsList);
         setTitle(name);
+        streamFilterBinding = ListStreamFilterChipsBinding.bind(
+                rootView.findViewById(R.id.stream_filter_chips));
+        bindStreamFilterControls();
+    }
+
+    private void bindStreamFilterControls() {
+        StreamFilterControls.bind(streamFilterBinding, selectedStreamFilters, true, true,
+                selection -> {
+                    if (selectionController != null
+                            && !selectionController.finishBeforeChange()) {
+                        bindStreamFilterControls();
+                        return;
+                    }
+                    if (swipeRemovalSnackbar != null) {
+                        swipeRemovalSnackbar.dismiss();
+                    }
+                    captureUnfilteredItemsFromAdapter();
+                    selectedStreamFilters = selection;
+                    applyPlaylistSearch();
+                });
     }
 
     @Override
@@ -227,6 +254,16 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     @Override
     protected void initListeners() {
         super.initListeners();
+
+        DownloadedAvailabilityIndex.INSTANCE.getUpdates().observe(getViewLifecycleOwner(),
+                ignored -> {
+                    if (isLoadingComplete.get()
+                            && StreamFilterSelection.parse(selectedStreamFilters)
+                                    .getDownloadedOnly()) {
+                        applyPlaylistSearch();
+                    }
+                });
+        DownloadedAvailabilityIndex.requestRefresh(requireContext());
 
         itemListAdapter.setUploaderSelectedListener(selectedItem -> {
             if (selectedItem instanceof PlaylistStreamEntry) {
@@ -439,6 +476,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         editToggle = null;
         selectMove = null;
         playlistControlBinding = null;
+        streamFilterBinding = null;
 
 
         if (databaseSubscription != null) {
@@ -775,9 +813,9 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     }
 
     private void captureUnfilteredItemsFromAdapter() {
-        // A temporary sorted view must never replace the saved playlist order.
+        // A filtered or sorted view must never replace the saved playlist order.
         if (itemListAdapter == null || isPlaylistSortActive()
-                || ContextualSearchHelper.isActive(contextualSearchQuery)) {
+                || isPlaylistFiltered()) {
             return;
         }
         unfilteredItems.clear();
@@ -791,6 +829,10 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             @NonNull final List<PlaylistStreamEntry> items) {
         unfilteredItems.clear();
         unfilteredItems.addAll(items);
+    }
+
+    private boolean isPlaylistFiltered() {
+        return LocalPlaylistFiltering.isActive(contextualSearchQuery, selectedStreamFilters);
     }
 
     private void applyPlaylistSearch() {
@@ -815,30 +857,22 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                         itemTouchHelper.startDrag(holder);
                     }
                 });
-        itemListAdapter.setSeparators(ContextualSearchHelper.isActive(contextualSearchQuery)
+        itemListAdapter.setSeparators(isPlaylistFiltered()
                 || isPlaylistSortActive() ? null : separators::labels, this::editSeparatorRow);
-        final List<PlaylistStreamEntry> displayedItems = ContextualSearchHelper.filter(
-                unfilteredItems, contextualSearchQuery,
-                item -> new String[]{item.getStreamEntity().getTitle(),
-                        item.getStreamEntity().getUploader(),
-                        item.getStreamEntity().getLocalAlbum(),
-                        item.getStreamEntity().getLocalFolder(),
-                        noteSearchText.get(item.getStreamId())});
+        final List<PlaylistStreamEntry> displayedItems = LocalPlaylistFiltering.itemsForDisplay(
+                unfilteredItems, selectedStreamFilters, contextualSearchQuery, noteSearchText,
+                LocalPlaylistSortMode.fromName(playlistSortName));
         itemListAdapter.clearStreamItemList();
-        itemListAdapter.setItemHandleEnabled(editMode
-                && !ContextualSearchHelper.isActive(contextualSearchQuery));
-        itemListAdapter.addItems(LocalPlaylistSorting.sort(
-                displayedItems, LocalPlaylistSortMode.fromName(playlistSortName)));
+        itemListAdapter.setItemHandleEnabled(editMode && !isPlaylistFiltered());
+        itemListAdapter.addItems(displayedItems);
 
-        final boolean searchActive = ContextualSearchHelper.isActive(contextualSearchQuery);
         if (itemTouchHelper != null) {
-            itemTouchHelper.attachToRecyclerView(searchActive ? null : itemsList);
+            itemTouchHelper.attachToRecyclerView(isPlaylistFiltered() ? null : itemsList);
         }
         if (displayedItems.isEmpty()) {
             showEmptyState();
-            if (searchActive) {
-                setEmptyStateMessage(R.string.search_no_results);
-            }
+            setEmptyStateMessage(ContextualSearchHelper.isActive(contextualSearchQuery)
+                    ? R.string.search_no_results : R.string.empty_view_no_videos);
         } else {
             hideLoading();
         }
@@ -979,8 +1013,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
         final long thumbnailStreamId;
 
-        final List<? extends LocalItem> items = ContextualSearchHelper.isActive(
-                contextualSearchQuery) ? unfilteredItems : itemListAdapter.getItemsList();
+        final List<? extends LocalItem> items = isPlaylistFiltered() || isPlaylistSortActive()
+                ? unfilteredItems : itemListAdapter.getItemsList();
         if (!items.isEmpty()) {
             thumbnailStreamId = ((PlaylistStreamEntry) items.get(0))
                     .getStreamEntity().getUid();
@@ -1031,21 +1065,21 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             return;
         }
 
-        final boolean searchActive = ContextualSearchHelper.isActive(contextualSearchQuery);
+        final boolean filtered = isPlaylistFiltered();
         final boolean sorted = isPlaylistSortActive();
-        if (searchActive || sorted) {
+        if (filtered || sorted) {
             unfilteredItems.remove(item);
         }
         itemListAdapter.removeItem(item);
         if (playlistManager.getPlaylistThumbnailStreamId(playlistId) == item.getStreamId()) {
             updateThumbnailUrl();
         }
-        if (searchActive || sorted) {
+        if (filtered || sorted) {
             applyPlaylistSearch();
         }
 
         setStreamCountAndOverallDuration(
-                searchActive || sorted ? unfilteredItems : itemListAdapter.getItemsList());
+                filtered || sorted ? unfilteredItems : itemListAdapter.getItemsList());
         debounceSaver.setHasChangesToSave();
         saveImmediate();
     }
@@ -1070,8 +1104,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             return;
         }
 
-        final List<? extends LocalItem> items = ContextualSearchHelper.isActive(
-                contextualSearchQuery) || isPlaylistSortActive()
+        final List<? extends LocalItem> items = isPlaylistFiltered() || isPlaylistSortActive()
                 ? unfilteredItems : itemListAdapter.getItemsList();
         final List<Long> streamIds = new ArrayList<>(items.size());
         for (final LocalItem item : items) {
@@ -1118,14 +1151,13 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             PlaylistCompactControls.update(requireView(), editMode);
         }
         if (itemListAdapter != null) {
-            itemListAdapter.setItemHandleEnabled(editMode
-                    && !ContextualSearchHelper.isActive(contextualSearchQuery));
+            itemListAdapter.setItemHandleEnabled(editMode && !isPlaylistFiltered());
             itemListAdapter.notifyDataSetChanged();
         }
     }
 
     private boolean isSwipeRemovalEnabled() {
-        if (isPlaylistSortActive()) {
+        if (isPlaylistSortActive() || isPlaylistFiltered()) {
             return false;
         }
         final boolean enabled = androidx.preference.PreferenceManager
@@ -1146,7 +1178,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             public int getDragDirs(@NonNull final RecyclerView recyclerView,
                                    @NonNull final RecyclerView.ViewHolder viewHolder) {
                 return editMode && !itemListAdapter.isSelecting()
-                        && !ContextualSearchHelper.isActive(contextualSearchQuery)
+                        && !isPlaylistFiltered()
                         ? super.getDragDirs(recyclerView, viewHolder) : 0;
             }
 
@@ -1167,7 +1199,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             public boolean onMove(@NonNull final RecyclerView recyclerView,
                                   @NonNull final RecyclerView.ViewHolder source,
                                   @NonNull final RecyclerView.ViewHolder target) {
-                if (!editMode || itemListAdapter == null) {
+                if (!editMode || itemListAdapter == null || isPlaylistFiltered()) {
                     return false;
                 }
 
@@ -1308,7 +1340,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                         getString(R.string.playlist_video_notes)
                     };
             final List<String> menuActions = new ArrayList<>(java.util.Arrays.asList(actions));
-            if (!ContextualSearchHelper.isActive(contextualSearchQuery)) {
+            if (!isPlaylistFiltered() && !isPlaylistSortActive()) {
                 menuActions.add(getString(R.string.list_separator_add));
             }
             new AlertDialog.Builder(requireContext())
@@ -1360,7 +1392,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             dialogBuilder.addEntry(new org.schabi.newpipe.info_list.dialog.StreamDialogEntry(
                     R.string.playlist_video_notes, (f, i) -> showVideoNotes(item)));
 
-            if (!ContextualSearchHelper.isActive(contextualSearchQuery)) {
+            if (!isPlaylistFiltered() && !isPlaylistSortActive()) {
                 dialogBuilder.addEntry(new org.schabi.newpipe.info_list.dialog.StreamDialogEntry(
                         R.string.list_separator_add, (f, i) -> editSeparatorAt(
                                 itemListAdapter.getItemsList().indexOf(item))));
@@ -1418,7 +1450,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
     private List<PlaylistStreamEntry> getSelectionItems() {
         return LocalPlaylistSelectionController.savedOrder(itemListAdapter,
-                unfilteredItems, contextualSearchQuery, playlistSortName);
+                unfilteredItems, contextualSearchQuery, playlistSortName, selectedStreamFilters);
     }
 
     private void setInitialData(final long pid, final String title) {
@@ -1531,15 +1563,14 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             return new SinglePlayQueue(Collections.emptyList(), 0);
         }
 
-        final List<? extends LocalItem> infoItems = ContextualSearchHelper.isActive(
-                contextualSearchQuery) ? unfilteredItems : itemListAdapter.getItemsList();
+        final List<? extends LocalItem> infoItems = isPlaylistFiltered()
+                ? unfilteredItems : itemListAdapter.getItemsList();
         return getPlayQueue(infoItems, 0);
     }
 
     private PlayQueue getPlayQueue(final List<? extends LocalItem> infoItems, final int index) {
         final boolean learning = isLearningPlaylist();
-        final List<? extends LocalItem> orderedItems = learning
-                && ContextualSearchHelper.isActive(contextualSearchQuery)
+        final List<? extends LocalItem> orderedItems = learning && isPlaylistFiltered()
                 ? unfilteredItems : infoItems;
         final int selectedIndex = learning && index >= 0 && index < infoItems.size()
                 ? Math.max(0, orderedItems.indexOf(infoItems.get(index))) : index;

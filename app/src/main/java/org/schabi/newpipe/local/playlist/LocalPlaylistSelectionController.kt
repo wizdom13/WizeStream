@@ -40,7 +40,6 @@ import org.schabi.newpipe.local.ListSelectionOrder
 import org.schabi.newpipe.local.ListSeparators
 import org.schabi.newpipe.local.LocalItemListAdapter
 import org.schabi.newpipe.local.dialog.PlaylistDialog
-import org.schabi.newpipe.local.search.ContextualSearchHelper
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
@@ -563,7 +562,7 @@ class LocalPlaylistSelectionController(
 
     companion object {
         @JvmStatic
-        fun savedOrder(adapter: LocalItemListAdapter?, unfiltered: List<PlaylistStreamEntry>, query: String, sort: String): List<PlaylistStreamEntry> = if (ContextualSearchHelper.isActive(query) || LocalPlaylistSortMode.fromName(sort) != LocalPlaylistSortMode.PLAYLIST_ORDER) {
+        fun savedOrder(adapter: LocalItemListAdapter?, unfiltered: List<PlaylistStreamEntry>, query: String, sort: String, filters: String): List<PlaylistStreamEntry> = if (LocalPlaylistFiltering.isActive(query, filters) || LocalPlaylistSortMode.fromName(sort) != LocalPlaylistSortMode.PLAYLIST_ORDER) {
             unfiltered.toList()
         } else {
             adapter?.itemsList?.filterIsInstance<PlaylistStreamEntry>().orEmpty()
