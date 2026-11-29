@@ -68,6 +68,17 @@
             app:tint="?attr/colorOnSurfaceVariant" />
 
         <ImageButton
+            android:id="@+id/channels_header_filter"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/subscription_service_filter"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_filter_list"
+            app:tint="?attr/colorOnSurfaceVariant" />
+
+        <ImageButton
             android:id="@+id/channels_header_collapse"
             android:layout_width="48dp"
             android:layout_height="48dp"

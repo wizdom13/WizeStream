@@ -1,9 +1,12 @@
 package org.schabi.newpipe.local.subscription
 
 import android.app.Activity
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
+import com.google.android.material.color.MaterialColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,24 +31,67 @@ class SubscriptionChannelsHeaderTest {
             var edits = 0
             var searches = 0
             var collapses = 0
-            val header = SubscriptionChannelsHeader({ edits++ }, { searches++ }, { collapses++ })
+            var filters = 0
+            val header = SubscriptionChannelsHeader({ edits++ }, { searches++ }, { collapses++ }, { filters++ })
             header.count = 42
             header.collapsed = true
             header.bind(binding, 0)
             assertEquals("42", binding.channelsHeaderCount.text.toString())
             assertEquals(activity.resources.getQuantityString(R.plurals.subscription_total_count, 42, 42), binding.channelsHeaderCount.contentDescription)
             assertEquals(activity.getString(R.string.subscription_channels_expand), binding.channelsHeaderCollapse.contentDescription)
+            assertEquals(activity.getString(R.string.subscription_service_filter), binding.channelsHeaderFilter.contentDescription)
+            assertFalse(binding.channelsHeaderFilter.isSelected)
             binding.channelsHeaderEdit.performClick()
             binding.channelsHeaderSearch.performClick()
             binding.channelsHeaderCollapse.performClick()
-            assertEquals(listOf(1, 1, 1), listOf(edits, searches, collapses))
+            binding.channelsHeaderFilter.performClick()
+            assertEquals(listOf(1, 1, 1, 1), listOf(edits, searches, collapses, filters))
             header.bindControls(binding, editing = true)
             assertEquals(View.GONE, binding.channelsHeaderCollapse.visibility)
             assertEquals(activity.getString(R.string.playlist_edit_done), binding.channelsHeaderEdit.contentDescription)
             assertTrue(header.collapsed)
             binding.channelsHeaderEdit.performClick()
             binding.channelsHeaderSearch.performClick()
-            assertEquals(listOf(2, 2, 1), listOf(edits, searches, collapses))
+            binding.channelsHeaderFilter.performClick()
+            assertEquals(listOf(2, 2, 1, 2), listOf(edits, searches, collapses, filters))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun serviceFilterStateAndAccessibleLabelResetWithoutChangingTheTotalCount() {
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        val activity = controller.get()
+        activity.setTheme(R.style.LightTheme)
+        controller.setup()
+        try {
+            val binding = SubscriptionChannelsHeaderBinding.inflate(LayoutInflater.from(activity))
+            val header = SubscriptionChannelsHeader({}, {}, {}).apply {
+                count = 42
+                serviceFilterName = "SoundCloud"
+            }
+            for (editing in listOf(false, true)) {
+                header.bindControls(binding, editing)
+                assertTrue(binding.channelsHeaderFilter.isSelected)
+                assertEquals(activity.getString(R.string.subscription_service_filter_active, "SoundCloud"), binding.channelsHeaderFilter.contentDescription)
+                assertEquals(MaterialColors.getColor(binding.channelsHeaderFilter, com.google.android.material.R.attr.colorPrimary), binding.channelsHeaderFilter.imageTintList?.defaultColor)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    assertEquals(binding.channelsHeaderFilter.contentDescription, binding.channelsHeaderFilter.tooltipText)
+                }
+                assertEquals("42", binding.channelsHeaderCount.text.toString())
+                assertEquals(activity.resources.getQuantityString(R.plurals.subscription_total_count, 42, 42), binding.channelsHeaderCount.contentDescription)
+            }
+
+            header.serviceFilterName = null
+            header.bindControls(binding)
+            assertFalse(binding.channelsHeaderFilter.isSelected)
+            assertEquals(activity.getString(R.string.subscription_service_filter), binding.channelsHeaderFilter.contentDescription)
+            assertEquals(MaterialColors.getColor(binding.channelsHeaderFilter, com.google.android.material.R.attr.colorOnSurfaceVariant), binding.channelsHeaderFilter.imageTintList?.defaultColor)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                assertEquals(binding.channelsHeaderFilter.contentDescription, binding.channelsHeaderFilter.tooltipText)
+            }
+            assertEquals("42", binding.channelsHeaderCount.text.toString())
         } finally {
             controller.pause().stop().destroy()
         }

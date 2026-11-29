@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="subscription_service_filter">Filter channels by service</string>
+    <string name="subscription_service_filter_active">Filter channels by service: %1$s</string>
+    <string name="subscription_service_all">All services</string>
+    <string name="subscription_service_unavailable">Unavailable service (%1$d)</string>
+</resources>

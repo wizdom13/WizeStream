@@ -25,8 +25,10 @@ internal class SubscriptionChannelsSection(
 
     fun toggleCollapsed() = changeCollapsed(!collapsed)
 
+    fun revealChannels() = changeCollapsed(false)
+
     fun revealSearchResults(query: String) {
-        if (ContextualSearchHelper.isActive(query)) changeCollapsed(false)
+        if (ContextualSearchHelper.isActive(query)) revealChannels()
     }
 
     private fun changeCollapsed(value: Boolean) {
