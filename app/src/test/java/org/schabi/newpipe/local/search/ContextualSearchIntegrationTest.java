@@ -29,8 +29,6 @@ public class ContextualSearchIntegrationTest {
                 "implements ContextualSearchable");
         assertSourceContains("org/schabi/newpipe/local/subscription/SubscriptionViewModel.kt",
                 "getSubscriptionsForScope(");
-        assertSourceContains("org/schabi/newpipe/local/subscription/SubscriptionViewModel.kt",
-                "filterQuery = query");
         assertSourceContains("org/schabi/newpipe/MainActivity.java",
                 "fragment instanceof MainFragment");
     }

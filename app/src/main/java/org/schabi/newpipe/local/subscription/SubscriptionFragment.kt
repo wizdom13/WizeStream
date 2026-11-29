@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.PreferenceManager
@@ -91,6 +92,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     private lateinit var subscriptionsHeader: SubscriptionChannelsHeader
     private lateinit var subscriptionsContainer: SubscriptionChannelsSection
     private var contextualSearchQuery = ""
+    private var availableServiceIds: List<Int>? = null
+    private var serviceFilterOptions = emptyList<SubscriptionServiceFilter.Option>()
+    private var serviceFilterDialog: AlertDialog? = null
     private var sortingEnabled = false
     private var sortController: SubscriptionSortController? = null
     private var bulkUnsubscribeMenuItem: MenuItem? = null
@@ -127,6 +131,14 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     @State
     @JvmField
     var feedGroupsCarouselState: Parcelable? = null
+
+    @State
+    @JvmField
+    var selectedServiceId: Int = SubscriptionServiceFilter.ALL_SERVICES
+
+    @State
+    @JvmField
+    var serviceFilterProfileId: String? = null
 
     init {
         setHasOptionsMenu(true)
@@ -180,6 +192,10 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         feedMuteActions.close()
         groupActions.close()
         groupMembershipActions.close()
+        serviceFilterDialog?.dismiss()
+        serviceFilterDialog = null
+        availableServiceIds = null
+        serviceFilterOptions = emptyList()
         sortController?.close()
         sortController = null
         bulkUnsubscribeMenuItem = null
@@ -222,7 +238,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             if (sortingEnabled) {
                 bulkActions.confirm(sortController?.selectedChannels().orEmpty())
             } else {
-                bulkActions.show(contextualSearchQuery)
+                bulkActions.show(contextualSearchQuery, selectedServiceId)
             }
         }
         addToGroupsMenuItem = setClickListenerToMenuItem(menu.add(R.string.subscription_groups_add)) {
@@ -392,6 +408,10 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     override fun initViews(rootView: View, savedInstanceState: Bundle?) {
         super.initViews(rootView, savedInstanceState)
         _binding = FragmentSubscriptionBinding.bind(rootView)
+        if (serviceFilterProfileId != activeProfileId) {
+            selectedServiceId = SubscriptionServiceFilter.ALL_SERVICES
+            serviceFilterProfileId = activeProfileId
+        }
         floatingActions = SubscriptionFloatingActions(
             binding,
             createGroup = { if (isResumed && !sortingEnabled) showCreateGroupDialog() },
@@ -415,6 +435,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         viewModel = ViewModelProvider(this)[SubscriptionViewModel::class.java]
         viewModel.setProfile(activeProfileId)
         viewModel.setFilterQuery(contextualSearchQuery)
+        viewModel.setServiceFilter(selectedServiceId)
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(this::handleResult) }
         viewModel.feedGroupsLiveData.observe(viewLifecycleOwner) {
             it?.let { (groups, listViewMode) ->
@@ -432,6 +453,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             updateUnsubscribeAction()
         }.apply {
             setQuery(contextualSearchQuery)
+            setServiceFilter(selectedServiceId)
             setEnabled(sortingEnabled)
             restoreScroll(savedInstanceState)
         }
@@ -600,13 +622,14 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             groupAdapter.add(this)
         }
 
-        subscriptionsSection.setPlaceholder(ImportSubscriptionsHintPlaceholderItem())
+        updateChannelPlaceholder()
         subscriptionsSection.setHideWhenEmpty(true)
 
         subscriptionsHeader = SubscriptionChannelsHeader(
             onEditClicked = ::toggleSorting,
             onSearchClicked = ::showChannelSearch,
-            onToggleCollapsedClicked = { subscriptionsContainer.toggleCollapsed() }
+            onToggleCollapsedClicked = { subscriptionsContainer.toggleCollapsed() },
+            onFilterClicked = ::showServiceFilter
         )
         subscriptionsContainer = SubscriptionChannelsSection(
             requireContext(),
@@ -615,8 +638,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             subscriptionsSection
         )
         subscriptionsContainer.revealSearchResults(contextualSearchQuery)
+        if (selectedServiceId != SubscriptionServiceFilter.ALL_SERVICES) subscriptionsContainer.revealChannels()
         groupAdapter.add(subscriptionsContainer)
-        updateSortingHeader()
+        updateServiceFilterHeader()
     }
 
     override fun setContextualSearchQuery(query: String) {
@@ -624,17 +648,66 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         if (::subscriptionsContainer.isInitialized) {
             subscriptionsContainer.revealSearchResults(contextualSearchQuery)
         }
+        updateChannelPlaceholder()
+        if (::viewModel.isInitialized) {
+            viewModel.setFilterQuery(contextualSearchQuery)
+        }
+        sortController?.setQuery(contextualSearchQuery)
+    }
+
+    private fun updateChannelPlaceholder() {
         subscriptionsSection.setPlaceholder(
-            if (ContextualSearchHelper.isActive(contextualSearchQuery)) {
+            if (ContextualSearchHelper.isActive(contextualSearchQuery) || selectedServiceId != SubscriptionServiceFilter.ALL_SERVICES) {
                 SearchNoResultsPlaceholderItem()
             } else {
                 ImportSubscriptionsHintPlaceholderItem()
             }
         )
-        if (::viewModel.isInitialized) {
-            viewModel.setFilterQuery(contextualSearchQuery)
+    }
+
+    private fun showServiceFilter() {
+        val options = serviceFilterOptions.ifEmpty {
+            SubscriptionServiceFilter.options(requireContext(), availableServiceIds.orEmpty())
         }
-        sortController?.setQuery(contextualSearchQuery)
+        serviceFilterDialog?.dismiss()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.subscription_service_filter)
+            .setSingleChoiceItems(
+                options.map { it.label }.toTypedArray(),
+                options.indexOfFirst { it.serviceId == selectedServiceId }.coerceAtLeast(0)
+            ) { dialog, index ->
+                setServiceFilter(options[index].serviceId)
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create().also { dialog ->
+                serviceFilterDialog = dialog
+                dialog.setOnDismissListener { if (serviceFilterDialog === dialog) serviceFilterDialog = null }
+                dialog.show()
+            }
+    }
+
+    private fun setServiceFilter(serviceId: Int) {
+        if (selectedServiceId == serviceId) return
+        selectedServiceId = serviceId
+        itemsListState = null
+        pendingBrowseAnchor = null
+        subscriptionsContainer.revealChannels()
+        updateChannelPlaceholder()
+        updateServiceFilterHeader()
+        viewModel.setServiceFilter(serviceId)
+        sortController?.setServiceFilter(serviceId)
+    }
+
+    private fun updateServiceFilterHeader() {
+        subscriptionsHeader.serviceFilterName = if (selectedServiceId == SubscriptionServiceFilter.ALL_SERVICES) {
+            null
+        } else {
+            serviceFilterOptions.firstOrNull { it.serviceId == selectedServiceId }?.label
+                ?: SubscriptionServiceFilter.name(requireContext(), selectedServiceId)
+        }
+        subscriptionsHeader.notifyChanged()
+        updateSortingHeader()
     }
 
     private fun showGroupSearch() {
@@ -728,6 +801,16 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
         when (result) {
             is SubscriptionState.LoadedState -> {
+                result.serviceIds?.let { serviceIds ->
+                    if (availableServiceIds != serviceIds) {
+                        availableServiceIds = serviceIds
+                        serviceFilterOptions = SubscriptionServiceFilter.options(requireContext(), serviceIds)
+                    }
+                    if (selectedServiceId != SubscriptionServiceFilter.ALL_SERVICES && selectedServiceId !in serviceIds) {
+                        setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
+                    }
+                    updateServiceFilterHeader()
+                }
                 val itemVersion = if (SubscriptionViewModel.shouldUseGridForSubscription(requireContext())) {
                     ChannelItem.ItemVersion.GRID
                 } else {

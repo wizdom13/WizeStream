@@ -12,7 +12,6 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.error.ErrorInfo
 import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
-import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.util.ServiceHelper
 
 internal class SubscriptionBulkActions(
@@ -23,11 +22,11 @@ internal class SubscriptionBulkActions(
     private var dialog: AlertDialog? = null
     private var busy = false
 
-    fun show(query: String) {
+    fun show(query: String, serviceId: Int = SubscriptionServiceFilter.ALL_SERVICES) {
         if (busy || fragment.view == null) return
         busy = true
         disposables.add(
-            manager.getSubscriptionsForScope(FeedScope(FeedScope.ALL_SERVICES, 0), filterQuery = query)
+            manager.getSubscriptionsForScope(SubscriptionServiceFilter.scope(serviceId), filterQuery = query)
                 .firstOrError()
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
