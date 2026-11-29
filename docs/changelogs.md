@@ -4,6 +4,12 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Radio now playing and live TV quality
+
+- Show song titles, artists and embedded artwork supplied by radio streams in the player, notification and system media controls, with station details as the fallback.
+- Copy the current song or choose a service to search for it, independently of song-history recording.
+- Offer Auto and available video qualities for supported live TV manifests, retaining the choice through manifest refreshes and audio playback.
+
 ### Radio and TV details
 
 - Expand radio and TV details with station or channel information, favorites, previous and next controls, sleep timers and live playback information.

@@ -32,6 +32,7 @@ import java.time.Duration
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +46,7 @@ import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.framework
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
+import org.mockito.Mockito.never
 import org.mockito.Mockito.spy
 import org.mockito.Mockito.verify
 import org.robolectric.Robolectric
@@ -59,11 +61,15 @@ import org.schabi.newpipe.error.ErrorPanelHelper
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
+import org.schabi.newpipe.player.radio.RadioNowPlaying
+import org.schabi.newpipe.player.radio.RadioTrack
+import org.schabi.newpipe.player.ui.PlayerUiList
 import org.schabi.newpipe.util.DirectMediaNavigation
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.InfoCache
@@ -126,6 +132,7 @@ class RadioDetailStateTest {
         try {
             if (::errors.isInitialized) errors.dispose()
             if (::fragment.isInitialized) {
+                (fieldValue(fragment, "radioNowPlayingDetails") as? RadioNowPlayingDetails)?.close()
                 (fieldValue(fragment, "directStreamDetails") as? DirectStreamDetailsController)?.close()
                 fieldValue(fragment, "currentWorker")?.let { (it as io.reactivex.rxjava3.disposables.Disposable).dispose() }
                 fragment.playQueue?.dispose()
@@ -330,6 +337,41 @@ class RadioDetailStateTest {
             assertEquals(item.album, recovered.album)
             assertEquals(item.localMediaId, recovered.localMediaId)
         }
+    }
+
+    @Test
+    fun songTagsRefreshTheMiniPlayerWithoutRebuildingThePreparedStationPage() {
+        val selectedQueue = queue(station)
+        bind(VideoDetailFragment.getInstance(station.serviceId, station.url, station.title, selectedQueue))
+        fragment.doInitialLoadLogic()
+        val adapter = spy(fieldValue(fragment, "pageAdapter") as TabAdapter)
+        field(fragment, "pageAdapter", adapter)
+        val state = MutableStateFlow<RadioNowPlaying?>(RadioNowPlaying(station, RadioTrack("First song", "Artist")))
+        val player = mock(Player::class.java)
+        doReturn(selectedQueue).`when`(player).playQueue
+        doReturn(station).`when`(player).currentItem
+        doReturn(state).`when`(player).radioNowPlaying
+        doReturn(PlayerUiList()).`when`(player).UIs()
+        field(fragment, "player", player)
+        val liveDetails = RadioNowPlayingDetails(activity, activity, binding)
+        field(fragment, "radioNowPlayingDetails", liveDetails)
+        liveDetails.bind(station, player)
+        shadowOf(Looper.getMainLooper()).idle()
+        val loadedImages = imageRequests.size
+
+        state.value = RadioNowPlaying(station, RadioTrack("Second song", "Artist"))
+        mockStatic(ExtractorHelper::class.java).use { extractor ->
+            fragment.onMetadataUpdate(LocalMediaItemTag.of(station), selectedQueue)
+            extractor.verifyNoInteractions()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Second song", binding.overlayTitleTextView.text.toString())
+        assertEquals("Artist · Station", binding.overlayChannelTextView.text.toString())
+        assertEquals("Second song", binding.directStreamDetails.radioSongTitle.text.toString())
+        assertEquals("Station", binding.detailVideoTitleView.text.toString())
+        assertEquals(loadedImages, imageRequests.size)
+        assertSame(selectedQueue, fragment.playQueue)
+        verify(adapter, never()).clearAllItems()
     }
 
     private fun bind(value: VideoDetailFragment) {

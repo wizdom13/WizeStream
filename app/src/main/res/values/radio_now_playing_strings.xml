@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="radio_now_playing">Now playing</string>
+    <string name="radio_song_album">Album: %1$s</string>
+    <string name="radio_copy_song">Copy song</string>
+    <string name="radio_search_song">Search song</string>
+    <string name="radio_song_search_service">Search song with</string>
+    <string name="radio_song_search_unavailable">No search services are available for this profile</string>
+</resources>
