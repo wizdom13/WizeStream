@@ -47,6 +47,7 @@ internal class SubscriptionSortController(
     private var channels = emptyMap<String, SubscriptionEntity>()
     private var scope = FeedScope(FeedScope.ALL_SERVICES, 0)
     private var query = ""
+    private var serviceFilterId = SubscriptionServiceFilter.ALL_SERVICES
     private var rows = emptyList<SubscriptionLayout.Entry>()
     private var pendingAnchor: SubscriptionScrollAnchor? = null
     private var pendingScrollState: Parcelable? = null
@@ -174,7 +175,7 @@ internal class SubscriptionSortController(
         pendingAnchor = null
     }
 
-    /** Includes checked channels hidden by the current search, in layout order. */
+    /** Includes checked channels hidden by the current filters, in layout order. */
     fun selectedChannels(): List<SubscriptionEntity> = if (loaded) {
         model.entries.filter { it.separator == null && it.key in model.selected }
             .mapNotNull { channels[it.key] }
@@ -184,6 +185,11 @@ internal class SubscriptionSortController(
 
     fun setQuery(value: String) {
         query = ContextualSearchHelper.normalizeQuery(value)
+        refresh()
+    }
+
+    fun setServiceFilter(serviceId: Int) {
+        serviceFilterId = serviceId
         refresh()
     }
 
@@ -218,7 +224,8 @@ internal class SubscriptionSortController(
     private fun rebuildRows() {
         rows = model.entries.filter { entry ->
             entry.separator != null || channels[entry.key]?.let {
-                scope.includes(it) && (SubscriptionSearch.matches(query, it) || ContextualSearchHelper.matches(query, it.url))
+                scope.includes(it) && SubscriptionServiceFilter.matches(serviceFilterId, it) &&
+                    (SubscriptionSearch.matches(query, it) || ContextualSearchHelper.matches(query, it.url))
             } == true
         }
     }

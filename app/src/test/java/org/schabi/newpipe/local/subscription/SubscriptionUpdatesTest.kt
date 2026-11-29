@@ -117,31 +117,76 @@ class SubscriptionUpdatesTest {
     @Test
     fun savedOrderSeparatorsSearchAndProfileChangesRemainIndependentOfSnapshotDeduplication() {
         val alpha = channel("Alpha")
-        val beta = channel("Beta")
-        val foreign = channel("Foreign", "other-profile")
+        val beta = channel("Beta", serviceId = 1)
+        val foreign = channel("Foreign", "other-profile", serviceId = 3)
         observe()
-        SubscriptionLayout(context, profile).save(
-            listOf(
-                SubscriptionLayout.Entry("separator:music", "Music"),
-                SubscriptionLayout.Entry(SubscriptionLayout.key(beta)),
-                SubscriptionLayout.Entry(SubscriptionLayout.key(alpha))
-            )
+        val saved = listOf(
+            SubscriptionLayout.Entry("separator:music", "Music"),
+            SubscriptionLayout.Entry(SubscriptionLayout.key(beta)),
+            SubscriptionLayout.Entry(SubscriptionLayout.key(alpha))
         )
+        SubscriptionLayout(context, profile).save(saved)
         tick()
         assertTrue(state().subscriptions.first() is SubscriptionSeparatorItem)
         assertEquals(listOf(beta.uid, alpha.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
 
+        model.setServiceFilter(0)
+        tick()
+        assertEquals(listOf(alpha.uid), state().subscriptions.map { (it as ChannelItem).id })
         model.setFilterQuery("Beta")
+        tick()
+        assertTrue(state().subscriptions.isEmpty())
+        assertEquals(listOf(0, 1), state().serviceIds)
+        assertEquals(saved, SubscriptionLayout(context, profile).read())
+        model.setServiceFilter(1)
         tick()
         assertEquals(listOf(beta.uid), state().subscriptions.map { (it as ChannelItem).id })
         model.setFilterQuery("")
+        model.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
         tick()
         assertTrue(state().subscriptions.first() is SubscriptionSeparatorItem)
         assertEquals(listOf(beta.uid, alpha.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
 
+        model.setServiceFilter(1)
+        tick()
         model.setProfile("other-profile")
         tick()
         assertEquals(listOf(foreign.uid), state().subscriptions.map { (it as ChannelItem).id })
+        assertEquals(listOf(3), state().serviceIds)
+    }
+
+    @Test
+    fun serviceChoicesTrackHiddenMembershipWithoutRebuildingForHiddenMetadata() {
+        val visible = channel("Alpha")
+        val hidden = channel("Beta", serviceId = 1)
+        channel("Other profile", "other-profile", serviceId = 7)
+        observe()
+        model.setServiceFilter(0)
+        tick()
+        val initial = state()
+        rendered.clear()
+
+        dao.update(hidden.copy(name = "Renamed hidden channel"))
+        tick()
+        assertTrue(rendered.isEmpty())
+        assertSame(initial, state())
+
+        val newService = channel("Gamma", serviceId = 3)
+        tick()
+        assertEquals(listOf(visible.uid), state().subscriptions.map { (it as ChannelItem).id })
+        assertEquals(listOf(0, 1, 3), state().serviceIds)
+        model.setFilterQuery("No channel matches this query")
+        tick()
+        assertTrue(state().subscriptions.isEmpty())
+        assertEquals(listOf(0, 1, 3), state().serviceIds)
+
+        dao.deleteSubscriptionForProfile(profile, hidden.serviceId, hidden.url!!)
+        tick()
+        assertTrue(state().subscriptions.isEmpty())
+        assertEquals(listOf(0, 3), state().serviceIds)
+        dao.deleteSubscriptionForProfile(profile, newService.serviceId, newService.url!!)
+        tick()
+        assertEquals(listOf(0), state().serviceIds)
     }
 
     @Test
@@ -176,8 +221,8 @@ class SubscriptionUpdatesTest {
 
     private fun state() = requireNotNull(model.stateLiveData.value) as SubscriptionState.LoadedState
 
-    private fun channel(name: String, profileId: String = profile): SubscriptionEntity = SubscriptionEntity(
-        serviceId = 0,
+    private fun channel(name: String, profileId: String = profile, serviceId: Int = 0): SubscriptionEntity = SubscriptionEntity(
+        serviceId = serviceId,
         url = "https://example.com/$name",
         name = name,
         profileId = profileId

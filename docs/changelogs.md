@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Subscription service filters
+
+- Filter subscribed channels by service, including saved plugin services, from the channel header in browsing and edit modes.
+- Combine the service choice with search, retain hidden channels and selections during editing, and restore the choice within the same profile after screen recreation.
+
 ### Adult plugin visibility
 
 - Require an adult-content warning and explicit confirmation of being 18 or older before showing NSFW plugin choices.

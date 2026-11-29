@@ -178,6 +178,49 @@ class SubscriptionSortControllerTest {
     }
 
     @Test
+    fun explicitServiceFilterSurvivesAllServiceUpdatesAndMovesHiddenSelectionInSavedOrder() {
+        val original = keys.map(::Entry) + separator
+        controller.setServiceFilter(0)
+        assertEquals(listOf("Cars", "Cooking"), (0..1).map { row(it).sortLabel.text.toString() })
+        row(0).sortSelected.performClick()
+
+        controller.setServiceFilter(1)
+        controller.setQuery("Cars")
+        assertFalse(controller.controls.subscriptionSortSelect.isEnabled)
+        assertEquals(listOf(1L), controller.selectedChannels().map { it.uid })
+        // The editor's live observer always refreshes from the complete profile, with ALL scope.
+        val updated = channels.map { if (it.uid == 2L) it.copy(name = "Music updated") else it }
+        controller.update(updated, original, scope)
+        controller.setQuery("")
+        assertEquals("Music updated", row(0).sortLabel.text.toString())
+        assertEquals("Favorites", row(1).sortLabel.text.toString())
+        assertEquals(3, binding.subscriptionSortList.adapter!!.itemCount)
+        controller.controls.subscriptionSortSelect.performClick()
+        assertEquals(listOf(1L, 2L), controller.selectedChannels().map { it.uid })
+        assertEquals(original, SubscriptionLayout(activity, profile).read())
+
+        val saved = Bundle()
+        controller.saveState(saved)
+        controller.close()
+        controller = SubscriptionSortController(activity, profile, binding, saved)
+        // The fragment restores its service choice before the editor receives its first rows.
+        controller.setServiceFilter(1)
+        controller.update(updated, original, scope)
+        assertEquals("Music updated", row(0).sortLabel.text.toString())
+        assertTrue(row(0).sortSelected.isChecked)
+        assertEquals(listOf(1L, 2L), controller.selectedChannels().map { it.uid })
+
+        controller.controls.subscriptionSortMove.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        (ShadowDialog.getLatestDialog() as AlertDialog).listView.performItemClick(null, 1, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(keys[2], separator.key, keys[0], keys[1]), SubscriptionLayout(activity, profile).read().map { it.key })
+        assertTrue(controller.selectedChannels().isEmpty())
+        controller.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
+        assertEquals(listOf("Cooking", "Favorites", "Cars", "Music updated"), (0..3).map { row(it).sortLabel.text.toString() })
+    }
+
+    @Test
     fun scopeChangesAndRecreationRetainSelectionOnlyWithinTheSameProfile() {
         row(0).sortSelected.performClick()
         controller.update(channels, keys.map(::Entry) + separator, FeedScope(1, 0))
