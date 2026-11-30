@@ -23,8 +23,8 @@ class PluginServiceRegistryTest {
 
     @Test
     fun builtInIdentitiesArePreservedAndCannotBeRemovedOrReplaced() {
-        assertEquals((0..10).toList(), ServiceList.builtIn().map { it.serviceId })
-        assertEquals(listOf("YouTube", "SoundCloud", "media.ccc.de", "PeerTube", "Bandcamp", "BiliBili", "NicoNico", "BitChute", "Rumble", "Odysee", "Vimeo"), ServiceList.builtIn().map { it.serviceInfo.name })
+        assertEquals((0..11).toList(), ServiceList.builtIn().map { it.serviceId })
+        assertEquals(listOf("YouTube", "SoundCloud", "media.ccc.de", "PeerTube", "Bandcamp", "BiliBili", "NicoNico", "BitChute", "Rumble", "Odysee", "Vimeo", "Podcasts"), ServiceList.builtIn().map { it.serviceInfo.name })
         val original = ServiceList.getById(0)
         ServiceList.unregister(0)
         assertSame(original, ServiceList.getById(0))
@@ -51,7 +51,7 @@ class PluginServiceRegistryTest {
         assertThrows(IllegalArgumentException::class.java) { ServiceList.register(service(123451, " fixture PROVIDER ")) }
         ServiceList.unregister(123450)
         assertEquals(null, ServiceList.getById(123450))
-        assertEquals(11, ServiceList.builtIn().size)
+        assertEquals(12, ServiceList.builtIn().size)
     }
 
     private fun service(id: Int, name: String) = PluginContractTest.NamedService(id, name)

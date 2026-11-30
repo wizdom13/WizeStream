@@ -16,12 +16,18 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.reactive.awaitFirst
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.services.rss.RssLinks
+import org.schabi.newpipe.extractor.services.rss.RssOpml
+import org.schabi.newpipe.extractor.services.rss.RssSubscription
 import org.schabi.newpipe.profiles.ProfileManager
 
 class SubscriptionExportWorker(
@@ -38,20 +44,24 @@ class SubscriptionExportWorker(
             val uri = inputData.getString(EXPORT_PATH)!!.toUri()
             val profileId = inputData.getString(PROFILE_ID)
                 ?: ProfileManager.getActiveProfileId(applicationContext)
+            check(ProfileManager.getProfile(applicationContext, profileId) != null) { "Export profile is unavailable" }
+            val format = Format.valueOf(inputData.getString(FORMAT) ?: Format.JSON.name)
             val table = NewPipeDatabase.getInstance(applicationContext).subscriptionDAO()
             val subscriptions =
                 table.getAllForProfile(profileId)
                     .awaitFirst()
                     .map { SubscriptionItem(it.serviceId, it.url ?: "", it.name ?: "") }
+                    .filter { format == Format.JSON || it.serviceId == ServiceList.Podcasts.serviceId }
 
             val qty = subscriptions.size
             val title = applicationContext.resources.getQuantityString(R.plurals.export_subscriptions, qty, qty)
             setForeground(createForegroundInfo(title))
 
             withContext(Dispatchers.IO) {
+                check(ProfileManager.getProfile(applicationContext, profileId) != null) { "Export profile is unavailable" }
                 // Truncate file if it already exists
-                applicationContext.contentResolver.openOutputStream(uri, "wt")?.use {
-                    ImportExportJsonHelper.writeTo(subscriptions, it)
+                requireNotNull(applicationContext.contentResolver.openOutputStream(uri, "wt")).use {
+                    writeSubscriptions(subscriptions, it, format)
                 }
             }
 
@@ -66,6 +76,8 @@ class SubscriptionExportWorker(
             }
 
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (BuildConfig.DEBUG) {
                 Log.e(TAG, "Error while exporting subscriptions", e)
@@ -96,6 +108,11 @@ class SubscriptionExportWorker(
         return ForegroundInfo(NOTIFICATION_ID, notification, serviceType)
     }
 
+    enum class Format {
+        JSON,
+        OPML
+    }
+
     companion object {
         private const val TAG = "SubscriptionExportWork"
         private const val NOTIFICATION_ID = 4567
@@ -103,14 +120,31 @@ class SubscriptionExportWorker(
         private const val WORK_NAME = "exportSubscriptions"
         private const val EXPORT_PATH = "exportPath"
         private const val PROFILE_ID = "profileId"
+        private const val FORMAT = "format"
+
+        internal fun writeSubscriptions(items: List<SubscriptionItem>, output: OutputStream, format: Format) {
+            when (format) {
+                Format.JSON -> ImportExportJsonHelper.writeTo(items, output)
+
+                Format.OPML -> RssOpml.write(
+                    items.filter { it.serviceId == ServiceList.Podcasts.serviceId }
+                        .map { RssSubscription(RssLinks.feedUrl(it.url), it.name) },
+                    output
+                )
+            }
+        }
 
         fun schedule(
             context: Context,
-            uri: Uri
-        ) {
+            uri: Uri,
+            format: Format = Format.JSON,
+            profileId: String = ProfileManager.getActiveProfileId(context)
+        ): Boolean {
+            if (ProfileManager.getProfile(context, profileId) == null) return false
             val data = workDataOf(
                 EXPORT_PATH to uri.toString(),
-                PROFILE_ID to ProfileManager.getActiveProfileId(context)
+                PROFILE_ID to profileId,
+                FORMAT to format.name
             )
             val workRequest =
                 OneTimeWorkRequestBuilder<SubscriptionExportWorker>()
@@ -121,6 +155,7 @@ class SubscriptionExportWorker(
             WorkManager
                 .getInstance(context)
                 .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, workRequest)
+            return true
         }
     }
 }

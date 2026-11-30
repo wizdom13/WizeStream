@@ -6,6 +6,7 @@ import org.schabi.newpipe.extractor.services.bitchute.BitchuteService;
 import org.schabi.newpipe.extractor.services.media_ccc.MediaCCCService;
 import org.schabi.newpipe.extractor.services.peertube.PeertubeService;
 import org.schabi.newpipe.extractor.services.rumble.RumbleService;
+import org.schabi.newpipe.extractor.services.rss.RssService;
 import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudService;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService;
 import org.schabi.newpipe.extractor.services.niconico.NiconicoService;
@@ -59,6 +60,7 @@ public final class ServiceList {
     public static final RumbleService Rumble;
     public static final OdyseeService Odysee;
     public static final VimeoService Vimeo;
+    public static final RssService Podcasts;
     /**
      * When creating a new service, put this service in the end of this list,
      * and give it the next free id.
@@ -75,7 +77,8 @@ public final class ServiceList {
                     BitChute = new BitchuteService(7),
                     Rumble = new RumbleService(8),
                     Odysee = new OdyseeService(9),
-                    Vimeo = new VimeoService(10)
+                    Vimeo = new VimeoService(10),
+                    Podcasts = new RssService(11)
             ));
 
     /** Dynamic IDs are persistent identities, never positions in the service list. */
