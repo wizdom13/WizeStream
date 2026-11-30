@@ -17,6 +17,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Release mini-player queue listeners when the details view closes or is recreated, preventing duplicate updates and retained screens while background or popup playback continues.
 
+### Sparse feed results
+
+- Continue looking through cached feed items when filters or search leave too few results to scroll, including when the first matches are beyond the initial 500 items.
+- Skip empty cached windows while keeping memory bounded, preserve visible matches and page navigation, and restart from the beginning when filters or the selected service change.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.
