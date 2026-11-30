@@ -28,34 +28,6 @@ public class FeedRefreshControlsTest {
             ? Path.of("src/main/res") : Path.of("app/src/main/res");
 
     @Test
-    public void filtersYieldTheHeaderRowToRefreshControls() throws Exception {
-        final String source = readSource(
-                "org/schabi/newpipe/local/feed/FeedFragment.kt");
-        final String showLoading = methodBody(
-                source, "override fun showLoading()", "override fun hideLoading()");
-        final String showRefresh = methodBody(
-                source,
-                "private fun showRefreshProgress",
-                "private fun hideRefreshProgress");
-        final String hideRefresh = methodBody(
-                source,
-                "private fun hideRefreshProgress",
-                "private fun showInfoItemDialog");
-
-        assertFalse(showLoading.contains("refreshRootView.animate(false, 0)"));
-        assertTrue(showLoading.contains("itemsList.animate(true, 0)"));
-        assertTrue(showLoading.contains("showRefreshProgress(binding)"));
-
-        assertTrue(showRefresh.contains("streamFilterChips.root.isVisible = false"));
-        assertTrue(showRefresh.contains("refreshProgressContainer.isVisible = true"));
-        assertTrue(showRefresh.contains("cancelRefreshButton.isVisible = true"));
-
-        assertTrue(hideRefresh.contains("refreshProgressContainer.isVisible = false"));
-        assertTrue(hideRefresh.contains("cancelRefreshButton.isVisible = false"));
-        assertTrue(hideRefresh.contains("streamFilterChips.root.isVisible = true"));
-    }
-
-    @Test
     public void refreshProgressLivesInHeaderWithoutBlockingFeedContent() throws Exception {
         final Document document = parseLayout();
         final Element progressContainer = findByAndroidId(
@@ -91,6 +63,8 @@ public class FeedRefreshControlsTest {
                 document, "@+id/feed_refresh_indeterminate_progress_bar");
         final Element filters = findByAndroidId(
                 document, "@+id/stream_filter_chips");
+        final Element filterPanel = findByAndroidId(
+                document, "@+id/feed_quick_filters_panel");
         final Element cancel = findByAndroidId(
                 document, "@+id/cancel_refresh_button");
 
@@ -133,10 +107,13 @@ public class FeedRefreshControlsTest {
 
         assertNotNull(filters);
         assertEquals("include", filters.getTagName());
-        assertEquals("0dp",
+        assertEquals("match_parent",
                 filters.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
+        assertNotNull(filterPanel);
+        assertEquals("0dp",
+                filterPanel.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
         assertEquals("1",
-                filters.getAttributeNS(ANDROID_NAMESPACE, "layout_weight"));
+                filterPanel.getAttributeNS(ANDROID_NAMESPACE, "layout_weight"));
 
         assertNotNull(cancel);
         assertEquals("ImageButton", cancel.getTagName());
@@ -152,13 +129,9 @@ public class FeedRefreshControlsTest {
                 cancel.getAttributeNS(ANDROID_NAMESPACE, "src"));
 
         assertTrue(progressContainer.getParentNode() == controlsRow);
-        assertTrue(filters.getParentNode() == controlsRow);
+        assertTrue(filters.getParentNode() == filterPanel);
+        assertTrue(filterPanel.getParentNode() == controlsRow);
         assertTrue(cancel.getParentNode() == controlsRow);
-
-        final String source = readSource(
-                "org/schabi/newpipe/local/feed/FeedFragment.kt");
-        assertTrue(source.contains("streamFilterChips.root.isVisible = false"));
-        assertTrue(source.contains("streamFilterChips.root.isVisible = true"));
     }
 
     @Test

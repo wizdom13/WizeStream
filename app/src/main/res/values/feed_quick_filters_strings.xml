@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="feed_quick_filters">Quick filters</string>
+    <string name="feed_quick_filters_expand">Expand quick filters</string>
+    <string name="feed_quick_filters_collapse">Collapse quick filters</string>
+    <string name="feed_quick_filters_on">Selected filters applied</string>
+    <string name="feed_quick_filters_off">Selected filters temporarily disabled</string>
+</resources>
