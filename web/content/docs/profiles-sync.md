@@ -38,6 +38,8 @@ For a phone and Waydroid, copy the phone's code into Waydroid and start **Sync n
 | Learning records | Notes and supported optional difficulty ratings have their own controls. |
 | Completed downloads | Metadata is synchronized; media-file contents are not. |
 
+Feed mute stays local to each device/profile: incoming subscription updates preserve the destination’s choice, and newly received subscriptions start unmuted. Per-channel playback mute is app-wide and also stays local during sync; the existing speed, quality and caption profile fields can synchronize. Retained alerts and plugin packages/settings are not transferred. Reinstall the same plugin to use restored service records.
+
 AiSList synchronization transfers your selected behavior, not a shared copy of its upstream data. Each device downloads its own cache when that feature is enabled.
 
 Profile-history updates keep subsequent watch/progress changes and explicit deletions attached to the profile that initiated them. They do not reconstruct the ordering of missed events from older builds. Updating both devices helps avoid differing behavior, but this change does not establish that every synchronization failure is resolved.

@@ -20,6 +20,7 @@
     "docs/troubleshooting.html",
     "compare.html",
     "downloads.html",
+    "plugins.html",
     "faq.html",
     "privacy.html",
     "support.html",
@@ -28,11 +29,11 @@
     "screenshots.html",
     "reviews/index.php"
   ],
-  "sourceCommit": "983d8acb0cdd934a2a0fbe747020bb988b2b52b0",
-  "reviewed": "2026-11-25",
-  "release": "1.52.2",
-  "releaseDate": "2026-11-25",
-  "releaseCommit": "983d8acb0cdd934a2a0fbe747020bb988b2b52b0",
-  "comparisonReviewed": "2026-11-13",
+  "sourceCommit": "c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca",
+  "reviewed": "2026-11-30",
+  "release": "1.56.0",
+  "releaseDate": "2026-11-30",
+  "releaseCommit": "f219fa1880997de913b534dd59ba39a07d4c56e2",
+  "comparisonReviewed": "2026-11-30",
   "baseUrl": "https://wizestream.org/"
 }

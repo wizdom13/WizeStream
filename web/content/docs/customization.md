@@ -2,7 +2,7 @@ WizeStream uses a Material 3-oriented interface with configurable navigation, co
 
 ## Color and appearance
 
-Built-in appearance choices include Light, Dark, Black, Follow system, manual accent presets and an Eye Comfort warm dark appearance. Dynamic Material You colors are available where supported by Android.
+Built-in appearance choices include Light, Dark, Black, Follow system, manual accent presets and an Eye Comfort warm dark appearance. Dynamic Material You colors are available where supported by Android. Exact custom accent colors are also supported. Current Material 3 dialogs, including date/time pickers for feed cutoffs, download schedules and study reminders, follow the selected theme; pending choices survive rotation and save only after confirmation.
 
 Launcher icon variants and matching TV banners are selected under **Settings → Appearance → App icon**. Android launchers can cache icons or apply their own themed-icon rules, so a change may not appear everywhere immediately.
 
@@ -14,7 +14,7 @@ Choose the home sections you actually use and set a preferred main tab. Bottom n
 
 The reviewed release also offers optional **Floating** bottom navigation with adjustable spacing and a reset; **Classic** remains the default. Subscriptions has an independent option for floating New group and Search actions.
 
-Optional service sections in the drawer and global-search behavior can reduce the number of steps to reach a favorite source. Tablet navigation can use an appropriate rail or bottom arrangement.
+Channel-group displays can remember a visible-row limit, with scrolling for additional groups. Optional service sections in the drawer and global-search behavior can reduce the number of steps to reach a favorite source. Tablet navigation can use an appropriate rail or bottom arrangement.
 
 ## Make lists comfortable
 
@@ -38,6 +38,6 @@ Grant optional permissions only for the feature you intend to use: notifications
 
 ## Find or reset a setting
 
-Use settings search when a guide names a feature but the menu layout differs in your installed build. Some controls arrive after a stable release, and phone/tablet layouts can show the same preference in different arrangements.
+Use the toolbar search action when a guide names a feature but the menu layout differs in your installed build. Some controls arrive after a stable release, and phone/tablet layouts can show the same preference in different arrangements.
 
 Export a theme or app backup before a substantial change. Theme restoration restores appearance; it does not replace a complete library backup. Use the specific reset controls for the setting or feature you want to restore.

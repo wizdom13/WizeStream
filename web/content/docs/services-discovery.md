@@ -21,7 +21,7 @@ Live Radio and Live TV use separate station/channel directories and imported str
 
 Select the service before searching. Use its available content, date, duration, feature and sorting filters. YouTube Music has its own filter context. Supported presets can preserve repeatable search choices for a profile and service.
 
-**These Vimeo features are included in the reviewed 1.52.2 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads require a progressive video file.
+**These Vimeo features are included in the reviewed 1.56.0 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads use a progressive video file or a supported completed HLS source within the [download limits](downloads.html#completed-hls-video-downloads).
 
 Global keyword search and reading public video comments/replies require an optional **public-only Vimeo API token**. Follow [Vimeo's official instructions](https://help.vimeo.com/hc/en-us/articles/12427789081745-How-to-generate-a-personal-access-token) to create your own API app and generate an **Unauthenticated** token, then verify it under **Settings > Content > Vimeo > Set public API token**. WizeStream accepts only the public scope, stores the token encrypted on the device, and excludes it from backups and Device Sync. Search uses relevance order; comments use Vimeo's chronological order. Removing the token disables these API features. Public playback, showcases and events do not require a token. If a large showcase's public embed omits members, configured API access can load the remaining pages; partial lists are never labeled complete.
 
@@ -43,9 +43,9 @@ Packages and repositories belong to the device. Plugin settings and optional log
 
 Plugins execute inside the app with its permissions; a valid package signature identifies the publisher and verifies the downloaded bytes, but does not sandbox the code. Read the [plugin installation and authoring guide](https://github.com/wizdom13/WizeStream/blob/pipe/docs/plugins.md) for trust, update and compatibility rules. The [native Kotlin template](https://github.com/wizdom13/WizeStream-Plugin-Template) is available to service authors.
 
-### Unreleased source actions
+### Install from projects, URLs and files
 
-The following options are development additions and are **not included in the reviewed 1.52.2 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
+The following options arrived in **1.53.0** and are included in the reviewed **1.56.0 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
 
 - **Add repository** accepts a public HTTPS catalog or supported GitHub/GitLab project, release, or catalog link. Choose **From storage** in that dialog to import a local `index.json` snapshot.
 - **Install from project or URL** finds signed plugin entries in a public project's catalogs and releases, or through a catalog/package URL. Installing this way does not add a repository.
@@ -55,7 +55,11 @@ Before an unofficial repository is saved, including the optional community short
 
 Project discovery supports public **github.com** and **gitlab.com** projects, including nested GitLab groups and supported browser/raw catalog and release links. The project must publish compiled packages and signed catalog entries. Private projects, authenticated downloads, self-hosted GitLab discovery, and building arbitrary source-code projects are unsupported. A direct `.ppp` URL still needs a discoverable matching catalog; all installation paths verify the package signature and publisher identity.
 
-Local repositories are saved snapshots. **Refresh repositories** rereads the imported snapshot; import a newer catalog for updated entries. Each local-catalog entry requires you to select its matching `.ppp` file, even if the imported JSON contains an HTTPS package URL. For updates after a direct install, add the publisher's repository separately or install a newer signed package directly. Restart WizeStream when prompted.
+Local repositories are saved snapshots. **Refresh repositories** rereads the imported snapshot; import a newer catalog for updated entries. Each local-catalog entry requires you to select its matching `.ppp` file, even if the imported JSON contains an HTTPS package URL. For updates after a direct install, approve its publisher through **Check for future updates from this source** or **Manage update sources**, add the publisher’s catalog, or install a newer signed package directly. Restart WizeStream when prompted.
+
+Since 1.55.0, **Check for updates now** offers a combined review of compatible plugin updates; optional automatic checks are off by default and do not install packages automatically. Adult plugin choices require explicit **Show NSFW plugins** confirmation and remain hidden in Kids Mode.
+
+The dedicated [Plugins page](../plugins.html) lists every plugin in the default WizeStream catalog and the separately added WizeStream Uncensored catalog, with individual descriptions, source links, update details and developer entry points.
 
 ## Explore a channel
 

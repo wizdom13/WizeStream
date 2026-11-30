@@ -1,8 +1,9 @@
 # WizeStream FAQ
 
-This FAQ was reviewed against **WizeStream 1.52.2 (25 November 2026)** and `pipe` at
-[`983d8acb`](https://github.com/wizdom13/WizeStream/tree/983d8acb0cdd934a2a0fbe747020bb988b2b52b0),
-the commit tagged for that release. See the [changelog](changelogs.md) for version-specific availability.
+This FAQ was reviewed against **WizeStream 1.56.0 (30 November 2026)**, tagged at
+[`f219fa18`](https://github.com/wizdom13/WizeStream/tree/f219fa1880997de913b534dd59ba39a07d4c56e2),
+and `pipe` at [`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca).
+Merged feed-filter presentation and legacy plugin token-setting changes are newer than that release. See the [changelog](changelogs.md) for version-specific availability.
 
 ## What is WizeStream?
 
@@ -84,11 +85,14 @@ publishers you trust: their code runs in the app process with its permissions.
 The WizeStream Plugins catalog is included by default. Packages and repositories belong to the
 device; plugin preferences and optional login cookies are separated by profile. Backups and
 Device Sync do not transfer plugin packages or configuration. See the [plugin guide](plugins.md)
-for installation, restarts, compatibility and the native Kotlin template.
+for installation, restarts, compatibility and the native Kotlin template. Project/URL and signed
+local-file installation are available since 1.53.0, with reviewed updates and optional automatic
+checks since 1.55.0. The [Plugins page](https://wizestream.org/plugins.html) lists both catalogs and
+each plugin; the Uncensored catalog is a separate opt-in source.
 
 ## How do I use Vimeo?
 
-The Vimeo features described here are included in the reviewed **1.52.2** release.
+The Vimeo features described here are included in the reviewed **1.56.0** release.
 
 Select Vimeo, then browse **Staff Picks** or choose **Open link** to paste a Vimeo video, creator,
 channel, showcase/album or live-event URL. Android's Share action can also send a supported Vimeo
@@ -97,8 +101,9 @@ Public showcases, including legacy album links and custom showcase names, open a
 
 Public videos and shared unlisted video links play when Vimeo exposes an unencrypted stream.
 Keep the complete unlisted URL, including its access hash. Available captions use the native
-player. Downloads appear only when Vimeo provides a progressive video file; videos offering
-only adaptive streams can be played but cannot be downloaded by this integration.
+player. Downloads use a progressive video file or the supported completed, unencrypted HLS-to-MP4
+path. Live/unfinished streams, DRM/encryption, unsupported codecs and other documented
+[HLS limits](hls-downloads.md) still prevent downloads.
 
 Public live-event links open the broadcast or recording that Vimeo currently selects. Upcoming
 events have no playable stream until the broadcaster starts. Recurring event URLs retain their

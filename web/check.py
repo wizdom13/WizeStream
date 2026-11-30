@@ -93,6 +93,11 @@ def check():
                 errors.append(f'{name}: Missing {tag} {attribute}={value}')
         if not any(t == 'a' and a.get('href') == '#main' and 'skip-link' in a.get('class', '') for t, a in parser.nodes):
             errors.append(f'{name}: Missing skip link')
+        navigation = [a.get('href', '').split('/')[-1] for t, a in parser.nodes
+                      if t == 'a' and 'nav-link' in a.get('class', '').split()]
+        if 'downloads.html' not in navigation or 'plugins.html' not in navigation or (
+                navigation.index('plugins.html') != navigation.index('downloads.html') + 1):
+            errors.append(f'{name}: Plugins must follow Download in the main navigation')
         labels = {a.get('for') for t, a in parser.nodes if t == 'label'}
         for tag, attrs in parser.nodes:
             if tag in ('input', 'select') and not (attrs.get('id') in labels or attrs.get('aria-label')):
@@ -143,6 +148,30 @@ def check():
     if not any('download window' in entry['text'].lower() for entry in entries):
         errors.append('Search index is missing guide body text')
 
+    plugins = pages.get(ROOT / 'plugins.html')
+    catalog_data = json.loads((ROOT / 'content/plugins.json').read_text())
+    if not plugins:
+        errors.append('Missing Plugins page')
+    else:
+        expected_plugins = Counter(plugin['id'] for catalog in catalog_data['catalogs']
+                                   for plugin in catalog['plugins'])
+        actual_plugins = Counter(a['data-plugin-id'] for _, a in plugins.nodes if 'data-plugin-id' in a)
+        if expected_plugins != actual_plugins:
+            errors.append('Plugins page must list every entry in every catalog')
+        expected_catalogs = [catalog['id'] for catalog in catalog_data['catalogs']]
+        actual_catalogs = [a['data-catalog-id'] for _, a in plugins.nodes if 'data-catalog-id' in a]
+        if expected_catalogs != actual_catalogs:
+            errors.append('Plugins page is missing or reordering catalog groups')
+        plugin_text = ' '.join(plugins.text)
+        for catalog in catalog_data['catalogs']:
+            for plugin in catalog['plugins']:
+                if not plugin['description'].strip() or plugin['description'] not in plugin_text:
+                    errors.append(f'Plugin description is missing: {plugin["id"]}')
+                if not any(a.get('href') == plugin['source'] for _, a in plugins.nodes):
+                    errors.append(f'Plugin source link is missing: {plugin["id"]}')
+        if '{{catalogs}}' in plugin_text:
+            errors.append('Unrendered plugin catalog placeholder')
+
     comparison = pages.get(ROOT / 'compare.html')
     if comparison:
         rows = [a for t, a in comparison.nodes if t == 'tr' and 'data-comparison-row' in a]
@@ -153,8 +182,10 @@ def check():
             if set(row['cells']) != expected_keys:
                 errors.append(f'Incomplete comparison: {row["feature"]}')
             for cell in row['cells'].values():
-                if cell['level'] not in ('yes', 'partial', 'unknown', 'no', 'archived') or not cell['text'].strip():
+                if cell['level'] not in ('yes', 'partial', 'no', 'archived') or not cell['text'].strip():
                     errors.append(f'Invalid comparison status: {row["feature"]}')
+                if 'not verified' in cell['text'].lower():
+                    errors.append(f'Outdated comparison label: {row["feature"]}')
 
     titles = [''.join(p.title).strip() for p in pages.values()]
     if len(titles) != len(set(titles)):

@@ -19,7 +19,7 @@ Do not assume a black screen proves a decoder failure, or that every error is ca
 
 The broadcaster can change manifests, revoke URLs, reduce DVR availability or finish the stream. Full live rewind depends on the history actually exposed by that broadcast.
 
-When reporting, say whether you were at the live edge or rewound, whether audio continued, and whether the broadcast had ended. Use a public stream URL and a fresh log from the failing build. The reviewed 1.52.2 release includes several live and playback recovery improvements, but that does not guarantee every source or device failure is resolved. Check the release notes for your actual build.
+When reporting, say whether you were at the live edge or rewound, whether audio continued, and whether the broadcast had ended. Use a public stream URL and a fresh log from the failing build. The reviewed 1.56.0 release includes several live and playback recovery improvements, but that does not guarantee every source or device failure is resolved. Check the release notes for your actual build.
 
 ## A subscription upload is missing
 

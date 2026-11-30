@@ -35,7 +35,6 @@
 <hr>
 
 <p align="center">
-  <a href="#important-project-notice">Project notice</a> •
   <a href="#what-is-wizestream">About</a> •
   <a href="#screenshots">Screenshots</a> •
   <a href="#supported-services">Services</a> •
@@ -44,6 +43,7 @@
   <a href="#android-auto">Android Auto</a> •
   <a href="#device-synchronization">Device sync</a> •
   <a href="#installation">Installation</a> •
+  <a href="#service-plugins-and-catalogs">Plugins</a> •
   <a href="#building-from-source">Build</a> •
   <a href="#release-signing">Signing</a> •
   <a href="#development-status">Development</a> •
@@ -71,16 +71,6 @@ WizeStream preserves the NewPipe libre software license, upstream credits, and t
 - [Documentation index](docs/README.md)
 - [Frequently asked questions](docs/faq.md)
 - [Privacy policy](PRIVACY.md)
-
-### Rebranding from NewPipe Material
-
-WizeStream was previously called **NewPipe Material**. The new name distinguishes this
-independently maintained app from official NewPipe. See [issue #34](https://github.com/wizdom13/WizeStream/issues/34)
-for the original rebranding request.
-
-Existing NewPipe Material users can update normally with a release signed by the same key:
-the application ID remains unchanged, and the rename does not reset local data or settings.
-Upstream attribution, licensing, and third-party notices are preserved.
 
 ### Independent versioning
 
@@ -115,6 +105,8 @@ Project highlights:
 - Local blocking for videos, channels, and title or uploader keywords, plus contextual search inside
   channel tabs and playlists
 - Bulk playlist and queue downloads with embedded media metadata
+- Signed service plugins, including legacy PipePipe compatibility and native WizeStream integrations
+- Live Radio, Live TV and local media alongside the built-in streaming services
 - Optional DeArrow titles and thumbnails, and open TV casting to FCast and Chromecast-compatible
   receivers on Android 8 and newer
 - Optional Learning Mode with timestamped notes, playlist progress, study statistics, and a dashboard
@@ -130,12 +122,22 @@ release. See the [release history](docs/changelogs.md) and [published releases](
 for version-specific availability.
 
 The latest release checked for this documentation is
-[**WizeStream 1.52.2 (25 November 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.52.2).
+[**WizeStream 1.56.0 (30 November 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0),
+tagged at [`f219fa18`](https://github.com/wizdom13/WizeStream/tree/f219fa1880997de913b534dd59ba39a07d4c56e2).
 The source review covers `pipe` at
-[`983d8acb`](https://github.com/wizdom13/WizeStream/tree/983d8acb0cdd934a2a0fbe747020bb988b2b52b0)
-(25 November 2026), the same commit as the `v1.52.2` release tag. Features in this reviewed snapshot
-are included in that release; later commits and open pull requests are outside the snapshot.
-See the [release availability page](https://wizestream.org/releases.html) for version-specific details.
+[`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca)
+on 30 November 2026. Feed filter collapse/enable controls and legacy plugin token-setting compatibility
+are merged development changes after that release. See the
+[release availability page](https://wizestream.org/releases.html) for the distinction.
+
+Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
+plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
+radio song information, TV quality selection and Material 3 dialogs. The sections below describe them.
+
+**In development:** [RSS/Atom podcasts and OPML transfer (#1842)](https://github.com/wizdom13/WizeStream/pull/1842),
+[inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855), and
+[plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854)
+are under review and are **not included in 1.56.0 or this reviewed `pipe` snapshot**.
 
 ---
 
@@ -186,7 +188,7 @@ WizeStream supports these services through extractor source integrated directly 
 For Vimeo, use **Open link** or share a video, channel, showcase/album or event URL to WizeStream.
 Public showcases open as playlists; event links follow the broadcast or recording Vimeo selects.
 Native playback supports the unencrypted streams Vimeo exposes, with captions when available.
-Downloads require a progressive video file. Keep the full URL when sharing an unlisted video so
+Downloads use a progressive file or the supported completed-HLS path; see [HLS downloads](docs/hls-downloads.md). Keep the full URL when sharing an unlisted video so
 its access hash is retained.
 
 Global keyword search and reading public video comments/replies require an optional **public-only
@@ -216,10 +218,14 @@ shared upstream, but WizeStream remains responsible for defects caused by its bu
 
 ## Feature comparison
 
-Selected Android features as of November 2026. **—** means support was not verified in the
-linked project documentation, source, or release notes. **Inherited** refers to a documented
+Selected Android features reviewed on 30 November 2026. **— Not integrated** means the cited
+release documentation does not describe an equivalent built-in integration; forks, separate add-ons
+and future releases are outside this comparison. **Inherited** refers to a documented
 NewPipe capability retained in BravePipe's NewPipe-based app. Service coverage and availability
-can vary by version, build, and provider.
+can vary by version, build, and provider. The reviewed versions are WizeStream **1.56.0** plus
+marked development changes, NewPipe **0.29.3**, PipePipe **5.6.0**, and BravePipe **0.28.8-2.8.3**.
+The [website comparison](https://wizestream.org/compare.html) also includes LibreTube **32.1**
+and historical Tubular, with additional source links.
 
 ### Streaming services and discovery
 
@@ -227,22 +233,26 @@ can vary by version, build, and provider.
 | --- | --- | --- | --- | --- |
 | YouTube streaming without signing in | Yes | Yes | Yes | Yes |
 | YouTube Music | Dedicated Music destination | Supported | YouTube music player mode | Inherited from NewPipe |
-| SoundCloud, PeerTube, Bandcamp, media.ccc.de | All four | All four | SoundCloud and PeerTube documented | Inherited from NewPipe |
+| SoundCloud, PeerTube, Bandcamp, media.ccc.de | All four built in | All four | Optional service plugins in 5.6.0 | Inherited from NewPipe |
 | Bilibili and Niconico | Both | — | Both, including documented live features | — |
 | BitChute and Rumble | Both | — | — | Both |
 | Odysee | Experimental | — | — | — |
 | YouTube account sign-in | No | No | Optional for restricted or premium content | — |
 | SponsorBlock | Per-category controls and offline skipping for supported downloads | [No][comparison-newpipe-sponsorblock] | YouTube and Bilibili | Yes, via NewPipe x SponsorBlock |
-| YouTube dislike counts | Optional | — | ReturnYouTubeDislike | — |
+| YouTube dislike counts | Optional | — | ReturnYouTubeDislike | [Optional ReturnYouTubeDislike][comparison-bravepipe-dislikes] |
 | DeArrow titles and thumbnails | Optional | — | [Available][comparison-pipepipe-55] | — |
 | Live chat and danmaku | Read-only YouTube chat tab, fullscreen panel, and danmaku | — | [Chat tab and danmaku][comparison-pipepipe-55] | — |
+| Signed service plugins | Native WizeStream 2.0 and compatible PipePipe 1.0/1.1 | — | Signed PipePipe plugins in 5.6.0 | — |
+| Plugin source installation | Public GitHub/GitLab projects, HTTPS catalogs and signed local packages | — | HTTPS catalog URLs | — |
+| Plugin updates | Combined review, optional automatic checks and approved publisher sources | — | Manual repository updates | — |
+| Local recommendations and saved searches | Opt-in profile learning, For you and reusable search feeds | — | — | — |
 
 ### Local media, Live TV, and Live Radio
 
 | Feature | WizeStream | [NewPipe][comparison-newpipe] | [PipePipe][comparison-pipepipe] | [BravePipe][comparison-bravepipe] |
 | --- | --- | --- | --- | --- |
 | Browse and play device audio and video | Local Media browser with search, filters, folders, exclusions, and rescans | — | — | — |
-| Local-file playback modes | Main player, background audio, and popup | — | — | — |
+| Local-file playback modes | Main player, background audio, and popup | — | — | [In-app downloaded-file player][comparison-bravepipe-local] |
 | Live TV channel directory | Worldwide country browser with IPTV-org by default and optional Free-TV | — | — | — |
 | Live TV playlist imports | M3U files and HTTPS playlist URLs, plus custom channel URLs | — | — | — |
 | Live TV search and organization | Channel search with a contextual search button, group and playlist filters, logos, and favorites | — | — | — |
@@ -252,27 +262,32 @@ can vary by version, build, and provider.
 | Internet radio directory | Worldwide Radio Browser stations | — | — | — |
 | Radio search and filters | Station name, country, language, and genre | — | — | — |
 | Radio favorites and custom streams | Favorites and custom HTTPS audio or HLS URLs | — | — | — |
-| Radio miniplayer | Station logo and details, queue, play/pause, and close | — | — | — |
+| Radio miniplayer and song information | Station details; stream-supplied song, artist and artwork; copy/search actions | — | — | — |
+| Live stream quality | Auto/manual variants in Live TV | — | Auto/manual provider livestream quality | — |
 
 ### Playback, gestures, and devices
 
 | Feature | WizeStream | [NewPipe][comparison-newpipe] | [PipePipe][comparison-pipepipe] | [BravePipe][comparison-bravepipe] |
 | --- | --- | --- | --- | --- |
 | Background audio | Yes, with Listen mode | Yes | Yes, with music player mode | Inherited from NewPipe |
-| Floating video player | Popup and optional native Android picture-in-picture | Popup | — | Inherited popup player |
+| Floating video player | Popup and optional native Android picture-in-picture | Popup | Popup | Inherited popup player |
 | Playback speed and captions | Both, with per-channel preferences | Both | Both | Inherited from NewPipe |
 | 360° video playback | Opt-in (off by default): automatic projection detection, manual equirectangular mode, drag/DPAD panning, optional motion tracking, and Recenter | — | — | — |
 | Subtitle timing and A–B repeat | Session-only caption offset; opt-in non-live A–B repeat (off by default) | — | — | — |
+| Second caption track | Two available languages, shared timing and recorded offline sidecars | — | — | — |
+| Channel playback mute | Mute remembered per service and channel | — | — | — |
+| Previous playback and queue recovery | Return to the previous session item; confirm recovery of saved queues | — | — | — |
+| Live chat recording | Opt-in recording, resume and offline replay within bounded limits | — | — | — |
 | Audio tools | 10-band equalizer, visualizers, loudness normalization, and compression | — | — | — |
-| Chapter markers in the seek bar | Markers, titles while seeking, and supported haptics | [Chapter divisions][comparison-newpipe-releases] | — | — |
-| Fullscreen volume and brightness swipes | Configurable | [Configurable sides][comparison-newpipe-gestures] | — | Inherited gestures |
+| Chapter markers in the seek bar | Markers, titles while seeking, and supported haptics | [Chapter divisions][comparison-newpipe-releases] | Selectable chapter list; no equivalent seekbar divisions documented | — |
+| Fullscreen volume and brightness swipes | Configurable | [Configurable sides][comparison-newpipe-gestures] | Configurable | Inherited gestures |
 | Swipe to seek | Yes | — | [Available][comparison-pipepipe-seek] | — |
 | Swipe down to minimize | Yes, including loading and error screens | — | [Configurable][comparison-pipepipe-releases] | — |
 | Pinch to zoom and fullscreen touch lock | Both, plus two-finger panning | — | [Both][comparison-pipepipe-55] | — |
-| Android TV and remote controls | TV layout, D-pad shortcuts, direct seeking, and miniplayer focus | [Android and Google TV support][comparison-newpipe-devices] | [Optimized TV controls][comparison-pipepipe-releases] | — |
+| Android TV and remote controls | TV layout, D-pad shortcuts, direct seeking, and miniplayer focus | [Android and Google TV support][comparison-newpipe-devices] | [Optimized TV controls][comparison-pipepipe-releases] | TV launcher and inherited remote support |
 | Samsung DeX and large screens | Compact playlist search cards in DeX and landscape, plus tablet layouts | Tablet layout choices | — | — |
-| Android Auto | Audio browsing, voice search, and resume | [Supported][comparison-newpipe-devices] | [Supported][comparison-pipepipe-auto] | — |
-| TV casting | FCast and Chromecast-compatible receivers | — | — | — |
+| Android Auto | Audio browsing, voice search, and resume | [Supported][comparison-newpipe-devices] | [Supported][comparison-pipepipe-auto] | [Media-browser audio integration][comparison-bravepipe-auto] |
+| TV casting | FCast and Chromecast-compatible receivers | — | PipePipe-to-PipePipe casting and remote control in 5.6.0 | — |
 | Home audio handoff | Optional HTTPS yt-fifo server with Snapcast; play now or queue a stream link | — | — | — |
 
 ### Profiles, privacy, and networking
@@ -283,7 +298,7 @@ can vary by version, build, and provider.
 | Kids Mode and Incognito | Per-profile PIN restrictions and a separate activity-recording pause | — | — | — |
 | Device synchronization | Encrypted peer-to-peer pairing and manual or scheduled sync | — | — | — |
 | Synchronized library and filters | Subscriptions, playlists, progress, selected settings, and Live Radio filters | — | — | — |
-| In-app proxy | HTTP or SOCKS5 with optional authentication and LAN bypass | — | — | — |
+| In-app proxy | HTTP or SOCKS5 with optional authentication and LAN bypass | — | YouTube supporter proxy; different configuration | — |
 | Invidious playback option | Saved instances and explicit trust for Companion media hosts | — | — | — |
 
 ### Library, subscriptions, and downloads
@@ -291,16 +306,23 @@ can vary by version, build, and provider.
 | Feature | WizeStream | [NewPipe][comparison-newpipe] | [PipePipe][comparison-pipepipe] | [BravePipe][comparison-bravepipe] |
 | --- | --- | --- | --- | --- |
 | Account-free subscriptions and channel groups | Yes, scoped to the active profile | Yes | Yes | Inherited from NewPipe |
-| Subscription feed | What’s New, group and service scopes, publication date cutoff, and progressive refresh | Feeds by channel group | Grouped subscription feed | Inherited from NewPipe |
-| New-upload notifications | Configurable by channel, with keyword and network controls | Yes | — | Inherited from NewPipe |
+| Subscription feed | What’s New, groups/Ungrouped, service scopes, date cutoff, most-viewed ordering and progressive refresh | Feeds by channel group | Grouped subscription feed | Inherited from NewPipe |
+| Muted feeds and single-channel refresh | Pause regular updates; explicitly refresh one channel without unmuting it | — | — | — |
+| Retained subscription alerts | Optional profile-scoped alerts restored silently after restarts | — | — | — |
+| Channel activity | Weekly/monthly activity from retained local feed history | — | — | — |
+| Feed filter presentation | Collapse or temporarily disable choices; after 1.56.0 | — | — | — |
+| New-upload notifications | Configurable by channel, with keyword and network controls | Yes | Channel notifications with interval/network controls | Inherited from NewPipe |
 | Local playlists and watch history | Yes, with profile separation and local search | Yes | Local playlists and history | Inherited from NewPipe |
-| Playlist organization | Categories, named separators, bulk editing, and rule-based smart playlists | Local playlists | Local playlists with sorting and multi-select | Inherited local playlists |
+| Playlist organization | Categories, separators, bulk edits, smart rules and content/watch/Downloaded filters | Local playlists | Local playlists with sorting and multi-select | Inherited local playlists |
+| Complete remote playlist saving | Collect every page of finite playlists, preserving order and repeated items | — | — | — |
 | Swipe actions in playlists | Optional swipe to remove in Edit mode with Undo | — | [Configurable swipe actions][comparison-pipepipe-auto] | — |
 | Multi-select and batch actions | Select items in search, feeds, channels, and library lists | — | [Multi-select across list pages][comparison-pipepipe-55] | — |
 | Subscription import and backup | NewPipe-compatible backups and imports from Google Takeout, PipePipe, and LibreTube | [Backup export and YouTube or SoundCloud subscription import][comparison-newpipe-backup] | NewPipe backup import documented | Inherited from NewPipe |
-| Scheduled local backups | Daily or weekly, with retention of the latest seven automatic backups | — | — | — |
+| Scheduled local backups | Daily or weekly, with retention of the latest seven automatic backups | — | Folder and interval controls in 5.6.0 | — |
 | Video, audio, and caption downloads | Yes, with separate companion captions queued with video | Yes | Multi-format downloads and captions | Inherited from NewPipe |
 | Batch downloads | Local and remote playlists and the play queue | — | Channels and playlists | — |
+| Completed HLS downloads | Supported unencrypted AVC/AAC streams exported to MP4 | — | [Completed HLS remux to MP4/M4A][comparison-pipepipe-hls] | — |
+| Offline chapters, transcripts and artwork | Saved/embedded chapters, recorded sidecars and optional MP3/M4A cover art | — | — | — |
 | Automatic subscription downloads | Hourly checks for new uploads from selected channels | — | — | — |
 | Scheduled download windows | Daily time window, with optional charging and unmetered network requirements | — | — | — |
 | Offline library cleanup | Optional retention rules for tracked automatic downloads | — | — | — |
@@ -312,24 +334,56 @@ can vary by version, build, and provider.
 | Appearance and navigation | Material 3, third-party themes, and configurable home navigation | List, grid, and card layouts | Configurable player UI and list sorting | — |
 | Transcripts, notes, and Learning Mode | Searchable captions, timestamped notes, and study tools | — | — | — |
 | Release channels | GitHub releases, IzzyOnDroid, and separate nightly builds | [GitHub releases, F-Droid, and official F-Droid repository][comparison-newpipe] | [GitHub stable and beta releases][comparison-pipepipe-releases] and [F-Droid][comparison-pipepipe-fdroid] | [GitHub releases][comparison-bravepipe-releases] with standard, Conscrypt, and legacy APK variants |
-| In-app update flow | Manual and background checks, changelog preview, verified APK download and install handoff | Official download and F-Droid update paths documented | [In-app update checks][comparison-pipepipe-auto] | Optional integrated APK updater |
+| In-app update flow | Manual and background checks, changelog preview, verified APK download and install handoff | [Update checks; browser download handoff][comparison-newpipe-updates] | [In-app update checks][comparison-pipepipe-auto] | Optional integrated APK updater |
 
-[comparison-newpipe]: https://github.com/TeamNewPipe/NewPipe
+[comparison-newpipe]: https://github.com/TeamNewPipe/NewPipe/blob/v0.29.3/README.md
 [comparison-newpipe-sponsorblock]: https://github.com/TeamNewPipe/NewPipe/discussions/10725
-[comparison-newpipe-releases]: https://github.com/TeamNewPipe/NewPipe/releases/tag/v0.29.2
+[comparison-newpipe-releases]: https://github.com/TeamNewPipe/NewPipe/releases/tag/v0.29.3
 [comparison-newpipe-gestures]: https://github.com/TeamNewPipe/NewPipe/issues/10284
 [comparison-newpipe-devices]: https://newpipe.net/FAQ/bugs/#supported-devices
 [comparison-newpipe-backup]: https://newpipe.net/FAQ/tutorials/import-export-data/
-[comparison-pipepipe]: https://pipepipe.dev/
-[comparison-pipepipe-releases]: https://github.com/InfinityLoop1308/PipePipe/releases
+[comparison-pipepipe]: https://github.com/InfinityLoop1308/PipePipe/blob/v5.6.0/README.md
+[comparison-pipepipe-releases]: https://github.com/InfinityLoop1308/PipePipe/releases/tag/v5.6.0
 [comparison-pipepipe-55]: https://github.com/InfinityLoop1308/PipePipe/discussions/3053
 [comparison-pipepipe-auto]: https://github.com/InfinityLoop1308/PipePipe/discussions/1315
 [comparison-pipepipe-seek]: https://github.com/InfinityLoop1308/PipePipe/discussions/1205
 [comparison-pipepipe-fdroid]: https://f-droid.org/packages/InfinityLoop1309.NewPipeEnhanced/
-[comparison-bravepipe]: https://github.com/bravepipeproject/BravePipe
-[comparison-bravepipe-releases]: https://github.com/bravepipeproject/BravePipe/releases
+[comparison-bravepipe]: https://github.com/bravepipeproject/BravePipe/blob/v0.28.8-2.8.3/.github/README.md
+[comparison-bravepipe-releases]: https://github.com/bravepipeproject/BravePipe/releases/tag/v0.28.8-2.8.3
+
+[comparison-newpipe-updates]: https://github.com/TeamNewPipe/NewPipe/blob/v0.29.3/app/src/main/java/org/schabi/newpipe/NewVersionWorker.kt
+[comparison-pipepipe-hls]: https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/java/us/shandian/giga/get/HlsDownloader.kt
+[comparison-bravepipe-dislikes]: https://github.com/bravepipeproject/BravePipe/blob/v0.28.8-2.8.3/app/src/main/java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java#L1559
+[comparison-bravepipe-local]: https://github.com/bravepipeproject/BravePipe/blob/v0.28.8-2.8.3/app/src/main/java/us/shandian/giga/ui/adapter/MissionAdapter.java#L343
+[comparison-bravepipe-auto]: https://github.com/bravepipeproject/BravePipe/blob/v0.28.8-2.8.3/app/src/main/java/org/schabi/newpipe/player/PlayerService.java#L329
 
 ## Features
+
+### Service plugins and catalogs
+
+- Open **Settings → Plugins** to enable plugins and install signed service packages. External
+  plugins require Android 7/API 24 or newer; the app and built-in services still support Android 6.
+- The default [WizeStream Plugins catalog](https://github.com/wizdom13/WizeStream-Plugins) lists
+  **Twitch**, **Dailymotion** and **Internet Archive**. The separately added
+  [WizeStream Uncensored Plugins catalog](https://github.com/wizdom13/WizeStream-Uncensored-Plugins)
+  contains those services plus the adult-only **PornHub** and **XVideos** plugins. See the
+  [website Plugins page](https://wizestream.org/plugins.html) for every plugin's description,
+  current catalog version, publisher project and requirements.
+- **Add repository** saves a catalog for browsing. **Install from project or URL** installs one
+  published plugin from a public GitHub/GitLab project or HTTPS source. **Install from file** uses
+  a `.ppp` and matching signed `index.json`. Project discovery does not compile a source checkout.
+- Native **WizeStream API 2.0** provides host-version and profile context; compatible legacy
+  **PipePipe API 1.0/1.1** packages use their separate contract. Both use signed `.ppp` packages.
+- **Check for updates now** offers a combined review. Optional automatic checks are off by default
+  and propose updates for approval. Direct installs can explicitly approve a publisher update source.
+- **Show NSFW plugins** requires adult confirmation and is disabled in Kids Mode. It controls
+  available choices, not already installed services. Plugins run with app permissions; signatures
+  establish publisher identity, not a sandbox.
+- Packages, repositories and update-source consent are device-wide; settings and optional login
+  cookies are profile-specific. Plugin files/settings are not copied by backups or Device Sync.
+  Installation and profile changes with loaded plugins require a restart.
+- Read the [installation and authoring guide](docs/plugins.md) or start from the
+  [Kotlin plugin template](plugin-template/README.md). Built-in service identities are preserved.
 
 ### Home audio handoff
 
@@ -441,8 +495,11 @@ can vary by version, build, and provider.
 - Browse channel logos and groups, search channel names, save favorites, and manage or refresh
   remote playlists. A search button appears beside nonblank search text; tap it or use the keyboard's
   Search action to dismiss the keyboard. Search and action controls scroll with the channel list.
+- Open channel details with favorites, previous/next controls, a sleep timer and playback information.
+  Choose **Auto** or a manual quality when the selected TV stream exposes multiple variants;
+  quality choices survive manifest refreshes and temporary background playback.
 - Play channels in the existing video player with fullscreen, miniplayer, and Android TV remote
-  controls. Playback uses HTTPS streams supported by Media3; unsupported playlist entries are
+  controls, plus supported background, picture-in-picture and popup modes. Playback uses HTTPS streams supported by Media3; unsupported playlist entries are
   skipped and counted during import.
 - Playlists, cached channel lists, and favorites are stored locally per profile and remain after
   restarting the app. Reimport a local playlist with the same name to replace its cached list.
@@ -454,6 +511,11 @@ can vary by version, build, and provider.
   Search by station name or choose a country, language, or genre from searchable lists.
 - Save favorite stations or add a custom HTTPS audio or HLS stream URL. The background miniplayer
   shows the station logo, name, and details, with play/pause, queue, and close controls.
+- Stream-supplied song titles, artists and artwork appear in the player, miniplayer, notifications
+  and system controls. Copy the current song or search for it in a selected service, independently
+  of history recording; station details remain the fallback when metadata is missing.
+- Open station details, favorites, previous/next controls, sleep timer and playback information
+  without stopping background radio playback.
 - Songs reported by station ICY or HLS ID3 metadata appear in **History**, with the station name
   beneath each title. Repeated metadata is deduplicated. Tap an entry to tune into the live station;
   this does not replay the earlier song. Stations without track metadata cannot provide song history.
@@ -489,6 +551,8 @@ can vary by version, build, and provider.
   values appear as unavailable; reported stream bitrate is not measured network speed.
 
 - Main, Listen, background, popup, external-player, and Kodi playback
+- Local/downloaded-file play actions honor external audio/video player preferences and hand off
+  the accessible local file without requesting a replacement online stream
 - Switch a video to audio-only Listen mode without losing the queue or playback position, and choose
   from 15 waveform, spectrum, meter, radial, and particle visualizers under **Settings > Video and
   audio > Visualizer style**
@@ -507,9 +571,15 @@ can vary by version, build, and provider.
 - Browse chapters in adaptive side or bottom panels while keeping part of the video visible
 - Read fullscreen comments and replies beside the video, and enable danmaku bullet comments where supported
 - Read YouTube livestream chat in a dedicated **Live chat** tab or the fullscreen comments side panel.
-  Switch between the chat list and danmaku; chat is read-only, retains the latest 200 messages,
-  and disconnects when no chat surface is visible or the app is backgrounded. Chat replay and
-  sending messages are not supported by this panel.
+  Switch between the chat list and danmaku; chat is read-only and its visible buffer retains the
+  latest 200 messages. Visible chat collectors disconnect when hidden; an explicitly started
+  recording can continue within its limits while the app process remains alive. Provider chat
+  replay and sending messages are not supported by this panel.
+- Opt into local live-chat recording and offline replay. Resume a saved recording within a shared
+  limit of 20 minutes of active capture or 5,000 messages; pauses remain gaps. Stop shows saving
+  progress, and saved messages survive a failed append. Incognito or profile changes discard pending
+  capture. Keep up to 12 saved chat archives per profile; a successful save prunes older archives.
+  Saved-chat badges and cached viewed comments help revisit material already retained.
 - Choose Normal or Full live playback; Full live offers rewind through the history supplied by the stream
 - Recover from some transient YouTube playback errors and refresh live stream URLs after repeated
   rejected media segments, with bounded retries
@@ -531,12 +601,20 @@ can vary by version, build, and provider.
   streams are selected for playback. These device-wide preferences are included in settings backups and remain local during device sync.
   They choose among separate audio streams; they do not cap muxed video audio or live manifests.
 - Adjust **Subtitle timing** from the caption menu in 100 ms steps, up to 30 seconds earlier or later, with Reset; timing is session-only and clears on track changes.
+- Show an optional second caption language, coordinate timing across both tracks, and use verified
+  recorded companion captions offline without fetching a replacement from the network.
 - Set preferred audio and caption languages, with a Show all languages option
+- Use the mute button beside fullscreen to remember mute per service and channel; media without a
+  channel uses a temporary item-level choice. Saved mute is app-wide, included in settings backups
+  and kept local during Device Sync. See [channel playback mute](docs/channel-playback-mute.md).
+- Return to previous playback with its queue, shuffle, position and play/pause state within the same
+  session and privacy scope. Tap total duration for a speed/SponsorBlock-aware remaining-time estimate.
 - Save playback speed, quality, and caption choices in per-channel playback profiles
 - Configure per-channel intro and outro skip durations
 - Adjust SDR video brightness, contrast, saturation, and color inversion, with Remember and Reset controls
 - Set independent player volume and optionally dim fullscreen playback after inactivity while audio continues
-- Retain playback speed for live streams
+- Retain playback speed for live streams; accelerated DVR playback returns to normal at the live
+  edge, including Go live and behind-window recovery, while preserving the saved speed preference
 - Use swipe seeking, fullscreen volume and brightness swipes, hold-to-speed-up, configurable
   pinch-to-zoom and two-finger panning, an optional two-finger playback-speed gesture, and swipe down
   to the miniplayer, including loading and error screens
@@ -580,6 +658,15 @@ can vary by version, build, and provider.
   its toolbar selector; group switching uses cached feeds without starting network requests
 - View subscriptions from all services in the current profile; choose current-platform or all-platform
   views for **What's New** and channel groups, with separate YouTube and YouTube Music membership
+- Filter the Subscriptions channel list by service, including saved plugin services, together with
+  search. Use **Ungrouped** for channels without a group and manage group memberships in bulk.
+- Pause feed updates for one or several channels while retaining cached videos and alert settings.
+  Regular All/group/Ungrouped/background refreshes skip muted channels. **Refresh channel feed**
+  explicitly fetches one subscribed channel without changing its mute choice.
+- Inspect weekly or monthly channel activity from retained local feed history, with notices when
+  that history is incomplete. Sort What’s New by **Most viewed first** using cached view counts.
+- After 1.56.0, collapse feed filter rows or temporarily disable quick filters without losing choices;
+  presentation is remembered per profile/group while visibility defaults, blocks and Kids Mode remain.
 - Set a publication date cutoff in What’s New to narrow the feed. During refresh, new items arrive
   progressively and the completion banner appears once when new highlighted items are visible.
 - Arrange subscriptions with drag-and-drop ordering, named separators, multiselection, and bulk moves
@@ -590,8 +677,16 @@ can vary by version, build, and provider.
 - Receive configurable new-stream notifications for selected subscriptions, with checking-frequency,
   network, and per-channel title-keyword controls; optional video thumbnail previews respect image-loading
   preferences and fall back to text when artwork is unavailable
+- Optionally retain new-video alerts until explicitly closed and restore them silently after app
+  restarts, reboots or updates. Alerts stay separate by profile; opening an item does not close its
+  retained alert. Muting a channel prevents new alerts without removing those already retained.
 - Create, rename, search, play, shuffle, share, and bulk-manage local playlists; remove watched or
   duplicate entries, bookmark remote playlists, and sort remote playlist contents
+- Combine local-playlist content, watch-status and **Downloaded** filters with search/sorting while
+  preserving hidden entries, saved order and duplicate occurrences during edits.
+- Save complete finite remote playlists after every page is loaded, preserving original order and
+  repeated songs regardless of the current view filter. Cancel loading or retry a failure without
+  saving a partial playlist.
 - Organize Bookmarks and local playlists with named separators, Edit/Done controls, and multi-item moves
 - Optionally swipe a video out of a local playlist in Edit mode with an **Undo** action
 - Organize local and bookmarked online playlists into **Categories**, with rename, move, and delete
@@ -614,6 +709,14 @@ can vary by version, build, and provider.
 - Store watch history, search history, and playback progress locally under user-controlled settings
 - Browse watch history by date with fast scrolling and a calendar date picker
 - Download video, audio, and captions where supported, with resumable downloads and queue controls
+- Download completed, unencrypted HLS videos as MP4 when no progressive file is available, using
+  supported AVC video and optional AAC audio without re-encoding. Selected HLS quality, provider
+  headers, proxy settings and pause/resume are retained. Retry export from cached input after a
+  write failure. Live/unfinished, DRM/encrypted, discontinuous and gapped playlists are unsupported;
+  HLS downloads are manual-only and do not offer ranges, companion captions, MP3 conversion,
+  batch/automatic HLS downloads or DASH export. See [HLS downloads](docs/hls-downloads.md).
+- Retain available chapter metadata with new downloads, read supported embedded MP3/MP4/M4A
+  chapters, open recorded offline caption transcripts, and optionally embed original MP3/M4A artwork.
 - Choose companion captions in the video download dialog to queue video and one caption language together in the configured video download folder (or choose a folder when none is configured). Captions are separate resumable sidecar files; this option does not apply to segment downloads.
 - Enable automatic audio or video downloads from subscribed channels, with hourly checks, optional
   unmetered-only networking, saved download folders, and limits of three new uploads per channel
@@ -686,15 +789,18 @@ data migration, and synchronization details.
 
 - Add the **WizeStream playback** home-screen widget for previous, play/pause, and next controls. With no active player it opens the app; it does not store or show listening titles and uses no background polling.
 
-- Material 3-inspired app surfaces, dialogs, settings, tabs, and navigation
+- Material 3 app surfaces, rounded dialogs, settings, tabs and navigation; Material date/time
+  pickers for feed cutoffs, download windows and study reminders preserve pending choices through rotation
 - Dynamic Material You colors where available, plus Light, Dark, Black, Follow system, and manual
-  theme color options, including Cyan and Yellow, plus an Eye Comfort warm dark theme
+  theme color options, including exact custom accent colors, Cyan and Yellow, plus an Eye Comfort warm dark theme
 - Choose Default, Blue, Green, or Purple [launcher icons and matching TV banners](docs/launcher-icons.md)
   under **Settings > Appearance > App icon**; launcher refresh timing and themed-icon overrides vary
 - A customizable home screen and configurable default main tab
 - Bottom navigation for up to five main sections and a scrollable tab layout for larger tab sets
 - Bottom-navigation labels that can be always visible, active only, or hidden
 - Optional service sections in the navigation drawer and configurable global search behavior
+- Choose a visible-row limit for channel groups, with Unlimited as the default, and scroll longer
+  group lists without losing the current position
 - List and grid display modes, responsive or fixed tablet grid columns, optional full grid titles,
   separate portrait/landscape layouts and grid columns, adjustable title/channel/metadata/comment
   sizes and bold text, and Android caption-style integration
@@ -783,7 +889,7 @@ requiring a platform account or a WizeStream cloud account.
 Open **Settings > Device synchronization** on both devices. One device displays a one-time QR code
 and the other scans it. The pairing code expires after five minutes and can be used only once.
 
-**Available in the reviewed 1.52.2 release:** use **Copy pairing code**
+**Available in the reviewed 1.56.0 release:** use **Copy pairing code**
 on the first device and **Enter pairing code** on the second. Keep the first device's pairing screen
 open and paste the complete code within five minutes. For Waydroid, copy the phone's code into
 Waydroid and start **Sync now** there. This avoids needing a camera; both devices still need a
@@ -993,7 +1099,7 @@ definitions under `app/src/main/proto` and tests under `app/src/test/java`. They
 tested as part of the application module, so app and service changes are committed and built
 together in one repository.
 
-### Service plugins
+### Developing service plugins
 
 Since WizeStream 1.52.0, **Settings → Plugins** can install signed service packages from the
 [WizeStream Plugins catalog](https://github.com/wizdom13/WizeStream-Plugins) or another HTTPS JSON
