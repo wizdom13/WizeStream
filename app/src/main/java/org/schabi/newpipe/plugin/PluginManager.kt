@@ -81,7 +81,7 @@ object PluginManager {
     private val icons = ConcurrentHashMap<Int, Bitmap>()
     private val classLoaders = CopyOnWriteArrayList<Pair<PluginManifest, ClassLoader>>()
     private val loadedFiles = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
-    private val loadErrors = ConcurrentHashMap<String, String>()
+    private val loadErrors = ConcurrentHashMap<String, PluginLoadDiagnostics.Failure>()
 
     @Volatile private var installedStateError: String? = null
 
@@ -391,30 +391,42 @@ object PluginManager {
         startupAttempted = true
         if (!isEnabled(context)) return
         if (safeMode) {
-            getInstalled(context).forEach { loadErrors[it.pluginId] = context.getString(R.string.plugins_safe_mode) }
+            getInstalled(context).forEach {
+                loadErrors[it.pluginId] = PluginLoadDiagnostics.Failure(context.getString(R.string.plugins_safe_mode))
+            }
             return
         }
         loadedProfileId = ProfileManager.getActiveProfileId(context)
         val installed = getInstalled(context)
         if (installedStateError != null) return
         for (plugin in installed) {
+            var requestedApi: String? = null
             try {
-                load(context, plugin)
+                load(context, plugin) { requestedApi = it.apiVersion }
             } catch (e: Throwable) {
                 // An external LinkageError must not prevent built-in services from starting.
-                Log.e(TAG, "Cannot load plugin ${plugin.pluginId}", e)
-                loadErrors[plugin.pluginId] = e.message ?: e.javaClass.simpleName
+                val failure = PluginLoadDiagnostics.describe(
+                    plugin,
+                    requestedApi,
+                    e,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    Build.VERSION.SDK_INT
+                )
+                Log.e(TAG, failure.report ?: failure.summary)
+                loadErrors[plugin.pluginId] = failure
             }
         }
         cleanupUnusedPackages(context)
     }
 
-    private fun load(context: Context, plugin: InstalledPlugin) {
+    private fun load(context: Context, plugin: InstalledPlugin, onManifest: (PluginManifest) -> Unit) {
         val file = File(pluginDir(context), plugin.fileName)
         if (!file.isFile) throw PluginException("Package file missing")
         PluginInstallPolicy.checkPublisher(trustedPublisher(context, plugin.pluginId), plugin.publicKey)
         PluginPackage.verify(file, plugin.sha256, plugin.signature, plugin.publicKey)
         val manifest = PluginPackage.readManifest(file)
+        onManifest(manifest)
         PluginInstallPolicy.requireCompatible(manifest, plugin.sha256, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT)
         if (manifest.pluginId != plugin.pluginId || manifest.name != plugin.name ||
             manifest.versionCode != plugin.versionCode || manifest.host != plugin.host
@@ -482,7 +494,8 @@ object PluginManager {
 
     @JvmStatic fun isPluginService(service: StreamingService): Boolean = loaded.containsKey(service.serviceId)
     fun getLoadedManifests(): List<PluginManifest> = loaded.values.toList()
-    fun getLoadError(pluginId: String): String? = loadErrors[pluginId]
+    fun getLoadError(pluginId: String): String? = loadErrors[pluginId]?.summary
+    fun getLoadDiagnostics(pluginId: String): String? = loadErrors[pluginId]?.report
     fun isLoaded(pluginId: String): Boolean = loaded.values.any { it.pluginId == pluginId }
     fun getServiceIdByPluginId(pluginId: String): Int? = loaded.entries.firstOrNull { it.value.pluginId == pluginId }?.key
 

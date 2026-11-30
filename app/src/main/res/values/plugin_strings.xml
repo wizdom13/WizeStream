@@ -30,6 +30,7 @@
     <string name="plugin_status_loaded">Version %s</string>
     <string name="plugin_status_pending">Version %s, active after restart</string>
     <string name="plugin_status_error">Version %1$s, failed to load: %2$s</string>
+    <string name="plugin_startup_details" translatable="false">Startup error details</string>
     <string name="plugin_incompatible">This plugin requires a different or newer plugin API</string>
     <string name="plugin_key_changed">The publisher key differs from the key trusted on first installation. This package cannot replace that plugin.</string>
     <string name="plugin_settings_title">%s settings</string>
