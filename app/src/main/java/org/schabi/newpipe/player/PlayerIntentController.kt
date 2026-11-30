@@ -84,7 +84,9 @@ internal class PlayerIntentController(
             player.setPlayerTypeForIntent(requestedType)
             historyController.updateLearningSession()
         }
-        player.initUIsForCurrentPlayerType()
+        if (intentType != PlayerIntentType.AllOthers) {
+            player.initUIsForCurrentPlayerType()
+        }
 
         val requestedMode = IntentCompat.getSerializableExtra(
             intent,
@@ -126,7 +128,10 @@ internal class PlayerIntentController(
             PlayerIntentType.AllOthers -> Unit
         }
 
-        val newQueue = playQueueFromCache(intent) ?: return
+        val newQueue = playQueueFromCache(intent) ?: run {
+            player.initUIsForCurrentPlayerType()
+            return
+        }
         openPlayQueueAfterIntent = player.playerType == PlayerType.MAIN &&
             (newQueue as? LocalMediaPlayQueue)?.consumeOpenQueueOnStart() == true
         val currentQueue = player.playQueue
@@ -134,6 +139,7 @@ internal class PlayerIntentController(
             currentQueue != null && currentQueue.equalStreamsAndIndex(newQueue)
 
         if (intent.getBooleanExtra(org.schabi.newpipe.player.recovery.QueueRecovery.RESTORE_EXTRA, false)) {
+            initUIsForNewPlayback()
             player.initPlayback(newQueue, playWhenReady)
         } else if (!player.exoPlayerIsNull() &&
             newQueue.size() == 1 &&
@@ -144,6 +150,7 @@ internal class PlayerIntentController(
             newQueue.item!!.isSameItem(currentQueue.item) &&
             newQueue.item!!.recoveryPosition != PlayQueueItem.RECOVERY_UNSET
         ) {
+            player.initUIsForCurrentPlayerType()
             prepareIfIdle()
             player.channelSkipController.manualSeek(newQueue.item!!.recoveryPosition)
             player.exoPlayer.seekTo(currentQueue.index, newQueue.item!!.recoveryPosition)
@@ -153,6 +160,7 @@ internal class PlayerIntentController(
             currentQueue != null &&
             !currentQueue.isDisposed
         ) {
+            player.initUIsForCurrentPlayerType()
             prepareIfIdle()
             player.exoPlayer.playWhenReady = playWhenReady
         } else if (intent.getBooleanExtra(Player.RESUME_PLAYBACK, false) &&
@@ -162,6 +170,7 @@ internal class PlayerIntentController(
             newQueue.item != null &&
             newQueue.item!!.recoveryPosition == PlayQueueItem.RECOVERY_UNSET
         ) {
+            initUIsForNewPlayback()
             val item = newQueue.item!!
             historyController.restoreStreamState(
                 item,
@@ -180,7 +189,23 @@ internal class PlayerIntentController(
                 Action { player.initPlayback(newQueue, playWhenReady) }
             )
         } else {
+            initUIsForNewPlayback()
             player.initPlayback(if (samePlayQueue) currentQueue!! else newQueue, playWhenReady)
+        }
+    }
+
+    private fun initUIsForNewPlayback() {
+        // These branches replace the engine. A synchronous surface-detach error belongs to the
+        // outgoing playback and must not shut down the service while its UIs are being replaced.
+        // Restore the listener afterwards because history restoration can still be asynchronous.
+        val outgoing = player.getExoPlayer()
+        outgoing?.removeListener(player)
+        try {
+            player.initUIsForCurrentPlayerType()
+        } finally {
+            if (outgoing != null && player.getExoPlayer() === outgoing) {
+                outgoing.addListener(player)
+            }
         }
     }
 
