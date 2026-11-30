@@ -151,6 +151,10 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li>Continue looking through cached feed items when filters or search leave too few results to scroll, including when the first matches are beyond the initial 500 items.</li>
 <li>Skip empty cached windows while keeping memory bounded, preserve visible matches and page navigation, and restart from the beginning when filters or the selected service change.</li>
 </ul>
+<h3>Caption requests</h3>
+<ul>
+<li>Preserve provider request headers when loading second captions and searchable transcripts, while keeping private headers scoped to the original server across redirects, including when Invidious is enabled.</li>
+</ul>
 <h3>Feed quick filters</h3>
 <ul>
 <li>Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.</li>
