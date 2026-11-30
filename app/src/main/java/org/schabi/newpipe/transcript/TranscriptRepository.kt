@@ -14,11 +14,13 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.CancellationException
+import okhttp3.Call
 import okhttp3.Request
-import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
+import org.schabi.newpipe.network.CaptionHttpSource
 
 internal data class TranscriptLine(val timeMillis: Long, val text: String)
 
@@ -30,47 +32,61 @@ internal object TranscriptRepository {
     fun supports(track: SubtitlesStream): Boolean = track.format?.mimeType in supported &&
         track.deliveryMethod != DeliveryMethod.TORRENT && track.content.isNotBlank()
 
-    fun load(context: Context, track: SubtitlesStream, expectedIdentity: String? = null): Single<List<TranscriptLine>> = Single.create<List<TranscriptLine>> { emitter ->
+    fun load(
+        context: Context,
+        track: SubtitlesStream,
+        expectedIdentity: String? = null,
+        remoteCall: (Request) -> Call = CaptionHttpSource::newCall
+    ): Single<List<TranscriptLine>> = Single.create<List<TranscriptLine>> { emitter ->
         try {
             val uri = if (track.isUrl) Uri.parse(track.content) else null
             val local = uri?.scheme == "file" || uri?.scheme == "content"
+            val cancelled = { emitter.isDisposed || Thread.currentThread().isInterrupted }
             val bytes = if (local) {
                 require(expectedIdentity != null && OfflinePlaybackMetadata.identity(context, track.content)?.signature == expectedIdentity) { "Caption file changed" }
                 context.contentResolver.openInputStream(uri!!)?.use { input ->
                     emitter.setCancellable(input::close)
-                    readBounded(input)
+                    readBounded(input, cancelled)
                 } ?: error("Caption file is unavailable")
             } else if (track.isUrl) {
                 require(uri?.scheme == "https" || uri?.scheme == "http") { "Unsupported caption URI" }
-                val request = Request.Builder().url(track.content).build()
-                val call = DownloaderImpl.getInstance().client.newCall(request)
-                emitter.setCancellable(call::cancel)
-                call.execute().use { response ->
-                    check(response.isSuccessful) { "Caption request failed" }
-                    val body = checkNotNull(response.body)
-                    require(body.contentLength() <= MAX_BYTES) { "Caption file is too large" }
-                    body.byteStream().use(::readBounded)
-                }
+                CaptionHttpSource.read(
+                    track.content,
+                    track.requestHeaders.orEmpty(),
+                    MAX_BYTES,
+                    cancelled,
+                    { call -> emitter.setCancellable(call::cancel) },
+                    remoteCall
+                ) { readBounded(it, cancelled) }
             } else {
                 require(track.content.length <= MAX_BYTES)
                 track.content.toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_BYTES) }
             }
+            if (cancelled()) return@create
             if (local) require(OfflinePlaybackMetadata.identity(context, track.content)?.signature == expectedIdentity) { "Caption file changed" }
-            if (!emitter.isDisposed) emitter.onSuccess(parse(bytes, checkNotNull(track.format).mimeType))
+            if (!cancelled()) emitter.onSuccess(parse(bytes, checkNotNull(track.format).mimeType))
         } catch (error: Exception) {
             emitter.tryOnError(error)
         }
     }.subscribeOn(Schedulers.io())
 
-    internal fun readBounded(input: InputStream): ByteArray {
+    internal fun readBounded(input: InputStream, cancelled: () -> Boolean = { Thread.currentThread().isInterrupted }): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
-            check(!Thread.currentThread().isInterrupted) { "Caption loading cancelled" }
+            if (cancelled()) throw CancellationException("Caption loading cancelled")
             val count = input.read(buffer)
             if (count < 0) break
-            require(output.size() + count <= MAX_BYTES) { "Caption file is too large" }
-            output.write(buffer, 0, count)
+            if (count == 0) {
+                if (cancelled()) throw CancellationException("Caption loading cancelled")
+                val value = input.read()
+                if (value < 0) break
+                require(output.size() < MAX_BYTES) { "Caption file is too large" }
+                output.write(value)
+            } else {
+                require(output.size() + count <= MAX_BYTES) { "Caption file is too large" }
+                output.write(buffer, 0, count)
+            }
         }
         return output.toByteArray()
     }
