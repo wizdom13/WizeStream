@@ -51,6 +51,7 @@ internal class DownloadServiceConnectorTest {
         assertSame(audioStorage, received?.mainStorageAudio)
         assertSame(videoStorage, received?.mainStorageVideo)
         assertSame(downloadManager, received?.downloadManager)
+        assertSame(binder, received?.binder)
         assertTrue(received?.askForSavePath == true)
         verify(context).unbindService(connection.value)
 

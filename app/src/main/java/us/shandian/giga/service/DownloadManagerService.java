@@ -405,7 +405,18 @@ public class DownloadManagerService extends Service {
                                     ArrayList<MissionRecoveryInfo> recoveryInfo,
                                     Boolean automaticWifiOnly, String automaticProfile,
                                     ArrayList<HashMap<String, String>> requestHeaders) {
-        final Intent intent = new Intent(context, DownloadManagerService.class)
+        context.startService(missionIntent(context, urls, storage, kind, threads, streamInfo,
+                psName, psArgs, nearLength, recoveryInfo, automaticWifiOnly, automaticProfile,
+                requestHeaders));
+    }
+
+    private static Intent missionIntent(Context context, String[] urls, StoredFileHelper storage,
+                                        char kind, int threads, StreamInfo streamInfo, String psName,
+                                        String[] psArgs, long nearLength,
+                                        ArrayList<MissionRecoveryInfo> recoveryInfo,
+                                        Boolean automaticWifiOnly, String automaticProfile,
+                                        ArrayList<HashMap<String, String>> requestHeaders) {
+        return new Intent(context, DownloadManagerService.class)
                 .setAction(Intent.ACTION_RUN)
                 .putExtra("automatic_download", automaticWifiOnly != null)
                 .putExtra("automatic_wifi_only", Boolean.TRUE.equals(automaticWifiOnly))
@@ -423,8 +434,6 @@ public class DownloadManagerService extends Service {
                 .putExtra(EXTRA_PATH, storage.getUri())
                 .putExtra(EXTRA_STORAGE_TAG, storage.getTag())
                 .putExtra(EXTRA_STREAM_INFO, streamInfo);
-
-        context.startService(intent);
     }
 
     private void startMission(Intent intent) {
@@ -625,6 +634,27 @@ public class DownloadManagerService extends Service {
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
     public class DownloadManagerBinder extends Binder {
+        public boolean startInlineCaption(StoredFileHelper storage, StreamInfo streamInfo,
+                                       byte[] content, String psName, String[] psArgs) {
+            final Handler handler = mHandler;
+            return InlineCaptionExport.submit(DownloadManagerService.this, mManager, storage, streamInfo,
+                    content, psName, psArgs, handler, () -> mHandler == handler);
+        }
+
+        /** Submits within this process, without parceling inline captions in StreamInfo. */
+        public boolean startMission(String[] urls, StoredFileHelper storage, char kind, int threads,
+                                 StreamInfo streamInfo, String psName, String[] psArgs,
+                                 long nearLength, ArrayList<MissionRecoveryInfo> recoveryInfo,
+                                 ArrayList<HashMap<String, String>> requestHeaders) {
+            final Intent intent = missionIntent(DownloadManagerService.this, urls, storage,
+                    kind, threads, streamInfo, psName, psArgs, nearLength, recoveryInfo,
+                    null, null, requestHeaders);
+            final Handler handler = mHandler;
+            return DownloadServiceSubmission.post(DownloadManagerService.this, handler,
+                    () -> mHandler == handler,
+                    () -> DownloadManagerService.this.startMission(intent));
+        }
+
         public void resumeScheduledDownloads() {
             mHandler.post(() -> {
                 handleConnectivityState(true);
