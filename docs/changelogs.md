@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### HTTPS verification
+
+- Restore certificate and hostname verification for media playback and downloads, while retaining trusted certificate compatibility on Android 6 and 7.0.
+- Apply proxy changes immediately to new requests and close old idle connections in the background, preventing crashes when changing proxy settings after HTTPS requests.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.

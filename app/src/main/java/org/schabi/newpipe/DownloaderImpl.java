@@ -10,6 +10,7 @@ import androidx.preference.PreferenceManager;
 
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.network.InvidiousInterceptor;
+import org.schabi.newpipe.network.ProxyConnectionRefresh;
 import org.schabi.newpipe.error.ReCaptchaActivity;
 import org.schabi.newpipe.extractor.downloader.CancellableCall;
 import org.schabi.newpipe.extractor.downloader.Downloader;
@@ -73,13 +74,13 @@ public final class DownloaderImpl extends Downloader {
             return size() > PARSED_URL_CACHE_SIZE;
         }
     };
-    private final OkHttpClient client;
+    private volatile OkHttpClient client;
 
     private DownloaderImpl(final OkHttpClient.Builder builder) {
         for (final String url : COMMON_YOUTUBE_API_URLS) {
             parseUrl(url);
         }
-        this.client = builder
+        this.client = ProxyConnectionRefresh.configure(builder)
                 .followRedirects(!InvidiousBackend.isEnabled())
                 .followSslRedirects(!InvidiousBackend.isEnabled())
                 .addInterceptor(new InvidiousInterceptor())
@@ -117,6 +118,10 @@ public final class DownloaderImpl extends Downloader {
     @NonNull
     public OkHttpClient getClient() {
         return client;
+    }
+
+    public synchronized void refreshProxyConnections() {
+        client = ProxyConnectionRefresh.replace(client);
     }
 
     /**

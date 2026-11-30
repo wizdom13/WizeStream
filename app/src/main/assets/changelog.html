@@ -133,6 +133,11 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <section id="unreleased">
 <h2>Unreleased</h2>
 <div class="release-notes">
+<h3>HTTPS verification</h3>
+<ul>
+<li>Restore certificate and hostname verification for media playback and downloads, while retaining trusted certificate compatibility on Android 6 and 7.0.</li>
+<li>Apply proxy changes immediately to new requests and close old idle connections in the background, preventing crashes when changing proxy settings after HTTPS requests.</li>
+</ul>
 <h3>Feed quick filters</h3>
 <ul>
 <li>Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.</li>

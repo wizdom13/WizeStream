@@ -521,6 +521,7 @@ dependencies {
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
+    testImplementation("org.bouncycastle:bcpkix-jdk18on:1.85")
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.13.4")
