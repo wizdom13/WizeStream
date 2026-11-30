@@ -4,7 +4,7 @@ Live TV, internet radio and local media extend WizeStream beyond on-demand platf
 
 Open **Live Radio** from the drawer to browse Radio Browser stations. Search by station name and narrow the directory by country, language or genre. Save favorites or add a custom supported HTTPS audio/HLS stream.
 
-The miniplayer can show a station logo and details with playback and queue actions. Filters are remembered per profile and can synchronize when the Device Sync Filters category is enabled.
+The player, miniplayer, notifications and system media controls show supplied song titles, artists and embedded artwork, with station information as the fallback. Use **Copy song** or **Search song** without enabling song-history recording. Station detail pages provide favorites, previous/next, a sleep timer and live information while radio continues in the background. Filters are remembered per profile and can synchronize when the Device Sync Filters category is enabled.
 
 Station-supplied song metadata may be recorded in profile history when history recording is enabled. Selecting such an entry tunes the station again; it does not replay the song as it sounded at that earlier time. Incognito and history controls still apply.
 
@@ -17,6 +17,12 @@ Station-supplied song metadata may be recorded in profile history when history r
 5. Save favorites or narrow the list with search and group filters.
 
 The directories are community-maintained collections of external streams. Country lists do not require location permission. Availability can change, be region-limited, or depend on the broadcaster. The presence of a directory entry is not a WizeStream guarantee that it will work everywhere.
+
+## TV quality and playback controls
+
+Since **1.56.0**, Live TV offers **Auto** and manual video quality when the source advertises multiple supported variants. The selection is retained through manifest refreshes and temporary background/audio playback. A single-variant stream has no extra quality to choose.
+
+Open channel details for information, favorites, previous/next, sleep timers and live playback details. Use the supported main, background, Android picture-in-picture or popup path. Copying or reporting the source preserves the original channel identity and stream address, including imported playlists and grouped alternatives.
 
 ## Import your own TV source
 
@@ -38,7 +44,7 @@ Playback uses WizeStream’s existing player with supported fullscreen and TV re
 
 **Local Media** reads audio and video files to which Android has granted the app access. Browse folders, use search and filters, inspect metadata and thumbnails, and rescan when your storage changes. Exclusions help keep unwanted folders out of the view.
 
-Local files can use supported main, background and popup playback. A file must still be accessible at its saved location; moving it, revoking folder access or removing external storage can make a library entry unavailable.
+Local files can use supported main, background and popup playback. Since 1.53.0, explicit local/downloaded-file play actions also honor the external audio/video player preferences and grant the selected player read access to the local file, without re-extracting an online stream. A file must still be accessible at its saved location; moving it, revoking folder access or removing external storage can make a library entry unavailable.
 
 ## Privacy and storage boundaries
 
