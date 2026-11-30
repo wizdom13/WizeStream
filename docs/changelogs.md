@@ -26,6 +26,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Preserve provider request headers when loading second captions and searchable transcripts, while keeping private headers scoped to the original server across redirects, including when Invidious is enabled.
 
+### Plugin startup diagnostics
+
+- Show the underlying exception and recognized missing class or method when an installed plugin fails to start, with copyable plugin, API, app and Android versions that omit raw messages and private paths.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.
