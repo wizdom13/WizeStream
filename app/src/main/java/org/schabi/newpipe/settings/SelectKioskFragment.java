@@ -87,7 +87,8 @@ public class SelectKioskFragment extends DialogFragment {
         private final List<Entry> kioskList = new Vector<>();
 
         SelectKioskAdapter() throws Exception {
-            for (final StreamingService service : ServiceHelper.getVisibleServices()) {
+            for (final StreamingService service
+                    : ServiceHelper.getVisibleProviderServices(requireContext())) {
                 for (final String kioskId : service.getKioskList().getAvailableKiosks()) {
                     final String name = String.format(getString(R.string.service_kiosk_string),
                             service.getServiceInfo().getName(),

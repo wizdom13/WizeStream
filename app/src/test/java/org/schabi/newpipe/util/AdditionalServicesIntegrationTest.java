@@ -6,7 +6,6 @@
 package org.schabi.newpipe.util;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -25,11 +24,11 @@ public class AdditionalServicesIntegrationTest {
             ? Path.of(".") : Path.of("app");
 
     @Test
-    public void bilibiliAndNiconicoAreVisibleWithDistinctIcons() {
-        final List<StreamingService> visibleServices = ServiceHelper.getVisibleServices();
+    public void bilibiliAndNiconicoAreRegisteredWithDistinctIcons() {
+        final List<StreamingService> registeredServices = ServiceList.all();
 
-        assertTrue(visibleServices.contains(ServiceList.BiliBili));
-        assertTrue(visibleServices.contains(ServiceList.NicoNico));
+        assertTrue(registeredServices.contains(ServiceList.BiliBili));
+        assertTrue(registeredServices.contains(ServiceList.NicoNico));
         assertEquals(R.drawable.ic_bilibili,
                 ServiceHelper.getIcon(ServiceList.BiliBili.getServiceId()));
         assertEquals(R.drawable.ic_niconico,
@@ -45,22 +44,6 @@ public class AdditionalServicesIntegrationTest {
         assertNotNull(ServiceList.BiliBili.getBulletCommentsLHFactory());
         assertNotNull(ServiceList.NicoNico.getCommentsLHFactory());
         assertNotNull(ServiceList.NicoNico.getBulletCommentsLHFactory());
-    }
-
-    @Test
-    public void appRoutesVisibleServicesThroughDrawerKiosksAndSubscriptions() throws Exception {
-        final String helper = read("src/main/java/org/schabi/newpipe/util/ServiceHelper.kt");
-        final String activity = read("src/main/java/org/schabi/newpipe/MainActivity.java");
-        final String kiosks = read(
-                "src/main/java/org/schabi/newpipe/settings/SelectKioskFragment.java");
-        final String subscriptions = read(
-                "src/main/java/org/schabi/newpipe/local/subscription/SubscriptionFragment.kt");
-
-        assertFalse(helper.contains("TEMPORARILY_HIDDEN_SERVICE_IDS"));
-        assertFalse(helper.contains("takeIf(::isServiceVisible)"));
-        assertTrue(activity.contains("ServiceHelper.getVisibleServices()"));
-        assertTrue(kiosks.contains("ServiceHelper.getVisibleServices()"));
-        assertTrue(subscriptions.contains("ServiceHelper.getVisibleServices()"));
     }
 
     @Test

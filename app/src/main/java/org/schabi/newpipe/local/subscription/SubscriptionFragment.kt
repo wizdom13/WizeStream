@@ -349,7 +349,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         addMenuItemToSubmenu(importSubMenu, R.string.previous_export) { importExportHelper.onImportPreviousSelected() }
             .setIcon(R.drawable.ic_backup)
 
-        for (service in ServiceHelper.getVisibleServices()) {
+        // YouTube subscriptions are shared by its regular and Music browsing modes.
+        for (service in ServiceHelper.getVisibleServices(requireContext())) {
             val subscriptionExtractor = service.subscriptionExtractor ?: continue
 
             val supportedSources = subscriptionExtractor.supportedSources

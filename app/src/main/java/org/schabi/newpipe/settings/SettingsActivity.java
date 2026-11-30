@@ -144,8 +144,10 @@ public class SettingsActivity extends AppCompatActivity implements
             } else if (getIntent().getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false)) {
                 initial = new PluginSettingsFragment();
             } else {
-                initial = VimeoSettingsFragment.initialOrDefault(getIntent(),
-                        twoPane ? new VideoAudioSettingsFragment() : new MainSettingsFragment());
+                initial = ManageServicesFragment.initialOrDefault(getIntent(),
+                        VimeoSettingsFragment.initialOrDefault(getIntent(),
+                                twoPane ? new VideoAudioSettingsFragment()
+                                        : new MainSettingsFragment()));
             }
             if (twoPane) {
                 getSupportFragmentManager().beginTransaction()

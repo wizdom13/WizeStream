@@ -100,6 +100,7 @@ import org.schabi.newpipe.profiles.KidsMode;
 import org.schabi.newpipe.profiles.KidsModeDialogs;
 import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.profiles.ProfileRecord;
+import org.schabi.newpipe.settings.ManageServicesFragment;
 import org.schabi.newpipe.settings.UpdateSettingsFragment;
 import org.schabi.newpipe.settings.tabs.DrawerServiceSectionsPolicy;
 import org.schabi.newpipe.settings.tabs.HomeDestinationKey;
@@ -123,7 +124,9 @@ import org.schabi.newpipe.util.PeertubeHelper;
 import org.schabi.newpipe.util.PermissionHelper;
 import org.schabi.newpipe.util.ReleaseVersionUtil;
 import org.schabi.newpipe.util.SerializedCache;
+import org.schabi.newpipe.util.ServiceDrawerMenu;
 import org.schabi.newpipe.util.ServiceHelper;
+import org.schabi.newpipe.util.ServiceVisibility;
 import org.schabi.newpipe.util.StateSaver;
 import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.util.TvRemoteAction;
@@ -248,6 +251,7 @@ public class MainActivity extends AppCompatActivity {
         if (org.schabi.newpipe.util.PluginProfileSession.restartIfChanged(this)) {
             return;
         }
+        ServiceVisibility.reconcileSelection(this);
         EdgeToEdgeHelper.enable(this);
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
         sharedPrefEditor = sharedPreferences.edit();
@@ -568,8 +572,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private int getSelectedServiceMenuItemId() {
-        return ServiceHelper.isYoutubeMusicMode(this)
-                ? ITEM_ID_YOUTUBE_MUSIC : ServiceHelper.getSelectedServiceId(this);
+        return ServiceDrawerMenu.selectedItemId(this, ITEM_ID_YOUTUBE_MUSIC);
     }
 
     private void tabSelected(final MenuItem item) {
@@ -699,6 +702,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupDrawerHeader() {
         drawerHeaderBinding.drawerHeaderActionButton.setOnClickListener(view -> toggleServices());
+        drawerHeaderBinding.drawerHeaderManageServices.setOnClickListener(view -> {
+            nativePipController.prepareForInternalActivityNavigation();
+            mainBinding.getRoot().closeDrawer(GravityCompat.START, false);
+            ManageServicesFragment.open(this);
+        });
 
         // Let longer product labels grow beyond the compact seven-character baseline.
         if (getString(R.string.app_name).length() > 7) {
@@ -738,29 +746,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showServices() {
-        for (final StreamingService s : ServiceHelper.getVisibleServices()) {
-            final String title = s.getServiceInfo().getName();
-
-            final MenuItem menuItem = drawerLayoutBinding.navigation.getMenu()
-                    .add(R.id.menu_services_group, s.getServiceId(), ORDER, title)
-                    .setIcon(ServiceHelper.getIconDrawable(this, s.getServiceId()));
-
-            // peertube specifics
-            if (s.getServiceId() == 3) {
-                enhancePeertubeMenu(menuItem);
-            }
-
-            if (s.getServiceId() == ServiceList.YouTube.getServiceId()) {
-                drawerLayoutBinding.navigation.getMenu()
-                        .add(R.id.menu_services_group, ITEM_ID_YOUTUBE_MUSIC, ORDER,
-                                R.string.youtube_music)
-                        .setIcon(R.drawable.ic_music_note);
-            }
-        }
-        final MenuItem selectedItem = drawerLayoutBinding.navigation.getMenu()
-                .findItem(getSelectedServiceMenuItemId());
-        if (selectedItem != null) {
-            selectedItem.setChecked(true);
+        final MenuItem peertubeItem = ServiceDrawerMenu.populate(this,
+                drawerLayoutBinding.navigation.getMenu(), ITEM_ID_YOUTUBE_MUSIC);
+        if (peertubeItem != null) {
+            enhancePeertubeMenu(peertubeItem);
         }
     }
 
@@ -826,6 +815,7 @@ public class MainActivity extends AppCompatActivity {
         if (org.schabi.newpipe.util.PluginProfileSession.restartIfChanged(this)) {
             return;
         }
+        ServiceVisibility.reconcileSelection(this);
         applyLargeScreenChrome();
         LearningReminders.initialize(this);
 
@@ -879,6 +869,8 @@ public class MainActivity extends AppCompatActivity {
             } catch (final Exception e) {
                 ErrorUtil.showUiErrorSnackbar(this, "Refreshing drawer", e);
             }
+        } else {
+            showServices();
         }
 
         final boolean isHistoryEnabled = sharedPreferences.getBoolean(

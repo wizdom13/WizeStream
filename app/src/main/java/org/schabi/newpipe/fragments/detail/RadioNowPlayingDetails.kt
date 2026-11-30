@@ -28,17 +28,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
-import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.radio.RadioArtwork
 import org.schabi.newpipe.player.radio.RadioNowPlaying
 import org.schabi.newpipe.player.radio.RadioTrack
-import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
+import org.schabi.newpipe.util.ServiceHelper
 import org.schabi.newpipe.util.ServiceSearchSupport
 import org.schabi.newpipe.util.external_communication.ShareUtils
 import org.schabi.newpipe.util.image.CoilHelper
@@ -244,13 +243,8 @@ class RadioNowPlayingDetails(
     }
 
     private fun searchServices(): List<StreamingService> {
-        val pluginsEnabled = PluginManager.isEnabled(activity) && !PluginManager.requiresProfileRestart(activity)
-        val installed = PluginManager.getInstalled(activity).mapTo(HashSet()) { it.pluginId }
-        return ServiceList.all().filter {
-            // Uninstalled plugin code remains registered until the process restarts.
-            val available = it.serviceId < ServiceList.FIRST_DYNAMIC_PLUGIN_ID ||
-                (pluginsEnabled && PluginManager.getLoadedManifest(it.serviceId)?.pluginId in installed)
-            available && KidsMode.isSearchAllowed(activity, it.serviceId) &&
+        return ServiceHelper.getVisibleProviderServices(activity).filter {
+            KidsMode.isSearchAllowed(activity, it.serviceId) &&
                 runCatching { ServiceSearchSupport.supportsSearch(it.serviceId) }.getOrDefault(false)
         }
     }
