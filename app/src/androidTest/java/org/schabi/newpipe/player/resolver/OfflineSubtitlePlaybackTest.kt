@@ -13,6 +13,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.preference.PreferenceManager
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -23,6 +24,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.R
+import org.schabi.newpipe.download.DownloadedCopyRepository
+import org.schabi.newpipe.download.DownloadedStreamInfo
 import org.schabi.newpipe.download.OfflineDownloadFixture
 import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.player.helper.CustomRenderersFactory
@@ -33,11 +37,23 @@ class OfflineSubtitlePlaybackTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun coldSavedCaptionTracksReachThePlayerAndSeekWithoutRemoteDataSources() {
-        OfflineDownloadFixture(context).use { fixture ->
+    @Test fun coldSavedCaptionTracksReachThePlayerAndSeekWithoutRemoteDataSources() = assertCaptionPlayback("lesson.en.vtt")
+
+    @Test fun standaloneDownloadCaptionsReachDirectLocalPlayback() = assertCaptionPlayback(standaloneCaptionFilename())
+
+    @Test fun standaloneDownloadCaptionsReachPreferredDownloadedCopyPlayback() = assertCaptionPlayback(standaloneCaptionFilename(), useDownloadedCopy = true)
+
+    private fun standaloneCaptionFilename(): String = context.getString(R.string.caption_file_name, "lesson", "en") + ".vtt"
+
+    private fun assertCaptionPlayback(captionFilename: String, useDownloadedCopy: Boolean = false) {
+        OfflineDownloadFixture(context, captionFilename).use { fixture ->
             fixture.register()
             val offline = OfflinePlaybackMetadata.resolve(context, fixture.uri())
-            val captionLanguage = PlayerHelper.captionLanguageOf(context, offline.subtitles.single())
+            val copy = if (useDownloadedCopy) downloadedCopy(fixture) else null
+            val subtitles = copy?.subtitles ?: offline.subtitles
+            val mediaUri = copy?.copyUri ?: fixture.uri()
+            assertEquals("Saved caption URI must survive source resolution", fixture.uri(fixture.caption), subtitles.single().content)
+            val captionLanguage = PlayerHelper.captionLanguageOf(context, subtitles.single())
             val ready = CountDownLatch(1)
             val first = CountDownLatch(1)
             val second = CountDownLatch(1)
@@ -64,7 +80,7 @@ class OfflineSubtitlePlaybackTest {
                             }
                         }
                     )
-                    val media = ProgressiveMediaSource.Factory(localSources).createMediaSource(MediaItem.fromUri(fixture.uri()))
+                    val media = ProgressiveMediaSource.Factory(localSources).createMediaSource(MediaItem.fromUri(mediaUri))
                     engine = ExoPlayer.Builder(context, CustomRenderersFactory(context, false, VisualizerAudioProcessor())).build().apply {
                         trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                             .setPreferredTextLanguage(captionLanguage).build()
@@ -92,7 +108,7 @@ class OfflineSubtitlePlaybackTest {
                                 second.countDown()
                             }
                         })
-                        setMediaSource(OfflineSubtitleSources.merge(context, media, offline.subtitles, localSources))
+                        setMediaSource(OfflineSubtitleSources.merge(context, media, subtitles, localSources))
                         seekTo(1250)
                         prepare()
                     }
@@ -123,6 +139,19 @@ class OfflineSubtitlePlaybackTest {
             } finally {
                 instrumentation.runOnMainSync { engine?.release() }
             }
+        }
+    }
+
+    private fun downloadedCopy(fixture: OfflineDownloadFixture): DownloadedStreamInfo {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val previous = preferences.all[DownloadedCopyRepository.PREFERENCE] as? Boolean
+        preferences.edit().putBoolean(DownloadedCopyRepository.PREFERENCE, true).commit()
+        return try {
+            checkNotNull(DownloadedCopyRepository.find(context, 0, fixture.source, "Remote title", false))
+        } finally {
+            preferences.edit().apply {
+                if (previous == null) remove(DownloadedCopyRepository.PREFERENCE) else putBoolean(DownloadedCopyRepository.PREFERENCE, previous)
+            }.commit()
         }
     }
 }
