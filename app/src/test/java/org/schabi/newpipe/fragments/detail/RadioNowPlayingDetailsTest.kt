@@ -68,12 +68,14 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.radio.RadioArtwork
 import org.schabi.newpipe.player.radio.RadioNowPlaying
 import org.schabi.newpipe.player.radio.RadioTrack
+import org.schabi.newpipe.plugin.PluginInstallPolicy
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.KEY_OPEN_SEARCH
 import org.schabi.newpipe.util.KEY_SEARCH_STRING
 import org.schabi.newpipe.util.KEY_SERVICE_ID
+import org.schabi.newpipe.util.ServiceVisibility
 import org.schabi.newpipe.util.image.ImageStrategy
 import org.schabi.newpipe.util.image.PreferredImageQuality
 
@@ -93,6 +95,7 @@ class RadioNowPlayingDetailsTest {
     private val requests = mutableListOf<ImageRequest>()
     private var rejectArtwork = false
     private val installed = JsonArray()
+    private val registeredServiceIds = mutableListOf<Int>()
     private var originalPluginProfile: String? = null
 
     @Before
@@ -136,10 +139,10 @@ class RadioNowPlayingDetailsTest {
         queue.dispose()
         loader.shutdown()
         SingletonImageLoader.reset()
-        ServiceList.unregister(123450)
-        ServiceList.unregister(123451)
-        loadedPlugins().remove(123450)
-        loadedPlugins().remove(123451)
+        registeredServiceIds.forEach {
+            ServiceList.unregister(it)
+            loadedPlugins().remove(it)
+        }
         pluginProfileField().set(null, originalPluginProfile)
         KidsMode.lock()
     }
@@ -268,6 +271,37 @@ class RadioNowPlayingDetailsTest {
     }
 
     @Test
+    fun hidingAProviderRemovesItsSongSearchChoiceAndRejectsAnAlreadyOpenChoice() {
+        controller.bind(station, player)
+        publish(RadioTrack("Song", "Artist"))
+        binding.directStreamDetails.radioSearchSong.performClick()
+        val stale = latestDialog()
+        val youtubePosition = labels(stale).indexOf("YouTube")
+        assertTrue(youtubePosition >= 0)
+
+        assertEquals(
+            ServiceVisibility.ChangeResult.APPLIED,
+            ServiceVisibility.setVisible(
+                activity,
+                ProfileManager.getActiveProfileId(activity),
+                ServiceVisibility.keyForService(ServiceList.YouTube.serviceId),
+                false
+            )
+        )
+        assertTrue(ServiceVisibility.isYoutubeMusicVisible(activity))
+        click(stale, youtubePosition)
+        assertNull(shadowOf(activity).nextStartedActivity)
+
+        binding.directStreamDetails.radioSearchSong.performClick()
+        val current = latestDialog()
+        assertFalse(labels(current).contains("YouTube"))
+        assertTrue(labels(current).contains("SoundCloud"))
+        assertSame(station, queue.item)
+        verify(player, never()).playPause()
+        current.dismiss()
+    }
+
+    @Test
     fun viewRecreationResubscribesToCurrentStateAndStoppedViewsDoNotReceiveUpdates() {
         controller.bind(station, player)
         publish(RadioTrack("Before recreation"))
@@ -355,44 +389,48 @@ class RadioNowPlayingDetailsTest {
         settle()
     }
 
-    private fun registerService(id: Int, name: String, searchable: Boolean): StreamingService = object : YoutubeService(id) {
-        override fun getServiceInfo(): ServiceInfo = ServiceInfo(name, emptyList())
+    private fun registerService(fixtureId: Int, name: String, searchable: Boolean): StreamingService {
+        val pluginId = "org.example.radiosearch$fixtureId"
+        val id = PluginInstallPolicy.serviceId(pluginId)
+        return object : YoutubeService(id) {
+            override fun getServiceInfo(): ServiceInfo = ServiceInfo(name, emptyList())
 
-        override fun getBaseUrl(): String = "https://$id.example"
+            override fun getBaseUrl(): String = "https://$id.example"
 
-        override fun getSearchQHFactory(): SearchQueryHandlerFactory? = if (searchable) super.getSearchQHFactory() else null
-    }.also {
-        ServiceList.register(it)
-        val pluginId = "org.example.radiosearch$id"
-        val manifest = PluginManifest.parse(
-            JsonWriter.string(
+            override fun getSearchQHFactory(): SearchQueryHandlerFactory? = if (searchable) super.getSearchQHFactory() else null
+        }.also {
+            ServiceList.register(it)
+            registeredServiceIds += id
+            val manifest = PluginManifest.parse(
+                JsonWriter.string(
+                    JsonObject().apply {
+                        put("pluginId", pluginId)
+                        put("name", name)
+                        put("versionCode", 1)
+                        put("versionName", "1")
+                        put("apiVersion", "1.0")
+                        put("author", "Fixture")
+                        put("entryClass", "$pluginId.Plugin")
+                    }
+                )
+            )
+            loadedPlugins()[id] = manifest
+            pluginProfileField().set(null, ProfileManager.getActiveProfileId(activity))
+            installed.add(
                 JsonObject().apply {
                     put("pluginId", pluginId)
                     put("name", name)
                     put("versionCode", 1)
                     put("versionName", "1")
-                    put("apiVersion", "1.0")
-                    put("author", "Fixture")
-                    put("entryClass", "$pluginId.Plugin")
+                    put("fileName", "$pluginId-1.ppp")
+                    put("publicKey", "fixture")
+                    put("repositoryUrl", "https://catalog.example/repo.json")
+                    put("sha256", "fixture")
+                    put("signature", "fixture")
                 }
             )
-        )
-        loadedPlugins()[id] = manifest
-        pluginProfileField().set(null, ProfileManager.getActiveProfileId(activity))
-        installed.add(
-            JsonObject().apply {
-                put("pluginId", pluginId)
-                put("name", name)
-                put("versionCode", 1)
-                put("versionName", "1")
-                put("fileName", "$pluginId-1.ppp")
-                put("publicKey", "fixture")
-                put("repositoryUrl", "https://catalog.example/repo.json")
-                put("sha256", "fixture")
-                put("signature", "fixture")
-            }
-        )
-        activity.getSharedPreferences("plugins", Context.MODE_PRIVATE).edit().putString("installed", JsonWriter.string(installed)).commit()
+            activity.getSharedPreferences("plugins", Context.MODE_PRIVATE).edit().putString("installed", JsonWriter.string(installed)).commit()
+        }
     }
 
     @Suppress("UNCHECKED_CAST")

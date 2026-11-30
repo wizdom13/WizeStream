@@ -4,6 +4,12 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Manage services
+
+- Choose which built-in and installed plugin services appear when browsing, with separate YouTube and YouTube Music switches and choices remembered for each profile.
+- Open the searchable list from Settings → Content → Manage services or the sliders button beside the service selector, and use Show all to restore visible entries.
+- Apply visibility changes immediately while preserving saved content, ongoing playback, subscription refreshes and downloads; keep an available browsing entry selected and retain parent access in Kids Mode.
+
 ### HTTPS verification
 
 - Restore certificate and hostname verification for media playback and downloads, while retaining trusted certificate compatibility on Android 6 and 7.0.
