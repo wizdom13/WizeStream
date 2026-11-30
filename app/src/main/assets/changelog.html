@@ -165,6 +165,10 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <ul>
 <li>Preserve provider request headers when loading second captions and searchable transcripts, while keeping private headers scoped to the original server across redirects, including when Invidious is enabled.</li>
 </ul>
+<h3>Downloaded captions</h3>
+<ul>
+<li>Recognize separately downloaded captions named with a hyphen before the language, restoring their CC tracks for downloaded-video and local playback while retaining source and filename matching.</li>
+</ul>
 <h3>Plugin startup diagnostics</h3>
 <ul>
 <li>Show the underlying exception and recognized missing class or method when an installed plugin fails to start, with copyable plugin, API, app and Android versions that omit raw messages and private paths.</li>

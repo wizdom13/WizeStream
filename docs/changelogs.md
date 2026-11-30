@@ -36,6 +36,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Preserve provider request headers when loading second captions and searchable transcripts, while keeping private headers scoped to the original server across redirects, including when Invidious is enabled.
 
+### Downloaded captions
+
+- Recognize separately downloaded captions named with a hyphen before the language, restoring their CC tracks for downloaded-video and local playback while retaining source and filename matching.
+
 ### Plugin startup diagnostics
 
 - Show the underlying exception and recognized missing class or method when an installed plugin fails to start, with copyable plugin, API, app and Android versions that omit raw messages and private paths.
