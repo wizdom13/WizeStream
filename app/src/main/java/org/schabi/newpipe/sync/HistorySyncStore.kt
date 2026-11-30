@@ -1059,11 +1059,14 @@ internal class RoomHistorySyncStore internal constructor(
         private const val MAX_REMOTE_LAMPORT_ADVANCE = 1_000_000L
         private const val WATCH_STREAM_PAGE_SIZE = 128
 
-        fun get(context: Context): RoomHistorySyncStore {
+        fun get(
+            context: Context,
+            database: AppDatabase = NewPipeDatabase.getInstance(context.applicationContext)
+        ): RoomHistorySyncStore {
             val applicationContext = context.applicationContext
             val stateRepository = AndroidSyncStateRepository(applicationContext)
             return RoomHistorySyncStore(
-                database = NewPipeDatabase.getInstance(applicationContext),
+                database = database,
                 localPeerId = stateRepository.loadOrCreateIdentity().peerId.toBase58(),
                 canMaterializeProfile = { profileId ->
                     ProfileManager.getProfile(applicationContext, profileId) != null
@@ -1075,7 +1078,12 @@ internal class RoomHistorySyncStore internal constructor(
 
 class HistorySyncRecorder private constructor(context: Context) {
     private val appContext = context.applicationContext
-    private val store = RoomHistorySyncStore.get(appContext)
+
+    // Keep the same database as the owning history/note manager if a restore replaces the
+    // application database before its first write. Secure identity I/O belongs to that write's
+    // existing background transaction, never to read-only screen or adapter construction.
+    private val database = NewPipeDatabase.getInstance(appContext)
+    private val store by lazy { RoomHistorySyncStore.get(appContext, database) }
 
     fun recordWatchEvent(
         streamId: Long,
