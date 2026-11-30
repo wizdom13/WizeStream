@@ -33,7 +33,7 @@ class VimeoServiceIntegrationTest {
             assertSame(service, NewPipe.getService(id))
         }
         assertEquals(10, ServiceList.Vimeo.serviceId)
-        assertSame(ServiceList.Vimeo, ServiceList.all().last())
+        assertSame(ServiceList.Vimeo, ServiceList.all()[10])
         assertSame(ServiceList.Vimeo, NewPipe.getService("Vimeo"))
     }
 

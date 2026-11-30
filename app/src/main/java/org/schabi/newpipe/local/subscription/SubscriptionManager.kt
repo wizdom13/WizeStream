@@ -13,6 +13,7 @@ import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.database.subscription.SubscriptionDAO
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelTabInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -29,6 +30,7 @@ class SubscriptionManager @JvmOverloads constructor(
     context: Context,
     private val profileId: String = ProfileManager.getActiveProfileId(context)
 ) {
+    private val appContext = context.applicationContext
     private val database = NewPipeDatabase.getInstance(context)
     private val subscriptionTable = database.subscriptionDAO()
     private val feedDatabaseManager = FeedDatabaseManager(context, profileId)
@@ -150,6 +152,7 @@ class SubscriptionManager @JvmOverloads constructor(
      */
     fun insertImportedSubscriptions(entities: List<SubscriptionEntity>): Int {
         val insertedEntities = database.runInTransaction<List<SubscriptionEntity>> {
+            check(ProfileManager.getProfile(appContext, profileId) != null) { "Import profile is unavailable" }
             entities.mapNotNull { entity ->
                 entity.profileId = profileId
                 if (entity.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID) {
@@ -351,6 +354,9 @@ class SubscriptionManager @JvmOverloads constructor(
 
     fun insertSubscriptionAndReturn(subscriptionEntity: SubscriptionEntity): SubscriptionEntity {
         val storedEntity = database.runInTransaction<SubscriptionEntity> {
+            if (subscriptionEntity.serviceId == ServiceList.Podcasts.serviceId) {
+                check(ProfileManager.getProfile(appContext, profileId) != null) { "Podcast profile is unavailable" }
+            }
             val url = requireNotNull(subscriptionEntity.url)
             subscriptionEntity.profileId = profileId
             val existing = subscriptionTable.getSubscriptionDirectForProfile(

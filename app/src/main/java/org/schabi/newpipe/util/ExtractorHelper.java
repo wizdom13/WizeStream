@@ -251,7 +251,8 @@ public final class ExtractorHelper {
                                                    final boolean forceLoad) {
         checkServiceId(serviceId);
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.STREAM,
-                Single.fromCallable(() -> getStreamInfoFromNetwork(serviceId, url)))
+                Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
+                        .scopedCall(serviceId, () -> getStreamInfoFromNetwork(serviceId, url))))
                 .doOnSuccess(org.schabi.newpipe.local.feed.FeedDurationCache::remember);
     }
 
@@ -385,8 +386,9 @@ public final class ExtractorHelper {
                                                      final boolean forceLoad) {
         checkServiceId(serviceId);
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.CHANNEL,
-                Single.fromCallable(() ->
-                        ChannelInfo.getInfo(NewPipe.getService(serviceId), url)));
+                Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
+                        .scopedCall(serviceId, () ->
+                                ChannelInfo.getInfo(NewPipe.getService(serviceId), url))));
     }
 
     public static Single<ChannelTabInfo> getChannelTab(final int serviceId,
@@ -401,8 +403,10 @@ public final class ExtractorHelper {
         }
         return checkCache(forceLoad, serviceId,
                 listLinkHandler.getUrl(), InfoCache.Type.CHANNEL_TAB,
-                Single.fromCallable(() ->
-                        ChannelTabInfo.getInfo(NewPipe.getService(serviceId), listLinkHandler)));
+                Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
+                        .scopedCall(serviceId, () ->
+                                ChannelTabInfo.getInfo(NewPipe.getService(serviceId),
+                                        listLinkHandler))));
     }
 
     public static Single<InfoItemsPage<InfoItem>> getMoreChannelTabItems(
@@ -416,9 +420,10 @@ public final class ExtractorHelper {
             return Single.error(new IllegalStateException(App.getInstance()
                     .getString(R.string.kids_mode_search_disabled)));
         }
-        return Single.fromCallable(() ->
-                ChannelTabInfo.getMoreItems(NewPipe.getService(serviceId),
-                        listLinkHandler, nextPage));
+        return Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
+                .scopedCall(serviceId, () ->
+                        ChannelTabInfo.getMoreItems(NewPipe.getService(serviceId),
+                                listLinkHandler, nextPage)));
     }
 
     public static Single<CommentsInfo> getCommentsInfo(final int serviceId,
@@ -635,6 +640,11 @@ public final class ExtractorHelper {
                                                          @NonNull final InfoCache.Type cacheType,
                                                          @NonNull final Single<I> loadFromNetwork) {
         checkServiceId(serviceId);
+        // RSS extraction records durable enclosure fallbacks for the captured profile. A shared
+        // cached result could skip that write or expose another profile's saved episode snapshot.
+        if (serviceId == ServiceList.Podcasts.getServiceId()) {
+            return loadFromNetwork;
+        }
         final Single<I> actualLoadFromNetwork = loadFromNetwork
                 .doOnSuccess(info -> CACHE.putInfo(serviceId, url, info, cacheType));
 

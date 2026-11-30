@@ -33,14 +33,16 @@ class DownloaderStreamingTest {
     @Test
     fun streamingGetDoesNotBufferTheBodyAndClosesItsSource() {
         val body = TrackedBody()
+        val redirectedUrl = "https://example.org/podcasts/redirected/feed.xml"
         val downloader: Downloader = DownloaderImpl.init(
             OkHttpClient.Builder().addInterceptor { chain ->
-                HttpResponse.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                HttpResponse.Builder().request(chain.request().newBuilder().url(redirectedUrl).build()).protocol(Protocol.HTTP_1_1)
                     .code(503).message("fixture").header("X-Fixture", "stream").body(body).build()
             }
         )
         downloader.getStreaming(url, null, null).use { response ->
             assertEquals(503, response.responseCode())
+            assertEquals(redirectedUrl, response.latestUrl())
             assertEquals("stream", response.getHeader("x-fixture"))
             assertNull(response.getHeader("Missing"))
             assertEquals(0, body.reads)
@@ -131,9 +133,11 @@ class DownloaderStreamingTest {
         }
         downloader.getStreaming(url, null, null, 500).use {
             assertEquals(206, it.responseCode())
+            assertEquals(url, it.latestUrl())
             assertArrayEquals(payload, it.body().readBytes())
         }
         downloader.postStreaming(url, null, payload, null).use {
+            assertEquals(url, it.latestUrl())
             assertArrayEquals(payload, it.body().readBytes())
         }
         assertEquals(listOf("GET", "POST"), requests.map { it.httpMethod() })

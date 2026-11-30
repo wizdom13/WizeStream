@@ -268,7 +268,8 @@ public final class DownloaderImpl extends Downloader {
         final ResponseBody body = response.body();
         // Closing the returned stream closes OkHttp's body/source and releases its connection.
         return new StreamingResponse(response.code(), response.headers().toMultimap(),
-                body == null ? new ByteArrayInputStream(new byte[0]) : body.byteStream());
+                body == null ? new ByteArrayInputStream(new byte[0]) : body.byteStream(),
+                response.request().url().toString());
     }
 
     @Override

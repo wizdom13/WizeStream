@@ -94,6 +94,7 @@ public final class TabsManager {
     private SharedPreferences.OnSharedPreferenceChangeListener getPreferenceChangeListener() {
         return (sp, key) -> {
             if (savedTabsChangeListener != null && (savedTabsKey.equals(key)
+                    || context.getString(R.string.current_service_key).equals(key)
                     || context.getString(R.string.learning_mode_key).equals(key)
                     || (key != null && key.startsWith("learning_profile_enabled_")))) {
                 savedTabsChangeListener.onTabsChanged();

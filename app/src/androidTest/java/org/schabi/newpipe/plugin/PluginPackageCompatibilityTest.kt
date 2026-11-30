@@ -149,9 +149,9 @@ class PluginPackageCompatibilityTest {
         assertTrue(fixture.service.javaClass.classLoader is DexClassLoader)
         assertEquals("live", fixture.service.kioskList.defaultKioskId)
         assertTrue(fixture.service.streamLHFactory.acceptUrl(LEGACY_STREAM_URL))
-        assertEquals((0..10).toList(), ServiceList.builtIn().map { it.serviceId })
+        assertEquals((0..11).toList(), ServiceList.builtIn().map { it.serviceId })
         assertSame(fixture.service, NewPipe.getService(161_026_463))
-        assertEquals(12, ServiceList.all().map { it.serviceId }.toSet().size)
+        assertEquals(13, ServiceList.all().map { it.serviceId }.toSet().size)
         assertNotNull(PluginManager.getIcon(context, fixture.service.serviceId))
         assertFalse(fixture.file.canWrite())
 

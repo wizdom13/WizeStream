@@ -77,7 +77,11 @@ object StreamSubscriptionActions {
             if (fragment.isAdded) Toast.makeText(context, R.string.subscription_change_failed, Toast.LENGTH_LONG).show()
         }
         disposables.add(
-            Single.fromCallable { ChannelInfo.getInfo(NewPipe.getService(serviceId), channelUrl) }
+            Single.fromCallable {
+                PodcastEpisodeStorage.withProfile(profile) {
+                    ChannelInfo.getInfo(NewPipe.getService(serviceId), channelUrl)
+                }
+            }
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe({ info ->
