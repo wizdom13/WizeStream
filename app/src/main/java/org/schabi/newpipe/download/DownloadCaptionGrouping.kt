@@ -4,14 +4,16 @@ import java.util.Locale
 import us.shandian.giga.get.FinishedMission
 import us.shandian.giga.get.Mission
 
-/** Associates companion captions by exact video basename and source, never by title alone. */
+/** Associates standalone and companion captions by video basename and source, never title alone. */
 object DownloadCaptionGrouping {
     private val formats = setOf("srt", "vtt", "ttml")
 
     private fun language(videoFilename: String, subtitleFilename: String): String? {
         val root = videoFilename.substringBeforeLast('.', videoFilename)
-        val prefix = "$root."
-        if (!subtitleFilename.startsWith(prefix, ignoreCase = true)) return null
+        // Companion downloads use a dot; the standalone subtitle dialog uses a hyphen.
+        val prefix = listOf("$root.", "$root-").firstOrNull {
+            subtitleFilename.startsWith(it, ignoreCase = true)
+        } ?: return null
         val remainder = subtitleFilename.substring(prefix.length)
         val format = remainder.substringAfterLast('.', "").lowercase(Locale.ROOT)
         if (format !in formats) return null

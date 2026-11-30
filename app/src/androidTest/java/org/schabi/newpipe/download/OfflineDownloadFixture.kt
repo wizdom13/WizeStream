@@ -14,13 +14,13 @@ import us.shandian.giga.get.FinishedMission
 import us.shandian.giga.get.sqlite.FinishedMissionStore
 
 /** Real decodable media plus saved download metadata; no extraction/cache initialization. */
-internal class OfflineDownloadFixture(val context: Context) : AutoCloseable {
+internal class OfflineDownloadFixture(val context: Context, captionFilename: String = "lesson.en.vtt") : AutoCloseable {
     val directory = File(context.cacheDir, "update/offline-${UUID.randomUUID()}").apply { mkdirs() }
     val video = File(directory, "lesson.mp4").apply {
         val encoded = InstrumentationRegistry.getInstrumentation().context.assets.open("native-pip/portrait.mp4.base64").use { it.readBytes() }
         writeBytes(Base64.decode(encoded, Base64.DEFAULT))
     }
-    val caption = File(directory, "lesson.en.vtt").apply {
+    val caption = File(directory, captionFilename).apply {
         writeText("WEBVTT\n\n00:01.250 --> 00:03.000\nFirst offline line\n\n00:05.000 --> 00:07.500\nSecond offline line\n")
     }
     val source = "https://www.youtube.com/watch?v=${UUID.randomUUID().toString().replace("-", "").take(11)}"
