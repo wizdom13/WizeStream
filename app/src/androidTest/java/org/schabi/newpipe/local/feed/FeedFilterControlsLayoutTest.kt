@@ -104,9 +104,9 @@ class FeedFilterControlsLayoutTest {
                 assertFilterRowsFit(fixture)
                 val filtersHeight = binding.feedControlsRow.height
 
-                binding.streamFilterChips.root.visibility = View.GONE
                 binding.refreshProgressContainer.visibility = View.VISIBLE
                 binding.cancelRefreshButton.visibility = View.VISIBLE
+                FeedQuickFilterControls.update(binding, fixture.state)
                 binding.loadingProgressText.text = "38 / 100"
                 binding.loadingChannelText.text = "A channel currently being refreshed"
                 binding.feedRefreshProgressBar.max = 100
@@ -126,12 +126,59 @@ class FeedFilterControlsLayoutTest {
                     binding.feedControlsRow.height
                 )
 
-                binding.streamFilterChips.root.visibility = View.VISIBLE
                 binding.refreshProgressContainer.visibility = View.GONE
                 binding.cancelRefreshButton.visibility = View.GONE
+                FeedQuickFilterControls.update(binding, fixture.state)
                 measure(fixture)
                 assertFilterRowsFit(fixture)
                 assertEquals("Ending refresh must restore the complete filter header", filtersHeight, binding.feedControlsRow.height)
+            }
+        }
+    }
+
+    @Test
+    fun collapsedAndBypassedFiltersStayCompactThroughRefreshWithoutLosingSelections() {
+        instrumentation.runOnMainSync {
+            cases().forEach { case ->
+                val fixture = createFeed(case, "UPCOMING,WATCHED,DOWNLOADED")
+                val binding = fixture.binding
+                measure(fixture)
+                val expandedHeight = binding.feedControlsRow.height
+                binding.feedQuickFiltersExpand.performClick()
+                binding.feedQuickFiltersEnabled.performClick()
+                measure(fixture)
+                assertTrue(fixture.state.collapsed)
+                assertFalse(fixture.state.enabled)
+                assertEquals(View.GONE, binding.streamFilterChips.root.visibility)
+                assertTrue(binding.feedControlsRow.height < expandedHeight)
+                assertFilterHeaderFits(fixture)
+                val collapsedHeight = binding.feedControlsRow.height
+
+                binding.refreshProgressContainer.visibility = View.VISIBLE
+                binding.cancelRefreshButton.visibility = View.VISIBLE
+                FeedQuickFilterControls.update(binding, fixture.state)
+                measure(fixture)
+                assertEquals(View.GONE, binding.feedQuickFiltersPanel.visibility)
+                binding.refreshProgressContainer.visibility = View.GONE
+                binding.cancelRefreshButton.visibility = View.GONE
+                FeedQuickFilterControls.update(binding, fixture.state)
+                measure(fixture)
+                assertEquals(collapsedHeight, binding.feedControlsRow.height)
+                assertEquals(View.GONE, binding.streamFilterChips.root.visibility)
+                assertFalse(binding.feedQuickFiltersEnabled.isChecked)
+                assertFilterHeaderFits(fixture)
+                savePreview(fixture, "${case.name}-collapsed-off")
+
+                binding.feedQuickFiltersExpand.performClick()
+                measure(fixture)
+                listOf(binding.streamFilterChips.filterUpcoming, binding.streamFilterChips.filterWatched, binding.streamFilterChips.filterDownloaded).forEach {
+                    assertTrue(it.isChecked)
+                    assertFalse(it.isEnabled)
+                }
+                binding.feedQuickFiltersEnabled.performClick()
+                measure(fixture)
+                assertFilterRowsFit(fixture)
+                assertEquals("UPCOMING,WATCHED,DOWNLOADED", fixture.state.selection("UPCOMING,WATCHED,DOWNLOADED").encode())
             }
         }
     }
@@ -317,11 +364,16 @@ class FeedFilterControlsLayoutTest {
         StreamFilterControls.bind(binding.streamFilterChips, selection, true) { }
         binding.streamFilterChips.filterAll.setText(R.string.filter_all_visible)
         binding.streamFilterChips.filterWatchAll.setText(R.string.filter_all_visible)
-        return Fixture(binding, dp(palette, case.widthDp), dp(palette, case.heightDp))
+        val preferences = palette.getSharedPreferences("feed_filter_controls_layout_test", Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        val state = FeedQuickFilterState(preferences, "layout-profile", FeedGroupEntity.GROUP_ALL_ID)
+        FeedQuickFilterControls.bind(binding, state) { }
+        return Fixture(binding, state, dp(palette, case.widthDp), dp(palette, case.heightDp))
     }
 
     private fun assertFilterRowsFit(fixture: Fixture) {
         val binding = fixture.binding
+        assertFilterHeaderFits(fixture)
         val filters = binding.streamFilterChips
         val rows = listOf(filters.streamFilterScroll, filters.streamFilterDownloadedControls)
         assertEquals("Shared filters must use two rows", 2, filters.root.childCount)
@@ -355,6 +407,22 @@ class FeedFilterControlsLayoutTest {
         assertContained(binding.feedHeader, binding.feedControlsRow)
         assertContained(binding.root, binding.feedHeader)
         assertTrue("Feed content must start below the complete header", binding.swipeRefreshLayout.top >= binding.feedHeader.bottom)
+    }
+
+    private fun assertFilterHeaderFits(fixture: Fixture) {
+        val binding = fixture.binding
+        val header = binding.feedQuickFiltersEnabled.parent as ViewGroup
+        val minimum = dp(binding.root.context, 48)
+        listOf(binding.feedQuickFiltersEnabled, binding.feedQuickFiltersExpand).forEach {
+            assertTrue("Filter actions must retain 48dp touch targets", it.width >= minimum && it.height >= minimum)
+            assertContained(header, it)
+        }
+        assertTextFits(binding.feedQuickFiltersEnabled)
+        val toggle = bounds(header, binding.feedQuickFiltersEnabled)
+        val expand = bounds(header, binding.feedQuickFiltersExpand)
+        assertTrue("Filter actions must not overlap", !Rect.intersects(toggle, expand))
+        assertTrue("Filter actions must stay away from screen edges", minOf(toggle.left, expand.left) > 0 && maxOf(toggle.right, expand.right) < header.width)
+        assertContained(binding.feedHeader, binding.feedQuickFiltersPanel)
     }
 
     private fun assertChipRevealed(scroll: HorizontalScrollView, chip: View) {
@@ -419,7 +487,7 @@ class FeedFilterControlsLayoutTest {
 
     private data class Case(val name: String, val widthDp: Int, val heightDp: Int = 800, val fontScale: Float = 1f, val language: String = "en")
 
-    private data class Fixture(val binding: FragmentFeedBinding, val width: Int, val height: Int)
+    private data class Fixture(val binding: FragmentFeedBinding, val state: FeedQuickFilterState, val width: Int, val height: Int)
 
     companion object {
         private const val PREVIEW_PREFIX = "feed-filter-controls-"
