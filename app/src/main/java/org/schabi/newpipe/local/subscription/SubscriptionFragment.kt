@@ -606,7 +606,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
             feedGroupsCarousel = FeedGroupCarouselItem(
                 carouselAdapter = carouselAdapter,
-                listViewMode = viewModel.getListViewMode()
+                listViewMode = viewModel.getListViewMode(),
+                classicMode = !floatingActionsEnabled()
             )
 
             feedGroupsSortMenuItem = GroupsHeader(
@@ -896,11 +897,17 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         .getBoolean(getString(R.string.show_subscription_import_shortcut_key), true)
 
     private fun updateGroupShortcuts() {
-        if (!::carouselAdapter.isInitialized || carouselAdapter.itemCount == 0) return
+        if (!::carouselAdapter.isInitialized) return
+        val classicMode = !floatingActionsEnabled()
+        if (feedGroupsCarousel.classicMode != classicMode) {
+            feedGroupsCarousel.classicMode = classicMode
+            feedGroupsCarousel.notifyChanged(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE)
+        }
+        if (carouselAdapter.itemCount == 0) return
         SubscriptionGroupShortcuts.update(
             carouselAdapter,
             listMode = feedGroupsCarousel.listViewMode,
-            showCreate = !floatingActionsEnabled(),
+            showCreate = classicMode,
             showImport = showImportShortcut()
         )
     }

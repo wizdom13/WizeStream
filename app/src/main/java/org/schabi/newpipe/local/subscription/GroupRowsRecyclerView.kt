@@ -83,7 +83,8 @@ class GroupRowsRecyclerView @JvmOverloads constructor(
         val columns = (layoutManager as? GridLayoutManager)?.spanCount ?: 1
         val itemCount = adapter?.itemCount ?: 0
         val width = MeasureSpec.getSize(widthSpec)
-        bounded = rows != SubscriptionGroupRows.UNLIMITED && itemCount > rows * columns && width > 0
+        bounded = layoutManager?.canScrollVertically() == true &&
+            rows != SubscriptionGroupRows.UNLIMITED && itemCount > rows * columns && width > 0
         isVerticalScrollBarEnabled = bounded
         if (!bounded) {
             super.onMeasure(widthSpec, heightSpec)
