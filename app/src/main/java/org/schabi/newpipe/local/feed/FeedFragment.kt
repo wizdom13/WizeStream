@@ -61,7 +61,6 @@ import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
-import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.databinding.FragmentFeedBinding
 import org.schabi.newpipe.download.DownloadedAvailabilityIndex
@@ -128,6 +127,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     private var latestLoadedState: FeedState.LoadedState? = null
     private var contextualSearchQuery = ""
     private var groupSearchExpanded = false
+    private lateinit var quickFilters: FeedQuickFilterState
 
     @State
     @JvmField
@@ -177,6 +177,12 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         val storedFilter = PreferenceManager.getDefaultSharedPreferences(requireContext())
             .getString(streamFilterPreferenceKey(groupId), StreamListFilter.NONE.name)
         selectedStreamFilters = StreamFilterSelection.parse(storedFilter).encode()
+        quickFilters = FeedQuickFilterState(
+            PreferenceManager.getDefaultSharedPreferences(requireContext()),
+            ProfileManager.getActiveProfileId(requireContext()),
+            groupId,
+            savedInstanceState
+        )
 
         onSettingsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == getString(R.string.feed_floating_refresh_key)) {
@@ -215,7 +221,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             setOnItemLongClickListener(listenerStreamItem)
         }
         DownloadedAvailabilityIndex.updates.observe(viewLifecycleOwner) {
-            if (StreamFilterSelection.parse(selectedStreamFilters).downloadedOnly) {
+            if (quickFilters.selection(selectedStreamFilters).downloadedOnly) {
                 latestLoadedState?.let { showFilteredFeedItems(it, false) }
             } else {
                 groupAdapter.notifyDataSetChanged()
@@ -318,6 +324,10 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     override fun onResume() {
         super.onResume()
         val activeProfile = ProfileManager.getActiveProfileId(requireContext())
+        if (quickFilters.profileId != activeProfile) {
+            quickFilters = FeedQuickFilterState(PreferenceManager.getDefaultSharedPreferences(requireContext()), activeProfile, groupId)
+            bindStreamFilters()
+        }
         if (seenStore?.profileId != activeProfile) {
             stopTrackingSeenScroll()
             seenStore = FeedSeenStore(requireContext(), activeProfile)
@@ -340,6 +350,11 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 handleResult(viewModel.stateLiveData.value!!)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::quickFilters.isInitialized) quickFilters.save(outState)
     }
 
     private fun autoMarkSeenEnabled(): Boolean {
@@ -401,6 +416,11 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             PreferenceManager.getDefaultSharedPreferences(requireContext())
                 .getString(streamFilterPreferenceKey(id), "")
         ).encode()
+        quickFilters = FeedQuickFilterState(
+            PreferenceManager.getDefaultSharedPreferences(requireContext()),
+            ProfileManager.getActiveProfileId(requireContext()),
+            id
+        )
         bindStreamFilters()
         viewModel.selectGroup(id)
     }
@@ -476,6 +496,9 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
         feedBinding.streamFilterChips.filterAll.setText(R.string.filter_all_visible)
         feedBinding.streamFilterChips.filterWatchAll.setText(R.string.filter_all_visible)
+        FeedQuickFilterControls.bind(feedBinding, quickFilters) {
+            latestLoadedState?.let { showFilteredFeedItems(it, false) }
+        }
     }
 
     fun scrollToTop() {
@@ -843,8 +866,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         hideNewItemsLoaded(false)
         binding.feedFloatingRefresh.setImageResource(R.drawable.ic_close)
         binding.feedFloatingRefresh.contentDescription = getString(R.string.cancel_refresh)
-        binding.streamFilterChips.root.isVisible = false
         binding.refreshProgressContainer.isVisible = true
+        FeedQuickFilterControls.update(binding, quickFilters)
         binding.cancelRefreshButton.isVisible = true
         binding.refreshRootView.isEnabled = false
         binding.cancelRefreshButton.isEnabled = true
@@ -861,7 +884,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         binding.refreshRootView.isEnabled = true
         binding.refreshProgressContainer.isVisible = false
         binding.cancelRefreshButton.isVisible = false
-        binding.streamFilterChips.root.isVisible = true
+        FeedQuickFilterControls.update(binding, quickFilters)
         updateRefreshControls()
     }
 
@@ -1140,9 +1163,10 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             if (preferences.getBoolean(getString(R.string.feed_show_shorts_items_key), true)) add(StreamListFilter.SHORTS)
             if (viewModel.getShowFutureItemsFromPreferences()) add(StreamListFilter.UPCOMING)
         }
-        val selection = StreamFilterSelection.parse(selectedStreamFilters)
+        val selection = quickFilters.selection(selectedStreamFilters)
         val showWatched = viewModel.getShowPlayedItemsFromPreferences()
         val showPartiallyWatched = viewModel.getShowPartiallyPlayedItemsFromPreferences()
+        val itemFilter = FeedItemFilter(selection, shownStreamCategories, showWatched, showPartiallyWatched, hideMembersOnly, thresholdTime)
         val query = contextualSearchQuery
         val currentSeenStore = seenStore
         val byRelevance = viewModel.getSortMode() == FeedSortMode.RELEVANCE
@@ -1157,29 +1181,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 applicationContext,
                 ContentBlockingHelper.Target.SUBSCRIPTIONS
             )
-            val streamFilteredItems = loadedState.items.filter { item ->
-                val streamWithState = item.streamWithState
-                if (hideMembersOnly && streamWithState.stream.requiresMembership) {
-                    return@filter false
-                }
-                val stream = streamWithState.stream.toStreamInfoItem()
-                if (thresholdTime != null && stream.uploadDate?.offsetDateTime()?.isBefore(thresholdTime) == true) {
-                    return@filter false
-                }
-                if (blockingRules.isBlocked(stream)) {
-                    return@filter false
-                }
-                val state = streamWithState.stateProgressMillis?.let {
-                    StreamStateEntity(streamWithState.stream.uid, it)
-                }
-                selection.matchesVisible(
-                    stream,
-                    state,
-                    shownStreamCategories,
-                    showWatched,
-                    showPartiallyWatched
-                )
-            }
+            val streamFilteredItems = loadedState.items.filter { item -> itemFilter.matches(item.streamWithState, blockingRules) }
             val searchedItems = ContextualSearchHelper.filter(
                 streamFilteredItems,
                 query
@@ -1275,7 +1277,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         setEmptyStateMessage(
             if (ContextualSearchHelper.isActive(contextualSearchQuery) ||
-                selectedStreamFilters.isNotEmpty()
+                quickFilters.selection(selectedStreamFilters).isActive
             ) {
                 R.string.search_no_results
             } else {

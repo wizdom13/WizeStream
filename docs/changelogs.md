@@ -4,6 +4,12 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Feed quick filters
+
+- Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.
+- Temporarily turn quick filters off and restore the saved choices when turning them back on, while retaining feed visibility defaults, content blocking and Kids Mode restrictions.
+- Restore the chosen filter presentation after refreshes and screen recreation, with accessible controls that remain usable in narrow layouts and with larger text.
+
 ## WizeStream 1.56.0 (`1056000`)
 
 ### Radio now playing and live TV quality
