@@ -14,6 +14,8 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.learning.LearningSessionTracker
 import org.schabi.newpipe.local.history.HistoryRecordManager
+import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
+import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.recommendations.RecommendationWatchTracker
 
@@ -23,19 +25,24 @@ internal class PlayerHistoryController(private val player: Player) {
     private val learningSessions = LearningSessionTracker(player.context)
     private val updates = CompositeDisposable()
     private val radioHistory = RadioSongHistoryController(player.context, updates)
+    private val liveTvHistory = LiveTvHistoryController(player.context, updates)
 
     fun onRadioMetadata(metadata: androidx.media3.common.Metadata) {
-        radioHistory.onMetadata(currentRadioItem(), metadata, player.isPlaying)
+        radioHistory.onMetadata(currentDirectItem()?.takeIf { it.isRadio }, metadata, player.isPlaying)
     }
 
     fun onPlaybackEvents() {
-        radioHistory.onPlayback(currentRadioItem(), player.isPlaying)
+        val loaded = currentDirectItem()
+        radioHistory.onPlayback(loaded?.takeIf { it.isRadio }, player.isPlaying)
+        val selected = player.playQueue?.item
+        if (selected?.isLiveTv == true) recommendations.stop()
+        liveTvHistory.onPlayback(selected, loaded, player.isPlaying)
     }
 
-    private fun currentRadioItem(): PlayQueueItem? {
+    private fun currentDirectItem(): PlayQueueItem? {
         if (player.exoPlayerIsNull()) return null
-        val tag = org.schabi.newpipe.player.mediaitem.MediaItemTag.from(player.exoPlayer.currentMediaItem).orElse(null)
-        return (tag as? org.schabi.newpipe.player.mediaitem.LocalMediaItemTag)?.item?.takeIf { it.isRadio }
+        val tag = MediaItemTag.from(player.exoPlayer.currentMediaItem).orElse(null)
+        return (tag as? LocalMediaItemTag)?.item
     }
 
     fun restoreStreamState(
@@ -122,6 +129,7 @@ internal class PlayerHistoryController(private val player: Player) {
     fun clear() {
         recommendations.close()
         learningSessions.close()
+        liveTvHistory.clear()
         updates.clear()
     }
 

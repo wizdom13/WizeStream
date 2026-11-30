@@ -283,7 +283,7 @@ public class StatisticsPlaylistFragment
                                 true, false);
                         return;
                     }
-                    if (item.isLocalMedia()) {
+                    if (item.isLocalMedia() || item.isLiveTv()) {
                         playHistoryItem(((StreamStatisticsEntry) selectedItem).getStreamId(),
                                 false, false);
                         return;
@@ -932,7 +932,8 @@ public class StatisticsPlaylistFragment
     }
 
     private void showInfoItemDialog(final StreamStatisticsEntry item) {
-        if (item.getStreamEntity().isLocalMedia() || item.getStreamEntity().isRadio()) {
+        if (item.getStreamEntity().isLocalMedia() || item.getStreamEntity().isRadio()
+                || item.getStreamEntity().isLiveTv()) {
             final String[] actions = {
                     getString(R.string.play),
                     getString(R.string.local_media_play_background),
@@ -946,7 +947,8 @@ public class StatisticsPlaylistFragment
                         } else if (which == 0) {
                             playHistoryItem(item.getStreamId(), false, false);
                         } else if (which == 1) {
-                            playHistoryItem(item.getStreamId(), true, true);
+                            playHistoryItem(item.getStreamId(), true,
+                                    !item.getStreamEntity().isLiveTv());
                         } else if (which == 2) {
                             confirmDeleteEntry(item);
                         }

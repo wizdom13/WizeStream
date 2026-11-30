@@ -259,6 +259,7 @@ and historical Tubular, with additional source links.
 | Live TV cache and refresh | Cached country lists, refresh when lists are over a day old on opening or resuming, and manual refresh | — | — | — |
 | Live TV playback | Existing video player with fullscreen, TV remote controls, and manual alternative-stream selection | — | — | — |
 | Live TV profiles | Playlists and favorites stored separately per profile | — | — | — |
+| Live TV watch history | Development after 1.56.0: per-profile channel visits, live reopening, and History JSON transfer | — | — | — |
 | Internet radio directory | Worldwide Radio Browser stations | — | — | — |
 | Radio search and filters | Station name, country, language, and genre | — | — | — |
 | Radio favorites and custom streams | Favorites and custom HTTPS audio or HLS URLs | — | — | — |
@@ -520,6 +521,12 @@ entry stays visible. Both entry points retain the existing parent-access check i
 - Playlists, cached channel lists, and favorites are stored locally per profile and remain after
   restarting the app. Reimport a local playlist with the same name to replace its cached list.
   Removing a profile removes its Live TV data.
+- **Development after 1.56.0:** channels appear in **History** after playback starts, with their
+  name, group, logo, last-played time, and visit count. History is separate for each profile and
+  respects disabled watch history and Incognito. Pausing, buffering, and repeated metadata updates
+  do not create extra visits. Select a history entry to tune the channel live again; previous
+  broadcast positions are not restored. TV entries support History JSON export/import and remain
+  outside Device Sync.
 
 ### Live Radio
 

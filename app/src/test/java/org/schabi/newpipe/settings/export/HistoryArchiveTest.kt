@@ -1,5 +1,7 @@
 package org.schabi.newpipe.settings.export
 
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -58,6 +60,34 @@ class HistoryArchiveTest {
     }
 
     @Test
+    fun liveTvChannelsRoundTripWithTheirPlaybackMetadataAndZeroViews() {
+        val archive = HistoryArchive(watches = listOf(liveTvChannel().copy(repeatCount = 0)))
+
+        assertEquals(archive, HistoryArchiveCodec.decode(HistoryArchiveCodec.encode(archive).byteInputStream()))
+    }
+
+    @Test
+    fun liveTvArchivesRejectIncorrectServiceIdsAndUnsupportedPlaybackUrls() {
+        val channel = liveTvChannel()
+        val invalidChannels = listOf(-2, -1, 0).map { channel.copy(serviceId = it) } +
+            listOf(
+                "http://tv.example/live",
+                "content://tv.example/live",
+                "https://user:secret@tv.example/live",
+                "not a URL"
+            ).map { channel.copy(url = it) } + channel.copy(sourceType = "REMOTE")
+        val rawJson = Json { encodeDefaults = true }
+
+        invalidChannels.forEach { invalid ->
+            val archive = HistoryArchive(watches = listOf(invalid))
+            assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.encode(archive) }
+            assertThrows(IllegalArgumentException::class.java) {
+                HistoryArchiveCodec.decode(rawJson.encodeToString(archive).byteInputStream())
+            }
+        }
+    }
+
+    @Test
     fun rejectsUnrelatedFilesFutureVersionsAndInvalidRecords() {
         listOf("{}", "{\"format\":\"wizestream-history\",\"version\":2}").forEach { text ->
             assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.decode(text.byteInputStream()) }
@@ -73,4 +103,9 @@ class HistoryArchiveTest {
         assertTrue(csv.contains("\"'=SUM(1,2)\n\"\"quoted\"\"\""))
         assertTrue(csv.contains("1970-01-01T00:00:00Z"))
     }
+
+    private fun liveTvChannel() = ArchivedWatch(
+        -3, "https://tv.example/play?token=channel", "World News", "LIVE_STREAM", -1,
+        "News & culture", 123456789, 2, "https://tv.example/logo.png", "LIVE_TV", "application/x-mpegURL"
+    )
 }
