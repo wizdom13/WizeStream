@@ -17,9 +17,9 @@ import java.io.InputStream
 import java.util.concurrent.CancellationException
 import okhttp3.Call
 import okhttp3.Request
-import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
+import org.schabi.newpipe.network.CaptionHttpSource
 
 /** Loads the second caption track without sending local URIs to the network. */
 internal object SecondaryCaptionLoader {
@@ -29,7 +29,7 @@ internal object SecondaryCaptionLoader {
         context: Context,
         stream: SubtitlesStream,
         expectedIdentity: String? = null,
-        remoteCall: (Request) -> Call = { DownloaderImpl.getInstance().client.newCall(it) }
+        remoteCall: (Request) -> Call = CaptionHttpSource::newCall
     ): Single<Subtitle> = Single.create<Subtitle> { emitter ->
         try {
             val mime = stream.format?.mimeType ?: throw IOException("Unsupported subtitle format")
@@ -50,14 +50,14 @@ internal object SecondaryCaptionLoader {
 
                 stream.isUrl -> {
                     require(uri?.scheme == "http" || uri?.scheme == "https") { "Unsupported caption URI" }
-                    val call = remoteCall(Request.Builder().url(stream.content).build())
-                    emitter.setCancellable(call::cancel)
-                    call.execute().use { response ->
-                        check(response.isSuccessful) { "Subtitle HTTP ${response.code}" }
-                        val body = response.body ?: throw IOException("Empty subtitle")
-                        require(body.contentLength() <= MAX_BYTES) { "Caption file is too large" }
-                        body.byteStream().use { readBounded(it, cancelled) }
-                    }
+                    CaptionHttpSource.read(
+                        stream.content,
+                        stream.requestHeaders.orEmpty(),
+                        MAX_BYTES,
+                        cancelled,
+                        { call -> emitter.setCancellable(call::cancel) },
+                        remoteCall
+                    ) { readBounded(it, cancelled) }
                 }
 
                 else -> {

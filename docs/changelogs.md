@@ -22,6 +22,10 @@ Release history is listed newest first. The number beside each release is its An
 - Continue looking through cached feed items when filters or search leave too few results to scroll, including when the first matches are beyond the initial 500 items.
 - Skip empty cached windows while keeping memory bounded, preserve visible matches and page navigation, and restart from the beginning when filters or the selected service change.
 
+### Caption requests
+
+- Preserve provider request headers when loading second captions and searchable transcripts, while keeping private headers scoped to the original server across redirects, including when Invidious is enabled.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.
