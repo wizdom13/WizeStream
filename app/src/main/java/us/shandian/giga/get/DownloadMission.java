@@ -27,6 +27,7 @@ import java.util.Objects;
 
 import javax.net.ssl.SSLException;
 
+import org.schabi.newpipe.streams.io.SharpStream;
 import org.schabi.newpipe.streams.io.StoredFileHelper;
 import us.shandian.giga.postprocessing.Postprocessing;
 import us.shandian.giga.service.DownloadManagerService;
@@ -775,6 +776,14 @@ public class DownloadMission extends Mission {
      */
     public boolean isInitialized() {
         return blocks != null; // DownloadMissionInitializer was executed
+    }
+
+    public boolean requiresNetwork() {
+        return true;
+    }
+
+    public SharpStream openStorageStream() throws IOException {
+        return storage.getStream();
     }
 
     /**

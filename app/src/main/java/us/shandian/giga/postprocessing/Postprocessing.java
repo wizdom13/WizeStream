@@ -3,6 +3,7 @@ package us.shandian.giga.postprocessing;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.streams.io.SharpStream;
@@ -110,6 +111,11 @@ public abstract class Postprocessing implements Serializable {
         return tempFile;
     }
 
+    @Nullable
+    public final File getTemporalDirectory() {
+        return tempFile == null ? null : tempFile.getParentFile();
+    }
+
     protected final boolean isCancellationRequested() {
         return mission == null || mission.isCancellationRequested();
     }
@@ -168,7 +174,7 @@ public abstract class Postprocessing implements Serializable {
             ChunkFileInputStream[] sources = new ChunkFileInputStream[mission.urls.length];
             try {
                 for (int i = 0, j = 1; i < sources.length; i++, j++) {
-                    SharpStream source = mission.storage.getStream();
+                    SharpStream source = mission.openStorageStream();
                     long end = j < sources.length ? mission.offsets[j] : source.length();
 
                     sources[i] = new ChunkFileInputStream(source, mission.offsets[i], end,
@@ -196,7 +202,7 @@ public abstract class Postprocessing implements Serializable {
                     };
 
                     try (CircularFileWriter out = new CircularFileWriter(
-                            mission.storage.getStream(), tempFile, checker,
+                            mission.openStorageStream(), tempFile, checker,
                             this::isCancellationRequested)) {
                         out.onProgress = (long position) -> mission.done = position;
 

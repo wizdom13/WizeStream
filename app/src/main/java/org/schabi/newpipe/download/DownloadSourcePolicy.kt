@@ -9,6 +9,7 @@ import java.net.URI
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.util.StreamTypeUtil
 
@@ -16,6 +17,9 @@ import org.schabi.newpipe.util.StreamTypeUtil
 object DownloadSourcePolicy {
     @JvmStatic
     fun isProgressive(stream: Stream): Boolean = stream.isUrl && stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+
+    @JvmStatic
+    fun isSubtitle(stream: SubtitlesStream): Boolean = isProgressive(stream) || InlineCaptionSource.supports(stream)
 
     @JvmStatic
     fun isHlsVideo(stream: VideoStream): Boolean {
@@ -39,7 +43,7 @@ object DownloadSourcePolicy {
     @JvmStatic
     fun hasDownload(info: StreamInfo): Boolean {
         if (info.isUpcoming || StreamTypeUtil.isLiveStream(info.streamType)) return false
-        return sequenceOf(info.audioStreams, info.videoStreams, info.videoOnlyStreams, info.subtitles)
-            .flatten().any(::isProgressive) || hlsVideoFallback(info).isNotEmpty()
+        return sequenceOf(info.audioStreams, info.videoStreams, info.videoOnlyStreams)
+            .flatten().any(::isProgressive) || info.subtitles.any(::isSubtitle) || hlsVideoFallback(info).isNotEmpty()
     }
 }

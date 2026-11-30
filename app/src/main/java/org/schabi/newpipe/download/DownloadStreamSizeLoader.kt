@@ -55,6 +55,11 @@ internal class DownloadStreamSizeLoader @JvmOverloads constructor(
         option: DownloadMediaOption,
         streams: StreamInfoWrapper<T>
     ) {
+        streams.streamsList.forEach { stream ->
+            if (stream is SubtitlesStream && InlineCaptionSource.supports(stream)) {
+                streams.setSize(stream, InlineCaptionSource.encodedSize(stream.content).toLong())
+            }
+        }
         val progressive = streams.streamsList.filter(DownloadSourcePolicy::isProgressive)
         val requestedStreams = if (progressive.size == streams.streamsList.size) {
             streams

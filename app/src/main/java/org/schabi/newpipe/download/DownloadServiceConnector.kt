@@ -19,7 +19,8 @@ internal data class DownloadServiceState(
     val mainStorageAudio: StoredDirectoryHelper?,
     val mainStorageVideo: StoredDirectoryHelper?,
     val downloadManager: DownloadManager,
-    val askForSavePath: Boolean
+    val askForSavePath: Boolean,
+    val binder: DownloadManagerBinder
 )
 
 internal fun interface DownloadServiceConnectedListener {
@@ -42,7 +43,8 @@ internal class DownloadServiceConnector(
                     manager.mainStorageAudio,
                     manager.mainStorageVideo,
                     manager.downloadManager,
-                    manager.askForSavePath()
+                    manager.askForSavePath(),
+                    manager
                 )
             )
             disconnect()

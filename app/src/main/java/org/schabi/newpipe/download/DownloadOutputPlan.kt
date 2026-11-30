@@ -83,14 +83,14 @@ internal object DownloadOutputPlanFactory {
         format: MediaFormat?,
         sourceSize: Long
     ): DownloadOutputPlan {
-        val outputSuffix = if (format == MediaFormat.TTML) {
-            MediaFormat.SRT.getSuffix()
+        val outputFormat = if (format == MediaFormat.TTML) {
+            MediaFormat.SRT
         } else {
-            format?.getSuffix()
+            format
         }
         return DownloadOutputPlan(
-            filename = appendSuffix(baseFilename, outputSuffix),
-            mimeType = format?.mimeType,
+            filename = appendSuffix(baseFilename, outputFormat?.getSuffix()),
+            mimeType = outputFormat?.mimeType,
             estimatedSize = sourceSize
         )
     }
