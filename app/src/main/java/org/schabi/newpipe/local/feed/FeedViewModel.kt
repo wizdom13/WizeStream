@@ -13,7 +13,6 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Function4
-import io.reactivex.rxjava3.functions.Function6
 import io.reactivex.rxjava3.functions.Function7
 import io.reactivex.rxjava3.processors.BehaviorProcessor
 import io.reactivex.rxjava3.schedulers.Schedulers
@@ -41,6 +40,12 @@ class FeedViewModel(
     private val selectedGroup = BehaviorProcessor.createDefault(groupId)
     private val cachedFeedWindow = BehaviorProcessor.createDefault(FeedPagination.Window())
     private var loadedFeedCount = 0
+    private var loadedFeedQuery: FeedQuery? = null
+    private var allowAutomaticOlderPage = true
+    private var cachedFeedScope: FeedScope? = null
+
+    @Volatile
+    private var activeQuery: FeedQuery? = null
 
     fun hasOlderCachedPage(): Boolean = FeedPagination.older(
         cachedFeedWindow.value ?: FeedPagination.Window(),
@@ -54,22 +59,37 @@ class FeedViewModel(
     fun showOlderCachedPage(): Boolean {
         val current = cachedFeedWindow.value ?: FeedPagination.Window()
         val next = FeedPagination.older(current, loadedFeedCount) ?: return false
-        loadedFeedCount = 0
-        cachedFeedWindow.onNext(next)
+        allowAutomaticOlderPage = true
+        selectCachedWindow(next)
         return true
     }
 
     fun showNewerCachedPage(): Boolean {
         val current = cachedFeedWindow.value ?: FeedPagination.Window()
         val next = FeedPagination.newer(current) ?: return false
-        loadedFeedCount = 0
-        cachedFeedWindow.onNext(next)
+        // An empty previous page must not immediately send the user back to the next page.
+        allowAutomaticOlderPage = false
+        selectCachedWindow(next)
         return true
     }
 
     private fun resetCachedFeedWindow() {
+        allowAutomaticOlderPage = true
+        selectCachedWindow(FeedPagination.Window())
+    }
+
+    private fun selectCachedWindow(window: FeedPagination.Window) {
         loadedFeedCount = 0
-        cachedFeedWindow.onNext(FeedPagination.Window())
+        loadedFeedQuery = null
+        cachedFeedWindow.onNext(window)
+    }
+
+    /** Changed predicates must search from the beginning, including previously skipped windows. */
+    fun restartCachedPagination(): Boolean {
+        allowAutomaticOlderPage = true
+        if (cachedFeedWindow.value == FeedPagination.Window()) return false
+        resetCachedFeedWindow()
+        return true
     }
 
     fun selectGroup(groupId: Long) {
@@ -82,7 +102,22 @@ class FeedViewModel(
     fun loadMoreCachedItems() {
         val window = cachedFeedWindow.value ?: FeedPagination.Window()
         val next = FeedPagination.expanded(window, loadedFeedCount)
-        if (next != window) cachedFeedWindow.onNext(next)
+        if (next != window) selectCachedWindow(next)
+    }
+
+    fun continueSparseResults(rendered: FeedState.LoadedState, visibleCount: Int, canScroll: Boolean): Boolean {
+        val query = loadedFeedQuery ?: return false
+        val currentState = mutableStateLiveData.value as? FeedState.LoadedState ?: return false
+        if (!mutableStateLiveData.hasActiveObservers() || query !== activeQuery ||
+            rendered.items !== currentState.items || query.window != cachedFeedWindow.value ||
+            query.groupId != selectedGroup.value || query.scope != FeedScope.forFeeds(application)
+        ) {
+            return false
+        }
+        val next = FeedPagination.afterFiltering(query.window, loadedFeedCount, visibleCount, canScroll, allowAutomaticOlderPage)
+            ?: return false
+        selectCachedWindow(next)
+        return true
     }
 
     private val showPlayedItems = BehaviorProcessor.create<Boolean>()
@@ -111,6 +146,8 @@ class FeedViewModel(
         override fun onInactive() {
             combineDisposable?.dispose()
             combineDisposable = null
+            activeQuery = null
+            loadedFeedQuery = null
         }
     }
     val stateLiveData: LiveData<FeedState> = mutableStateLiveData
@@ -118,7 +155,10 @@ class FeedViewModel(
     private val sortMode = BehaviorProcessor.createDefault(getSortMode())
 
     private fun observeFeed(): Disposable = Flowable.combineLatest(
-        FeedScope.feedChanges(application),
+        FeedScope.feedChanges(application).doOnNext { scope ->
+            if (cachedFeedScope != null && cachedFeedScope != scope) resetCachedFeedWindow()
+            cachedFeedScope = scope
+        },
         sortMode.distinctUntilChanged(),
         showPlayedItemsFlowable,
         showPartiallyPlayedItemsFlowable,
@@ -138,6 +178,7 @@ class FeedViewModel(
         }
     )
         .switchMap { query ->
+            activeQuery = query
             // Observe committed content independently of progress. A progress tick must
             // neither query the database nor reconstruct all the StreamItems.
             val items = feedDatabaseManager.observeStreams(
@@ -184,7 +225,7 @@ class FeedViewModel(
                             highlightAfter
                         )
                     }
-                    FeedResult(query.scope, event, state, query.groupId)
+                    FeedResult(query, event, state)
                 }
             )
         }
@@ -192,9 +233,18 @@ class FeedViewModel(
         .subscribeOn(Schedulers.io())
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe(
-            { (scope, event, state, group) ->
-                if (group != selectedGroup.value) return@subscribe
-                if (state is FeedState.LoadedState) loadedFeedCount = state.items.size
+            { (query, event, state) ->
+                if (query !== activeQuery || query.groupId != selectedGroup.value ||
+                    query.window != cachedFeedWindow.value
+                ) {
+                    return@subscribe
+                }
+                val scope = query.scope
+                val group = query.groupId
+                if (state is FeedState.LoadedState) {
+                    loadedFeedCount = state.items.size
+                    loadedFeedQuery = query
+                }
                 val completion = refreshCompletions.getOrPut(scope to group, ::FeedRefreshCompletions)
                     .update(event, (state as? FeedState.LoadedState)?.items)
                 mutableStateLiveData.value = if (state is FeedState.LoadedState) {
@@ -213,6 +263,8 @@ class FeedViewModel(
         super.onCleared()
         combineDisposable?.dispose()
         combineDisposable = null
+        activeQuery = null
+        loadedFeedQuery = null
     }
 
     private data class FeedQuery(
@@ -226,10 +278,9 @@ class FeedViewModel(
     )
 
     private data class FeedResult(
-        val scope: FeedScope,
+        val query: FeedQuery,
         val event: FeedEventManager.Event,
-        val state: FeedState,
-        val groupId: Long
+        val state: FeedState
     )
 
     fun getSortMode(): FeedSortMode {

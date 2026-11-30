@@ -34,6 +34,22 @@ internal object FeedPagination {
         null
     }
 
+    /** Fill a non-scrollable filtered view without retaining more than one raw window. */
+    fun afterFiltering(
+        window: Window,
+        loadedCount: Int,
+        visibleCount: Int,
+        canScroll: Boolean,
+        allowOlderPage: Boolean
+    ): Window? {
+        if (canScroll) return null
+        val expanded = expanded(window, loadedCount)
+        if (expanded != window) return expanded
+        // Do not discard a sparse match to hunt for more. At the window boundary the existing
+        // older-page action remains available. Only wholly empty windows can be skipped safely.
+        return if (visibleCount == 0 && allowOlderPage) older(window, loadedCount) else null
+    }
+
     fun nextLimit(currentLimit: Int, loadedCount: Int): Int {
         return if (loadedCount < currentLimit || currentLimit >= MAX_VISIBLE_ITEMS) {
             currentLimit
