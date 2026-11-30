@@ -142,6 +142,10 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <ul>
 <li>Defer secure synchronization setup until a history change is recorded, keeping history screens and list construction free of synchronization key reads while preserving profile ownership and transactional updates.</li>
 </ul>
+<h3>Playback view lifecycle</h3>
+<ul>
+<li>Release mini-player queue listeners when the details view closes or is recreated, preventing duplicate updates and retained screens while background or popup playback continues.</li>
+</ul>
 <h3>Feed quick filters</h3>
 <ul>
 <li>Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.</li>
