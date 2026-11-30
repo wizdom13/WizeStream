@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.57.0 (`1057000`)
+
 ### Manage services
 
 - Choose which built-in and installed plugin services appear when browsing, with separate YouTube and YouTube Music switches and choices remembered for each profile.
@@ -39,6 +41,10 @@ Release history is listed newest first. The number beside each release is its An
 ### Downloaded captions
 
 - Recognize separately downloaded captions named with a hyphen before the language, restoring their CC tracks for downloaded-video and local playback while retaining source and filename matching.
+
+### Legacy plugin settings
+
+- Pass saved token settings to compatible legacy PipePipe services, preserving profile-specific preferences and leaving ambiguous token configurations unchanged.
 
 ### Plugin startup diagnostics
 

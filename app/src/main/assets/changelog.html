@@ -19,7 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
-<li><a href="#unreleased">Unreleased</a></li>
+<li><a href="#release-1057000">WizeStream 1.57.0 (2026-11-30)</a></li>
 <li><a href="#release-1056000">WizeStream 1.56.0 (2026-11-30)</a></li>
 <li><a href="#release-1055000">WizeStream 1.55.0 (2026-11-29)</a></li>
 <li><a href="#release-1054000">WizeStream 1.54.0 (2026-11-28)</a></li>
@@ -130,8 +130,8 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
-<section id="unreleased">
-<h2>Unreleased</h2>
+<section id="release-1057000" data-version="1.57.0" data-version-code="1057000">
+<h2>WizeStream 1.57.0 (<time datetime="2026-11-30">2026-11-30</time>)</h2>
 <div class="release-notes">
 <h3>Manage services</h3>
 <ul>
@@ -168,6 +168,10 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <h3>Downloaded captions</h3>
 <ul>
 <li>Recognize separately downloaded captions named with a hyphen before the language, restoring their CC tracks for downloaded-video and local playback while retaining source and filename matching.</li>
+</ul>
+<h3>Legacy plugin settings</h3>
+<ul>
+<li>Pass saved token settings to compatible legacy PipePipe services, preserving profile-specific preferences and leaving ambiguous token configurations unchanged.</li>
 </ul>
 <h3>Plugin startup diagnostics</h3>
 <ul>
