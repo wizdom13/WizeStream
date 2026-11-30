@@ -8,29 +8,28 @@ import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
-import androidx.work.Constraints;
-import androidx.work.Data;
-import androidx.work.ExistingWorkPolicy;
-import androidx.work.NetworkType;
-import androidx.work.OneTimeWorkRequest;
-import androidx.work.OutOfQuotaPolicy;
-import androidx.work.WorkManager;
 
 import com.livefront.bridge.Bridge;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.local.subscription.workers.SubscriptionImportInput;
-import org.schabi.newpipe.local.subscription.workers.SubscriptionImportWorker;
 import org.schabi.newpipe.profiles.ProfileManager;
 
 public class ImportConfirmationDialog extends DialogFragment {
     private static final String INPUT = "input";
+    private static final String PROFILE_ID = "profile_id";
 
     public static void show(@NonNull final Fragment fragment, final SubscriptionImportInput input) {
+        show(fragment, input, ProfileManager.getActiveProfileId(fragment.requireContext()));
+    }
+
+    public static void show(@NonNull final Fragment fragment, final SubscriptionImportInput input,
+                            @NonNull final String profileId) {
         final var confirmationDialog = new ImportConfirmationDialog();
         final var arguments = new Bundle();
         arguments.putParcelable(INPUT, input);
+        arguments.putString(PROFILE_ID, profileId);
         confirmationDialog.setArguments(arguments);
         confirmationDialog.show(fragment.getParentFragmentManager(), null);
     }
@@ -39,33 +38,16 @@ public class ImportConfirmationDialog extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable final Bundle savedInstanceState) {
         final var context = requireContext();
+        final var input = BundleCompat.getParcelable(requireArguments(), INPUT,
+                SubscriptionImportInput.class);
+        final var profileId = requireArguments().getString(PROFILE_ID,
+                ProfileManager.getActiveProfileId(context));
         return new MaterialAlertDialogBuilder(context)
-                .setMessage(R.string.import_network_expensive_warning)
+                .setMessage(SubscriptionImportScheduling.message(context, input, profileId))
                 .setCancelable(true)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.ok, (dialogInterface, i) -> {
-                    final var constraints = new Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.CONNECTED)
-                            .build();
-                    final var input = BundleCompat.getParcelable(requireArguments(), INPUT,
-                            SubscriptionImportInput.class);
-
-                    final var inputData = new Data.Builder()
-                            .putAll(input.toData())
-                            .putString(SubscriptionImportWorker.PROFILE_ID_KEY,
-                                    ProfileManager.getActiveProfileId(context))
-                            .build();
-
-                    final var req = new OneTimeWorkRequest.Builder(SubscriptionImportWorker.class)
-                            .setInputData(inputData)
-                            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                            .setConstraints(constraints)
-                            .build();
-
-                    WorkManager.getInstance(context)
-                            .enqueueUniqueWork(SubscriptionImportWorker.WORK_NAME,
-                                    ExistingWorkPolicy.APPEND_OR_REPLACE, req);
-
+                    SubscriptionImportScheduling.enqueue(context, input, profileId);
                     dismiss();
                 })
                 .create();

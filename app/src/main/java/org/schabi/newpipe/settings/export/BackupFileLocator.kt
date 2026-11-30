@@ -19,6 +19,7 @@ class BackupFileLocator(context: Context) {
         const val FILE_NAME_JSON_PREFS = "preferences.json"
         const val FILE_NAME_LOCAL_RECOMMENDATIONS = "local_recommendations.json"
         const val FILE_NAME_FEED_ARCHIVE = "feed_archive.json"
+        const val FILE_NAME_PODCAST_EPISODES = "podcast_episodes.jsonl"
         const val FILE_NAME_MANIFEST = "backup_manifest.json"
     }
 

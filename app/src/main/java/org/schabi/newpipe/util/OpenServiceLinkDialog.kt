@@ -12,6 +12,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.local.subscription.PodcastUrlDialog
 
 /** Link entry for services that offer public browsing but no anonymous keyword search. */
 class OpenServiceLinkDialog : DialogFragment() {
@@ -82,6 +83,10 @@ class OpenServiceLinkDialog : DialogFragment() {
 
         fun showForService(manager: FragmentManager, serviceId: Int, query: String) {
             if (MissingServiceHelper.showIfMissing(manager, serviceId)) return
+            if (serviceId == ServiceList.Podcasts.serviceId) {
+                PodcastUrlDialog.showDialog(manager, initialUrl = query)
+                return
+            }
             if (!manager.isStateSaved && manager.findFragmentByTag(TAG) == null) {
                 OpenServiceLinkDialog().apply {
                     arguments = Bundle().apply {

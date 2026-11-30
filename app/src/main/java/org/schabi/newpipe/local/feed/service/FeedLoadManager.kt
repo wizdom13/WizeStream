@@ -33,6 +33,7 @@ import org.schabi.newpipe.ktx.getStringSafe
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.archive.withFeedArchive
+import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
 import org.schabi.newpipe.local.subscription.SubscriptionManager
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.profiles.ProfileManager
@@ -256,8 +257,10 @@ class FeedLoadManager @JvmOverloads constructor(
         return try {
             FeedLoadRequest(
                 subscriptionEntity,
-                feedExtractor = NewPipe.getService(subscriptionEntity.serviceId)
-                    .getFeedExtractor(subscriptionEntity.url)
+                feedExtractor = PodcastEpisodeStorage.withProfile(profileId) {
+                    NewPipe.getService(subscriptionEntity.serviceId)
+                        .getFeedExtractor(subscriptionEntity.url)
+                }
             )
         } catch (error: Throwable) {
             FeedLoadRequest(subscriptionEntity, feedExtractorError = error)
@@ -325,6 +328,14 @@ class FeedLoadManager @JvmOverloads constructor(
         request: FeedLoadRequest,
         defaultSharedPreferences: SharedPreferences,
         manualRequest: ChannelFeedRefreshRequest? = null
+    ): Notification<FeedUpdateInfo> = PodcastEpisodeStorage.withProfile(profileId) {
+        loadStreamsForProfile(request, defaultSharedPreferences, manualRequest)
+    }
+
+    private fun loadStreamsForProfile(
+        request: FeedLoadRequest,
+        defaultSharedPreferences: SharedPreferences,
+        manualRequest: ChannelFeedRefreshRequest?
     ): Notification<FeedUpdateInfo> {
         val subscriptionEntity = request.subscriptionEntity
         var error: Throwable? = null

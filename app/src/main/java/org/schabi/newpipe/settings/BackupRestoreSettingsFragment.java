@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResult;
@@ -29,6 +30,8 @@ import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.local.feed.archive.FeedArchive;
 import org.schabi.newpipe.local.feed.archive.FeedArchiveBackup;
+import org.schabi.newpipe.local.subscription.PodcastEpisodeBackup;
+import org.schabi.newpipe.local.subscription.PodcastSnapshotFiles;
 import org.schabi.newpipe.local.subscription.SubscriptionsImportExportHelper;
 import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.recommendations.LocalRecommendations;
@@ -892,15 +895,17 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
             Path stagedDatabase = null;
             List<FeedArchive.BackupRow> previousFeedArchive = null;
             boolean archiveChanged = false;
+            PodcastSnapshotFiles.RestorePlan podcastRestore = null;
 
             try {
                 manager.ensureDbDirectoryExists();
 
-                // Validate the bounded optional archive before changing the main database.
+                // Validate optional archives and stage episode files before changing live data.
                 final List<FeedArchive.BackupRow> importedFeedArchive;
                 if (contents.getHasDatabase()) {
                     previousFeedArchive = FeedArchiveBackup.currentRows(context);
                     importedFeedArchive = FeedArchiveBackup.read(file);
+                    podcastRestore = PodcastEpisodeBackup.stage(context, file);
                 } else {
                     importedFeedArchive = null;
                 }
@@ -945,9 +950,15 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                     archiveChanged = true;
                     FeedArchiveBackup.restore(context, importedFeedArchive);
                 }
+                if (podcastRestore != null) {
+                    podcastRestore.apply();
+                }
 
                 if (databaseRollback != null) {
                     manager.finishDbReplacement(databaseRollback);
+                }
+                if (podcastRestore != null) {
+                    podcastRestore.commit();
                 }
                 activity.runOnUiThread(() -> {
                     if (isAdded()) {
@@ -968,12 +979,27 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                 } catch (final Exception rollbackError) {
                     e.addSuppressed(rollbackError);
                 }
+                // Retain episode rollback even if restoring another part of the backup failed.
+                try {
+                    if (podcastRestore != null) {
+                        podcastRestore.rollback();
+                    }
+                } catch (final Exception rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
                 activity.runOnUiThread(() -> {
                     if (isAdded()) {
                         showErrorSnackbar(e, "Importing database and settings");
                     }
                 });
             } finally {
+                if (podcastRestore != null) {
+                    try {
+                        podcastRestore.close();
+                    } catch (final Exception cleanupError) {
+                        Log.w(TAG, "Could not finish podcast restore cleanup", cleanupError);
+                    }
+                }
                 if (stagedDatabase != null) {
                     manager.discardStagedDb(stagedDatabase);
                 }

@@ -255,6 +255,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         }
         updateUnsubscribeAction()
 
+        setClickListenerToMenuItem(menu.add(R.string.podcast_add)) {
+            PodcastUrlDialog.showDialog(parentFragmentManager, activeProfileId)
+        }.setIcon(R.drawable.ic_podcasts)
         setClickListenerToMenuItem(menu.add(R.string.saved_search_feeds)) {
             showSavedSearchFeedsDialog()
         }.setIcon(R.drawable.ic_search)
@@ -363,6 +366,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
         addMenuItemToSubmenu(exportSubMenu, R.string.file) { importExportHelper.onExportSelected() }
             .setIcon(R.drawable.ic_save)
+        addMenuItemToSubmenu(exportSubMenu, R.string.podcast_opml) { importExportHelper.onExportPodcastsSelected() }
+            .setIcon(R.drawable.ic_rss_feed)
     }
 
     private fun addMenuItemToSubmenu(

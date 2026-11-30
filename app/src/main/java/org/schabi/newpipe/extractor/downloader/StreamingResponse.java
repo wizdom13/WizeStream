@@ -28,13 +28,23 @@ public class StreamingResponse implements Closeable {
     private final Map<String, List<String>> responseHeaders;
     @Nonnull
     private final InputStream body;
+    @Nullable
+    private final String latestUrl;
 
     public StreamingResponse(final int responseCode,
                              @Nullable final Map<String, List<String>> responseHeaders,
                              @Nonnull final InputStream body) {
+        this(responseCode, responseHeaders, body, null);
+    }
+
+    public StreamingResponse(final int responseCode,
+                             @Nullable final Map<String, List<String>> responseHeaders,
+                             @Nonnull final InputStream body,
+                             @Nullable final String latestUrl) {
         this.responseCode = responseCode;
         this.responseHeaders = responseHeaders == null ? Collections.emptyMap() : responseHeaders;
         this.body = body;
+        this.latestUrl = latestUrl;
     }
 
     public int responseCode() {
@@ -44,6 +54,12 @@ public class StreamingResponse implements Closeable {
     @Nonnull
     public InputStream body() {
         return body;
+    }
+
+    /** Final URL after redirects, or {@code null} for legacy downloader implementations. */
+    @Nullable
+    public String latestUrl() {
+        return latestUrl;
     }
 
     /** First value for a header name (case-insensitive), or {@code null}. */
