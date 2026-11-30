@@ -1,15 +1,15 @@
 {
   "name": "WizeStream",
-  "release": "1.52.2",
-  "releaseDate": "2026-11-25",
-  "reviewed": "2026-11-25",
-  "sourceCommit": "983d8acb0cdd934a2a0fbe747020bb988b2b52b0",
+  "release": "1.56.0",
+  "releaseDate": "2026-11-30",
+  "reviewed": "2026-11-30",
+  "sourceCommit": "c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca",
   "repository": "https://github.com/wizdom13/WizeStream",
   "projects": [
     {
       "key": "wizestream",
       "name": "WizeStream",
-      "version": "1.52.2",
+      "version": "1.56.0 + marked development changes",
       "url": "https://github.com/wizdom13/WizeStream",
       "status": "Active"
     },
@@ -23,8 +23,8 @@
     {
       "key": "pipepipe",
       "name": "PipePipe",
-      "version": "v5.5.0",
-      "url": "https://github.com/InfinityLoop1308/PipePipe/releases/tag/v5.5.0",
+      "version": "v5.6.0",
+      "url": "https://github.com/InfinityLoop1308/PipePipe/releases/tag/v5.6.0",
       "status": "Active"
     },
     {
@@ -89,7 +89,7 @@
           "next": false
         },
         "pipepipe": {
-          "text": "YouTube, SoundCloud, PeerTube, Bandcamp, media.ccc.de, Bilibili, Niconico",
+          "text": "YouTube, Bilibili, Niconico built in; SoundCloud, PeerTube, Bandcamp and media.ccc.de via plugins",
           "level": "yes",
           "next": false
         },
@@ -177,13 +177,13 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
@@ -208,8 +208,8 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
@@ -239,13 +239,13 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
@@ -254,8 +254,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -270,8 +270,8 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
@@ -358,7 +358,7 @@
       "feature": "Captions and chapters",
       "cells": {
         "wizestream": {
-          "text": "Captions, second track and searchable transcripts; offline chapters",
+          "text": "Two caption tracks, session timing, searchable transcripts and offline chapters",
           "level": "yes",
           "next": false
         },
@@ -368,8 +368,8 @@
           "next": false
         },
         "pipepipe": {
-          "text": "Captions; chapter details not verified",
-          "level": "partial",
+          "text": "Captions and selectable chapter list",
+          "level": "yes",
           "next": false
         },
         "libretube": {
@@ -378,8 +378,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Captions; chapter details not verified",
-          "level": "partial",
+          "text": "Captions and selectable chapter list",
+          "level": "yes",
           "next": false
         }
       }
@@ -394,23 +394,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -425,23 +425,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -456,23 +456,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -482,18 +482,18 @@
       "feature": "Adjustable buffer target",
       "cells": {
         "wizestream": {
-          "text": "Media3 defaults; no user setting verified",
+          "text": "Media3 defaults; no exposed total-duration target",
           "level": "partial",
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Startup/seek buffer option; different from a total-duration target",
+          "level": "partial",
           "next": false
         },
         "libretube": {
@@ -502,8 +502,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -518,13 +518,13 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
@@ -533,8 +533,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -559,8 +559,8 @@
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
@@ -611,23 +611,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified; external/Kodi handoff is different",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "PipePipe-to-PipePipe casting and remote control; different protocol",
+          "level": "partial",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -637,7 +637,7 @@
       "feature": "Subscription groups",
       "cells": {
         "wizestream": {
-          "text": "Profile-scoped",
+          "text": "Profile-scoped groups, Ungrouped and service filtering",
           "level": "yes",
           "next": false
         },
@@ -668,7 +668,7 @@
       "feature": "Local playlists and history",
       "cells": {
         "wizestream": {
-          "text": "Profile-scoped",
+          "text": "Profile-scoped; categories, filters, sorting and bulk edits",
           "level": "yes",
           "next": false
         },
@@ -704,23 +704,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -735,12 +735,12 @@
           "next": false
         },
         "newpipe": {
-          "text": "Manual backup transfer; live sync not verified",
+          "text": "Manual backup transfer; no equivalent live sync integration",
           "level": "partial",
           "next": false
         },
         "pipepipe": {
-          "text": "Manual backups; live sync not verified",
+          "text": "Manual and scheduled backup transfer; no equivalent live sync integration",
           "level": "partial",
           "next": false
         },
@@ -750,7 +750,7 @@
           "next": false
         },
         "tubular": {
-          "text": "Manual backups; live sync not verified",
+          "text": "Manual backup transfer; no equivalent live sync integration",
           "level": "partial",
           "next": false
         }
@@ -797,8 +797,8 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
@@ -807,13 +807,13 @@
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Public and private playlist batches; video/audio/caption choices",
+          "level": "yes",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -828,23 +828,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -859,23 +859,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -890,13 +890,13 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
@@ -905,8 +905,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -921,23 +921,23 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -952,13 +952,13 @@
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
@@ -967,8 +967,8 @@
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -978,28 +978,28 @@
       "feature": "Live TV and M3U sources",
       "cells": {
         "wizestream": {
-          "text": "IPTV-org/Free-TV, imports and favorites",
+          "text": "IPTV-org/Free-TV, M3U imports, favorites and station details",
           "level": "yes",
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -1009,28 +1009,28 @@
       "feature": "Internet radio directory",
       "cells": {
         "wizestream": {
-          "text": "Radio Browser and custom streams",
+          "text": "Radio Browser, custom streams, favorites and now-playing metadata",
           "level": "yes",
           "next": false
         },
         "newpipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "pipepipe": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "libretube": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         },
         "tubular": {
-          "text": "Not verified",
-          "level": "unknown",
+          "text": "Not integrated",
+          "level": "no",
           "next": false
         }
       }
@@ -1040,7 +1040,7 @@
       "feature": "Appearance and navigation",
       "cells": {
         "wizestream": {
-          "text": "Material 3, configurable navigation and theme packs",
+          "text": "Material 3 dialogs, floating navigation, exact custom colors and theme packs",
           "level": "yes",
           "next": false
         },
@@ -1076,7 +1076,7 @@
           "next": false
         },
         "newpipe": {
-          "text": "Age restrictions; comparable advanced set not verified",
+          "text": "Age-restriction controls; advanced keyword/regex set differs",
           "level": "partial",
           "next": false
         },
@@ -1086,8 +1086,8 @@
           "next": false
         },
         "libretube": {
-          "text": "Comparable full set not verified",
-          "level": "unknown",
+          "text": "Videos/Shorts/live, hide-watched and upcoming controls; advanced set differs",
+          "level": "partial",
           "next": false
         },
         "tubular": {
@@ -1127,9 +1127,685 @@
           "next": false
         }
       }
+    },
+    {
+      "category": "services",
+      "feature": "Signed external service plugins",
+      "cells": {
+        "wizestream": {
+          "text": "Native WizeStream 2.0 and compatible PipePipe 1.0/1.1 packages",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Signed PipePipe service plugins since 5.6.0",
+          "level": "yes",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "services",
+      "feature": "Install plugins from a project, URL or local package",
+      "cells": {
+        "wizestream": {
+          "text": "Public GitHub/GitLab discovery, HTTPS catalogs and signed local .ppp files",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "HTTPS catalog URLs; project/local-file workflow is different",
+          "level": "partial",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "services",
+      "feature": "Plugin update management",
+      "cells": {
+        "wizestream": {
+          "text": "Manual combined review; optional automatic checks and approved publisher sources",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Manual repository-based plugin updates",
+          "level": "partial",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "services",
+      "feature": "Recommendations from local library/history",
+      "cells": {
+        "wizestream": {
+          "text": "Opt-in profile-specific For you, Shorts and autoplay; pause/reset/exclusions",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "services",
+      "feature": "Saved searches and filter presets",
+      "cells": {
+        "wizestream": {
+          "text": "Profile/service presets and reusable cached search feeds",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "playback",
+      "feature": "Channel playback mute",
+      "cells": {
+        "wizestream": {
+          "text": "Remember mute separately by service/channel; temporary choice without a channel",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "playback",
+      "feature": "Previous playback and queue recovery",
+      "cells": {
+        "wizestream": {
+          "text": "Return to previous session item; confirm recovery of saved profile queues",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "playback",
+      "feature": "Record live chat and replay saved chat offline",
+      "cells": {
+        "wizestream": {
+          "text": "Opt-in YouTube capture; shared limit of 20 active minutes or 5,000 messages",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "playback",
+      "feature": "Built-in equalizer, normalization, compression and visualizers",
+      "cells": {
+        "wizestream": {
+          "text": "10-band equalizer, 15 visualizers, optional normalization and compression",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "devices",
+      "feature": "Radio song metadata and actions",
+      "cells": {
+        "wizestream": {
+          "text": "Stream-supplied title/artist/artwork; copy or search the current song",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "devices",
+      "feature": "Live TV directory quality selection",
+      "cells": {
+        "wizestream": {
+          "text": "Auto or manual quality when the selected stream exposes variants",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Auto/manual provider livestream quality; no integrated IPTV directory",
+          "level": "partial",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "devices",
+      "feature": "Home audio handoff",
+      "cells": {
+        "wizestream": {
+          "text": "Optional HTTPS yt-fifo / Snapcast server",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Muted subscription feeds",
+      "cells": {
+        "wizestream": {
+          "text": "Pause selected channels; retain cached items and browse channels normally",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Single-channel feed refresh",
+      "cells": {
+        "wizestream": {
+          "text": "Refresh one subscribed channel, including a muted channel, without unmuting it",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Retained new-video alerts",
+      "cells": {
+        "wizestream": {
+          "text": "Optional profile-scoped alerts restored silently after app/device restarts",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Subscription activity and feed sorting",
+      "cells": {
+        "wizestream": {
+          "text": "Weekly/monthly local activity; most-viewed cached feed ordering",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Local playlist filters and complete remote saves",
+      "cells": {
+        "wizestream": {
+          "text": "Content/watch/Downloaded filters; save finite remote playlists with all pages and duplicates",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Whole-playlist local cloning; local filter workflow differs",
+          "level": "partial",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Completed HLS downloads to MP4",
+      "cells": {
+        "wizestream": {
+          "text": "Manual completed, unencrypted AVC/AAC export; resumable cached input",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Completed HLS remux to MP4/M4A; requires an ended playlist",
+          "level": "yes",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Offline chapters, transcripts and audio artwork",
+      "cells": {
+        "wizestream": {
+          "text": "Saved/embedded chapters, recorded sidecar captions and optional MP3/M4A artwork",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Scheduled local backups",
+      "cells": {
+        "wizestream": {
+          "text": "Daily or weekly; retain seven automatic backups",
+          "level": "yes",
+          "next": false
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Scheduled backups with folder and interval controls",
+          "level": "yes",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "library",
+      "feature": "Feed filter presentation controls",
+      "cells": {
+        "wizestream": {
+          "text": "Collapse rows or temporarily disable choices; retained per profile/group",
+          "level": "yes",
+          "next": true
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
     }
   ],
   "comparisonSources": [
+    {
+      "project": "WizeStream",
+      "links": [
+        [
+          "Reviewed release 1.56.0",
+          "https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0"
+        ],
+        [
+          "Reviewed source and feature inventory",
+          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/README.md"
+        ],
+        [
+          "Release history and development changes",
+          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/changelogs.md"
+        ],
+        [
+          "Service plugin contracts",
+          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/plugins.md"
+        ],
+        [
+          "HLS download scope",
+          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/hls-downloads.md"
+        ]
+      ]
+    },
     {
       "project": "NewPipe",
       "links": [
@@ -1148,6 +1824,10 @@
         [
           "SponsorBlock policy",
           "https://github.com/TeamNewPipe/NewPipe/discussions/10725"
+        ],
+        [
+          "Update checks and browser handoff",
+          "https://github.com/TeamNewPipe/NewPipe/blob/v0.29.3/app/src/main/java/org/schabi/newpipe/NewVersionWorker.kt"
         ]
       ]
     },
@@ -1156,23 +1836,51 @@
       "links": [
         [
           "Stable README",
-          "https://github.com/InfinityLoop1308/PipePipe/blob/v5.5.0/README.md"
+          "https://github.com/InfinityLoop1308/PipePipe/blob/v5.6.0/README.md"
         ],
         [
           "Stable release notes",
-          "https://github.com/InfinityLoop1308/PipePipe/releases/tag/v5.5.0"
+          "https://github.com/InfinityLoop1308/PipePipe/releases/tag/v5.6.0"
         ],
         [
           "Pinned service list",
-          "https://github.com/InfinityLoop1308/PipePipeExtractor/blob/1a09d20e68dbd0892995bc58ffa539049a656690/extractor/src/main/java/org/schabi/newpipe/extractor/ServiceList.java"
+          "https://github.com/InfinityLoop1308/PipePipeExtractor/blob/e9818f8ef16d3720107c51f6ee157aecb1da2b70/extractor/src/main/java/org/schabi/newpipe/extractor/ServiceList.java"
         ],
         [
           "SponsorBlock submission UI",
-          "https://github.com/InfinityLoop1308/PipePipeClient/blob/b91f008fb4d25b470c4383dcf42e31ee7696d272/app/src/main/java/org/schabi/newpipe/fragments/list/sponsorblock/SponsorBlockFragment.java"
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/java/org/schabi/newpipe/fragments/list/sponsorblock/SponsorBlockFragment.java"
         ],
         [
           "TV and Android Auto manifest",
-          "https://github.com/InfinityLoop1308/PipePipeClient/blob/b91f008fb4d25b470c4383dcf42e31ee7696d272/app/src/main/AndroidManifest.xml"
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/AndroidManifest.xml"
+        ],
+        [
+          "Plugin manager and signing checks",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/java/org/schabi/newpipe/plugin/PluginManager.kt"
+        ],
+        [
+          "Scheduled backup settings",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/res/xml/backup_settings.xml"
+        ],
+        [
+          "Completed HLS remux",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/java/us/shandian/giga/get/HlsDownloader.kt"
+        ],
+        [
+          "Notification controls",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/res/xml/notifications_settings.xml"
+        ],
+        [
+          "Fullscreen gesture controls",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/res/xml/gesture_settings.xml"
+        ],
+        [
+          "Startup/seek buffering controls",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/res/xml/exoplayer_settings.xml"
+        ],
+        [
+          "Selectable chapter list",
+          "https://github.com/InfinityLoop1308/PipePipeClient/blob/43ef494c1a1792a774c223e1982ff1e794c49017/app/src/main/java/org/schabi/newpipe/player/PlayerQueueController.kt#L120"
         ]
       ]
     },
@@ -1218,6 +1926,18 @@
         [
           "PiP and TV manifest",
           "https://github.com/libre-tube/LibreTube/blob/v32.1/app/src/main/AndroidManifest.xml"
+        ],
+        [
+          "Playlist batch downloading",
+          "https://github.com/libre-tube/LibreTube/blob/v32.1/app/src/main/java/com/github/libretube/services/PlaylistDownloadEnqueueService.kt"
+        ],
+        [
+          "Complete local playlist cloning",
+          "https://github.com/libre-tube/LibreTube/blob/v32.1/app/src/main/java/com/github/libretube/repo/LocalPlaylistsRepository.kt"
+        ],
+        [
+          "Content and watched filters",
+          "https://github.com/libre-tube/LibreTube/blob/v32.1/app/src/main/java/com/github/libretube/ui/sheets/FilterSortBottomSheet.kt"
         ]
       ]
     },
@@ -1243,6 +1963,10 @@
         [
           "TV and Auto manifest",
           "https://github.com/polymorphicshade/Tubular/blob/v0.28.4/app/src/main/AndroidManifest.xml"
+        ],
+        [
+          "Selectable chapter list",
+          "https://github.com/polymorphicshade/Tubular/blob/v0.28.4/app/src/main/java/org/schabi/newpipe/player/ui/MainPlayerUi.java#L648"
         ]
       ]
     }
@@ -1355,6 +2079,6 @@
     }
   ],
   "baseUrl": "https://wizestream.org/",
-  "releaseCommit": "983d8acb0cdd934a2a0fbe747020bb988b2b52b0",
-  "comparisonReviewed": "2026-11-13"
+  "releaseCommit": "f219fa1880997de913b534dd59ba39a07d4c56e2",
+  "comparisonReviewed": "2026-11-30"
 }

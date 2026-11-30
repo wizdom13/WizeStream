@@ -1,0 +1,115 @@
+{
+  "reviewed": "2026-11-30",
+  "catalogs": [
+    {
+      "id": "wizestream-plugins",
+      "name": "WizeStream Plugins",
+      "default": true,
+      "repository": "https://github.com/wizdom13/WizeStream-Plugins",
+      "url": "https://raw.githubusercontent.com/wizdom13/WizeStream-Plugins/main/index.json",
+      "sourceCommit": "9d4596cf87820b1f8cbb2f4fb77e4b5c0af944ea",
+      "description": "The default catalog included in Settings → Plugins. Its entries are available to install individually; WizeStream does not preinstall their executable packages.",
+      "plugins": [
+        {
+          "id": "mohr.jonas.twitch",
+          "name": "Twitch",
+          "version": "1.2.1",
+          "contract": "PipePipe-compatible 1.0",
+          "minHost": "1.52.0",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Adds Twitch as a streaming service through the compatible PipePipe plugin contract. Use the service's available browsing and playback actions in WizeStream.",
+          "source": "https://github.com/MohrJonas/TwitchPipePipePlugin"
+        },
+        {
+          "id": "org.wizestream.plugin.dailymotion",
+          "name": "Dailymotion",
+          "version": "1.0.0",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.52.0",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Browse public Dailymotion videos and live streams, search videos and channels, open channel pages and public playlists, and play the sources and captions supplied by the service.",
+          "source": "https://github.com/wizdom13/Dailymotion-WizeStream-Plugin"
+        },
+        {
+          "id": "org.wizestream.plugin.internetarchive",
+          "name": "Internet Archive",
+          "version": "1.0.1",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.52.2",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Search public Internet Archive audio, video and recorded-concert items. Open an item as a playlist and select individual recordings and supported file variants.",
+          "source": "https://github.com/wizdom13/InternetArchive-WizeStream-Plugin"
+        }
+      ]
+    },
+    {
+      "id": "wizestream-uncensored-plugins",
+      "name": "WizeStream Uncensored Plugins",
+      "default": false,
+      "repository": "https://github.com/wizdom13/WizeStream-Uncensored-Plugins",
+      "url": "https://raw.githubusercontent.com/wizdom13/WizeStream-Uncensored-Plugins/main/index.json",
+      "sourceCommit": "6e2ec677a4e4aa2722f30e93a42bba6054e26764",
+      "description": "An optional catalog that you add explicitly. It includes the same three general services plus two adult-only services; adding it does not install any plugin.",
+      "plugins": [
+        {
+          "id": "mohr.jonas.twitch",
+          "name": "Twitch",
+          "version": "1.2.1",
+          "contract": "PipePipe-compatible 1.0",
+          "minHost": "1.52.0",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Adds Twitch as a streaming service through the compatible PipePipe plugin contract. Use the service's available browsing and playback actions in WizeStream.",
+          "source": "https://github.com/MohrJonas/TwitchPipePipePlugin"
+        },
+        {
+          "id": "org.wizestream.plugin.dailymotion",
+          "name": "Dailymotion",
+          "version": "1.0.0",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.52.0",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Browse public Dailymotion videos and live streams, search videos and channels, open channel pages and public playlists, and play the sources and captions supplied by the service.",
+          "source": "https://github.com/wizdom13/Dailymotion-WizeStream-Plugin"
+        },
+        {
+          "id": "org.wizestream.plugin.internetarchive",
+          "name": "Internet Archive",
+          "version": "1.0.1",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.52.2",
+          "minAndroid": 24,
+          "nsfw": false,
+          "description": "Search public Internet Archive audio, video and recorded-concert items. Open an item as a playlist and select individual recordings and supported file variants.",
+          "source": "https://github.com/wizdom13/InternetArchive-WizeStream-Plugin"
+        },
+        {
+          "id": "org.wizestream.plugin.pornhub",
+          "name": "PornHub",
+          "version": "1.0.6",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.52.2",
+          "minAndroid": 24,
+          "nsfw": true,
+          "description": "Adults-only service for public videos, search, uploader channels and related items, with provider-supplied captions and supported download sources. It does not add account or private-library access.",
+          "source": "https://github.com/wizdom13/PornHub-WizeStream-Plugin"
+        },
+        {
+          "id": "org.wizestream.plugin.xvideos",
+          "name": "XVideos",
+          "version": "1.0.2",
+          "contract": "Native WizeStream 2.0",
+          "minHost": "1.54.0",
+          "minAndroid": 24,
+          "nsfw": true,
+          "description": "Adults-only service for public videos, search, uploader channels and related items. Supplies advertised MP4 or HLS sources to WizeStream's player and supported download paths.",
+          "source": "https://github.com/wizdom13/XVideos-WizeStream-Plugin"
+        }
+      ]
+    }
+  ]
+}

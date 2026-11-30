@@ -7,14 +7,17 @@ compiled code. JSON supplies metadata and configuration; website-specific extrac
 implemented in that code.
 
 Plugin support requires WizeStream **1.52.0 or newer** and is included in the reviewed
-[**1.52.2 release**](https://github.com/wizdom13/WizeStream/releases/tag/v1.52.2).
-This guide was checked against its source commit
-[`983d8acb`](https://github.com/wizdom13/WizeStream/tree/983d8acb0cdd934a2a0fbe747020bb988b2b52b0)
-on 25 November 2026. External plugins require Android **7/API 24 or newer**; the app and
+[**1.56.0 release**](https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0).
+This guide was checked against `pipe` at
+[`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca)
+on 30 November 2026. External plugins require Android **7/API 24 or newer**; the app and
 built-in services remain available on Android **6/API 23**.
 
-The [new source actions](#unreleased-source-actions) below are **Unreleased** additions to
-that baseline; they are not included in 1.52.2.
+Project/URL/local-file [source actions](#install-from-projects-urls-and-files) arrived in **1.53.0**;
+reviewed plugin updates and adult-visibility confirmation arrived in **1.55.0**. They are included
+in 1.56.0. The reviewed `pipe` snapshot additionally bridges legacy plugin token settings after
+that release. [Plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854)
+remain under review, outside both snapshots.
 
 ## Install and manage plugins
 
@@ -36,8 +39,14 @@ https://raw.githubusercontent.com/wizdom13/WizeStream-Plugins/main/index.json
 This replaces the former PipePipe built-in catalog. The default is supplied by the app;
 updating WizeStream changes it without reinstalling plugins or changing their publisher pins.
 On an earlier build that already supports plugins, add the JSON URL with **Add repository**.
-Released builds through 1.52.2 require the raw JSON URL. The Unreleased source actions also
-recognize supported project, release, and browser catalog links.
+Builds before 1.53.0 require the raw JSON URL. Current source actions also recognize
+supported project, release, and browser catalog links.
+
+The separate [WizeStream Uncensored Plugins catalog](https://github.com/wizdom13/WizeStream-Uncensored-Plugins)
+is **not included by default**. Add it explicitly if desired. It contains the same general-service
+entries plus adult-marked entries subject to the visibility controls below. The [Plugins page](https://wizestream.org/plugins.html)
+lists every plugin in both catalogs with descriptions and source links. Adding either catalog
+does not install its packages.
 
 Publisher repositories and the
 [community catalog](https://github.com/InfinityLoop1308/awesome-pipepipe-plugins) are maintained
@@ -123,7 +132,7 @@ remain local to the device; full backups and Device Sync do not transfer those f
 the same plugin and reconfigure its settings on the destination device to use restored service
 records. A full backup can restore the master enable switch, but that does not install any code.
 
-### Unreleased source actions
+### Install from projects, URLs and files
 
 With **Allow plugins** enabled, the Plugins screen provides these actions near the top.
 They require Android 7/API 24 or newer and parent access when Kids Mode protects settings.

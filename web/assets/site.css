@@ -129,6 +129,7 @@ kbd { border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; color
 .service-strip .icon { width: 15px; height: 15px; }
 .feature-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .media-grid, .three-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .feature-card, .guide-card { position: relative; text-decoration: none; color: var(--ink); border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 28px; transition: border-color .2s, transform .2s; }
 .feature-card:hover, .guide-card:hover { border-color: var(--red); color: var(--ink); transform: translateY(-3px); }
 .feature-card p, .guide-card p, .plain-card p { font-size: .9rem; color: var(--muted); line-height: 1.75; }
@@ -279,7 +280,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 .cell-status { display: block; font-weight: 650; font-size: .76rem; margin-bottom: 7px; }
 .status-yes { color: var(--green); }
 .status-partial { color: var(--amber); }
-.status-unknown, .status-no, .status-archived { color: var(--muted); }
+.status-no, .status-archived { color: var(--muted); }
 #comparison-table td p { color: var(--muted); font-size: .73rem; margin-bottom: 8px; }
 #comparison-table .pill { font-size: .6rem; margin-bottom: 6px; }
 #comparison-table td > a { display: inline-block; font-size: .69rem; }
@@ -289,6 +290,13 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 .source-card p, .source-card li { font-size: .8rem; color: var(--muted); }
 .source-card ul { padding-left: 18px; margin-bottom: 0; }
 .source-card a { overflow-wrap: anywhere; }
+.plugin-catalog { margin-block: 32px 48px; }
+.plugin-catalog > h3 { margin-top: 12px; }
+.plugin-card h4 { margin-top: 0; margin-bottom: 12px; font-size: 1.15rem; }
+.plugin-card p { font-size: .92rem; }
+.plugin-card .plugin-meta { font-size: .78rem; }
+.plugin-card .text-link { font-size: .84rem; }
+.catalog-url, .catalog-url code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .plain-card { background: var(--surface); padding: 30px; border: 1px solid var(--line); border-radius: 18px; }
 .plain-card h2 { font-size: 1.4rem; letter-spacing: -.03em; }
 .two-column-copy { display: grid; grid-template-columns: 1fr 1.1fr; gap: 10%; }
@@ -375,7 +383,7 @@ main > .narrow-page > .prose { padding-bottom: 75px; }
   .brand { font-size: 1.2rem; }
   .header-actions { margin-left: auto; }
   .menu-toggle:not([hidden]) { display: inline-grid; order: 3; }
-  .primary-navigation { order: 4; margin-left: 0; width: 100%; justify-content: space-around; gap: 12px; padding-bottom: 8px; }
+  .primary-navigation { order: 4; margin-left: 0; width: 100%; justify-content: center; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 8px; }
   .nav-link { padding-block: 10px; font-size: .81rem; }
   .js .primary-navigation { display: none; padding-block: 4px 18px; }
   .js .primary-navigation.is-open { display: flex; }
@@ -394,7 +402,6 @@ main > .narrow-page > .prose { padding-bottom: 75px; }
   .section-heading { gap: 25px; }
   .section-heading > p { max-width: 300px; font-size: .87rem; }
   .guide-grid, .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .media-grid > :last-child { grid-column: 1 / -1; }
   .three-columns { gap: 16px; }
   .plain-card { padding: 24px; }
   .spotlight { gap: 35px; padding-inline: 35px; }

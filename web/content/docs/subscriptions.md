@@ -11,11 +11,13 @@ Subscriptions and feed groups are scoped to the active local profile. Grouping i
 
 The Subscriptions heading has a compact count, pencil edit action, search and separate expand/collapse control. Channel groups remember their Grid/List choice. Optional floating New group and Search buttons can be enabled in Appearance; they hide while editing or while the keyboard is open.
 
-In 1.52.2, editing controls scroll with the channel list so the final row can remain above the mini-player, including in short landscape windows. Channel order and the visible channel anchor are preserved when switching between browsing and editing.
+Editing controls scroll with the channel list so the final row can remain above the mini-player, including in short landscape windows. Channel order and the visible channel anchor are preserved when switching between browsing and editing.
+
+The channel header also filters subscriptions by service, including saved records from an unavailable plugin. Search and service filters work together in browse and edit modes. Hidden channels and selections survive edits; the service choice restores within the same profile. Group menus support bulk selection/moves, and Appearance can limit how many channel-group rows remain visible.
 
 ## Understand the feed scope
 
-The What’s New toolbar can change the selected channel group and service scope. Switching groups uses cached feed data rather than automatically requesting every channel again. A publication-date cutoff and content/watch-state filters can further narrow the displayed results.
+The What’s New toolbar can change the selected channel group and service scope, including **All** or **Ungrouped**. Switching groups uses cached feed data rather than automatically requesting every channel again. A publication-date cutoff and content/watch-state filters can further narrow the displayed results.
 
 | Control | What to check when an item is missing |
 | --- | --- |
@@ -28,19 +30,39 @@ The What’s New toolbar can change the selected channel group and service scope
 
 Content-type choices occupy the first filter row; watch status and the independent **Downloaded** filter share the second. **Upcoming** covers scheduled broadcasts still waiting to start. Saved visibility defaults and the publication-date cutoff are available through **Feed options**.
 
+Use **Most viewed first** to order cached feed items by their available view counts. A service that omits counts or upload dates cannot provide the same sorting information as one that supplies them; undated subscribed-plugin items can still appear in the feed.
+
+**Merged after 1.56.0:** collapse or expand the filter rows without losing their choices, or temporarily turn quick filters off and restore them later. The presentation is remembered per profile and feed group. Visibility defaults, blocked-content rules and Kids Mode restrictions remain active. These controls require a build containing the later merged changes.
+
 Feeds are not unlimited historical archives. A refresh can improve freshness without guaranteeing that every older channel upload is collected.
 
 ## Refresh and notifications
 
-Pull down at the top of a feed to refresh, whether it is opened from Home or Subscriptions and whether its header is expanded or collapsed. If you enable floating refresh controls, the floating **Refresh/Cancel** button is the alternative to the pull gesture. Progressive refresh can show updates as they arrive instead of waiting for every channel to finish. **Refresh all now** bypasses the ordinary refresh threshold.
+Pull down at the top of a feed to refresh, whether it is opened from Home or Subscriptions and whether its header is expanded or collapsed. If you enable floating refresh controls, the floating **Refresh/Cancel** button is the alternative to the pull gesture. Progressive refresh can show updates as they arrive instead of waiting for every channel to finish. **Refresh all now** bypasses the ordinary refresh threshold while still respecting muted channels.
 
 Channel notification settings can control frequency, network conditions and title keywords. Android can delay scheduled background work, particularly when the app is battery-restricted or the device is offline. A permission or scheduling limit is different from unsubscribing.
+
+## Muted channels and single-channel refresh
+
+Mute a subscribed channel from its menu or use the bulk mute controls. Muting skips its requests during regular, forced, group, Ungrouped and background feed refreshes; it preserves subscriptions, cached uploads and existing alert choices. Arrange muted channels at the bottom when that helps organize a large library. Feed mute is local to this profile/device and is not transferred by Device Sync.
+
+Choose **Refresh channel feed** to fetch one subscribed channel immediately, including a muted channel. The request uses that channel’s saved feed options in its original profile, and leaves its mute choice enabled for regular refreshes. The shared progress survives screen recreation and avoids duplicate requests.
+
+## Retain alerts and inspect activity
+
+Enable **Settings → Notifications → Keep new-video alerts until closed** for retained subscription alerts. They restore silently after app restarts, reboots or updates and remain separated by profile. Opening a video does not close its retained alert. Muting stops new alerts without deleting those already retained. The feature is off by default. **Close all retained alerts** clears the current profile’s retained alerts; turning the feature off clears retained alerts.
+
+Channel activity shows weekly or monthly counts from retained local feed history. It identifies incomplete history; the graph is not an authoritative count of every upload on a remote platform. Use it to understand what your current local feed has collected.
 
 ## Playlists and organization
 
 Local playlists belong to your WizeStream library. Remote bookmarks point to service-hosted playlists; those playlists can change independently. Categories, named separators and bulk actions help organize larger collections.
 
 Use **Select items** for local-playlist multi-selection, including outside Edit mode. **Copy to playlist** keeps the source entries; **Move to playlist** transfers selected occurrences, including duplicates, while preserving hidden entries and saved order. **Reorder selected** is separate. Where enabled, swipe-to-remove in Edit mode offers Undo. Review the selected scope before a bulk move or unsubscribe action.
+
+Content, watch-status and **Downloaded** filters combine with local-playlist search and sorting. Hidden entries, original saved order and duplicate occurrences remain intact during supported editing operations. Downloaded results update when local media availability changes.
+
+When saving a finite remote playlist locally, WizeStream loads every page first, preserving original order and repeated items even if the visible screen is filtered or sorted. Cancel before saving or retry a failed page; a failed collection does not create a partial saved playlist.
 
 ## Smart playlists and saved searches
 

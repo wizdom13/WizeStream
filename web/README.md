@@ -4,9 +4,10 @@ A responsive, multipage static product website and handbook. All website files l
 
 ## What is included
 
-- Homepage, feature overview, downloads, screenshots, comparison, FAQ, privacy, support, credits and release availability pages.
+- Homepage, feature overview, downloads, plugins, screenshots, comparison, FAQ, privacy, support, credits and release availability pages.
 - Fifteen detailed guides covering installation, services, playback, SponsorBlock, subscriptions, downloads, profiles/sync, migration, learning, themes, devices, live/local media, privacy and troubleshooting.
-- A comparison of 35 features across WizeStream, NewPipe, PipePipe, LibreTube and historical Tubular, with official references and explicit unknowns.
+- A comparison of 56 features across WizeStream, NewPipe, PipePipe, LibreTube and historical Tubular, with official references and notes for partial or different integrations.
+- A dedicated Plugins page with the default and optional Uncensored catalogs, every plugin description, installation/update workflows and developer entry points.
 - Local full-text search, guide/FAQ filters, project/category/feature comparison filters, a mobile navigation menu and light/dark appearance.
 - Real project screenshots and logo served locally. No analytics, remote fonts, third-party scripts, package manager or API key is needed. The static handbook needs no backend; optional community reviews and aggregate download counters use PHP.
 
@@ -42,6 +43,8 @@ Open `http://localhost:8000/`. Check narrow phone layouts, desktop layouts, both
 | --- | --- |
 | `build.py` | Shared templates, page copy and a small, deliberately limited Markdown renderer |
 | `content/site.json` | Release/snapshot metadata, guide catalog and sourced comparison data |
+| `content/plugins.md` | User/developer plugin guide; `{{catalogs}}` is replaced by the catalog cards |
+| `content/plugins.json` | Reviewed catalog snapshots, every entry, descriptions, versions and source links |
 | `content/docs/*.md` | Guide text; headings begin at `##` because the template supplies the page title |
 | `assets/site.css` | Responsive layout, themes, reduced-motion and print styles |
 | `assets/site.js` | Browser-only enhancement behavior |
@@ -54,15 +57,17 @@ The guide Markdown subset supports paragraphs, `##`–`####` headings, flat list
 
 ## Keep factual and release context current
 
-The WizeStream source snapshot was reviewed on 25 November 2026 at `983d8acb0cdd934a2a0fbe747020bb988b2b52b0`. The latest reviewed release is **1.52.2 (25 November 2026)**; its annotated `v1.52.2` tag resolves to that same commit. `content/site.json` records both identities and the release date; page notices, footers and generated metadata use these values.
+The WizeStream source snapshot was reviewed on **30 November 2026** at `c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca`. The latest reviewed release is **1.56.0 (30 November 2026)**; its annotated tag resolves to `f219fa1880997de913b534dd59ba39a07d4c56e2`. `content/site.json` records both identities and their dates. Notices distinguish them: feed filter collapse/enable controls and legacy plugin token-setting compatibility are merged after the release.
 
-The reviewed release includes manual pairing, the documented sync/profile fixes, Vimeo, offline chapters/transcripts, previous-playback navigation and signed service plugins. Its latest changes include subscription editor clearance, remembered group layouts, consistent feed refresh, compact filters and second-caption picker/timing restoration. External plugins need Android 7/API 24; the app and built-in services still support Android 6/API 23. Open pull requests and later commits are excluded. Verify a feature against the release tag before changing its availability label; a merge alone does not establish release availability. This refresh changes repository documentation and generated pages; it does not establish that the website has been deployed.
+Guides cover released plugin source actions and update reviews, completed-HLS downloads, muted/single-channel feeds, retained alerts, channel activity, playlist filters/full saves, radio song information, TV quality and Material 3 dialogs. External plugins need Android 7/API 24; the app and built-in services still support Android 6/API 23. RSS/Atom/OPML, inline caption export and startup diagnostics are separately linked as open PR work, outside both snapshots. Verify a feature against the release tag before changing its label; a merge alone does not establish release availability.
 
-Other projects' comparison cells retain the official-source review from **13 November 2026**, recorded separately as `comparisonReviewed`. Their pinned versions, source links and feature judgments are unchanged by this WizeStream refresh. Update that date only when rechecking those external facts, and preserve the distinction when refreshing just the WizeStream column.
+Competitor claims were rechecked on **30 November 2026**, recorded separately as `comparisonReviewed`, against NewPipe 0.29.3, PipePipe 5.6.0, LibreTube 32.1 and historical Tubular 0.28.4. Source links pin the relevant releases and PipePipe client/extractor commits. Preserve verified strengths such as PipePipe plugins, HLS remuxing, scheduled backups and its own casting protocol, and LibreTube playlist batch downloads, complete local cloning, optional Piped sync and local extraction. README separately compares BravePipe 0.28.8-2.8.3.
+
+`content/plugins.json` preserves the catalog snapshots reviewed on 30 November 2026: three default entries and five entries in the optional Uncensored catalog. Every entry appears in its own catalog, even when a plugin occurs in both. Check the actual catalog and package requirements before changing versions or descriptions; a plugin repository can advertise a release not yet listed in the catalog. Regenerate the page after updating both the snapshot pins and entries. The checker validates catalog groups, every description/link, and the Plugins menu immediately after Download on every page.
 
 The links for the current stable release point to GitHub’s latest-release page, which lists both architecture-specific APKs. Direct website downloads use the architecture-specific `download.php` routes. Reviewed-release notices and historical milestone cards link to their specific tags. Update WizeStream's release/source metadata and guide availability together when doing a new source review.
 
-The comparison describes selected capabilities rather than declaring an overall winner. Preserve competitors' verified strengths. `unknown` means not established by the reviewed official sources, not a proven absence. The “Differences only” filter compares capability status among visible projects; feature notes can still differ when statuses match. Archived Tubular is explicitly historical. Refer to the linked tagged docs/source files before changing a cell.
+The comparison describes selected capabilities rather than declaring an overall winner. Preserve competitors' verified strengths. Use `yes` for integrated, `partial` for a scoped or different implementation, and `no` with “Not integrated” for an equivalent workflow not described as integrated in the reviewed release sources. This is a bounded release comparison, not a claim about every fork, add-on or future build. Do not turn a broad feature into an absence claim when the source establishes a narrower capability. The “Differences only” filter compares capability status among visible projects; feature notes can still differ when statuses match. Archived Tubular is explicitly historical. Refer to the linked tagged docs/source files before changing a cell.
 
 ## Deploy
 
