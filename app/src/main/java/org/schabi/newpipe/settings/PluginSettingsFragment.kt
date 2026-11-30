@@ -604,6 +604,11 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         localUpdate: Pair<String, PluginRepository.Entry>?
     ) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
+        PluginManager.getLoadDiagnostics(plugin.pluginId)?.let { report ->
+            actions += getString(R.string.plugin_startup_details) to {
+                PluginStartupFailureDialog.show(this, report)
+            }
+        }
         if (updateAvailable) {
             actions += getString(R.string.plugin_update) to {
                 if (localUpdate != null) {
