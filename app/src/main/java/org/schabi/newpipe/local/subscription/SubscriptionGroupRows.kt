@@ -8,7 +8,7 @@ package org.schabi.newpipe.local.subscription
 import android.content.Context
 import androidx.preference.PreferenceManager
 
-/** A global appearance choice, shared by the list and grid group layouts. */
+/** A global appearance choice for the vertical list and floating-action grid layouts. */
 object SubscriptionGroupRows {
     const val KEY = "subscription_group_visible_rows"
     const val UNLIMITED = 0
