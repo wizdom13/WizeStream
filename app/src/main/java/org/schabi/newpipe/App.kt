@@ -131,6 +131,7 @@ open class App :
 
         org.schabi.newpipe.settings.InvidiousMediaPreferences.configure(this)
         org.schabi.newpipe.settings.VimeoApiSettings.configure(this)
+        org.schabi.newpipe.local.subscription.PodcastEpisodeStorage.initialize(this)
 
         NewPipe.init(
             getDownloader(),

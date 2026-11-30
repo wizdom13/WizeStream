@@ -38,9 +38,14 @@ class SubscriptionImportWorker(
     }
 
     override suspend fun doWork(): Result {
+        val profileId = inputData.getString(PROFILE_ID_KEY)
+            ?: ProfileManager.getActiveProfileId(applicationContext)
+        if (ProfileManager.getProfile(applicationContext, profileId) == null) return Result.failure()
         val subscriptions =
             try {
                 loadSubscriptionsFromInput(SubscriptionImportInput.fromData(inputData))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error while loading subscriptions from path", e)
                 withContext(Dispatchers.Main) {
@@ -69,14 +74,13 @@ class SubscriptionImportWorker(
             )
         )
 
-        val profileId = inputData.getString(PROFILE_ID_KEY)
-            ?: ProfileManager.getActiveProfileId(applicationContext)
         val subscriptionManager = SubscriptionManager(applicationContext, profileId)
         var insertedCount = 0
         var processedCount = totalCount - entities.size
         try {
             for (chunk in entities.chunked(BUFFER_COUNT_BEFORE_INSERT)) {
                 withContext(Dispatchers.IO) {
+                    check(ProfileManager.getProfile(applicationContext, profileId) != null) { "Import profile is unavailable" }
                     insertedCount += subscriptionManager.insertImportedSubscriptions(chunk)
                 }
                 processedCount += chunk.size

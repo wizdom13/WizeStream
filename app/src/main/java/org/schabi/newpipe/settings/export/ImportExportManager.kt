@@ -24,6 +24,7 @@ import kotlin.io.path.deleteIfExists
 import org.schabi.newpipe.database.Migrations
 import org.schabi.newpipe.local.feed.archive.FeedArchiveBackup
 import org.schabi.newpipe.local.feed.quickadd.QuickAddPreference
+import org.schabi.newpipe.local.subscription.PodcastEpisodeBackup
 import org.schabi.newpipe.streams.io.SharpInputStream
 import org.schabi.newpipe.streams.io.SharpOutputStream
 import org.schabi.newpipe.streams.io.StoredFileHelper
@@ -121,6 +122,9 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
             val includesFeedArchive = archiveContext?.let {
                 FeedArchiveBackup.exportIfPresent(it, outZip)
             } ?: false
+            val includesPodcastEpisodes = archiveContext?.let {
+                PodcastEpisodeBackup.exportIfPresent(it, outZip)
+            } ?: false
 
             ZipHelper.addFileToZip(
                 outZip,
@@ -137,6 +141,7 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
                     .value("includesPreferences", true)
                     .value("includesLocalRecommendations", localRecommendations != null)
                     .value("includesFeedArchive", includesFeedArchive)
+                    .value("includesPodcastEpisodes", includesPodcastEpisodes)
                     .value(
                         "includesSponsorBlockSettings",
                         preferences.all.keys.any {

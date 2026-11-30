@@ -1,0 +1,62 @@
+# RSS podcasts
+
+Podcasts are available as a built-in service. This first implementation reads public RSS 2.0 and
+Atom feeds with audio or video enclosures. It does not require a separate plugin installation.
+
+## Add and subscribe
+
+1. Open **Subscriptions**, open its menu, and choose **Add podcast**.
+2. Paste the podcast's HTTP or HTTPS feed URL and choose **Open**.
+3. Review the show's channel page and choose **Subscribe**. Use the same button to unsubscribe.
+
+Podcast subscriptions use the current profile and can be placed in the existing subscription
+groups. Refresh **What's New** to fetch recent episodes alongside other subscriptions. The
+**Podcasts** channel tab lists the episodes in the publisher's feed order, including audio and video.
+Playback uses WizeStream's normal player, queue, history and supported download controls.
+
+The entered URL must be the actual feed. A show's website or an Apple Podcasts catalog page is
+not a substitute for its RSS URL. Discovery through Apple Podcasts, gPodder and other directories
+is outside this first implementation.
+
+## Import and export OPML
+
+From the **Subscriptions** menu, choose **Import from → Podcasts** and select an OPML file.
+Import preserves existing subscriptions and ignores duplicate feed URLs. It reads the selected
+file locally; refresh **What's New** afterward to download episode metadata.
+
+Choose **Export to → Podcasts (OPML)** to export this profile's podcast subscriptions for another
+podcast app. The existing JSON export continues to include subscriptions from every service.
+OPML carries show names and feed URLs; it does not contain episode media, playback history or
+WizeStream's subscription groups.
+
+The destination profile is captured when the file action starts. The confirmation names that
+profile, and a deleted destination is rejected.
+
+## Episode identity and saved metadata
+
+An episode's identity combines its feed URL and the publisher's RSS GUID or Atom ID. A change to
+the enclosure URL therefore updates playback information without creating another history entry.
+When an episode has no GUID or Atom ID, its enclosure URL is the available identity; changing that
+URL can make it appear as a new episode.
+
+Each profile keeps the last known episode metadata and enclosure separately. This lets saved
+episodes resolve after they disappear from the current feed, including after an app restart.
+Playback still requires the publisher's media URL to remain available, or an existing downloaded
+copy. These snapshots contain metadata, not media files. Full WizeStream backups include them;
+OPML and subscription-only JSON exports do not. Deleting a profile removes its snapshots.
+
+External sharing, copying and browser actions use the episode's public page or media URL, with
+the feed URL as the fallback. WizeStream's internal identity is retained in its own queues,
+bookmarks and history.
+
+## Supported feeds and limits
+
+Supported progressive enclosure containers include MP3, M4A/M4B, Ogg, Opus, WebM, MP4 and 3GP.
+The MIME type is preferred; a known file extension is used when the type is missing or generic.
+Adaptive manifests, DRM, authenticated feeds and external podcast directory search are not part
+of this implementation.
+
+Feed requests have bounded streaming reads and timeouts. Relative URLs resolve against the
+redirected response URL and XML base declarations. DTDs and external XML entities are rejected.
+Documents are limited to 5 MiB and 1,000 episodes; OPML is limited to 2 MiB and 1,000 feeds.
+An oversized document reports an error rather than silently importing or presenting a partial list.

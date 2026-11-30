@@ -26,6 +26,7 @@ import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.RouterActivity;
 import org.schabi.newpipe.extractor.Image;
+import org.schabi.newpipe.local.subscription.PodcastExternalLinks;
 import org.schabi.newpipe.util.image.ImageStrategy;
 
 import java.nio.file.Files;
@@ -87,7 +88,8 @@ public final class ShareUtils {
         // Note that this requires the `http` schema to be added to `<queries>` in the manifest.
         final Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("http://"));
 
-        final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        final Intent intent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse(PodcastExternalLinks.resolve(context, url)))
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         // See https://stackoverflow.com/a/58801285 and `setSelector` documentation
@@ -114,7 +116,8 @@ public final class ShareUtils {
      * @param url     the url to open
      */
     public static void openUrlInApp(@NonNull final Context context, final String url) {
-        openIntentInApp(context, new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        openIntentInApp(context, new Intent(Intent.ACTION_VIEW,
+                Uri.parse(PodcastExternalLinks.resolve(context, url)))
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
@@ -240,7 +243,7 @@ public final class ShareUtils {
                                  final String imagePreviewUrl) {
         final Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, content);
+        shareIntent.putExtra(Intent.EXTRA_TEXT, PodcastExternalLinks.resolve(context, content));
         if (!TextUtils.isEmpty(title)) {
             shareIntent.putExtra(Intent.EXTRA_TITLE, title);
             shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
@@ -323,7 +326,8 @@ public final class ShareUtils {
         }
 
         try {
-            clipboardManager.setPrimaryClip(ClipData.newPlainText(null, text));
+            clipboardManager.setPrimaryClip(ClipData.newPlainText(null,
+                    PodcastExternalLinks.resolve(context, text)));
             if (Build.VERSION.SDK_INT < 33) {
                 // Android 13 has its own "copied to clipboard" dialog
                 Toast.makeText(context, R.string.msg_copied, Toast.LENGTH_SHORT).show();

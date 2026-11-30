@@ -68,6 +68,7 @@ import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.HomeStartupTab;
 import org.schabi.newpipe.settings.tabs.HomeTabGroupIconSync;
 import org.schabi.newpipe.settings.tabs.HomeTabTooltipBinder;
+import org.schabi.newpipe.settings.tabs.PodcastHome;
 import org.schabi.newpipe.settings.tabs.Tab;
 import org.schabi.newpipe.settings.tabs.TabletNavigationPositionResolver;
 import org.schabi.newpipe.settings.tabs.TabsManager;
@@ -1226,7 +1227,9 @@ public class MainFragment extends BaseFragment
             extends FragmentStatePagerAdapterMenuWorkaround {
         private static final String STATE_PROFILE = "tab_profile";
         private static final String STATE_LAYOUT = "tab_layout";
+        private static final String STATE_PODCASTS = "podcast_subscriptions";
         private final String profileId;
+        private final boolean podcastSubscriptions;
         private final Context context;
         private final FragmentManager fragmentManager;
         private final List<Tab> internalTabsList;
@@ -1246,6 +1249,7 @@ public class MainFragment extends BaseFragment
             super(fragmentManager, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT);
             this.context = context;
             this.profileId = ProfileManager.getActiveProfileId(context);
+            this.podcastSubscriptions = PodcastHome.usesSubscriptions(context, tabsList);
             this.fragmentManager = fragmentManager;
             this.internalTabsList = new ArrayList<>(tabsList);
         }
@@ -1326,6 +1330,7 @@ public class MainFragment extends BaseFragment
                     ? new Bundle((Bundle) saved) : new Bundle();
             state.putString(STATE_PROFILE, profileId);
             state.putString(STATE_LAYOUT, TabsJsonHelper.getJsonToSave(internalTabsList));
+            state.putBoolean(STATE_PODCASTS, podcastSubscriptions);
             return state;
         }
 
@@ -1348,7 +1353,8 @@ public class MainFragment extends BaseFragment
             final ClassLoader stateLoader = resolveStateClassLoader(loader);
             saved.setClassLoader(stateLoader);
             try {
-                if (!matchesTabState(saved, profileId, internalTabsList)) {
+                if (!matchesTabState(saved, profileId, internalTabsList)
+                        || saved.getBoolean(STATE_PODCASTS) != podcastSubscriptions) {
                     // FragmentStatePagerAdapter keys its fragments and saved states by position.
                     // A hidden Learning tab shifts those positions; a profile switch also changes
                     // which data the fragments may display. Never restore either stale catalog.
@@ -1425,6 +1431,7 @@ public class MainFragment extends BaseFragment
 
         public boolean sameTabs(final List<Tab> tabsToCompare) {
             return profileId.equals(ProfileManager.getActiveProfileId(context))
+                    && podcastSubscriptions == PodcastHome.usesSubscriptions(context, tabsToCompare)
                     && internalTabsList.equals(tabsToCompare);
         }
     }

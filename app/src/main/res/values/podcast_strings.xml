@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="podcast_add">Add podcast</string>
+    <string name="podcast_add_message">Open a podcast RSS feed to view its episodes and subscribe.</string>
+    <string name="podcast_feed_url_hint">Podcast RSS feed URL</string>
+    <string name="podcast_feed_url_invalid">Enter a valid HTTP or HTTPS podcast feed URL</string>
+    <string name="podcast_profile_changed">The active profile changed. Open the podcast again from the profile you want to use.</string>
+    <string name="podcast_opml">Podcasts (OPML)</string>
+    <string name="podcast_opml_import_instructions">Choose an OPML file exported by another podcast app. Existing subscriptions are kept. Refresh What’s New to load episodes after importing.</string>
+    <string name="podcast_opml_import_confirmation">Import podcast subscriptions into %1$s? Existing subscriptions are kept. This step reads the selected file without downloading episodes.</string>
+    <string name="subscription_import_profile">Import subscriptions into %1$s?\n\n%2$s</string>
+    <string name="subscription_transfer_profile_unavailable">The selected profile is no longer available. Start again from the profile you want to use.</string>
+</resources>

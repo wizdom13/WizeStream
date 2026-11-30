@@ -34,6 +34,7 @@ import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.subscription.SubscriptionExtractor;
 import org.schabi.newpipe.local.subscription.workers.SubscriptionImportInput;
+import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.streams.io.NoFileManagerSafeGuard;
 import org.schabi.newpipe.streams.io.StoredFileHelper;
 import org.schabi.newpipe.util.Constants;
@@ -45,6 +46,9 @@ import java.util.List;
 public class SubscriptionsImportFragment extends BaseFragment {
     @State
     int currentServiceId = Constants.NO_SERVICE_ID;
+
+    @State
+    String importProfileId;
 
     private List<SubscriptionExtractor.ContentSource> supportedSources;
     private String relatedUrl;
@@ -124,12 +128,15 @@ public class SubscriptionsImportFragment extends BaseFragment {
         if (supportedSources.contains(CHANNEL_URL)) {
             inputButton.setText(R.string.import_title);
             inputText.setVisibility(View.VISIBLE);
-            inputText.setHint(ServiceHelper.getImportInstructionsHint(currentServiceId));
+            final int hint = ServiceHelper.getImportInstructionsHint(currentServiceId);
+            if (hint != -1 && hint != 0) {
+                inputText.setHint(hint);
+            }
         } else {
             inputButton.setText(R.string.import_file_title);
         }
 
-        if (instructionsString != 0) {
+        if (instructionsString != -1 && instructionsString != 0) {
             if (TextUtils.isEmpty(relatedUrl)) {
                 setInfoText(getString(instructionsString));
             } else {
@@ -169,6 +176,7 @@ public class SubscriptionsImportFragment extends BaseFragment {
     }
 
     public void onImportFile() {
+        importProfileId = ProfileManager.getActiveProfileId(requireContext());
         NoFileManagerSafeGuard.launchSafe(
                 requestImportFileLauncher,
                 // leave */* mime type to support all services
@@ -182,9 +190,15 @@ public class SubscriptionsImportFragment extends BaseFragment {
     private void requestImportFileResult(final ActivityResult result) {
         final String data = result.getData() != null ? result.getData().getDataString() : null;
         if (result.getResultCode() == Activity.RESULT_OK && data != null) {
+            if (importProfileId == null) {
+                return;
+            }
+            SubscriptionImportScheduling.retainPermission(requireContext(), result.getData());
             ImportConfirmationDialog.show(this,
-                    new SubscriptionImportInput.InputStreamMode(currentServiceId, data));
+                    new SubscriptionImportInput.InputStreamMode(currentServiceId, data),
+                    importProfileId);
         }
+        importProfileId = null;
     }
 
     ///////////////////////////////////////////////////////////////////////////

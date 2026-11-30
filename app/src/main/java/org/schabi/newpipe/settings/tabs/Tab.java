@@ -625,18 +625,25 @@ public abstract class Tab {
 
         @Override
         public String getTabName(final Context context) {
+            if (PodcastHome.isSelected(context)) {
+                return context.getString(R.string.channel_tab_podcasts);
+            }
             return KioskTranslator.getTranslatedKioskName(getDefaultKioskId(context), context);
         }
 
         @DrawableRes
         @Override
         protected int getDefaultTabIconRes(final Context context) {
+            if (PodcastHome.isSelected(context)) {
+                return R.drawable.ic_podcasts;
+            }
             return KioskTranslator.getKioskIcon(getDefaultKioskId(context));
         }
 
         @Override
-        public DefaultKioskFragment getFragment(final Context context) {
-            return new DefaultKioskFragment();
+        public Fragment getFragment(final Context context) {
+            return PodcastHome.isSelected(context)
+                    ? new SubscriptionFragment() : new DefaultKioskFragment();
         }
 
         private String getDefaultKioskId(final Context context) {

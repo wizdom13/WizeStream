@@ -10,6 +10,13 @@ Release history is listed newest first. The number beside each release is its An
 - Temporarily turn quick filters off and restore the saved choices when turning them back on, while retaining feed visibility defaults, content blocking and Kids Mode restrictions.
 - Restore the chosen filter presentation after refreshes and screen recreation, with accessible controls that remain usable in narrow layouts and with larger text.
 
+### RSS podcasts
+
+- Add audio and video podcasts by RSS or Atom feed URL, with normal channel subscriptions, groups and What's New refresh.
+- Import and export podcast subscriptions as OPML while retaining the existing all-service JSON subscription backup.
+- Keep episode identities stable when publisher GUIDs stay the same, and retain the last known media enclosure for episodes removed from the current feed, with profile-scoped storage and full backup support.
+- Use publisher links when sharing or opening podcasts outside WizeStream.
+
 ## WizeStream 1.56.0 (`1056000`)
 
 ### Radio now playing and live TV quality

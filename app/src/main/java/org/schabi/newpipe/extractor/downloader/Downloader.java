@@ -113,7 +113,7 @@ public abstract class Downloader {
         final byte[] raw = response.rawResponseBody() == null
                 ? new byte[0] : response.rawResponseBody();
         return new StreamingResponse(response.responseCode(), response.responseHeaders(),
-                new ByteArrayInputStream(raw));
+                new ByteArrayInputStream(raw), response.latestUrl());
     }
 
     /**
@@ -207,7 +207,7 @@ public abstract class Downloader {
         final byte[] raw = response.rawResponseBody() == null
                 ? new byte[0] : response.rawResponseBody();
         return new StreamingResponse(response.responseCode(), response.responseHeaders(),
-                new ByteArrayInputStream(raw));
+                new ByteArrayInputStream(raw), response.latestUrl());
     }
 
     public CancellableCall postAsync(final String url,

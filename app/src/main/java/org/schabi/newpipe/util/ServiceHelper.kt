@@ -52,6 +52,7 @@ object ServiceHelper {
             8 -> R.drawable.ic_placeholder_rumble
             ServiceList.Odysee.serviceId -> R.drawable.ic_placeholder_odysee
             ServiceList.Vimeo.serviceId -> R.drawable.ic_placeholder_vimeo
+            ServiceList.Podcasts.serviceId -> R.drawable.ic_podcasts
             else -> R.drawable.ic_extension
         }
     }
@@ -136,6 +137,7 @@ object ServiceHelper {
         return when (serviceId) {
             0 -> R.string.import_youtube_instructions
             1 -> R.string.import_soundcloud_instructions
+            ServiceList.Podcasts.serviceId -> R.string.podcast_opml_import_instructions
             else -> -1
         }
     }
