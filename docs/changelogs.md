@@ -30,6 +30,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Show the underlying exception and recognized missing class or method when an installed plugin fails to start, with copyable plugin, API, app and Android versions that omit raw messages and private paths.
 
+### Inline caption downloads
+
+- Export subtitles supplied directly as text, including companion captions, through the existing filename and download controls, with bounded UTF-8 input and offline support.
+- Preserve queued exports across restarts, allow cancellation and retry, and convert inline TTML captions to correctly labelled SRT files.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.

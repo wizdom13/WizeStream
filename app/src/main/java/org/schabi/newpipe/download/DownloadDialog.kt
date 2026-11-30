@@ -131,6 +131,7 @@ class DownloadDialog() :
 
     private var streamSizeLoader: DownloadStreamSizeLoader? = null
     private var serviceConnector: DownloadServiceConnector? = null
+    private var serviceBinder: DownloadManagerService.DownloadManagerBinder? = null
 
     private var _dialogBinding: DownloadDialogBinding? = null
     private val dialogBinding: DownloadDialogBinding
@@ -204,6 +205,7 @@ class DownloadDialog() :
     }
 
     private fun onDownloadServiceConnected(state: DownloadServiceState) {
+        serviceBinder = state.binder
         mainStorageAudio = state.mainStorageAudio
         mainStorageVideo = state.mainStorageVideo
         downloadManager = state.downloadManager
@@ -830,8 +832,42 @@ class DownloadDialog() :
             return
         }
 
-        DownloadManagerService.startMission(
-            dialogContext,
+        try {
+            if (!queueSelectedMission(storage, request, selectedRanges)) {
+                companion?.first?.delete()
+                return
+            }
+        } catch (exception: Exception) {
+            Log.e(TAG, "Unable to start download", exception)
+            companion?.first?.delete()
+            showFailedDialog(R.string.download_failed)
+            return
+        }
+
+        companion?.let { (file, caption) ->
+            try {
+                if (!queueSelectedMission(file, caption, "")) {
+                    file.delete()
+                    return
+                }
+            } catch (exception: Exception) {
+                Log.e(TAG, "Unable to start companion caption", exception)
+                file.delete()
+                showFailedDialog(R.string.companion_caption_failed)
+                return
+            }
+        }
+
+        Toast.makeText(dialogContext, getString(R.string.download_has_started), Toast.LENGTH_SHORT)
+            .show()
+        dismiss()
+    }
+
+    private fun queueSelectedMission(storage: StoredFileHelper, request: DownloadMissionRequest, selectedRanges: String): Boolean {
+        if (request.inlineCaption != null) {
+            return checkNotNull(serviceBinder).startInlineCaption(storage, streamInfo, request.inlineCaption, request.postprocessingName, request.postprocessingArguments)
+        }
+        return checkNotNull(serviceBinder).startMission(
             request.urls,
             storage,
             request.kind,
@@ -841,22 +877,8 @@ class DownloadDialog() :
             if (selectedRanges.isNotEmpty() && request.kind != 's') arrayOf(selectedRanges, request.postprocessingName.orEmpty()) + request.postprocessingArguments.orEmpty() else request.postprocessingArguments,
             request.nearLength,
             request.recoveryInfo,
-            null,
-            null,
             request.requestHeaders
         )
-
-        companion?.let { (file, caption) ->
-            DownloadManagerService.startMission(
-                dialogContext, caption.urls, file, caption.kind, caption.threads, streamInfo,
-                caption.postprocessingName, caption.postprocessingArguments, caption.nearLength, caption.recoveryInfo,
-                null, null, caption.requestHeaders
-            )
-        }
-
-        Toast.makeText(dialogContext, getString(R.string.download_has_started), Toast.LENGTH_SHORT)
-            .show()
-        dismiss()
     }
 
     private companion object {
