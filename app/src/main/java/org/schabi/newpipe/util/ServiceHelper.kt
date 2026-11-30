@@ -33,8 +33,15 @@ object ServiceHelper {
     private val DEFAULT_FALLBACK_SERVICE: StreamingService = ServiceList.YouTube
 
     @JvmStatic
-    fun getVisibleServices(): List<StreamingService> {
-        return ServiceList.all()
+    fun getVisibleServices(context: Context): List<StreamingService> = ServiceVisibility.visibleServices(context)
+
+    /** Provider-only pickers must not expose ordinary YouTube through its separate Music mode. */
+    @JvmStatic
+    fun getVisibleProviderServices(context: Context): List<StreamingService> {
+        val ids = ServiceVisibility.getEntries(context)
+            .filter { it.isVisible && it.isAvailable && !it.isYoutubeMusic }
+            .mapTo(mutableSetOf()) { it.serviceId }
+        return ServiceList.all().filter { it.serviceId in ids }
     }
 
     @JvmStatic

@@ -1040,7 +1040,7 @@
       "feature": "Appearance and navigation",
       "cells": {
         "wizestream": {
-          "text": "Material 3 dialogs, floating navigation, exact custom colors and theme packs",
+          "text": "Material 3 dialogs, floating navigation, exact custom colors and theme packs; per-profile service visibility in development",
           "level": "yes",
           "next": false
         },
@@ -1803,6 +1803,10 @@
         [
           "HLS download scope",
           "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/hls-downloads.md"
+        ],
+        [
+          "Manage services (development)",
+          "https://github.com/wizdom13/WizeStream/blob/pipe/README.md#manage-the-service-list"
         ]
       ]
     },

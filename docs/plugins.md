@@ -29,6 +29,12 @@ remain under review, outside both snapshots.
 4. Choose an available plugin, confirm its repository, and install it.
 5. Restart WizeStream when prompted. The service becomes available through normal service selection.
 
+**Development change after 1.56.0:** use **Settings → Content → Manage services** or the sliders
+button beside the service selector to show or hide installed plugin entries for the current profile.
+These visibility changes apply immediately and preserve saved content, playback, subscription
+refreshes and downloads. Installing, updating or removing plugin code still uses the restart flow
+described below.
+
 The default catalog is maintained in
 [WizeStream-Plugins](https://github.com/wizdom13/WizeStream-Plugins). Its JSON URL is:
 

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/manage_services">
+
+    <Preference
+        android:key="@string/manage_services_help_key"
+        android:selectable="false"
+        android:summary="@string/manage_services_help"
+        android:title="@string/manage_services"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:icon="@drawable/ic_manage_services"
+        android:key="@string/manage_services_show_all_key"
+        android:summary="@string/manage_services_show_all_summary"
+        android:title="@string/manage_services_show_all"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="@string/manage_services_empty_key"
+        android:selectable="false"
+        android:summary="@string/manage_services_no_results"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false" />
+
+    <PreferenceCategory
+        android:key="@string/manage_services_built_in_key"
+        android:title="@string/manage_services_built_in"
+        app:iconSpaceReserved="false" />
+
+    <PreferenceCategory
+        android:key="@string/manage_services_plugins_key"
+        android:title="@string/manage_services_installed_plugins"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:fragment="org.schabi.newpipe.settings.PluginSettingsFragment"
+        android:icon="@drawable/ic_extension"
+        android:key="@string/manage_services_plugin_settings_key"
+        android:summary="@string/manage_services_plugins_summary"
+        android:title="@string/plugins"
+        app:singleLineTitle="false" />
+</PreferenceScreen>

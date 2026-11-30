@@ -331,7 +331,7 @@ and historical Tubular, with additional source links.
 
 | Feature | WizeStream | [NewPipe][comparison-newpipe] | [PipePipe][comparison-pipepipe] | [BravePipe][comparison-bravepipe] |
 | --- | --- | --- | --- | --- |
-| Appearance and navigation | Material 3, third-party themes, and configurable home navigation | List, grid, and card layouts | Configurable player UI and list sorting | — |
+| Appearance and navigation | Material 3, third-party themes, and configurable home navigation; per-profile service visibility in development | List, grid, and card layouts | Configurable player UI and list sorting | — |
 | Transcripts, notes, and Learning Mode | Searchable captions, timestamped notes, and study tools | — | — | — |
 | Release channels | GitHub releases, IzzyOnDroid, and separate nightly builds | [GitHub releases, F-Droid, and official F-Droid repository][comparison-newpipe] | [GitHub stable and beta releases][comparison-pipepipe-releases] and [F-Droid][comparison-pipepipe-fdroid] | [GitHub releases][comparison-bravepipe-releases] with standard, Conscrypt, and legacy APK variants |
 | In-app update flow | Manual and background checks, changelog preview, verified APK download and install handoff | [Update checks; browser download handoff][comparison-newpipe-updates] | [In-app update checks][comparison-pipepipe-auto] | Optional integrated APK updater |
@@ -358,6 +358,22 @@ and historical Tubular, with additional source links.
 [comparison-bravepipe-auto]: https://github.com/bravepipeproject/BravePipe/blob/v0.28.8-2.8.3/app/src/main/java/org/schabi/newpipe/player/PlayerService.java#L329
 
 ## Features
+
+### Manage the service list
+
+**Development change after 1.56.0:** open **Settings → Content → Manage services**, or use the
+sliders button beside the service selector, to choose which built-in and installed plugin services
+appear when browsing. Choices are saved for each profile, with separate switches for YouTube and
+YouTube Music. Search the list or use **Show all** to restore its visible entries.
+
+Existing installations keep their current list until it is customized. Afterwards, newly added
+built-in services appear as **New** in Manage services without expanding that profile's chosen list.
+Plugin updates and reinstallations preserve an earlier visibility choice.
+
+Visibility changes apply immediately and preserve saved subscriptions, playlists, history, links,
+downloads and ongoing playback. Subscription refreshes and automatic downloads continue; hiding a
+service does not unload its plugin or block its network requests. At least one available browsing
+entry stays visible. Both entry points retain the existing parent-access check in Kids Mode.
 
 ### Service plugins and catalogs
 

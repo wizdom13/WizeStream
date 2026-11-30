@@ -38,8 +38,8 @@ class VimeoServiceIntegrationTest {
     }
 
     @Test
-    fun vimeoIsVisibleAndUsesItsOwnNameAndIcon() {
-        assertTrue(ServiceHelper.getVisibleServices().contains(ServiceList.Vimeo))
+    fun vimeoIsRegisteredAndUsesItsOwnNameAndIcon() {
+        assertTrue(ServiceList.all().contains(ServiceList.Vimeo))
         assertSame(ServiceList.Vimeo, ServiceHelper.getServiceById(10))
         assertEquals("Vimeo", ServiceHelper.getNameOfServiceById(10))
         assertEquals(R.drawable.ic_placeholder_vimeo, ServiceHelper.getIcon(10))

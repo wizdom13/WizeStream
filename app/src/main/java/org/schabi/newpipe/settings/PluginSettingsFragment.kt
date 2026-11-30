@@ -579,8 +579,12 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         installing = true
         rebuild()
         Toast.makeText(context, getString(R.string.plugin_installing, entry.name), Toast.LENGTH_SHORT).show()
+        val installingProfileId = org.schabi.newpipe.profiles.ProfileManager.getActiveProfileId(context)
         disposables.add(
-            Single.fromCallable { action() }
+            Single.fromCallable {
+                action()
+                org.schabi.newpipe.util.ServiceVisibility.onPluginInstalled(context, installingProfileId, entry.pluginId)
+            }
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe({
