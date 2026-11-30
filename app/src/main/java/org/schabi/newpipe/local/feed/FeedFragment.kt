@@ -35,6 +35,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.PreferenceManager
@@ -151,6 +152,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     private var idleAnimator: RecyclerView.ItemAnimator? = null
     private var fastScroller: org.schabi.newpipe.local.history.ListFastScroller? = null
     private var pendingListUpdate: OnAsyncUpdateListener? = null
+    private var displayedFeedState: FeedState.LoadedState? = null
+    private var displayedFilterRequest = 0L
     private var relevanceSortDisposable: Disposable? = null
     private var relevanceSortRequest = 0L
     private var cachedPageMenuState: Pair<Boolean, Boolean>? = null
@@ -192,7 +195,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             } else if (key == getString(R.string.feed_mark_scrolled_seen_key)) {
                 if (!autoMarkSeenEnabled()) stopTrackingSeenScroll()
             } else if (ContentBlockingHelper.isPreferenceKey(requireContext(), key)) {
-                latestLoadedState?.let { showFilteredFeedItems(it, false) }
+                restartFilteredPagination()
             }
         }
     }
@@ -212,7 +215,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         val factory = FeedViewModel.getFactory(requireContext(), groupId)
         viewModel = ViewModelProvider(this, factory)[FeedViewModel::class.java]
         childFragmentManager.setFragmentResultListener(FeedVisibilityDialog.RESULT_KEY, viewLifecycleOwner) { _, _ ->
-            latestLoadedState?.let { showFilteredFeedItems(it, false) }
+            restartFilteredPagination()
         }
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(::handleResult) }
 
@@ -222,7 +225,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
         DownloadedAvailabilityIndex.updates.observe(viewLifecycleOwner) {
             if (quickFilters.selection(selectedStreamFilters).downloadedOnly) {
-                latestLoadedState?.let { showFilteredFeedItems(it, false) }
+                restartFilteredPagination()
             } else {
                 groupAdapter.notifyDataSetChanged()
             }
@@ -350,6 +353,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 handleResult(viewModel.stateLiveData.value!!)
             }
         }
+        displayedFeedState?.let { continueSparseResultsWhenReady(it, groupAdapter.itemCount, displayedFilterRequest) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -403,12 +407,12 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         requireArguments().putString(KEY_GROUP_NAME, name)
         activity.invalidateOptionsMenu()
         if (!changed) return
+        invalidateFilteredSnapshot()
         feedPreview?.stop()
         listState = null
         latestLoadedState = null
         oldestSubscriptionUpdate = null
         feedHasContent = null
-        pendingListUpdate = null
         hideNewItemsLoaded(false)
         groupAdapter.clear()
         feedBinding.itemsList.scrollToPosition(0)
@@ -492,11 +496,31 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
                 putString(streamFilterPreferenceKey(groupId), selectedStreamFilters)
             }
-            latestLoadedState?.let { showFilteredFeedItems(it, false) }
+            restartFilteredPagination()
         }
         feedBinding.streamFilterChips.filterAll.setText(R.string.filter_all_visible)
         feedBinding.streamFilterChips.filterWatchAll.setText(R.string.filter_all_visible)
         FeedQuickFilterControls.bind(feedBinding, quickFilters) {
+            restartFilteredPagination()
+        }
+    }
+
+    private fun invalidateFilteredSnapshot() {
+        relevanceSortRequest++
+        relevanceSortDisposable?.dispose()
+        relevanceSortDisposable = null
+        pendingListUpdate = null
+        displayedFeedState = null
+    }
+
+    private fun restartFilteredPagination() {
+        if (!::viewModel.isInitialized) return
+        stopTrackingSeenScroll()
+        listState = null
+        invalidateFilteredSnapshot()
+        if (viewModel.restartCachedPagination()) {
+            updateFeedItems = true
+        } else {
             latestLoadedState?.let { showFilteredFeedItems(it, false) }
         }
     }
@@ -754,10 +778,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         feedBinding.feedHeader.removeOnOffsetChangedListener(feedHeaderOffsetListener)
         noteBadges?.unwatch(feedBinding.itemsList)
         noteBadges = null
-        pendingListUpdate = null
-        relevanceSortRequest++
-        relevanceSortDisposable?.dispose()
-        relevanceSortDisposable = null
+        invalidateFilteredSnapshot()
         feedHasContent = null
         idleAnimator = null
         feedBinding.itemsList.adapter = null
@@ -820,7 +841,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     override fun handleError() {
         val binding = _feedBinding ?: return
         feedHasContent = null
-        pendingListUpdate = null
+        invalidateFilteredSnapshot()
         updateFeedItems = true
         super.handleError()
         binding.itemsList.animateHideRecyclerViewAllowingScrolling()
@@ -1250,19 +1271,23 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
 
         val completion = loadedState.refreshCompletion
+        val filterRequest = relevanceSortRequest
         // Groupie keeps the listener weakly. Keep it alive only for the latest submission.
         val listener = object : OnAsyncUpdateListener {
             override fun onUpdateComplete() {
-                if (pendingListUpdate !== this) return
+                if (pendingListUpdate !== this || filterRequest != relevanceSortRequest) return
                 // New rows or changed ordering invalidate positions tracked for the last drag.
                 stopTrackingSeenScroll()
                 pendingListUpdate = null
+                displayedFeedState = loadedState
+                displayedFilterRequest = filterRequest
                 streamSelection?.refresh()
                 if (latestLoadedState?.refreshCompletion === completion &&
                     completion?.announceIfNew(preparedItems) == true
                 ) {
                     showNewItemsLoaded()
                 }
+                continueSparseResultsWhenReady(loadedState, preparedItems.size, filterRequest)
             }
         }
         pendingListUpdate = listener
@@ -1289,9 +1314,27 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
     }
 
+    private fun continueSparseResultsWhenReady(loadedState: FeedState.LoadedState, visibleCount: Int, filterRequest: Long) {
+        val binding = _feedBinding ?: return
+        fun continueIfCurrent(canScroll: Boolean) {
+            if (_feedBinding !== binding || !isResumed || filterRequest != relevanceSortRequest || pendingListUpdate != null) return
+            viewModel.continueSparseResults(loadedState, visibleCount, canScroll)
+        }
+        if (visibleCount == 0) {
+            // The initially empty list can still be GONE, so it may never receive a layout.
+            continueIfCurrent(false)
+        } else {
+            binding.itemsList.doOnLayout { list ->
+                continueIfCurrent(list.canScrollVertically(-1) || list.canScrollVertically(1))
+            }
+        }
+    }
+
     override fun setContextualSearchQuery(query: String) {
-        contextualSearchQuery = ContextualSearchHelper.normalizeQuery(query)
-        latestLoadedState?.let { showFilteredFeedItems(it, false) }
+        val normalized = ContextualSearchHelper.normalizeQuery(query)
+        if (contextualSearchQuery == normalized) return
+        contextualSearchQuery = normalized
+        restartFilteredPagination()
     }
 
     private fun handleErrorState(errorState: FeedState.ErrorState): Boolean {
