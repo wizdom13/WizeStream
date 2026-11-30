@@ -79,6 +79,8 @@ public class LocalStatisticStreamItemHolder extends LocalItemHolder {
                 ? itemBuilder.getContext().getString(R.string.local_media_on_device)
                 : entry.getStreamEntity().isRadio()
                 ? itemBuilder.getContext().getString(R.string.live_radio)
+                : entry.getStreamEntity().isLiveTv()
+                ? itemBuilder.getContext().getString(R.string.live_tv)
                 : ServiceHelper.getNameOfServiceById(entry.getStreamEntity().getServiceId());
         return Localization.concatenateStrings(
                 // watchCount

@@ -152,7 +152,7 @@ data class StreamEntity(
         duration = item.duration,
         uploader = item.uploader,
         uploaderUrl = item.uploaderUrl,
-        thumbnailUrl = if (item.isLocalMedia) {
+        thumbnailUrl = if (item.isLocalMedia || item.isLiveTv) {
             item.localThumbnailUrl
         } else {
             ImageStrategy.imageListToDbUrl(item.getThumbnails())
@@ -166,6 +166,9 @@ data class StreamEntity(
 
     val isRadio: Boolean
         get() = sourceType == SOURCE_TYPE_RADIO
+
+    val isLiveTv: Boolean
+        get() = sourceType == SOURCE_TYPE_LIVE_TV
 
     val isLocalMedia: Boolean
         get() = sourceType == SOURCE_TYPE_LOCAL
@@ -217,6 +220,8 @@ data class StreamEntity(
             mimeType == "application/x-mpegURL",
             thumbnailUrl
         )
+    } else if (isLiveTv) {
+        PlayQueueItem.liveTv(title, url, uploader, mimeType, thumbnailUrl)
     } else {
         PlayQueueItem(toStreamInfoItem())
     }
@@ -246,6 +251,7 @@ data class StreamEntity(
         const val SOURCE_TYPE_REMOTE = "REMOTE"
         const val SOURCE_TYPE_LOCAL = "LOCAL"
         const val SOURCE_TYPE_RADIO = "RADIO"
+        const val SOURCE_TYPE_LIVE_TV = "LIVE_TV"
 
         const val STREAM_VIEWS = "view_count"
         const val STREAM_TEXTUAL_UPLOAD_DATE = "textual_upload_date"

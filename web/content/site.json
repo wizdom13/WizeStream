@@ -1006,6 +1006,37 @@
     },
     {
       "category": "devices",
+      "feature": "Live TV watch history",
+      "cells": {
+        "wizestream": {
+          "text": "Per-profile channel visits, live reopening and History JSON transfer; excluded from Device Sync",
+          "level": "yes",
+          "next": true
+        },
+        "newpipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "pipepipe": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "libretube": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        },
+        "tubular": {
+          "text": "Not integrated",
+          "level": "no",
+          "next": false
+        }
+      }
+    },
+    {
+      "category": "devices",
       "feature": "Internet radio directory",
       "cells": {
         "wizestream": {
@@ -1807,6 +1838,10 @@
         [
           "Manage services (development)",
           "https://github.com/wizdom13/WizeStream/blob/pipe/README.md#manage-the-service-list"
+        ],
+        [
+          "Live TV history (development)",
+          "https://github.com/wizdom13/WizeStream/blob/pipe/app/src/main/java/org/schabi/newpipe/player/LiveTvHistoryController.kt"
         ]
       ]
     },
