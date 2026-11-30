@@ -37,6 +37,7 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.ktx.hasAssignableCause
 import org.schabi.newpipe.network.AppProxySelector
+import org.schabi.newpipe.network.DownloaderCallFactory
 import org.schabi.newpipe.network.LegacyTlsCompat
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.settings.NewPipeSettings
@@ -218,7 +219,7 @@ open class App :
             }
             .crossfade(true)
             .components {
-                add(OkHttpNetworkFetcherFactory(callFactory = DownloaderImpl.getInstance().client))
+                add(OkHttpNetworkFetcherFactory(callFactory = DownloaderCallFactory))
             }.build()
     }
 

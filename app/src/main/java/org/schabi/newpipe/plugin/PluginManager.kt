@@ -708,14 +708,7 @@ object PluginManager {
 
     private fun download(url: String, maxBytes: Long, accept: String? = null): ByteArray {
         var current = PluginLocalSources.requireRemoteUrl(url)
-        val client = DownloaderImpl.getInstance().client.newBuilder().apply {
-            // Catalog/package requests never receive a logged-in service's cookies or interceptors.
-            interceptors().clear()
-            networkInterceptors().clear()
-            cookieJar(CookieJar.NO_COOKIES)
-            followRedirects(false)
-            followSslRedirects(false)
-        }.build()
+        val client = downloadClient()
         repeat(6) {
             val request = Request.Builder().url(current).header("User-Agent", DownloaderImpl.USER_AGENT).apply {
                 if (accept != null) header("Accept", accept)
@@ -737,4 +730,14 @@ object PluginManager {
         }
         throw IOException("Too many redirects")
     }
+
+    internal fun downloadClient() = DownloaderImpl.getInstance().client.newBuilder().apply {
+        // Catalog/package requests never receive a logged-in service's cookies or interceptors.
+        // Retain the host's connection guard so later redirects cannot reuse a retired pool.
+        interceptors().removeAll { it !is org.schabi.newpipe.network.ProxyConnectionGeneration }
+        networkInterceptors().clear()
+        cookieJar(CookieJar.NO_COOKIES)
+        followRedirects(false)
+        followSslRedirects(false)
+    }.build()
 }

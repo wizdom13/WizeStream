@@ -109,7 +109,7 @@ public final class AppProxySelector extends ProxySelector {
         PlayerDataSource.invalidateYoutubeManifestCaches();
         final DownloaderImpl downloader = DownloaderImpl.getInstance();
         if (downloader != null) {
-            downloader.getClient().connectionPool().evictAll();
+            downloader.refreshProxyConnections();
         }
     }
 
@@ -155,7 +155,8 @@ public final class AppProxySelector extends ProxySelector {
         try {
             final List<Proxy> proxies = current.select(url.toURI());
             final Proxy proxy = proxies.isEmpty() ? Proxy.NO_PROXY : proxies.get(0);
-            return (HttpURLConnection) url.openConnection(proxy);
+            return LegacyTlsCompat.configure(current.context,
+                    (HttpURLConnection) url.openConnection(proxy));
         } catch (final URISyntaxException e) {
             throw new IOException("Invalid URL for proxy selection", e);
         }
