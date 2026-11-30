@@ -1,6 +1,7 @@
 package org.schabi.newpipe.settings.export
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,37 @@ class HistoryArchiveTest {
             searches = listOf(ArchivedSearch(1, "space & time", 123456790))
         )
         assertEquals(archive, HistoryArchiveCodec.decode(HistoryArchiveCodec.encode(archive).byteInputStream()))
+    }
+
+    @Test
+    fun jsonRoundTripPreservesManuallyMarkedRemoteAndLocalItemsWithZeroViews() {
+        val archive = HistoryArchive(
+            watches = listOf(
+                ArchivedWatch(0, "https://example.com/marked", "Marked video", "VIDEO_STREAM", 120, "Creator", 123456789, 0),
+                ArchivedWatch(-1, "content://media/external/audio/media/42", "Marked local track", "AUDIO_STREAM", 180, "Artist", 123456790, 0, sourceType = "LOCAL")
+            )
+        )
+
+        assertEquals(archive, HistoryArchiveCodec.decode(HistoryArchiveCodec.encode(archive).byteInputStream()))
+    }
+
+    @Test
+    fun repeatCountValidationKeepsItsUpperBoundAndNamesTheInvalidFieldWithoutPrivateData() {
+        val watch = ArchivedWatch(0, "https://private.example/item", "Private title", "VIDEO_STREAM", 120, "Private creator", 123456789, 1_000_000)
+        val archive = HistoryArchive(watches = listOf(watch))
+        val validJson = HistoryArchiveCodec.encode(archive)
+        assertEquals(archive, HistoryArchiveCodec.decode(validJson.byteInputStream()))
+
+        for (count in listOf(-1L, 1_000_001L, Long.MAX_VALUE)) {
+            val invalid = archive.copy(watches = listOf(watch.copy(repeatCount = count)))
+            val exportError = assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.encode(invalid) }
+            assertTrue(exportError.message.orEmpty().contains("repeat count"))
+            assertFalse(exportError.message.orEmpty().contains(watch.url))
+            assertFalse(exportError.message.orEmpty().contains(watch.title))
+
+            val invalidJson = validJson.replace("\"repeatCount\":1000000", "\"repeatCount\":$count")
+            assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.decode(invalidJson.byteInputStream()) }
+        }
     }
 
     @Test
