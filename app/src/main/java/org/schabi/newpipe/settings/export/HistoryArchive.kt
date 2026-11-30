@@ -72,11 +72,15 @@ internal object HistoryArchiveCodec {
             require(it.duration >= -1 && it.timestamp in 0..253402300799999)
             // Manually marked watched items deliberately have zero actual playback views.
             require(it.repeatCount in 0..1_000_000) { "History repeat count must be between 0 and 1000000" }
-            require(it.sourceType in listOf("LOCAL", "REMOTE", "RADIO"))
-            require(it.serviceId >= 0 || it.sourceType in listOf("LOCAL", "RADIO"))
+            require(it.sourceType in listOf("LOCAL", "REMOTE", "RADIO", "LIVE_TV"))
+            require(it.serviceId >= 0 || it.sourceType in listOf("LOCAL", "RADIO", "LIVE_TV"))
             if (it.sourceType == "RADIO") {
                 require(it.serviceId == org.schabi.newpipe.player.playqueue.PlayQueueItem.RADIO_SERVICE_ID)
                 require(org.schabi.newpipe.local.radio.secureRadioUrl(it.url.substringBefore("#")) != null)
+            }
+            if (it.sourceType == "LIVE_TV") {
+                require(it.serviceId == org.schabi.newpipe.player.playqueue.PlayQueueItem.LIVE_TV_SERVICE_ID)
+                require(org.schabi.newpipe.local.tv.tvUrl(it.url) != null)
             }
             require(it.thumbnailUrl == null || it.thumbnailUrl.length <= 8192)
             require(it.mimeType == null || it.mimeType.length <= 256)

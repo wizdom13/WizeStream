@@ -24,6 +24,14 @@ Since **1.56.0**, Live TV offers **Auto** and manual video quality when the sour
 
 Open channel details for information, favorites, previous/next, sleep timers and live playback details. Use the supported main, background, Android picture-in-picture or popup path. Copying or reporting the source preserves the original channel identity and stream address, including imported playlists and grouped alternatives.
 
+## Revisit watched TV channels
+
+**Development after 1.56.0:** Live TV channels appear in **History** once playback starts. Entries keep the channel name, group, logo, last-played time and visit count, separately for each profile. Use the **Live** history filter to find them alongside other live streams. Pausing, buffering and repeated metadata updates do not add extra visits.
+
+Selecting an entry tunes its saved channel URL live again, including after an app restart. It does not replay the earlier broadcast or restore an old playback position. Supported background and popup actions remain available. A saved URL still needs to be available from its broadcaster.
+
+Disabled watch history and Incognito prevent recording. TV entries can be deleted through the existing History controls and included in History JSON exports and imports; they are not exchanged through Device Sync. These changes require a build containing the Live TV history integration and are not included in the published 1.56.0 release.
+
 ## Import your own TV source
 
 Import a local M3U file, add a supported HTTPS playlist URL, or use a custom supported channel/HLS URL. Only supported HTTPS entries are imported from the supplied directories.
