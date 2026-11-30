@@ -19,6 +19,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Defer secure synchronization setup until a history change is recorded, keeping history screens and list construction free of synchronization key reads while preserving profile ownership and transactional updates.
 
+### History export
+
+- Export and import manually marked watched items with zero playback views in History JSON, preserving their counts and existing validation limits instead of failing the entire export.
+
 ### Playback view lifecycle
 
 - Release mini-player queue listeners when the details view closes or is recreated, preventing duplicate updates and retained screens while background or popup playback continues.

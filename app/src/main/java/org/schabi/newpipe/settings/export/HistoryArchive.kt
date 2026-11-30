@@ -69,7 +69,9 @@ internal object HistoryArchiveCodec {
         require(archive.watches.size + archive.searches.size <= 100_000) { "Too many history entries" }
         archive.watches.forEach {
             require(it.url.isNotBlank() && it.url.length <= 8192 && it.title.length <= 20_000 && it.uploader.length <= 20_000)
-            require(it.duration >= -1 && it.repeatCount in 1..1_000_000 && it.timestamp in 0..253402300799999)
+            require(it.duration >= -1 && it.timestamp in 0..253402300799999)
+            // Manually marked watched items deliberately have zero actual playback views.
+            require(it.repeatCount in 0..1_000_000) { "History repeat count must be between 0 and 1000000" }
             require(it.sourceType in listOf("LOCAL", "REMOTE", "RADIO"))
             require(it.serviceId >= 0 || it.sourceType in listOf("LOCAL", "RADIO"))
             if (it.sourceType == "RADIO") {
