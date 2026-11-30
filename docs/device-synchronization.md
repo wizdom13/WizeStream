@@ -5,11 +5,13 @@ devices. It does not require a platform login or a WizeStream cloud account.
 
 ## Build availability
 
-This guide was checked against **WizeStream 1.52.2 (25 November 2026)** at
-[`983d8acb`](https://github.com/wizdom13/WizeStream/tree/983d8acb0cdd934a2a0fbe747020bb988b2b52b0).
-That release includes QR and manual code pairing, pairing/setup log events, the optional
-performance-diagnostics switch in release-build settings, subsequent non-Default profile history
-updates, and local-only profile removal. See the [changelog](changelogs.md) for release history.
+This guide was checked against **WizeStream 1.56.0 (30 November 2026)**, tagged at
+[`f219fa18`](https://github.com/wizdom13/WizeStream/tree/f219fa1880997de913b534dd59ba39a07d4c56e2),
+and `pipe` at [`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca).
+QR/manual code pairing, pairing/setup log events, the optional performance-diagnostics switch,
+subsequent non-Default profile history updates and local-only profile removal remain available.
+The newer feed-mute, playback-mute, retained-alert and plugin data boundaries are explained below.
+See the [changelog](changelogs.md) for release history.
 
 ## Pair two devices
 
@@ -128,9 +130,23 @@ WizeStream synchronizes:
 - Home-tab configuration
 - Content-filter selections
 - Blocked videos, blocked channels, blocked keywords, blocking targets, and AiSList behavior
-- Per-channel playback profiles
+- Per-channel speed, quality and caption playback profiles
 - Other explicitly allowlisted settings
 - Completed-download metadata
+
+Feed mute is stored per subscription and profile on this device. Incoming subscription updates
+preserve the destination's existing mute choice; a subscription newly received from another device
+starts unmuted. Feed mute is not part of the subscription synchronization payload.
+
+Per-channel playback mute is a separate, app-wide local choice. Full settings backups include it,
+but Device Sync transfers the existing speed/quality/caption profile fields without sending or
+removing local mute values. See [channel playback mute](channel-playback-mute.md).
+
+Retained new-video alerts and their close state remain on the device. Deleting a profile clears its
+local retained alerts and radio/TV station stores; it does not turn that local cleanup into a remote
+deletion. Plugin packages, repositories, publisher pins and profile-bound plugin settings also stay
+local. Restore an unavailable plugin separately when a synchronized subscription or playlist needs
+its service; see [service plugins](plugins.md).
 
 Search history is private by default. It is synchronized only when
 **Synchronize search history** is enabled on both devices.
@@ -188,7 +204,7 @@ the missing local media.
 - Synchronization uses an encrypted peer-to-peer connection between paired
   device identities.
 - Only trusted devices can participate after one-time pairing succeeds, whether the code is
-  scanned or entered using the manual controls in newer builds.
+  scanned or entered using the manual controls.
 - Profile-owned synchronized records remain separated by stable profile IDs.
 - A locally deleted profile ID is blocked from being re-materialized by a paired peer.
 - Search history remains excluded unless it is explicitly enabled on both devices.

@@ -15,17 +15,27 @@ For batch downloads, turn off **Ask where to download** and set the default fold
 
 Available formats come from the source service. A service can remove an item or change the streams it exposes; a failed transfer does not necessarily indicate a problem with the destination folder.
 
+## Completed HLS video downloads
+
+Since **1.54.0**, a completed, unencrypted HLS video can offer an **MP4** download when its service has no direct progressive video file. Select an advertised HLS quality in the normal Download dialog. WizeStream preserves supported AVC video and optional AAC audio, including separate audio renditions, without re-encoding.
+
+Provider headers, signed source URLs, proxy settings and pause/resume remain part of the transfer. If final MP4 export or the destination write fails after downloading the input, retry can use that cached input without fetching the media again. Keep space for the source fragments and final export.
+
+This manual path rejects live or unfinished broadcasts, encrypted/DRM media, discontinuities and gaps. Batch/automatic HLS downloads and DASH export are outside its scope. It does not offer selected ranges, companion captions or MP3 conversion. Other codecs and service restrictions can make an HLS source unavailable for download even when playback works. See the [technical HLS download guide](https://github.com/wizdom13/WizeStream/blob/pipe/docs/hls-downloads.md).
+
 ## Video and companion captions
 
 When supported, a full video download can queue one caption track as a **separate companion file**. This is a sidecar subtitle file, not a subtitle stream embedded into the video container.
 
 Companion caption behavior applies to full downloads rather than segment downloads. For playback outside WizeStream, the external player must support the caption format and sidecar-file naming/location you use.
 
-## Chapters, transcripts and audio artwork in newer builds
+**Under review:** [inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855) extends downloads to captions supplied directly by a service or plugin. It is outside the reviewed 1.56.0 release and `pipe` snapshot; a caption that currently plays is not automatically downloadable.
+
+## Chapters, transcripts and audio artwork
 
 New downloads retain available chapter metadata, including precise timestamps and chapters remapped to a selected-range export. Recorded companion captions can play offline and open a searchable local transcript with timestamp navigation. This depends on the chapter/caption information actually saved with the download; older downloads may not have it.
 
-Current source also reads supported embedded chapters from local MP3 and MP4/M4A files when saved download chapters are unavailable. Unsupported or damaged chapter metadata does not add chapters, and replaced or edited files can invalidate saved associations.
+WizeStream also reads supported embedded chapters from local MP3 and MP4/M4A files when saved download chapters are unavailable. Unsupported or damaged chapter metadata does not add chapters, and replaced or edited files can invalidate saved associations.
 
 The optional **Embed audio artwork** download setting is off by default. New MP3 and M4A downloads can keep the best available original artwork while preserving existing covers. Artwork fetching uses additional data and temporary storage; missing or failed artwork does not make the audio unusable.
 

@@ -20,6 +20,10 @@ Quality and format choices depend on what the service exposes. Configure main/po
 
 Chapter markers help you move between sections. Supported captions can be selected by language; the transcript view provides a searchable alternative to reading captions in real time. Per-channel playback profiles can preserve selected playback preferences for individual channels.
 
+## Remember a channel’s mute choice
+
+The main and popup player controls have a mute button beside fullscreen. Since 1.54.0, mute/unmute is remembered for each service and channel across videos and app restarts. This choice is app-wide, is included in full settings backups, and stays local during Device Sync. A video without a channel keeps a temporary choice for that video. This is separate from muting a channel’s subscription refresh or changing Android’s system volume. See [channel playback mute](https://github.com/wizdom13/WizeStream/blob/pipe/docs/channel-playback-mute.md).
+
 ## Gestures and fullscreen
 
 Pinch with two fingers to zoom from **100% to 400%** in the main player. Once enlarged, use two fingers to pan. Pinch back or use the Fit/Fill/Zoom control to reset the view. Touch lock helps avoid accidental playback gestures.
@@ -32,19 +36,19 @@ Open the caption menu to select a track. **Subtitle timing** adjusts a caption t
 
 The offset is session-only and clears when the caption track changes. It does not rewrite a downloaded subtitle file or change the source video.
 
-An optional second caption track can display another available language alongside the primary captions. The reviewed 1.52.2 release coordinates primary-language changes, restores captions across main/popup player switches and applies the session timing adjustment to both tracks. It also fixes the second-language picker and schedules short secondary cues at their boundaries, including after seeking or changing speed.
+An optional second caption track can display another available language alongside the primary captions. The reviewed 1.56.0 release coordinates primary-language changes, restores captions across main/popup player switches and applies the session timing adjustment to both tracks. It also fixes the second-language picker and schedules short secondary cues at their boundaries, including after seeking or changing speed.
 
 Verified downloaded companion captions can supply the second track offline. A missing or replaced caption file is rejected without falling back to a network request. See [downloads and offline playback](downloads.html).
 
 ## A–B repeat
 
-Enable A–B repeat under **Settings → Video and audio**. Its enable switch is **off by default** and is available since 1.42.0, including 1.52.2. Set A at the start of the passage and B at its end; B must be at least half a second after A.
+Enable A–B repeat under **Settings → Video and audio**. Its enable switch is **off by default** and is available since 1.42.0, including 1.56.0. Set A at the start of the passage and B at its end; B must be at least half a second after A.
 
 The selected passage repeats during non-live playback. Clear the range when you want normal playback again. The range is temporary, not a saved playlist or an export.
 
 ## 360° video
 
-The player supports automatic projection detection and manual equirectangular viewing. First enable the optional 360° setting in Video and audio. This switch is off by default and is available since 1.42.0, including 1.52.2; the underlying projection controls first appeared in 1.41.0.
+The player supports automatic projection detection and manual equirectangular viewing. First enable the optional 360° setting in Video and audio. This switch is off by default and is available since 1.42.0, including 1.56.0; the underlying projection controls first appeared in 1.41.0.
 
 Use **360° → Video projection** to choose Automatic, Flat or a manual projection. Drag to look around, enable optional motion tracking if desired, and use Recenter to restore the forward view. TV and keyboard panning are also supported. A flat video does not become a genuine spherical recording when forced into a 360° projection.
 
@@ -59,6 +63,14 @@ The audio tools include a 10-band equalizer, presets and a custom curve. Loudnes
 Full live rewind is limited by the DVR history a broadcaster supplies. A broadcast can end, change formats or stop exposing its archive. No client can guarantee unlimited rewind or continuing access to every historical segment.
 
 The sleep timer supports presets, custom durations, end-of-video or end-of-queue behavior, with an optional fade. Queue recovery can preserve loaded queue entries for later recovery when its setting and watch history are enabled. Incognito queues are excluded; recovery is not a permanent backup.
+
+## Live chat capture and offline replay
+
+Supported YouTube live streams have read-only chat in the detail tab and fullscreen layouts, with optional danmaku. Recording is opt-in. Saved chat captures only messages received while recording; it does not recover a broadcast’s entire historical conversation. An explicitly started recording can continue when the chat surface is hidden or the app is backgrounded, within its limits and while the process remains alive.
+
+Resume the same broadcast’s saved recording within a shared total of **20 minutes of active capture or 5,000 messages** across resumptions. Pauses leave gaps and do not consume the active capture-time budget. The recording and menu controls show save feedback, expose saved chat and keep Retry for connection failures. Recorded chat can replay offline with the associated item. Up to **12 saved chat archives per profile** are retained; successful saves remove older archives. Moving into an ended broadcast is not a guarantee that YouTube’s own chat replay is supported.
+
+When playing behind a live edge, supported speed controls let you catch up within the available DVR window. Accelerated DVR playback returns to normal speed at the live edge, including Go live and behind-window recovery, while retaining the saved speed preference. The broadcaster still controls which past segments remain available.
 
 ## Previous playback and remaining time
 
