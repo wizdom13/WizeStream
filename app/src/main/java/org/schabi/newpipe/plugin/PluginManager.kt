@@ -448,6 +448,9 @@ object PluginManager {
                 override fun getProfileId(): String = prefs.profileId
             }
         )
+        if (manifest.host != WizeStreamPluginApi.HOST) {
+            service.tokens = LegacyPluginCredentials.resolveToken(manifest.settings, prefs)
+        }
         ServiceList.register(service)
         loaded[id] = manifest
         loadedPackageHashes[plugin.pluginId] = plugin.sha256
