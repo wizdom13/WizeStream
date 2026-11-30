@@ -241,21 +241,21 @@ public class HistoryRecordManager {
     }
 
     /**
-     * Records device-local playback without adding a non-portable URI to sync.
+     * Records local-file or Live TV playback without adding these sources to device sync.
      *
-     * @param item the device-local queue item that was viewed
+     * @param item the local file or TV channel that was viewed
      * @return the inserted or updated history row ID, or an empty result when history is disabled
      */
     public Maybe<Long> onViewed(@NonNull final PlayQueueItem item) {
-        if (!item.isLocalMedia() || !isStreamHistoryEnabled()) {
+        if ((!item.isLocalMedia() && !item.isLiveTv()) || !isStreamHistoryEnabled()) {
             return Maybe.empty();
         }
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
-                if (IncognitoMode.isEnabled(sharedPreferences)
-                        || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
-                    return null;
-                }
+            if (!isStreamHistoryEnabled()
+                    || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
+                return null;
+            }
             final long streamId = streamTable.upsert(new StreamEntity(item));
             final StreamHistoryEntity latestEntry =
                     streamHistoryTable.getLatestEntryForProfile(profileId, streamId);
@@ -453,7 +453,7 @@ public class HistoryRecordManager {
     ///////////////////////////////////////////////////////
 
     public Maybe<StreamStateEntity> loadStreamState(final PlayQueueItem queueItem) {
-        if (IncognitoMode.isEnabled(sharedPreferences)) {
+        if (queueItem.isLiveTv() || IncognitoMode.isEnabled(sharedPreferences)) {
             return Maybe.empty();
         }
         final Single<Long> streamId = queueItem.isLocalMedia()
@@ -513,7 +513,7 @@ public class HistoryRecordManager {
      */
     public Completable saveStreamState(@NonNull final PlayQueueItem item,
                                        final long progressMillis) {
-        if (IncognitoMode.isEnabled(sharedPreferences)) {
+        if (item.isLiveTv() || IncognitoMode.isEnabled(sharedPreferences)) {
             return Completable.complete();
         }
         return Completable.fromAction(() -> database.runInTransaction(() -> {
@@ -603,6 +603,10 @@ public class HistoryRecordManager {
     }
 
     private void recordWatchStreamDelete(final long streamId) {
+        final StreamEntity stream = streamTable.getStreamDirect(streamId);
+        if (stream != null && stream.isLiveTv()) {
+            return;
+        }
         historySyncRecorder.recordWatchStreamDeleteForProfile(profileId, streamId);
     }
 

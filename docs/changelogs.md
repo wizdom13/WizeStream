@@ -53,6 +53,12 @@ Release history is listed newest first. The number beside each release is its An
 
 - Prevent a failure while closing the previous TV video surface from stopping a newly selected radio station or leaving its playback controls unusable.
 
+### Live TV history
+
+- Record watched TV channels in profile history after playback starts, retaining their names, groups and logos without adding visits for metadata updates, buffering or pause/resume.
+- Reopen channels directly from History, including the Live filter and supported playback actions, with no stale broadcast-position resume.
+- Respect disabled history, Incognito and deleted profiles; include TV entries in History JSON export/import while keeping them outside Device Sync.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.
