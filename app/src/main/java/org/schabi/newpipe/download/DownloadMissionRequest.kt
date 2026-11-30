@@ -23,7 +23,8 @@ internal class DownloadMissionRequest(
     val postprocessingArguments: Array<String>?,
     val nearLength: Long,
     val recoveryInfo: ArrayList<MissionRecoveryInfo>,
-    val requestHeaders: ArrayList<HashMap<String, String>>? = null
+    val requestHeaders: ArrayList<HashMap<String, String>>? = null,
+    val inlineCaption: ByteArray? = null
 )
 
 /** Builds downloader inputs from the streams selected in the download dialog. */
@@ -140,7 +141,7 @@ internal object DownloadMissionRequestFactory {
 
     @JvmStatic
     fun forSubtitle(selectedStream: SubtitlesStream): DownloadMissionRequest {
-        require(DownloadSourcePolicy.isProgressive(selectedStream)) { "Unsupported subtitle delivery format" }
+        require(DownloadSourcePolicy.isSubtitle(selectedStream)) { "Unsupported subtitle delivery format" }
         val format = selectedStream.format
         val postprocessingName = if (format == MediaFormat.TTML) {
             Postprocessing.ALGORITHM_TTML_CONVERTER
@@ -151,6 +152,19 @@ internal object DownloadMissionRequestFactory {
             arrayOf(format.getSuffix(), "false")
         } else {
             null
+        }
+        if (!selectedStream.isUrl) {
+            val content = InlineCaptionSource.bytes(selectedStream)
+            return DownloadMissionRequest(
+                urls = arrayOf(InlineCaptionSource.SOURCE_ID),
+                kind = 's',
+                threads = 1,
+                postprocessingName = postprocessingName,
+                postprocessingArguments = postprocessingArguments,
+                nearLength = content.size.toLong(),
+                recoveryInfo = arrayListOf(),
+                inlineCaption = content
+            )
         }
         return singleStreamRequest(
             selectedStream = selectedStream,

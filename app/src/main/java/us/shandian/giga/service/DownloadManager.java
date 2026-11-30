@@ -83,6 +83,7 @@ public class DownloadManager {
         mPendingMissionsDir = getPendingDir(context);
 
         loadPendingMissions(context);
+        us.shandian.giga.get.InlineCaptionInputs.removeOrphans(context, mMissionsPending);
     }
 
     private static File getPendingDir(@NonNull Context context) {
@@ -480,6 +481,7 @@ public class DownloadManager {
             FinishedMission finishedMission = new FinishedMission(mission);
             mMissionsFinished.add(0, finishedMission);
             mFinishedMissionStore.addFinishedMission(finishedMission);
+            us.shandian.giga.get.InlineCaptionInputs.completed(mission);
             return finishedMission;
         }
     }
@@ -492,7 +494,6 @@ public class DownloadManager {
     boolean runMissions() {
         synchronized (this) {
             if (mMissionsPending.size() < 1) return false;
-            if (!canDownloadInCurrentNetwork()) return false;
 
             if (mPrefQueueLimit) {
                 for (DownloadMission mission : mMissionsPending)
@@ -549,6 +550,9 @@ public class DownloadManager {
     }
 
     private boolean canDownloadInCurrentNetwork(final DownloadMission mission) {
+        if (!mission.requiresNetwork()) {
+            return org.schabi.newpipe.download.schedule.DownloadWindow.allowed(appContext);
+        }
         return canDownloadInCurrentNetwork() && !(mission.requiresUnmeteredNetwork
                 && mLastNetworkStatus == NetworkState.MeteredOperating);
     }

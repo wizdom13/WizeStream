@@ -48,7 +48,7 @@ internal object DownloadStreamCatalogFactory {
             // Prefer video-only streams when multiple languages allow explicit audio selection.
             groupedAudioStreams.size > 1
         )
-        val subtitleStreams = info.subtitles.filter(DownloadSourcePolicy::isProgressive)
+        val subtitleStreams = info.subtitles.filter(DownloadSourcePolicy::isSubtitle)
 
         val fallbackIndex = addMuxedAudioFallback(groupedAudioStreams, videoStreams)
         return buildCatalog(

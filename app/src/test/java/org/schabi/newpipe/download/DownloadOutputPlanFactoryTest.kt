@@ -99,7 +99,7 @@ internal class DownloadOutputPlanFactoryTest {
     }
 
     @Test
-    fun `TTML subtitle is saved with SRT suffix`() {
+    fun `TTML subtitle is saved with SRT suffix and MIME type`() {
         val plan = DownloadOutputPlanFactory.forSubtitle(
             baseFilename = "captions-en",
             format = MediaFormat.TTML,
@@ -107,7 +107,7 @@ internal class DownloadOutputPlanFactoryTest {
         )
 
         assertEquals("captions-en.srt", plan.filename)
-        assertEquals(MediaFormat.TTML.mimeType, plan.mimeType)
+        assertEquals(MediaFormat.SRT.mimeType, plan.mimeType)
         assertEquals(2_000, plan.estimatedSize)
     }
 
