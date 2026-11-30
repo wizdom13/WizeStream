@@ -13,6 +13,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Defer secure synchronization setup until a history change is recorded, keeping history screens and list construction free of synchronization key reads while preserving profile ownership and transactional updates.
 
+### Playback view lifecycle
+
+- Release mini-player queue listeners when the details view closes or is recreated, preventing duplicate updates and retained screens while background or popup playback continues.
+
 ### Feed quick filters
 
 - Collapse or expand the feed filter rows without changing their selected content types, watch states or Downloaded choice, with the presentation remembered for each profile and feed group.

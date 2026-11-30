@@ -314,6 +314,8 @@ public final class VideoDetailFragment
     private BottomSheetBehavior<FrameLayout> bottomSheetBehavior;
     @Nullable
     private DetailPlayerViewListeners bottomPlayerViewListeners;
+    @Nullable
+    private DetailPlayQueueObserver playQueueObserver;
     private BroadcastReceiver broadcastReceiver;
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -475,6 +477,9 @@ public final class VideoDetailFragment
     public View onCreateView(@NonNull final LayoutInflater inflater, final ViewGroup container,
                              final Bundle savedInstanceState) {
         binding = FragmentVideoDetailBinding.inflate(inflater, container, false);
+        playQueueObserver = new DetailPlayQueueObserver(getViewLifecycleOwner(),
+                this::updateOverlayPlayQueueButtonVisibility);
+        playQueueObserver.bind(player == null ? null : player.getPlayQueue());
         applyRelatedSidebarWidth();
         return binding.getRoot();
     }
@@ -927,6 +932,10 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        if (playQueueObserver != null) {
+            playQueueObserver.close();
+            playQueueObserver = null;
+        }
         preparedRadioItem = null;
         if (radioNowPlayingDetails != null) {
             radioNowPlayingDetails.close();
@@ -3365,12 +3374,8 @@ public final class VideoDetailFragment
                     + title + "], playQueue = [" + playQueue + "]");
         }
 
-        // Register broadcast receiver to listen to playQueue changes
-        // and hide the overlayPlayQueueButton when the playQueue is empty / destroyed.
-        if (playQueue != null && playQueue.getBroadcastReceiver() != null) {
-            playQueue.getBroadcastReceiver().subscribe(
-                    event -> updateOverlayPlayQueueButtonVisibility()
-            );
+        if (playQueueObserver != null) {
+            playQueueObserver.bind(queue);
         }
 
         updateDirectStreamDetails();
