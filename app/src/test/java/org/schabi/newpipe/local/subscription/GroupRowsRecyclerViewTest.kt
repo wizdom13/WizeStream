@@ -14,14 +14,18 @@ import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.xwray.groupie.GroupAdapter
+import com.xwray.groupie.Item
 import com.xwray.groupie.viewbinding.GroupieViewHolder
+import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.databinding.FeedItemCarouselBinding
 import org.schabi.newpipe.local.subscription.item.FeedGroupAddNewGridItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupAddNewItem
@@ -43,6 +48,7 @@ import org.schabi.newpipe.local.subscription.item.FeedGroupCardGridItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupCardItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupCarouselItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupImportGridItem
+import org.schabi.newpipe.local.subscription.item.FeedGroupImportItem
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -285,12 +291,232 @@ class GroupRowsRecyclerViewTest {
     }
 
     @Test
+    fun classicCardsStayInOneCompleteRowWithLargeTextRtlAndAnyRowLimit() {
+        for (scale in listOf(1f, 2f)) {
+            for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
+                val configuration = Configuration(activity.get().resources.configuration).apply { fontScale = scale }
+                val context = ContextThemeWrapper(activity.get().createConfigurationContext(configuration), R.style.LightTheme)
+                replaceRecycler(context, direction)
+                val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems()) }
+                FeedGroupCarouselItem(adapter, false).bind(FeedItemCarouselBinding.bind(recycler), 0)
+                val width = dp(320)
+                measure(width)
+                val height = recycler.height
+                val forward = if (direction == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                assertTrue(recycler.canScrollHorizontally(forward))
+                assertFalse(recycler.canScrollHorizontally(-forward))
+                assertTrue(recycler.isHorizontalScrollBarEnabled)
+
+                for (rows in listOf("1", "3", "0")) {
+                    preferences.edit().putString(SubscriptionGroupRows.KEY, rows).commit()
+                    measure(width)
+                    assertEquals("Vertical row limits must not change the horizontal panel", height, recycler.height)
+                    assertCompleteHorizontalCards()
+                }
+                recycler.scrollToPosition(5)
+                measure(width)
+                assertCompleteHorizontalCards()
+                recycler.scrollBy(forward * 100_000, 0)
+                assertNotNull(recycler.findViewHolderForAdapterPosition(adapter.itemCount - 1))
+                assertFalse(recycler.canScrollHorizontally(forward))
+                assertTrue(recycler.canScrollHorizontally(-forward))
+                assertEquals(height, recycler.height)
+                assertCompleteHorizontalCards()
+            }
+        }
+    }
+
+    @Test
+    fun classicHorizontalDragsScrollCardsAndVerticalDragsRemainAvailableToTheParent() {
+        preferences.edit().putString(SubscriptionGroupRows.KEY, "2").commit()
+        val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems()) }
+        FeedGroupCarouselItem(adapter, false).bind(FeedItemCarouselBinding.bind(recycler), 0)
+        measure()
+        val start = recycler.createAccessibilityNodeInfo()
+        assertTrue(start.isScrollable)
+        assertTrue(start.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD })
+
+        val y = recycler.height / 2f
+        touch(MotionEvent.ACTION_DOWN, y, 300f)
+        touch(MotionEvent.ACTION_MOVE, y + 1, 180f)
+        touch(MotionEvent.ACTION_MOVE, y + 2, 60f)
+        assertEquals(RecyclerView.SCROLL_STATE_DRAGGING, recycler.scrollState)
+        assertTrue(parent.disallowed)
+        assertTrue("The swipe must move cards, not only intercept their clicks", recycler.canScrollHorizontally(-1))
+        touch(MotionEvent.ACTION_CANCEL, y + 2, 60f)
+        assertFalse(parent.disallowed)
+
+        val anchor = horizontalAnchor()
+        touch(MotionEvent.ACTION_DOWN, y, 150f)
+        touch(MotionEvent.ACTION_MOVE, y - 40, 151f)
+        touch(MotionEvent.ACTION_MOVE, y - 80, 152f)
+        assertFalse(parent.disallowed)
+        assertEquals(anchor, horizontalAnchor())
+        touch(MotionEvent.ACTION_CANCEL, y - 80, 152f)
+
+        recycler.scrollBy(100_000, 0)
+        val end = recycler.createAccessibilityNodeInfo()
+        assertTrue(end.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD })
+        assertFalse(end.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD })
+    }
+
+    @Test
+    fun horizontalAnchorSurvivesPayloadsSnapshotsAndRecyclingInBothDirections() {
+        for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
+            replaceRecycler(activity.get(), direction)
+            val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems()) }
+            val item = FeedGroupCarouselItem(adapter, false)
+            val binding = FeedItemCarouselBinding.bind(recycler)
+            item.bind(binding, 0)
+            measure()
+            val forward = if (direction == View.LAYOUT_DIRECTION_RTL) -1 else 1
+            recycler.scrollBy(forward * dp(400), 0)
+            assertNotNull(item.onSaveInstanceState())
+            recycler.scrollBy(forward * dp(300), 0)
+            val anchor = horizontalAnchor()
+            assertTrue(anchor.first > 0)
+            val manager = recycler.layoutManager
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_GRID_COLUMNS, FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+            measure()
+            assertSame(manager, recycler.layoutManager)
+            assertEquals(anchor, horizontalAnchor())
+            item.bind(binding, 0)
+            measure()
+            assertEquals("Saving an earlier snapshot must not rewind a full bind", anchor, horizontalAnchor())
+
+            item.unbind(GroupieViewHolder(binding))
+            replaceRecycler(activity.get(), direction)
+            item.bind(FeedItemCarouselBinding.bind(recycler), 0)
+            measure()
+            assertEquals(anchor, horizontalAnchor())
+        }
+    }
+
+    @Test
+    fun switchingClassicFloatingAndListLayoutsRestoresFullColumnWidths() {
+        preferences.edit().putString(SubscriptionGroupRows.KEY, "2").commit()
+        for ((widthDp, columns) in listOf(360 to 3, 600 to 2)) {
+            replaceRecycler(activity.get(), View.LAYOUT_DIRECTION_LTR)
+            SubscriptionGridColumns.set(activity.get(), columns)
+            val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems()) }
+            val item = FeedGroupCarouselItem(adapter, false)
+            val binding = FeedItemCarouselBinding.bind(recycler)
+            val width = dp(widthDp)
+            item.bind(binding, 0)
+            measure(width)
+            val horizontalHeight = recycler.height
+            assertCompleteHorizontalCards()
+
+            item.classicMode = false
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+            measure(width)
+            val grid = recycler.layoutManager as GridLayoutManager
+            assertEquals(columns, grid.spanCount)
+            assertCompleteRows(2)
+            assertTrue(recycler.canScrollVertically(1))
+            assertFalse(recycler.canScrollHorizontally(1))
+            for (index in 0 until recycler.childCount) {
+                val bounds = Rect()
+                grid.getDecoratedBoundsWithMargins(recycler.getChildAt(index), bounds)
+                assertEquals("Reused horizontal cards must fill their grid columns", width / columns, bounds.width())
+            }
+
+            // Reuse holders that already have grid LayoutParams through a round trip.
+            item.classicMode = true
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+            measure(width)
+            assertCompleteHorizontalCards()
+            item.classicMode = false
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+            measure(width)
+            assertCompleteRows(2)
+
+            item.listViewMode = true
+            adapter.update(carouselItems(listMode = true))
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_LIST_VIEW_MODE))
+            measure(width)
+            val list = recycler.layoutManager as LinearLayoutManager
+            assertFalse(list is GridLayoutManager)
+            assertEquals(LinearLayoutManager.VERTICAL, list.orientation)
+            val first = Rect()
+            list.getDecoratedBoundsWithMargins(recycler.getChildAt(0), first)
+            assertEquals(width, first.width())
+            item.classicMode = true
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+            measure(width)
+            assertSame("Classic actions must preserve an explicit list layout", list, recycler.layoutManager)
+
+            item.listViewMode = false
+            adapter.update(carouselItems())
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_LIST_VIEW_MODE))
+            measure(width)
+            assertEquals(horizontalHeight, recycler.height)
+            assertCompleteHorizontalCards()
+        }
+    }
+
+    @Test
     fun malformedPreferencesFallBackToTheExistingUnlimitedLayout() {
         for (value in listOf("-1", "11", "invalid")) {
             preferences.edit().putString(SubscriptionGroupRows.KEY, value).commit()
             assertEquals(SubscriptionGroupRows.UNLIMITED, SubscriptionGroupRows.get(activity.get()))
         }
     }
+
+    private fun carouselItems(listMode: Boolean = false): List<Item<*>> = buildList {
+        add(if (listMode) FeedGroupAddNewItem() else FeedGroupAddNewGridItem())
+        add(if (listMode) FeedGroupImportItem() else FeedGroupImportGridItem())
+        val groups = listOf(FeedGroupEntity.GROUP_ALL_ID to "All") +
+            (1..12).map { it.toLong() to "A longer channel group title $it" } +
+            (FeedGroupEntity.GROUP_UNGROUPED_ID to "Ungrouped")
+        groups.forEach { (id, name) ->
+            add(if (listMode) FeedGroupCardItem(id, name, FeedGroupIcon.EDUCATION) else FeedGroupCardGridItem(id, name, FeedGroupIcon.EDUCATION))
+        }
+    }
+
+    private fun replaceRecycler(context: Context, direction: Int) {
+        parent.removeView(recycler)
+        recycler = LayoutInflater.from(context).inflate(R.layout.feed_item_carousel, parent, false) as GroupRowsRecyclerView
+        recycler.layoutDirection = direction
+        parent.addView(recycler)
+    }
+
+    private fun assertCompleteHorizontalCards() {
+        assertFalse(recycler.canScrollVertically(-1))
+        assertFalse(recycler.canScrollVertically(1))
+        assertFalse(recycler.isVerticalScrollBarEnabled)
+        assertTrue(recycler.childCount > 0)
+        val top = recycler.getChildAt(0).top
+        val height = recycler.getChildAt(0).height
+        for (index in 0 until recycler.childCount) {
+            val card = recycler.getChildAt(index) as ViewGroup
+            assertEquals(top, card.top)
+            assertEquals(height, card.height)
+            assertEquals(dp(112), card.width)
+            assertTrue(card.top >= recycler.paddingTop)
+            assertTrue(card.bottom <= recycler.height - recycler.paddingBottom)
+            val content = card.getChildAt(0) as ViewGroup
+            val icon = content.getChildAt(0)
+            val title = content.getChildAt(1) as TextView
+            assertTrue("Group icons must keep their full height", icon.height >= dp(36))
+            val bounds = Rect()
+            title.getDrawingRect(bounds)
+            card.offsetDescendantRectToMyCoords(title, bounds)
+            assertTrue("The complete label must fit inside its card", Rect(0, 0, card.width, card.height).contains(bounds))
+            val text = requireNotNull(title.layout)
+            assertTrue("Visible text lines must not be clipped vertically", title.height - title.compoundPaddingTop - title.compoundPaddingBottom >= text.getLineBottom(text.lineCount - 1))
+        }
+    }
+
+    private fun horizontalAnchor(): Pair<Int, Int> {
+        val manager = recycler.layoutManager as LinearLayoutManager
+        val position = manager.findFirstVisibleItemPosition()
+        val bounds = Rect()
+        manager.getDecoratedBoundsWithMargins(requireNotNull(manager.findViewByPosition(position)), bounds)
+        return position to if (recycler.layoutDirection == View.LAYOUT_DIRECTION_RTL) recycler.width - bounds.right else bounds.left
+    }
+
+    private fun dp(value: Int) = (value * recycler.resources.displayMetrics.density).roundToInt()
 
     private fun populate(grid: Boolean, count: Int): GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>> {
         val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>()

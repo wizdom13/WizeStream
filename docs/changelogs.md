@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Subscription group cards
+
+- Keep Classic channel-group cards in one horizontally scrollable row, including New, Import, All, custom groups and Ungrouped, instead of wrapping above the subscriptions.
+- Preserve group actions and scroll position, with complete icons and space for two-line names at larger text sizes; retain the existing List and Floating layouts and their visible-row setting.
+
 ## WizeStream 1.57.0 (`1057000`)
 
 ### Manage services
