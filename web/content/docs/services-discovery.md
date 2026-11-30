@@ -17,6 +17,16 @@ WizeStream integrates extractor source directly into the Android app. Services p
 
 Live Radio and Live TV use separate station/channel directories and imported stream lists. They do not turn every directory item into a supported social-platform subscription. See [live media and local files](live-media.html).
 
+## Choose which services appear
+
+**Development change after 1.56.0:** open **Settings → Content → Manage services**, or tap the sliders button beside the service selector. Search the list and use the switches to show the built-in and installed plugin services you use. YouTube and YouTube Music have separate choices, and each profile remembers its own selection. **Show all** restores the visible entries.
+
+Updating the app keeps the existing list until you customize it. Once a profile has a chosen list, newly added built-in services appear as **New** on this screen without expanding that list automatically. Plugin updates and reinstallations preserve an earlier visibility choice. A plugin that is not yet available shows guidance to check Plugins, including whether a restart is required.
+
+Changes apply immediately without an app restart. Hiding a service preserves its saved subscriptions, playlists, history, links, downloads and ongoing playback. Subscription refreshes and automatic downloads continue. This controls browsing visibility; plugin installation and removal remain in **Settings → Plugins**.
+
+At least one available browsing entry must remain visible. If you hide the current entry, browsing switches to another visible service. The Settings route and the selector shortcut both retain parent access in Kids Mode.
+
 ## Search the right service
 
 Select the service before searching. Use its available content, date, duration, feature and sorting filters. YouTube Music has its own filter context. Supported presets can preserve repeatable search choices for a profile and service.

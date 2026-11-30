@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="manage_services">Manage services</string>
+    <string name="manage_services_summary">Choose which built-in and plugin services appear in this profile’s service lists</string>
+    <string name="manage_services_profile">Services for %1$s</string>
+    <string name="manage_services_search">Search services</string>
+    <string name="manage_services_help">Choose which services appear when browsing with this profile. Hidden services remain available through saved content and links. Subscription updates and downloads continue. Kids Mode restrictions still apply.</string>
+    <string name="manage_services_show_all">Show all</string>
+    <string name="manage_services_show_all_summary">Show every available service in this profile</string>
+    <string name="manage_services_built_in">Built-in services</string>
+    <string name="manage_services_installed_plugins">Installed plugins</string>
+    <string name="manage_services_shown">Shown in service lists</string>
+    <string name="manage_services_hidden">Hidden from service lists</string>
+    <string name="manage_services_new">New service. Turn on to show it in your service lists.</string>
+    <string name="manage_services_unavailable">Unavailable. Open Plugins to check whether it needs enabling, a restart, or attention.</string>
+    <string name="manage_services_no_plugins">Install plugins to add more services.</string>
+    <string name="manage_services_plugins_summary">Install, update, and manage plugin packages</string>
+    <string name="manage_services_no_results">No services match your search.</string>
+    <string name="manage_services_last_visible">Keep at least one available service visible.</string>
+    <string name="manage_services_parent_access">Parent access is required to change service visibility. Reopen this screen to unlock it.</string>
+    <string name="manage_services_profile_changed">The active profile changed. Reopen Manage services to edit that profile.</string>
+
+    <string name="manage_services_key" translatable="false">manage_services</string>
+    <string name="manage_services_help_key" translatable="false">manage_services_help</string>
+    <string name="manage_services_show_all_key" translatable="false">manage_services_show_all</string>
+    <string name="manage_services_empty_key" translatable="false">manage_services_empty</string>
+    <string name="manage_services_built_in_key" translatable="false">manage_services_built_in</string>
+    <string name="manage_services_plugins_key" translatable="false">manage_services_plugins</string>
+    <string name="manage_services_plugin_settings_key" translatable="false">manage_services_plugin_settings</string>
+</resources>
