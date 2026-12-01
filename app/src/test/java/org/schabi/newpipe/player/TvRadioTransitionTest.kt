@@ -40,6 +40,7 @@ import coil3.asImage
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
@@ -242,7 +243,7 @@ class TvRadioTransitionTest {
         var restore: Action? = null
         doAnswer {
             restore = it.getArgument(3)
-            null
+            Disposable.empty()
         }.`when`(history).restoreStreamState(
             any() ?: channel,
             any() ?: Consumer<StreamStateEntity> {},
@@ -262,6 +263,38 @@ class TvRadioTransitionTest {
         assertTrue(channel.isSameItem(player.playQueue?.item))
         assertSame(ui, player.UIs().get(MainPlayerUi::class.java).orElseThrow())
         assertSame(binding.playerPlaceholder, ui.binding.root.parent)
+        assertTrue(player.isPlaying)
+    }
+
+    @Test
+    fun delayedTvHistoryCannotReplaceANewerRadioStation() {
+        dispatch(station("before-resume"), PlayerType.AUDIO)
+        var restore: Action? = null
+        val lookup = Disposable.empty()
+        doAnswer {
+            restore = it.getArgument(3)
+            lookup
+        }.`when`(history).restoreStreamState(
+            any() ?: channel,
+            any() ?: Consumer<StreamStateEntity> {},
+            any() ?: Consumer<Throwable> {},
+            any() ?: Action {}
+        )
+
+        dispatch(channel, PlayerType.MAIN, resume = true)
+        assertNotNull(restore)
+        assertRadioTransition(station("latest"))
+        val latestEngine = player.exoPlayer
+        val latestQueue = player.playQueue
+        assertTrue(lookup.isDisposed)
+
+        restore!!.run()
+        drain()
+        assertSame(player, service.player)
+        assertSame(latestEngine, player.exoPlayer)
+        assertSame(latestQueue, player.playQueue)
+        assertTrue(player.UIs().get(MainPlayerUi::class.java).isEmpty)
+        assertTrue(player.UIs().get(BackgroundPlayerUi::class.java).isPresent)
         assertTrue(player.isPlaying)
     }
 
