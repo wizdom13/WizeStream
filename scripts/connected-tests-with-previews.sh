@@ -9,13 +9,18 @@ collect_previews() {
         > "$ROOT_DIR/app/build/reports/androidTests/connected/device-logcat.txt" || true
     timeout 10s adb pull /sdcard/Download/wizestream-player-layout-previews \
         "${RUNNER_TEMP:-$ROOT_DIR/app/build/outputs}/player-layout-previews" || true
+    local history_traces=/sdcard/Android/data/org.wisso.newpipematerial.debug/files/history-navigation
+    if timeout 5s adb shell test -d "$history_traces"; then
+        timeout 10s adb pull "$history_traces" \
+            "$ROOT_DIR/app/build/reports/androidTests/connected/history-navigation" || true
+    fi
     kill "$LOGCAT_PID" 2>/dev/null || true
 }
 
 # Keep the test command's exit status while collecting previews on both success and failure.
 trap collect_previews EXIT
 # Stream progress before a disconnected emulator can make its saved logs unavailable.
-adb logcat -v threadtime -s TestRunner AndroidRuntime HistoryLoadingBenchmark &
+adb logcat -v threadtime -s TestRunner AndroidRuntime HistoryLoadingBenchmark HistoryNavigationBenchmark &
 LOGCAT_PID=$!
 # Leave time for logs and reports before the enclosing 30-minute CI job expires.
 timeout --signal=TERM --kill-after=30s 20m "$ROOT_DIR/scripts/build.sh" connected "$@"
