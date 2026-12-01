@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_region_afr">Africa</string>
+    <string name="tv_region_amer">Americas</string>
+    <string name="tv_region_apac">Asia-Pacific</string>
+    <string name="tv_region_arab">Arab world</string>
+    <string name="tv_region_asean">Association of Southeast Asian Nations</string>
+    <string name="tv_region_asia">Asia</string>
+    <string name="tv_region_balkan">Balkan</string>
+    <string name="tv_region_benelux">Benelux</string>
+    <string name="tv_region_carib">Caribbean</string>
+    <string name="tv_region_cas">Central Asia</string>
+    <string name="tv_region_cee">Central and Eastern Europe</string>
+    <string name="tv_region_cenamer">Central America</string>
+    <string name="tv_region_ceu">Central Europe</string>
+    <string name="tv_region_cis">Commonwealth of Independent States</string>
+    <string name="tv_region_eaf">East Africa</string>
+    <string name="tv_region_eas">East Asia</string>
+    <string name="tv_region_emea">Europe, the Middle East and Africa</string>
+    <string name="tv_region_eu">European Union</string>
+    <string name="tv_region_eur">Europe</string>
+    <string name="tv_region_gcc">Gulf Cooperation Council</string>
+    <string name="tv_region_hispam">Hispanic America</string>
+    <string name="tv_region_lac">Latin America and the Caribbean</string>
+    <string name="tv_region_latam">Latin America</string>
+    <string name="tv_region_maghreb">Maghreb</string>
+    <string name="tv_region_mena">Middle East and North Africa</string>
+    <string name="tv_region_mideast">Middle East</string>
+    <string name="tv_region_nam">Northern America</string>
+    <string name="tv_region_neu">Northern Europe</string>
+    <string name="tv_region_noram">North America</string>
+    <string name="tv_region_nord">Nordics</string>
+    <string name="tv_region_oce">Oceania</string>
+    <string name="tv_region_saf">Southern Africa</string>
+    <string name="tv_region_sas">South Asia</string>
+    <string name="tv_region_sea">Southeast Asia</string>
+    <string name="tv_region_ser">Southern Europe</string>
+    <string name="tv_region_southam">South America</string>
+    <string name="tv_region_ssa">Sub-Saharan Africa</string>
+    <string name="tv_region_un">United Nations</string>
+    <string name="tv_region_waf">West Africa</string>
+    <string name="tv_region_was">West Asia</string>
+    <string name="tv_region_wer">Western Europe</string>
+    <string name="tv_region_ww">Worldwide</string>
+</resources>
+
