@@ -22,7 +22,7 @@ Plugins run inside WizeStream with the app's permissions and can access app data
 
 ## Install from a URL, Git project or file
 
-The source actions below are available since **WizeStream 1.53.0** and are included in **1.56.0**.
+The source actions below are available since **WizeStream 1.53.0** and are included in **1.57.0**.
 
 | Action | Use it for |
 | --- | --- |
@@ -40,9 +40,11 @@ A local repository is a saved snapshot. Refreshing it rereads that snapshot, and
 
 ## Manage updates and settings
 
-**Development change after 1.56.0:** **Settings → Content → Manage services** and the sliders button beside the service selector open the same searchable list of built-in and installed plugin services. Choose which entries appear for each profile, including independent YouTube and YouTube Music switches. Visibility changes apply immediately and preserve saved content, playback, subscription refreshes and downloads. See [service visibility](docs/services-discovery.html#choose-which-services-appear) for details.
+**Available since 1.57.0:** **Settings → Content → Manage services** and the sliders button beside the service selector open the same searchable list of built-in and installed plugin services. Choose which entries appear for each profile, including independent YouTube and YouTube Music switches. Visibility changes apply immediately and preserve saved content, playback, subscription refreshes and downloads. See [service visibility](docs/services-discovery.html#choose-which-services-appear) for details.
 
 Under **Installed**, open a plugin's settings, check for updates or uninstall it. Installation, updates, disabling and removal take effect after a process restart. Saved subscriptions, history and playlists remain available to restore when the same plugin is installed again.
+
+**Since 1.57.0**, compatible legacy PipePipe services can receive their saved token settings through the host bridge. The settings remain profile-specific; ambiguous token configurations are left unchanged.
 
 Since **1.55.0**, **Check for updates now** presents a combined review of compatible installed-plugin updates. Select the packages and confirm **Update selected**. **Automatically check for plugin updates** is optional and off by default; it checks approximately daily and when opening the app if due. It proposes updates rather than installing them automatically, and Android can delay background work.
 
@@ -78,5 +80,7 @@ Keep a stable plugin ID and publisher key across updates and increase the versio
 ## Troubleshooting
 
 If a plugin is unavailable, check the app and Android versions, plugin enable switch, adult-content visibility where applicable, source URL and restart prompt. Copy the full import-error details from the dialog when reporting a mismatch; a package and catalog from different versions cannot be installed together.
+
+**Available since 1.57.0:** if an installed plugin fails to load, open its menu and choose **Startup error details** when available. The copyable report identifies the plugin, host/API and Android versions with a bounded failure summary, without copying raw request headers or credentials.
 
 Report extraction or service-specific failures to the linked plugin project. Use the catalog repository for broken catalog entries, and [WizeStream support](support.html) for host installation or compatibility failures. Include versions and a public example, and remove credentials and private media URLs from reports.

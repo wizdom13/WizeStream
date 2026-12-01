@@ -16,7 +16,7 @@ The reviewed release also offers optional **Floating** bottom navigation with ad
 
 Channel-group displays can remember a visible-row limit, with scrolling for additional groups. Optional service sections in the drawer and global-search behavior can reduce the number of steps to reach a favorite source. Tablet navigation can use an appropriate rail or bottom arrangement.
 
-**Development change after 1.56.0:** use **Settings → Content → Manage services** or the sliders button beside the service selector to choose visible providers for each profile. Built-in and installed plugin services share one searchable screen, with independent YouTube and YouTube Music switches and a **Show all** action. The change applies immediately and preserves saved content, playback and subscription refreshes. See [service visibility](services-discovery.html#choose-which-services-appear) for the behavior when hiding the current service.
+**Available since 1.57.0:** use **Settings → Content → Manage services** or the sliders button beside the service selector to choose visible providers for each profile. Built-in and installed plugin services share one searchable screen, with independent YouTube and YouTube Music switches and a **Show all** action. The change applies immediately and preserves saved content, playback and subscription refreshes. See [service visibility](services-discovery.html#choose-which-services-appear) for the behavior when hiding the current service.
 
 ## Make lists comfortable
 
