@@ -12,6 +12,15 @@
         app:iconSpaceReserved="false"
         app:useSimpleSummaryProvider="true" />
 
+    <ListPreference
+        android:defaultValue="fullscreen"
+        android:entries="@array/player_mute_placement_entries"
+        android:entryValues="@array/player_mute_placement_values"
+        android:key="@string/player_mute_placement_key"
+        android:title="@string/player_mute_placement_title"
+        app:iconSpaceReserved="false"
+        app:useSimpleSummaryProvider="true" />
+
     <Preference
         android:key="@string/visible_player_actions_key"
         android:title="@string/visible_player_actions_title"

@@ -137,6 +137,11 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     @State
     protected int serviceId = Constants.NO_SERVICE_ID;
 
+    @State
+    String searchFilterProfileId = "";
+
+    private SearchFilterMemorySession searchFilterMemory;
+
     // these three represents the current search query
     @State
     String searchString;
@@ -307,10 +312,17 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     public void onViewCreated(@NonNull final View rootView, final Bundle savedInstanceState) {
         searchBinding = FragmentSearchBinding.bind(rootView);
         super.onViewCreated(rootView, savedInstanceState);
+        updateService();
+        if (searchFilterMemory == null) {
+            searchFilterMemory = new SearchFilterMemorySession(requireContext(), this);
+        }
+        searchFilterMemory.restore(this, service, savedInstanceState != null);
+        updateSearchFilterVisibility();
         searchBinding.searchDownloadedOnly.setChecked(downloadedOnly);
         searchBinding.searchDownloadedOnly.setOnCheckedChangeListener((chip, selected) -> {
             downloadedOnly = selected;
             applyDownloadedOnlyFilter();
+            SearchFilterMemorySession.remember(searchFilterMemory, this, service);
         });
         DownloadedAvailabilityIndex.INSTANCE.getUpdates().observe(getViewLifecycleOwner(),
                 ignored -> {
@@ -320,7 +332,6 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 });
         DownloadedAvailabilityIndex.requestRefresh(requireContext());
 
-        updateService();
         // Add the service name to search string hint
         // to make it more obvious which platform is being searched.
         if (service != null) {
@@ -1608,6 +1619,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 .mapToInt(Integer::intValue)
                 .toArray();
         if (!datesChanged && contentFilterUnchanged && Arrays.equals(sortFilter, newSortFilters)) {
+            SearchFilterMemorySession.remember(searchFilterMemory, this, service);
             return;
         }
         if (savedSearchFeedId != SavedSearchFeedManager.NO_SAVED_SEARCH_FEED) {
@@ -1617,6 +1629,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         contentFilter = selectedContentFilter.isEmpty()
                 ? new String[0] : new String[]{selectedContentFilter};
         sortFilter = newSortFilters;
+        SearchFilterMemorySession.remember(searchFilterMemory, this, service);
         if (!selectedContentFilter.isEmpty()) {
             updateSearchHint(selectedContentFilter);
         }

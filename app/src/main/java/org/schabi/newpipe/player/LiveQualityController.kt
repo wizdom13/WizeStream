@@ -40,18 +40,18 @@ class LiveQualityController(private val player: Player) {
         val hdr: Boolean
     ) {
         val label: String
-            get() = buildString {
-                if (codec.isNotEmpty()) {
-                    append(codec).append(' ')
-                }
-                append(height).append('p')
-                if (frameRate > 30) {
-                    append(frameRate)
-                }
-                if (hdr) {
-                    append(" HDR")
-                }
-            }
+            get() = org.schabi.newpipe.player.helper.VideoQualityLabels.withCodec(
+                buildString {
+                    append(height).append('p')
+                    if (frameRate > 30) {
+                        append(frameRate)
+                    }
+                    if (hdr) {
+                        append(" HDR")
+                    }
+                },
+                codec
+            )
     }
 
     var options: List<Option> = emptyList()
@@ -99,7 +99,7 @@ class LiveQualityController(private val player: Player) {
             val resolution = if (player.exoPlayerIsNull()) {
                 null
             } else {
-                resolutionFromFormat(player.exoPlayer.videoFormat)
+                org.schabi.newpipe.player.helper.VideoQualityLabels.format(player.exoPlayer.videoFormat)
             }
             return if (resolution == null) auto else "$auto · $resolution"
         }
@@ -372,29 +372,13 @@ class LiveQualityController(private val player: Player) {
                 } else {
                     format.frameRate.roundToInt()
                 },
-                codec = codecName(format.codecs),
+                codec = org.schabi.newpipe.player.helper.VideoQualityLabels.codec(format.codecs, format.sampleMimeType).orEmpty(),
                 hdr = isHdr(format)
             )
         }
 
         @JvmStatic
-        fun codecName(codecs: String?): String {
-            if (codecs == null) {
-                return ""
-            }
-            return when {
-                codecs.contains("av01", ignoreCase = true) -> "AV1"
-                containsCodecFamily(codecs, "vp09", "vp9") -> "VP9"
-                containsCodecFamily(codecs, "vp08", "vp8") -> "VP8"
-                containsCodecFamily(codecs, "avc", "h264") -> "H264"
-                containsCodecFamily(codecs, "hevc", "h265", "hev1", "hvc1") -> "HEVC"
-                else -> codecs.substringBefore('.').uppercase(Locale.getDefault())
-            }
-        }
-
-        private fun containsCodecFamily(codecs: String, vararg names: String): Boolean {
-            return names.any { codecs.contains(it, ignoreCase = true) }
-        }
+        fun codecName(codecs: String?): String = org.schabi.newpipe.player.helper.VideoQualityLabels.codec(codecs).orEmpty()
 
         private fun isHdr(format: Format): Boolean {
             val transfer = format.colorInfo?.colorTransfer

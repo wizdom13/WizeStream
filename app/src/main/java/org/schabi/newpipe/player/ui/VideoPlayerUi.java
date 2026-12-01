@@ -37,7 +37,6 @@ import android.widget.SeekBar;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.appcompat.widget.AppCompatImageButton;
 import androidx.appcompat.widget.PopupMenu;
@@ -61,19 +60,18 @@ import androidx.media3.common.VideoSize;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
-import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
 import org.schabi.newpipe.ktx.AnimationType;
 import org.schabi.newpipe.player.DanmakuController;
-import org.schabi.newpipe.player.LiveQualityController;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.PlaybackPresentationMode;
 import org.schabi.newpipe.player.gesture.BasePlayerGestureListener;
 import org.schabi.newpipe.player.gesture.DisplayPortion;
 import org.schabi.newpipe.player.helper.PlayerHelper;
+import org.schabi.newpipe.player.helper.VideoQualityLabels;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueueItem;
@@ -287,7 +285,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 context.sendBroadcast(new Intent(VideoDetailFragment.ACTION_HIDE_MAIN_PLAYER)
                         .setPackage(App.PACKAGE_NAME))
         ));
-        binding.switchMute.setOnClickListener(makeOnClickListener(player::toggleMute));
         ChannelMuteControls.bind(binding, makeOnClickListener(player::toggleMute),
                 v -> binding.fullScreenButton.performClick());
         ViewCompat.setOnApplyWindowInsetsListener(binding.itemsListPanel, (view, windowInsets) -> {
@@ -357,7 +354,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.openInBrowser.setOnClickListener(null);
         binding.openInBrowser.setOnLongClickListener(null);
         binding.playerCloseButton.setOnClickListener(null);
-        binding.switchMute.setOnClickListener(null);
         ChannelMuteControls.bind(binding, null, null);
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.itemsListPanel, null);
@@ -1117,8 +1113,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     private void setMuteButton(final boolean isMuted) {
-        binding.switchMute.setImageDrawable(AppCompatResources.getDrawable(context, isMuted
-                ? R.drawable.ic_volume_off : R.drawable.ic_volume_up));
         ChannelMuteControls.update(binding, isMuted, player.getHasChannelMuteIdentity());
     }
 
@@ -1344,8 +1338,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 R.string.best_resolution);
         for (int i = 0; i < availableStreams.size(); i++) {
             final VideoStream videoStream = availableStreams.get(i);
-            qualityPopupMenu.getMenu().add(POPUP_MENU_ID_QUALITY, i, Menu.NONE, MediaFormat
-                    .getNameById(videoStream.getFormatId()) + " " + videoStream.getResolution());
+            qualityPopupMenu.getMenu().add(POPUP_MENU_ID_QUALITY, i, Menu.NONE,
+                    VideoQualityLabels.menu(videoStream));
         }
         qualityPopupMenu.setOnMenuItemClickListener(this);
         qualityPopupMenu.setOnDismissListener(this);
@@ -1538,7 +1532,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
         final String newResolution = availableStreams.get(menuItemIndex).getResolution();
         player.setPlaybackQuality(newResolution);
-        binding.qualityTextView.setText(menuItem.getTitle());
+        binding.qualityTextView.setText(VideoQualityLabels.stream(
+                availableStreams.get(menuItemIndex)));
     }
 
     private void onAudioTrackItemClick(@NonNull final MenuItem menuItem) {
@@ -1629,17 +1624,18 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
         if (!player.isAutoQualitySelected()) {
             player.getSelectedVideoStream()
-                    .ifPresent(stream -> binding.qualityTextView.setText(stream.getResolution()));
+                    .ifPresent(stream -> binding.qualityTextView.setText(
+                            VideoQualityLabels.stream(stream)));
             return;
         }
 
         final String playingResolution = player.exoPlayerIsNull() ? null
-                : LiveQualityController.resolutionFromFormat(
+                : VideoQualityLabels.format(
                         player.getExoPlayer().getVideoFormat());
         final String currentResolution = playingResolution != null ? playingResolution
                 : currentTracks == null
                 ? player.getSelectedVideoStream()
-                        .map(VideoStream::getResolution)
+                        .map(VideoQualityLabels::stream)
                         .orElse(null)
                 : qualityFeedback.selectedAdaptiveResolution(currentTracks);
         binding.qualityTextView.setText(currentResolution == null
