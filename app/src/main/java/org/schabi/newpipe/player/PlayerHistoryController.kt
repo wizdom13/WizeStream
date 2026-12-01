@@ -8,6 +8,7 @@ package org.schabi.newpipe.player
 import android.util.Log
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import org.schabi.newpipe.R
@@ -45,18 +46,15 @@ internal class PlayerHistoryController(private val player: Player) {
         return (tag as? LocalMediaItemTag)?.item
     }
 
+    /** The playback intent owns this lookup separately from pending history writes. */
     fun restoreStreamState(
         item: PlayQueueItem,
         onSuccess: Consumer<in StreamStateEntity>,
         onError: Consumer<in Throwable>,
         onComplete: Action
-    ) {
-        updates.add(
-            records().loadStreamState(item)
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(onSuccess, onError, onComplete)
-        )
-    }
+    ): Disposable = records().loadStreamState(item)
+        .observeOn(AndroidSchedulers.mainThread())
+        .subscribe(onSuccess, onError, onComplete)
 
     fun registerViewed() {
         val item = player.currentItem

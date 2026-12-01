@@ -49,7 +49,8 @@ internal class PlayerIntentController(
     }
 ) {
     private var openPlayQueueAfterIntent = false
-    private var timestampGeneration = 0L
+    private var playbackGeneration = 0L
+    private val resumeRequest = SerialDisposable().also { streamItemDisposable.add(it) }
     private val timestampRequest = SerialDisposable().also { streamItemDisposable.add(it) }
 
     fun handle(intent: Intent) {
@@ -59,7 +60,8 @@ internal class PlayerIntentController(
             Player.PLAYER_INTENT_TYPE,
             PlayerIntentType::class.java
         ) ?: return
-        timestampGeneration++
+        playbackGeneration++
+        resumeRequest.set(null)
         timestampRequest.set(null)
 
         if (intentType != PlayerIntentType.TimestampChange) {
@@ -171,27 +173,51 @@ internal class PlayerIntentController(
             newQueue.item!!.recoveryPosition == PlayQueueItem.RECOVERY_UNSET
         ) {
             initUIsForNewPlayback()
-            val item = newQueue.item!!
-            historyController.restoreStreamState(
-                item,
-                Consumer { state ->
-                    if (!state.isFinished(item.duration)) {
-                        newQueue.setRecovery(newQueue.index, state.progressMillis)
-                    }
-                    player.initPlayback(newQueue, playWhenReady)
-                },
-                Consumer { error ->
-                    if (Player.DEBUG) {
-                        Log.w(Player.TAG, "Failed to start playback", error)
-                    }
-                    player.initPlayback(newQueue, playWhenReady)
-                },
-                Action { player.initPlayback(newQueue, playWhenReady) }
-            )
+            restorePlayback(newQueue, playWhenReady)
         } else {
             initUIsForNewPlayback()
             player.initPlayback(if (samePlayQueue) currentQueue!! else newQueue, playWhenReady)
         }
+    }
+
+    private fun restorePlayback(newQueue: PlayQueue, playWhenReady: Boolean) {
+        val item = newQueue.item!!
+        val generation = playbackGeneration
+        val profileId = ProfileManager.getActiveProfileId(context)
+        // Install ownership before subscribing: an immediate callback can start another intent.
+        val request = SerialDisposable()
+        resumeRequest.set(request)
+        fun startPlayback(beforePlayback: () -> Unit = {}) {
+            if (generation != playbackGeneration || request.isDisposed ||
+                profileId != ProfileManager.getActiveProfileId(context)
+            ) {
+                request.dispose()
+                return
+            }
+            request.dispose()
+            beforePlayback()
+            player.initPlayback(newQueue, playWhenReady)
+        }
+        request.set(
+            historyController.restoreStreamState(
+                item,
+                Consumer { state ->
+                    startPlayback {
+                        if (!state.isFinished(item.duration)) {
+                            newQueue.setRecovery(newQueue.index, state.progressMillis)
+                        }
+                    }
+                },
+                Consumer { error ->
+                    startPlayback {
+                        if (Player.DEBUG) {
+                            Log.w(Player.TAG, "Failed to start playback", error)
+                        }
+                    }
+                },
+                Action { startPlayback() }
+            )
+        )
     }
 
     private fun initUIsForNewPlayback() {
@@ -240,8 +266,8 @@ internal class PlayerIntentController(
         val queue = player.playQueue
         val selected = queue?.item
         val selectedIndex = queue?.index
-        val generation = timestampGeneration
-        fun stillCurrent() = generation == timestampGeneration && player.playQueue === queue && player.currentItem === current && queue?.item === selected && queue?.index == selectedIndex
+        val generation = playbackGeneration
+        fun stillCurrent() = generation == playbackGeneration && player.playQueue === queue && player.currentItem === current && queue?.item === selected && queue?.index == selectedIndex
         if (data.localUri != null || data.serviceId == PlayQueueItem.LOCAL_SERVICE_ID) {
             timestampRequest.set(
                 localTimestamp(data, current)
