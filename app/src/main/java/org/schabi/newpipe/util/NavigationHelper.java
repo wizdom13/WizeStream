@@ -539,7 +539,9 @@ public final class NavigationHelper {
         }
 
         final RunnableWithVideoDetailFragment onVideoDetailFragmentReady = detailFragment -> {
-            expandMainPlayer(detailFragment.requireActivity());
+            if (!detailFragment.showForPlaybackSelection()) {
+                return;
+            }
             detailFragment.setAutoPlay(autoPlay);
             if (switchingPlayers && TextUtils.equals(detailFragment.getUrl(), url)) {
                 // Situation when user switches from players to main player. All needed data is

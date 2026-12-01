@@ -71,6 +71,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Choose Original, 1:1, 4:3, 16:9, 18:9, 21:9 or a validated custom display shape in Video and audio settings or by holding the player’s Fit/Fill/Zoom control, with the original geometry and scaling defaults preserved.
 
+### Local playback reopening
+
+- Honor the configured autoplay behavior when reopening a local video after closing the miniplayer, including selecting the same file again.
+- Reveal the selected player before checking immediate local playback, while preserving autoplay restrictions and later dismissal.
+
 ### Buffering controls
 
 - Add Original, Data saver, Longer buffer and validated custom streaming-buffer presets, with bounded memory targets and up to two next-source preparations, optional unmetered-only preparation and clear separation from the playback disk cache.

@@ -1524,6 +1524,11 @@ public final class VideoDetailFragment
         }
     }
 
+    public boolean showForPlaybackSelection() {
+        return DetailPlaybackSelection.expand(this, bottomSheetBehavior,
+                this::updateBottomSheetState);
+    }
+
     public void selectAndLoadVideo(final int newServiceId,
                                    @Nullable final String newUrl,
                                    @NonNull final String newTitle,
