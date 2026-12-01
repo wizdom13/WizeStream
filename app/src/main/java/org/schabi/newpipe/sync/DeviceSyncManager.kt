@@ -155,7 +155,11 @@ class DeviceSyncManager private constructor(context: Context) {
 
     @Synchronized
     fun stopListening() {
-        node.stop()
+        try {
+            node.stop()
+        } finally {
+            peerDiscovery.stop()
+        }
     }
 
     @Synchronized
@@ -590,7 +594,7 @@ class DeviceSyncManager private constructor(context: Context) {
         playlistSyncEngine.clearPeerKnowledge()
         historySyncEngine.clearPeerKnowledge()
         structuredPreferenceSyncEngine.clearPeerKnowledge()
-        node.stop()
+        stopListening()
         DeviceSyncBackgroundScheduler.cancel(applicationContext)
         DeviceSyncListenerService.stop(applicationContext)
     }
