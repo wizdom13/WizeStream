@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Adding to playlists
+
+- Finish accepted playlist additions and thumbnail updates after the picker closes, keeping the original profile and selected streams; report failures even after leaving the screen.
+
 ### Audio artwork diagnostics
 
 - Report why optional audio artwork could not be fetched, validated or embedded while allowing the audio download to finish; keep media URLs, titles and local paths out of these diagnostics.

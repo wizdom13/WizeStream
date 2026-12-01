@@ -1,13 +1,10 @@
 package org.schabi.newpipe.local.dialog;
 
-import static org.schabi.newpipe.database.playlist.model.PlaylistEntity.DEFAULT_THUMBNAIL_ID;
-
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -35,7 +32,7 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
     private LocalItemListAdapter playlistAdapter;
     private TextView playlistDuplicateIndicator;
 
-    private final CompositeDisposable playlistDisposables = new CompositeDisposable();
+    private final CompositeDisposable viewDisposables = new CompositeDisposable();
 
     /**
      * Create a new instance of {@link PlaylistAppendDialog}.
@@ -91,7 +88,7 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
         final View newPlaylistButton = view.findViewById(R.id.newPlaylist);
         newPlaylistButton.setOnClickListener(ignored -> openCreatePlaylistDialog());
 
-        playlistDisposables.add(playlistManager
+        viewDisposables.add(playlistManager
                 .getPlaylistDuplicates(getStreamEntities().get(0).getUrl())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(this::onPlaylistsReceived));
@@ -104,14 +101,14 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        playlistDisposables.dispose();
+        viewDisposables.clear();
         if (playlistAdapter != null) {
             playlistAdapter.unsetSelectedListener();
         }
 
-        playlistDisposables.clear();
         playlistRecyclerView = null;
         playlistAdapter = null;
+        playlistDuplicateIndicator = null;
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -154,42 +151,7 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
     private void onPlaylistSelected(@NonNull final LocalPlaylistManager manager,
                                     @NonNull final PlaylistDuplicatesEntry playlist,
                                     @NonNull final List<StreamEntity> streams) {
-
-        final String toastText;
-        if (playlist.getTimesStreamIsContained() > 0) {
-            toastText = getString(R.string.playlist_add_stream_success_duplicate,
-                    playlist.getTimesStreamIsContained());
-        } else {
-            toastText = getString(R.string.playlist_add_stream_success);
-        }
-
-        final Toast successToast = Toast.makeText(getContext(), toastText, Toast.LENGTH_SHORT);
-
-        playlistDisposables.add(manager.appendToPlaylist(playlist.getUid(), streams)
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(ignored -> {
-                    successToast.show();
-
-                    if (playlist.getThumbnailStreamId() != null
-                            && playlist.getThumbnailStreamId() == DEFAULT_THUMBNAIL_ID
-                    ) {
-                        playlistDisposables.add(manager
-                                .changePlaylistThumbnail(playlist.getUid(), streams.get(0).getUid(),
-                                        false)
-                                .observeOn(AndroidSchedulers.mainThread())
-                                .subscribe(ignore -> successToast.show(),
-                                        error -> showPlaylistError(error)));
-                    }
-                }, this::showPlaylistError));
-
+        PlaylistAppendAction.start(requireContext(), manager, playlist, streams);
         requireDialog().dismiss();
-    }
-
-    private void showPlaylistError(@NonNull final Throwable error) {
-        android.util.Log.e(TAG, "Unable to add stream to playlist", error);
-        if (isAdded()) {
-            Toast.makeText(requireContext(), R.string.feed_quick_add_failed,
-                    Toast.LENGTH_LONG).show();
-        }
     }
 }
