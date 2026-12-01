@@ -201,14 +201,18 @@ public final class AppProxySelector extends ProxySelector {
                                                @NonNull final okhttp3.Response response) {
         final ProxyConfiguration current = configuration;
         if (!current.hasAuthentication() || route == null
-                || !isConfiguredProxy(route.proxy(), current.host, current.port)
-                || response.request().header("Proxy-Authorization") != null) {
+                || !isConfiguredProxy(route.proxy(), current.host, current.port)) {
             return null;
         }
-        return response.request().newBuilder()
+        final okhttp3.Request request = ProxyAuthenticationScope.authenticationRequest(
+                response.request(), route.proxy());
+        if (request.header("Proxy-Authorization") != null) {
+            return null;
+        }
+        return ProxyAuthenticationScope.markGenerated(request.newBuilder()
                 .header("Proxy-Authorization", okhttp3.Credentials.basic(
                         current.username, current.password))
-                .build();
+                .build(), route.proxy());
     }
 
     static boolean shouldAuthenticateProxy(@Nullable final Authenticator.RequestorType requestType,
