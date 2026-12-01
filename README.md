@@ -125,10 +125,12 @@ for version-specific availability.
 The latest release checked for this documentation is
 [**WizeStream 1.57.0 (30 November 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.57.0),
 tagged at [`b71c6c86`](https://github.com/wizdom13/WizeStream/tree/b71c6c862f17cfa553bbfa6113d74ee5eddda534).
-The source review covers `pipe` at
+The earlier source review covered `pipe` at
 [`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
-on 1 December 2026. That development snapshot reports version **1.57.1**; it is separate from
-the published 1.57.0 release. See the
+on 1 December 2026. That historical development snapshot reports version **1.57.1**.
+The current source is being prepared as **WizeStream 1.58.0 (`1058000`)**, with
+[numbered release notes](docs/changelogs.md#wizestream-1580-1058000) and no publication date yet.
+**1.57.0 remains the latest published release.** See the
 [release availability page](https://wizestream.org/releases.html) for the distinction.
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
@@ -141,10 +143,11 @@ radio song information, TV quality selection and Material 3 dialogs. The section
 with per-profile service visibility, Live TV watch history, feed filter presentation controls,
 and legacy plugin token-setting compatibility.
 
-**Merged development after 1.57.0:** Podcast Index show search and related episodes, Android
-launcher shortcuts, horizontally scrolling classic subscription groups, and further playback,
-library and network fixes. These changes are present in the reviewed source; use the published
-release notes to check when they become available in a stable APK.
+**Prepared for 1.58.0 (unreleased):** Podcast Index show search and related episodes, Android
+launcher shortcuts, regional Live TV, horizontally scrolling classic subscription groups,
+playback and buffer controls, and further library and network fixes. The prepared notes also
+cover Android Auto playback and bounded history reads, consistent manual backups, and
+cancellation of stale comment translation work.
 
 ---
 
