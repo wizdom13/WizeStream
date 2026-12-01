@@ -48,6 +48,7 @@ internal class PlayerProgressController(
         }
 
         player.updateLiveCatchup()
+        player.sampleLiveResume()
         player.queueRecovery.checkpoint()
         historyController.updateLearningSession()
         if (!player.abRepeat.active) {

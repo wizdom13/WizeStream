@@ -131,6 +131,7 @@ class Player(
     )
 
     private val audioController = PlayerAudioController(this)
+    private val liveResumeController = PlayerLiveResumeController(this)
     private val historyController = PlayerHistoryController(this)
     private val sponsorBlockController = SponsorBlockPlaybackController(this)
     internal val channelSkipController = ChannelSkipPlaybackController(this)
@@ -430,7 +431,20 @@ class Player(
 
     internal fun updateLiveCatchup() = playbackParametersController.updateLiveCatchup()
 
-    internal fun prepareForLiveSeek() = playbackParametersController.prepareForLiveSeek()
+    internal fun prepareForLiveSeek() {
+        liveResumeController.cancelPending()
+        playbackParametersController.prepareForLiveSeek()
+    }
+
+    internal fun beginLiveResumeQueue(queue: PlayQueue) = liveResumeController.beginQueue(queue)
+    internal fun prepareLiveResume(queue: PlayQueue, state: PlaybackResumeState.Live) = liveResumeController.prepare(queue, state)
+    internal fun guardOnDemandResume(queue: PlayQueue, profileId: String) = liveResumeController.guardOnDemandResume(queue, profileId)
+    internal fun cancelLiveResume() = liveResumeController.cancelPending()
+    fun cancelLiveResumeForManualSeek() = liveResumeController.cancelPending()
+    internal fun updateLiveResume() = liveResumeController.update()
+    internal fun sampleLiveResume() = liveResumeController.sample()
+    internal fun saveLiveResume(): Boolean = liveResumeController.saveCheckpoint()
+    internal fun clearLiveResume() = liveResumeController.clear()
 
     val playbackPitch: Float
         get() = playbackParametersController.pitch
@@ -654,6 +668,7 @@ class Player(
 
     fun setNormalLive(normal: Boolean) {
         if (!isLive) return
+        liveResumeController.cancelPending()
         val queue = playQueue ?: return
         dataSource.setNormalLive(videoUrl, normal)
         videoResolver.clearLiveHlsFallback()

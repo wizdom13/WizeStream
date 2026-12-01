@@ -33,6 +33,8 @@ object ProfileDeletionManager {
                 database.playlistDAO().deleteAllForProfile(profileId)
                 database.streamHistoryDAO().deleteAllForProfile(profileId)
                 database.streamStateDAO().deleteAllForProfile(profileId)
+                org.schabi.newpipe.local.history.LiveResumeRepository.invalidate(profileId)
+                database.liveResumeDAO().deleteAllForProfile(profileId)
                 database.searchHistoryDAO().deleteAllForProfile(profileId)
                 database.learningSessionDAO().deleteAllForProfile(profileId)
                 database.feedGroupDAO().deleteAllForProfile(profileId)

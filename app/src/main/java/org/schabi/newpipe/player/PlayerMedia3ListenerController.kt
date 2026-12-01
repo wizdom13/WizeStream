@@ -36,6 +36,7 @@ internal class PlayerMedia3ListenerController(
             audioController.onMediaItemTransition(media3Player.currentMediaItem)
         }
         metadataController.onEvents(media3Player)
+        player.updateLiveResume()
         playbackParametersController.updateLiveCatchup()
         // A seamless item transition can reuse the decoder without another size or first-frame
         // callback. Read the settled player state after the transition cleared the old geometry.
@@ -54,6 +55,7 @@ internal class PlayerMedia3ListenerController(
     }
 
     fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        player.updateLiveResume()
         playbackParametersController.refreshSkipSilence()
         playbackParametersController.updateLiveCatchup()
         player.UIs().call { ui ->

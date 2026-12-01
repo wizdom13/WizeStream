@@ -51,6 +51,39 @@ class DatabaseMigrationTest {
     )
 
     @Test
+    fun migrate36to37KeepsVodProgressAndDoesNotInventLiveAnchors() {
+        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_36).use { database ->
+            database.execSQL(
+                "INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES " +
+                    "(41, 0, 'https://example.com/video', 'Video', 'VIDEO_STREAM', 600, 'Channel'), " +
+                    "(42, 0, 'https://example.com/live', 'Live', 'LIVE_STREAM', -1, 'Channel')"
+            )
+            database.execSQL("INSERT INTO stream_state (profile_id, stream_id, progress_time) VALUES ('profile-a', 41, 30000), ('profile-a', 42, 40000), ('profile-b', 42, 60000)")
+        }
+        testHelper.runMigrationsAndValidate(AppDatabase.DATABASE_NAME, Migrations.DB_VER_37, true, Migrations.MIGRATION_36_37).use { migrated ->
+            migrated.execSQL("PRAGMA foreign_keys = ON")
+            migrated.query("SELECT profile_id, stream_id, progress_time FROM stream_state").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("profile-a", cursor.getString(0))
+                assertEquals(41L, cursor.getLong(1))
+                assertEquals(30000L, cursor.getLong(2))
+                assertFalse(cursor.moveToNext())
+            }
+            migrated.query("SELECT COUNT(*) FROM live_resume_states").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+            migrated.execSQL("INSERT INTO live_resume_states VALUES ('profile-a', 42, 100000, 140000, 150000)")
+            migrated.execSQL("INSERT INTO live_resume_states VALUES ('profile-b', 42, 100000, 145000, 150000)")
+            migrated.execSQL("DELETE FROM streams WHERE uid = 42")
+            migrated.query("SELECT COUNT(*) FROM live_resume_states").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate35to36PreservesMuteChoicesAndCachedContentWithoutInventingPendingAlerts() {
         testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_35).use { database ->
             database.execSQL(
@@ -1614,7 +1647,8 @@ class DatabaseMigrationTest {
                 Migrations.MIGRATION_32_33,
                 Migrations.MIGRATION_33_34,
                 Migrations.MIGRATION_34_35,
-                Migrations.MIGRATION_35_36
+                Migrations.MIGRATION_35_36,
+                Migrations.MIGRATION_36_37
             )
             .build()
         testHelper.closeWhenFinished(database)
