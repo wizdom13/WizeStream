@@ -85,8 +85,9 @@ class DownloaderStreamingTest {
     }
 
     @Test
-    fun antiBotErrorsCloseTheUnconsumedBody() {
+    fun youtubeAntiBotErrorsCloseTheUnconsumedBody() {
         val body = TrackedBody()
+        val challengeUrl = "https://www.youtube.com/watch?v=BaW_jenozKc"
         val downloader = DownloaderImpl.init(
             OkHttpClient.Builder().addInterceptor { chain ->
                 HttpResponse.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -94,10 +95,27 @@ class DownloaderStreamingTest {
             }
         )
         val error = assertThrows(ReCaptchaException::class.java) {
-            downloader.getStreaming(url, null, null)
+            downloader.getStreaming(challengeUrl, null, null)
         }
-        assertEquals(url, error.url)
+        assertEquals(challengeUrl, error.url)
         assertEquals(0, body.reads)
+        assertTrue(body.closed)
+    }
+
+    @Test
+    fun nonYoutubeRateLimitsKeepTheBodyOpenUntilTheCallerClosesIt() {
+        val body = TrackedBody()
+        val downloader = DownloaderImpl.init(
+            OkHttpClient.Builder().addInterceptor { chain ->
+                HttpResponse.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(429).message("fixture").body(body).build()
+            }
+        )
+        downloader.getStreaming(url, null, null).use { response ->
+            assertEquals(429, response.responseCode())
+            assertEquals(0, body.reads)
+            assertFalse(body.closed)
+        }
         assertTrue(body.closed)
     }
 
