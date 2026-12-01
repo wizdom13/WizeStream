@@ -43,7 +43,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
@@ -64,9 +63,7 @@ class PlaylistSelectionUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
     private val learningField = LearningContentManager::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var oldDatabase: Any? = null
     private var oldLearning: Any? = null
     private lateinit var database: AppDatabase
     private lateinit var learning: LearningContentManager
@@ -78,7 +75,6 @@ class PlaylistSelectionUiTest {
 
     @Before
     fun setup() {
-        oldDatabase = databaseField.get(null)
         oldLearning = learningField.get(null)
         database = TestDatabase.createReplacingNewPipeDatabase()
         learningField.set(null, null)
@@ -110,10 +106,12 @@ class PlaylistSelectionUiTest {
 
     @After
     fun cleanup() {
-        (LearningContentManager::class.java.getDeclaredField("disposables").apply { isAccessible = true }.get(learning) as CompositeDisposable).dispose()
-        learningField.set(null, oldLearning)
-        databaseField.set(null, oldDatabase)
-        database.close()
+        try {
+            (LearningContentManager::class.java.getDeclaredField("disposables").apply { isAccessible = true }.get(learning) as CompositeDisposable).dispose()
+            learningField.set(null, oldLearning)
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
         LocalPlaylistSortPreferences.set(context, profile, playlistId, oldSort)
         preferences.edit().apply {
             savedPreferences.forEach { (key, value) ->

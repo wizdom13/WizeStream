@@ -30,7 +30,7 @@ class ProfilePlaylistIsolationTest {
 
     @After
     fun tearDown() {
-        database.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 
     @Test

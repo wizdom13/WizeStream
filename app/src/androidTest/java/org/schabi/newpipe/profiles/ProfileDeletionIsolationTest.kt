@@ -40,10 +40,13 @@ class ProfileDeletionIsolationTest {
 
     @After
     fun tearDown() {
-        profileA?.let { ProfileManager.deleteProfile(context, it) }
-        profileB?.let { ProfileManager.deleteProfile(context, it) }
-        ProfileManager.setActiveProfile(context, ProfileManager.DEFAULT_PROFILE_ID)
-        database.close()
+        try {
+            profileA?.let { ProfileManager.deleteProfile(context, it) }
+            profileB?.let { ProfileManager.deleteProfile(context, it) }
+            ProfileManager.setActiveProfile(context, ProfileManager.DEFAULT_PROFILE_ID)
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
     }
 
     @Test

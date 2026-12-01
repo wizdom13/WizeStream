@@ -19,7 +19,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.MainActivity
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
@@ -44,11 +43,9 @@ class GroupChannelsNavigationTest {
         // This additional launch must neither show prompts nor advance the suite's prompt counter.
         preferences.edit().putBoolean(starPromptKey, true).commit()
         changelog.edit().putInt("last_seen_release", Int.MAX_VALUE).commit()
-        val field = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-        val oldDatabase = field.get(null)
         val database = TestDatabase.createReplacingNewPipeDatabase()
-        val profile = ProfileManager.getActiveProfileId(context)
         try {
+            val profile = ProfileManager.getActiveProfileId(context)
             val members = (0 until 80).map { index ->
                 SubscriptionEntity(
                     serviceId = 0,
@@ -106,8 +103,7 @@ class GroupChannelsNavigationTest {
                 }
             }
         } finally {
-            field.set(null, oldDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
             preferences.edit().apply {
                 if (previousStarPrompt == null) remove(starPromptKey) else putBoolean(starPromptKey, previousStarPrompt)
             }.commit()
@@ -124,16 +120,14 @@ class GroupChannelsNavigationTest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
-        val field = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-        val oldDatabase = field.get(null)
         val database = TestDatabase.createReplacingNewPipeDatabase()
-        val profile = ProfileManager.getActiveProfileId(context)
-        val member = database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@group-member", name = "Group member", profileId = profile))
-        database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@outside", name = "Outside group", profileId = profile))
-        database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@other-profile", name = "Other profile", profileId = "other-profile"))
-        val group = database.feedGroupDAO().insert(FeedGroupEntity(0, "Test group", FeedGroupIcon.ALL, profileId = profile))
-        database.feedGroupDAO().updateSubscriptionsForGroupForProfile(profile, group, listOf(member))
         try {
+            val profile = ProfileManager.getActiveProfileId(context)
+            val member = database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@group-member", name = "Group member", profileId = profile))
+            database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@outside", name = "Outside group", profileId = profile))
+            database.subscriptionDAO().insertIgnore(SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@other-profile", name = "Other profile", profileId = "other-profile"))
+            val group = database.feedGroupDAO().insert(FeedGroupEntity(0, "Test group", FeedGroupIcon.ALL, profileId = profile))
+            database.feedGroupDAO().updateSubscriptionsForGroupForProfile(profile, group, listOf(member))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
                     NavigationHelper.openGroupChannelsFragment(activity.supportFragmentManager, group, "Test group")
@@ -165,8 +159,7 @@ class GroupChannelsNavigationTest {
                 awaitList(scenario, 1)
             }
         } finally {
-            field.set(null, oldDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 

@@ -23,7 +23,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -53,9 +52,12 @@ class LocalLikesViewTest {
             // queued Room queries can still be unwinding after that cancellation.
             queryExecutor.submit {}.get(10, SECONDS)
         } finally {
-            NewPipeDatabase.close()
-            queryExecutor.shutdown()
-            assertTrue("Room test executor did not stop", queryExecutor.awaitTermination(10, SECONDS))
+            try {
+                TestDatabase.closeReplacingNewPipeDatabase(database)
+            } finally {
+                queryExecutor.shutdown()
+                assertTrue("Room test executor did not stop", queryExecutor.awaitTermination(10, SECONDS))
+            }
         }
     }
 

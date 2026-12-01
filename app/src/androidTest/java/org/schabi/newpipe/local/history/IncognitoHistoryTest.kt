@@ -51,10 +51,13 @@ class IncognitoHistoryTest {
             assertEquals(listOf("public search"), manager.getRelatedSearches("", 20, 20).blockingFirst())
             assertEquals(30_000L, manager.loadStreamState(info).blockingGet()!!.progressMillis)
         } finally {
-            previous.forEach { (key, value) ->
-                if (value == null) prefs.edit().remove(key).commit() else prefs.edit().putBoolean(key, value).commit()
+            try {
+                previous.forEach { (key, value) ->
+                    if (value == null) prefs.edit().remove(key).commit() else prefs.edit().putBoolean(key, value).commit()
+                }
+            } finally {
+                TestDatabase.closeReplacingNewPipeDatabase(database)
             }
-            database.close()
         }
     }
 }

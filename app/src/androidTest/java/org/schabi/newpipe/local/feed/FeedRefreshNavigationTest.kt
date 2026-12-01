@@ -37,7 +37,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
@@ -54,8 +53,6 @@ class FeedRefreshNavigationTest {
     private val context = instrumentation.targetContext
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val floatingKey = context.getString(R.string.feed_floating_refresh_key)
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-    private var previousDatabase: Any? = null
     private var previousFloating: Boolean? = null
     private lateinit var database: AppDatabase
     private var groupId = 0L
@@ -64,7 +61,6 @@ class FeedRefreshNavigationTest {
     fun setUp() {
         previousFloating = preferences.all[floatingKey] as? Boolean
         preferences.edit().putBoolean(floatingKey, false).commit()
-        previousDatabase = databaseField.get(null)
         database = TestDatabase.createReplacingNewPipeDatabase()
         groupId = database.feedGroupDAO().insert(
             FeedGroupEntity(0, "Refresh test group", FeedGroupIcon.EDUCATION, profileId = ProfileManager.getActiveProfileId(context))
@@ -73,11 +69,13 @@ class FeedRefreshNavigationTest {
 
     @After
     fun tearDown() {
-        preferences.edit().apply {
-            previousFloating?.let { putBoolean(floatingKey, it) } ?: remove(floatingKey)
-        }.commit()
-        databaseField.set(null, previousDatabase)
-        database.close()
+        try {
+            preferences.edit().apply {
+                previousFloating?.let { putBoolean(floatingKey, it) } ?: remove(floatingKey)
+            }.commit()
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
     }
 
     @Test

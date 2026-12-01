@@ -51,7 +51,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.databinding.FragmentFeedBinding
@@ -201,8 +200,6 @@ class FeedFilterControlsLayoutTest {
         val filterKey = FeedFragment.streamFilterPreferenceKey(FeedGroupEntity.GROUP_ALL_ID)
         val keys = booleanValues.keys + dateKey + filterKey
         val savedPreferences = keys.associateWith { preferences.all[it] }
-        val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-        val previousDatabase = databaseField.get(null)
         val database = TestDatabase.createReplacingNewPipeDatabase()
         try {
             preferences.edit().apply {
@@ -269,8 +266,7 @@ class FeedFilterControlsLayoutTest {
                 assertEquals("The footer must not alter other visibility preferences", configuredPreferences + (dateKey to null), keys.associateWith { preferences.all[it] })
             }
         } finally {
-            databaseField.set(null, previousDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
             preferences.edit().apply {
                 savedPreferences.forEach { (key, value) ->
                     when (value) {

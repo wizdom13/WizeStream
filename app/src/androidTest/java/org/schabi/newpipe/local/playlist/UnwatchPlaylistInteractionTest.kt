@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Test
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -46,6 +45,6 @@ class UnwatchPlaylistInteractionTest {
 
     @After
     fun close() {
-        NewPipeDatabase.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 }
