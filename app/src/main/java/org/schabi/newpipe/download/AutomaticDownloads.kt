@@ -20,10 +20,18 @@ object AutomaticDownloads {
     private const val WORK = "automatic-channel-downloads"
 
     internal fun rules(context: Context): List<AutomaticDownloadRule> = context.getSharedPreferences(WORK, Context.MODE_PRIVATE).all.mapNotNull { (key, value) ->
-        runCatching {
-            val data = JSONObject(value as String)
-            AutomaticDownloadRule(key.toLong(), data.getInt("service"), data.getString("url"), data.getString("name"), data.getBoolean("audio"), data.getLong("since"))
-        }.getOrNull()
+        runCatching { parseRule(key.toLong(), value as String) }.getOrNull()
+    }
+
+    internal fun rule(context: Context, uid: Long): AutomaticDownloadRule? = runCatching {
+        val value = context.getSharedPreferences(WORK, Context.MODE_PRIVATE)
+            .getString(uid.toString(), null) ?: return@runCatching null
+        parseRule(uid, value)
+    }.getOrNull()
+
+    private fun parseRule(uid: Long, value: String): AutomaticDownloadRule {
+        val data = JSONObject(value)
+        return AutomaticDownloadRule(uid, data.getInt("service"), data.getString("url"), data.getString("name"), data.getBoolean("audio"), data.getLong("since"))
     }
 
     @JvmStatic
@@ -48,7 +56,7 @@ object AutomaticDownloads {
 
     @JvmStatic
     fun configure(context: Context, uid: Long, serviceId: Int, url: String, name: String) {
-        val current = rules(context).firstOrNull { it.uid == uid }
+        val current = rule(context, uid)
         val selected = when {
             current == null -> 0
             current.audio -> 1
