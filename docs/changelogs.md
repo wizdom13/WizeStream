@@ -96,6 +96,7 @@ Release history is listed newest first. The number beside each release is its An
 
 ### Feed visibility and refresh
 
+- Keep refresh progress, channel names and errors with the profile that started the refresh, including after switching profiles or canceling a service.
 - Apply visibility changes immediately and let explicit upcoming or watch-status filters override their defaults before cached-feed pagination. Use the provider’s upcoming status consistently when a publication date is missing or approximate.
 - Add a pull-to-refresh switch for What’s New while keeping manual refresh and cancellation available; preserve the existing floating Refresh button preference.
 
