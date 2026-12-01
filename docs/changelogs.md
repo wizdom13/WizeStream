@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Audio artwork diagnostics
+
+- Report why optional audio artwork could not be fetched, validated or embedded while allowing the audio download to finish; keep media URLs, titles and local paths out of these diagnostics.
+
 ### Podcast library and discovery
 
 - Follow the selected service in Subscriptions and the playlist overview by default, with an explicit All services choice, consistent subscription counts and actions, and an empty state for services without saved content.

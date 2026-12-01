@@ -61,18 +61,31 @@ internal object DownloadArtworkImages {
 
     /** Try advertised candidates, compare actual dimensions, and retain original encoded bytes. */
     fun fetch(request: DownloadArtworkRequest, cancelled: () -> Boolean): AudioArtwork? {
-        if (request.imageUrls.isEmpty()) return null
-        val client = runCatching { DownloaderImpl.getInstance().client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }.getOrNull() ?: return null
+        if (request.imageUrls.isEmpty()) {
+            DownloadArtworkDiagnostics.report("no_thumbnail_candidates")
+            return null
+        }
+        val client = runCatching { DownloaderImpl.getInstance().client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }
+            .onFailure { DownloadArtworkDiagnostics.report("http_client_unavailable", it) }.getOrNull() ?: return null
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(24)
-        return chooseBest(request.imageUrls, { cancelled() || System.nanoTime() >= deadline }) { url ->
+        val selected = chooseBest(request.imageUrls, { cancelled() || System.nanoTime() >= deadline }) { url ->
             runCatching {
                 val call = client.newCall(Request.Builder().url(url).header("User-Agent", DownloaderImpl.USER_AGENT).build())
                 request.activeCall = call
                 if (cancelled()) call.cancel()
                 call.execute().use response@{ response ->
-                    if (!response.isSuccessful) return@response null
-                    val body = response.body ?: return@response null
-                    if (body.contentLength() > AudioArtwork.MAX_BYTES) return@response null
+                    if (!response.isSuccessful) {
+                        DownloadArtworkDiagnostics.report("thumbnail_http_error", httpStatus = response.code)
+                        return@response null
+                    }
+                    val body = response.body ?: run {
+                        DownloadArtworkDiagnostics.report("thumbnail_body_missing")
+                        return@response null
+                    }
+                    if (body.contentLength() > AudioArtwork.MAX_BYTES) {
+                        DownloadArtworkDiagnostics.report("thumbnail_exceeds_byte_limit")
+                        return@response null
+                    }
                     val bytes = body.byteStream().use bytes@{ input ->
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(16 * 1024)
@@ -80,20 +93,35 @@ internal object DownloadArtworkImages {
                             if (cancelled()) return@bytes null
                             val count = input.read(buffer)
                             if (count < 0) break
-                            require(output.size() + count <= AudioArtwork.MAX_BYTES)
+                            if (output.size() + count > AudioArtwork.MAX_BYTES) {
+                                DownloadArtworkDiagnostics.report("thumbnail_exceeds_byte_limit")
+                                return@bytes null
+                            }
                             output.write(buffer, 0, count)
                         }
                         output.toByteArray()
                     } ?: return@response null
                     val mime = when {
                         bytes.size >= 3 && bytes[0].toInt() and 255 == 255 && bytes[1].toInt() and 255 == 216 && bytes[2].toInt() and 255 == 255 -> "image/jpeg"
+
                         bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)) -> "image/png"
-                        else -> return@response null
+
+                        else -> {
+                            DownloadArtworkDiagnostics.report("thumbnail_format_unsupported")
+                            return@response null
+                        }
                     }
                     AudioArtwork(bytes, mime)
                 }
+            }.onFailure {
+                if (!cancelled()) DownloadArtworkDiagnostics.report("thumbnail_fetch_failed", it)
             }.also { request.activeCall = null }.getOrNull()
         }
+        if (!cancelled()) {
+            if (System.nanoTime() >= deadline) DownloadArtworkDiagnostics.report("thumbnail_time_budget_exhausted")
+            if (selected == null) DownloadArtworkDiagnostics.report("no_valid_thumbnail")
+        }
+        return selected
     }
 
     internal fun chooseBest(urls: List<String>, cancelled: () -> Boolean, load: (String) -> AudioArtwork?): AudioArtwork? {
@@ -101,8 +129,14 @@ internal object DownloadArtworkImages {
         var bestPixels = 0L
         for (url in urls.take(6)) {
             if (cancelled()) break
-            val image = runCatching { load(url) }.getOrNull() ?: continue
-            val dimensions = dimensions(image) ?: continue
+            val image = runCatching { load(url) }.onFailure {
+                if (!cancelled()) DownloadArtworkDiagnostics.report("thumbnail_candidate_failed", it)
+            }.getOrNull() ?: continue
+            val dimensions = dimensions(image)
+            if (dimensions == null) {
+                DownloadArtworkDiagnostics.report("thumbnail_invalid_or_exceeds_pixel_limit")
+                continue
+            }
             val pixels = dimensions.first.toLong() * dimensions.second
             if (pixels > bestPixels) {
                 best = image
