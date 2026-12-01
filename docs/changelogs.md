@@ -28,6 +28,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Run automatic channel downloads for eligible inactive profiles, keep downloads and podcast data with their owner, and skip late results after removal, muting or download-rule changes.
 
+### Device synchronization discovery
+
+- Stop advertising and discovering synchronization listeners when they stop, publish the current port after a restart, and ignore late discovery callbacks from a previous listener.
+
 ### Playback targets
 
 - Separate TV casting, playback on paired WizeStream devices, and Kodi with distinct player actions and icons; open the existing TV receiver picker directly from the main player.
