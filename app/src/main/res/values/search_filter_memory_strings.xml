@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remember_search_filters_key" translatable="false">remember_search_filters</string>
+    <string name="remember_search_filters_title">Remember search filters</string>
+    <string name="remember_search_filters_summary">Use the last applied filters for new searches in this profile. Choices are separate for each service and YouTube Music. Incognito searches do not update them.</string>
+    <string name="clear_remembered_search_filters_key" translatable="false">clear_remembered_search_filters</string>
+    <string name="clear_remembered_search_filters_title">Clear remembered search filters</string>
+    <string name="clear_remembered_search_filters_summary">Start new searches with the default filters for every service in this profile.</string>
+    <string name="remembered_search_filters_cleared">Remembered search filters cleared</string>
+</resources>

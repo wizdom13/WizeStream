@@ -29,6 +29,7 @@ import org.schabi.newpipe.databinding.ItemSubscriptionLayoutBinding
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.subscription.SubscriptionLayout
 import org.schabi.newpipe.local.subscription.SubscriptionManager
+import org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences
 
 /** Edits the whole profile so service selection and search cannot discard hidden positions. */
 class SubscriptionLayoutDialog : DialogFragment() {
@@ -102,6 +103,7 @@ class SubscriptionLayoutDialog : DialogFragment() {
         save.isEnabled = loaded
         save.setOnClickListener {
             store.save(if (alphabetical) emptyList() else entries.toList())
+            SubscriptionOrderPreferences(requireContext(), requireArguments().getString("profileId")!!).set(SubscriptionOrderPreferences.Mode.MANUAL)
             dismiss()
         }
         disposables.add(

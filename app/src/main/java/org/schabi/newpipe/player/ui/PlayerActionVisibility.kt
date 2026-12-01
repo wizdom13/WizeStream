@@ -36,8 +36,7 @@ object PlayerActionVisibility {
         Action("equalizer", R.string.equalizer, R.id.equalizerButton),
         Action("boost", R.string.volume_boost, R.id.volumeBoostButton),
         Action("adjust", R.string.video_adjustments, R.id.videoAdjustmentsButton),
-        Action("lock", R.string.player_touch_lock, R.id.touchLockButton),
-        Action("mute", R.string.mute, R.id.switchMute)
+        Action("lock", R.string.player_touch_lock, R.id.touchLockButton)
     )
     private val keys = actions.mapTo(mutableSetOf(), Action::key)
 

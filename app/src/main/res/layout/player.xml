@@ -684,7 +684,7 @@
                                 android:focusable="true"
                                 android:padding="@dimen/player_main_icon_buttons_padding"
                                 android:scaleType="fitCenter"
-                                android:src="@drawable/ic_volume_up"
+                                android:src="@drawable/ic_volume_boost"
                                 app:tint="@color/white" />
 
                             <org.schabi.newpipe.player.ui.PlayerActionImageButton

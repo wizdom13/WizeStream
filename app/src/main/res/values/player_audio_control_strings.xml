@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mute_placement_key" translatable="false">player_mute_placement</string>
+    <string name="player_mute_placement_title">Mute button location</string>
+    <string name="player_mute_placement_fullscreen">Beside fullscreen</string>
+    <string name="player_mute_placement_actions">Player action row</string>
+    <string name="player_mute_placement_hidden">Hidden</string>
+    <string-array name="player_mute_placement_entries">
+        <item>@string/player_mute_placement_fullscreen</item>
+        <item>@string/player_mute_placement_actions</item>
+        <item>@string/player_mute_placement_hidden</item>
+    </string-array>
+    <string-array name="player_mute_placement_values" translatable="false">
+        <item>fullscreen</item>
+        <item>actions</item>
+        <item>hidden</item>
+    </string-array>
+    <item name="player_mute_controls" type="id" />
+</resources>
