@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.security.MessageDigest
 import org.schabi.newpipe.download.artwork.AudioArtworkTags
+import org.schabi.newpipe.download.artwork.DownloadArtworkDiagnostics
 import org.schabi.newpipe.download.artwork.DownloadArtworkImages
 import org.schabi.newpipe.streams.io.SharpStream
 
@@ -22,7 +23,13 @@ object AudioArtworkFinalizer {
                 val input = SharpSource(source, mission.offsets.firstOrNull() ?: 0)
                 AudioArtworkTags.detectFormat(input)?.let { AudioArtworkTags.readCover(input, it) }
             }
-        }.getOrNull()?.takeIf { DownloadArtworkImages.dimensions(it) != null }
+        }.onFailure {
+            if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("source_cover_read_failed", it)
+        }.getOrNull()?.takeIf {
+            (DownloadArtworkImages.dimensions(it) != null).also { valid ->
+                if (!valid) DownloadArtworkDiagnostics.report("source_cover_invalid")
+            }
+        }
         request.capturedSourceCover = true
         if (!mission.deleted) mission.writeThisToFile()
     }
@@ -47,9 +54,15 @@ object AudioArtworkFinalizer {
 
     private fun apply(mission: DownloadMission) {
         val request = mission.artworkRequest ?: return
-        val metadata = mission.metadata ?: return
+        val metadata = mission.metadata ?: run {
+            DownloadArtworkDiagnostics.report("download_metadata_unavailable")
+            return
+        }
         val directory = File(metadata.parentFile, "artwork").apply { mkdirs() }
-        if (!directory.isDirectory) return
+        if (!directory.isDirectory) {
+            DownloadArtworkDiagnostics.report("staging_directory_unavailable")
+            return
+        }
         val original = File(directory, metadata.name + ".original")
         val tagged = File(directory, metadata.name + ".tagged")
         val journal = File(directory, metadata.name + ".writing")
@@ -61,14 +74,25 @@ object AudioArtworkFinalizer {
                 if (!journal.delete()) throw IOException("Cannot finish audio artwork recovery")
             }
             if (mission.isCancellationRequested) throw InterruptedIOException()
-            val cover = runCatching { openDestination(mission).use { AudioArtworkTags.readCover(SharpSource(it), request.format) } }.getOrNull()
+            val cover = runCatching { openDestination(mission).use { AudioArtworkTags.readCover(SharpSource(it), request.format) } }
+                .onFailure {
+                    if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("existing_cover_read_failed", it)
+                }.getOrNull()
             if (cover != null) return
             val artwork = request.sourceCover ?: DownloadArtworkImages.fetch(request, mission::isCancellationRequested) ?: return
             if (mission.isCancellationRequested) throw InterruptedIOException()
             val length = mission.storage.length()
-            if (length <= 0 || length > (directory.usableSpace - artwork.bytes.size) / 2) return
+            if (length <= 0) {
+                DownloadArtworkDiagnostics.report("audio_file_empty")
+                return
+            }
+            if (length > (directory.usableSpace - artwork.bytes.size) / 2) {
+                DownloadArtworkDiagnostics.report("insufficient_staging_space")
+                return
+            }
 
             // Before touching the destination, stage both a full original and a validated result.
+            var preparationStage = "original_copy"
             val prepared = runCatching {
                 openDestination(mission).use { source ->
                     FileOutputStream(original).use { target ->
@@ -76,7 +100,12 @@ object AudioArtworkFinalizer {
                         target.fd.sync()
                     }
                 }
-                if (!AudioArtworkTags.embed(original, tagged, request.format, artwork, mission::isCancellationRequested)) return@runCatching false
+                preparationStage = "embedding"
+                if (!AudioArtworkTags.embed(original, tagged, request.format, artwork, mission::isCancellationRequested)) {
+                    if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("embedding_rejected")
+                    return@runCatching false
+                }
+                preparationStage = "embedded_cover_verification"
                 val writtenCover = java.io.RandomAccessFile(tagged, "r").use { source ->
                     AudioArtworkTags.readCover(
                         object : AudioArtworkTags.Source {
@@ -90,10 +119,13 @@ object AudioArtworkFinalizer {
                     )
                 }
                 require(writtenCover?.bytes?.contentEquals(artwork.bytes) == true && writtenCover.mimeType == artwork.mimeType)
+                preparationStage = "original_file_verification"
                 require(original.length() == length)
                 // A document edited externally while artwork was prepared is left alone.
                 openDestination(mission).use { source -> require(digest(source).contentEquals(digest(original))) }
                 true
+            }.onFailure {
+                if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("${preparationStage}_failed", it)
             }.getOrDefault(false)
             if (mission.isCancellationRequested) throw InterruptedIOException()
             if (!prepared) return
@@ -104,6 +136,8 @@ object AudioArtworkFinalizer {
                     it.fd.sync()
                 }
                 true
+            }.onFailure {
+                if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("recovery_journal_failed", it)
             }.getOrDefault(false)
             if (!journalReady) {
                 journal.delete()
@@ -118,6 +152,7 @@ object AudioArtworkFinalizer {
                 if (journal.exists() && !journal.delete()) throw IOException("Cannot finish audio artwork rollback", failure)
                 if (mission.isCancellationRequested) throw InterruptedIOException()
                 // The original is restored. Artwork failure alone must not fail the audio download.
+                DownloadArtworkDiagnostics.report("output_write_failed_original_restored", failure)
             }
         } finally {
             if (!journal.exists() || mission.deleted && mission.deleteFileOnCancel) {
