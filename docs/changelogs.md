@@ -4,6 +4,13 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Podcast library and discovery
+
+- Follow the selected service in Subscriptions and the playlist overview by default, with an explicit All services choice, consistent subscription counts and actions, and an empty state for services without saved content.
+- Show local playlists under every provider they contain, identify mixed playlists, and preserve their complete contents and saved order; keep empty playlists available in All services.
+- Fill podcast Related items with other episodes from the same feed in publisher order, reusing the playback request and preserving saved-episode fallback.
+- Search for podcast shows through Podcast Index without an account or API key, then open the publisher's feed to subscribe. Keep local library filtering, direct feed entry and OPML import, with visible search-provider attribution and privacy information.
+
 ### Subscription group cards
 
 - Keep Classic channel-group cards in one horizontally scrollable row, including New, Import, All, custom groups and Ungrouped, instead of wrapping above the subscriptions.

@@ -238,14 +238,20 @@ public final class DownloaderImpl extends Downloader {
                                            @Nullable final Localization localization,
                                            final long timeoutMs)
             throws IOException, ReCaptchaException {
+        return getStreaming(Request.newBuilder().get(url).headers(headers)
+                .localization(localization).build(), timeoutMs);
+    }
+
+    @Override
+    public StreamingResponse getStreaming(@NonNull final Request request, final long timeoutMs)
+            throws IOException, ReCaptchaException {
         final long boundedTimeoutMs = Math.max(1, timeoutMs);
         final OkHttpClient requestClient = client.newBuilder()
                 .callTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
                 .connectTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
                 .build();
-        return executeStreaming(Request.newBuilder().get(url).headers(headers)
-                .localization(localization).build(), requestClient);
+        return executeStreaming(request, requestClient);
     }
 
     @Override

@@ -118,11 +118,9 @@ public class ChannelMiniInfoItemHolder extends InfoItemHolder {
             return Localization.concatenateStrings(
                     Localization.shortSubscriberCount(itemBuilder.getContext(),
                             item.getSubscriberCount()),
-                    Localization.localizeStreamCount(itemBuilder.getContext(),
-                            item.getStreamCount()));
+                    ChannelItemCounts.streamCount(itemBuilder.getContext(), item));
         } else if (item.getStreamCount() >= 0) {
-            return Localization.localizeStreamCount(itemBuilder.getContext(),
-                    item.getStreamCount());
+            return ChannelItemCounts.streamCount(itemBuilder.getContext(), item);
         } else if (item.getSubscriberCount() >= 0) {
             return Localization.shortSubscriberCount(itemBuilder.getContext(),
                     item.getSubscriberCount());

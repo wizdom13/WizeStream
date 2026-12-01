@@ -37,15 +37,11 @@ class RssService(id: Int) : StreamingService(id, "Podcasts", listOf(ServiceInfo.
 
     override fun getPlaylistLHFactory(): ListLinkHandlerFactory? = null
 
-    override fun getSearchQHFactory(): SearchQueryHandlerFactory? = null
+    override fun getSearchQHFactory(): SearchQueryHandlerFactory = RssSearchQueryHandlerFactory
 
     override fun getCommentsLHFactory(): ListLinkHandlerFactory? = null
 
-    override fun getSearchExtractor(queryHandler: SearchQueryHandler): SearchExtractor = throw ContentNotSupportedException("Add a podcast using its RSS feed URL")
-
-    override fun getSearchExtractor(query: String): SearchExtractor = throw ContentNotSupportedException("Add a podcast using its RSS feed URL")
-
-    override fun getSearchExtractor(query: String, contentFilter: List<FilterItem>?, sortFilter: List<FilterItem>?): SearchExtractor = throw ContentNotSupportedException("Add a podcast using its RSS feed URL")
+    override fun getSearchExtractor(queryHandler: SearchQueryHandler): SearchExtractor = RssSearchExtractor(this, queryHandler)
 
     override fun getSuggestionExtractor(): SuggestionExtractor? = null
 

@@ -1,6 +1,6 @@
 # RSS podcasts
 
-Podcasts are available as a built-in service. This first implementation reads public RSS 2.0 and
+Podcasts are available as a built-in service. This implementation reads public RSS 2.0 and
 Atom feeds with audio or video enclosures. It does not require a separate plugin installation.
 
 ## Add and subscribe
@@ -15,8 +15,28 @@ groups. Refresh **What's New** to fetch recent episodes alongside other subscrip
 Playback uses WizeStream's normal player, queue, history and supported download controls.
 
 The entered URL must be the actual feed. A show's website or an Apple Podcasts catalog page is
-not a substitute for its RSS URL. Discovery through Apple Podcasts, gPodder and other directories
-is outside this first implementation.
+not a substitute for its RSS URL.
+
+## Find a show
+
+Select **Podcasts** and choose **Search** to find shows through [Podcast Index](https://podcastindex.org/).
+When the search button is set to filter the current tab, the field still searches your local
+library; choose **Search Podcasts** to submit that query to the directory. Open a result to review
+the publisher's RSS feed and choose **Subscribe**. Pasting a feed URL opens the normal feed-entry
+dialog instead of sending that URL as a directory search.
+
+Search uses Podcast Index's [documented keyless endpoint](https://podcastindex-org.github.io/docs-api/).
+No account, developer key, or WizeStream
+server is required. Only submitted searches are sent; there are no remote search suggestions or
+automatic feed requests for every result. Podcast Index receives the query and connection IP
+address; see its [privacy policy](https://github.com/Podcastindex-org/legal/blob/main/PrivacyPolicy.md).
+Incognito continues to suppress local search-history recording, but does not hide a submitted
+query from the directory.
+
+Results are shows in the directory's relevance order, with no additional pages or episode-search
+filters. Refine the query if the desired show is missing. Search errors and request limits do not
+affect direct feed entry or OPML import. Directory results are not saved as a local podcast catalog;
+opening a show loads its normal RSS metadata before subscribing.
 
 ## Import and export OPML
 
@@ -80,8 +100,8 @@ episodes. If the feed is unavailable and playback uses saved metadata, the relat
 
 Supported progressive enclosure containers include MP3, M4A/M4B, Ogg, Opus, WebM, MP4 and 3GP.
 The MIME type is preferred; a known file extension is used when the type is missing or generic.
-Adaptive manifests, DRM, authenticated feeds and external podcast directory search are not part
-of this implementation.
+Adaptive manifests, DRM, authenticated feeds and cross-show episode search are not part of this
+implementation.
 
 Feed requests have bounded streaming reads and timeouts. Relative URLs resolve against the
 redirected response URL and XML base declarations. DTDs and external XML entities are rejected.
