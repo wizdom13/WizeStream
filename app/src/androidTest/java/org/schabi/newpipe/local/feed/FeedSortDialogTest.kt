@@ -21,7 +21,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
@@ -42,8 +41,6 @@ class FeedSortDialogTest {
         val recommendations = context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
         val enabledKey = "${ProfileManager.getActiveProfileId(context)}:enabled"
         val previousEnabled = recommendations.all[enabledKey] as? Boolean
-        val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-        val previousDatabase = databaseField.get(null)
         val database = TestDatabase.createReplacingNewPipeDatabase()
         try {
             for (recommendationsEnabled in listOf(false, true)) {
@@ -82,8 +79,7 @@ class FeedSortDialogTest {
                 }
             }
         } finally {
-            databaseField.set(null, previousDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
             preferences.edit().apply {
                 savedPreferences.forEach { (key, value) ->
                     when (value) {

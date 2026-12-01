@@ -45,7 +45,7 @@ class FeedPartialRefreshTest {
             manager.upsertAll(subscription, listOf(stream("scheduled", StreamType.VIDEO_STREAM)), isComplete = false)
             assertEquals(true, requireNotNull(database.streamDAO().getStreamDirect(membership.streamId)).upcomingStatus)
         } finally {
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 
@@ -71,7 +71,7 @@ class FeedPartialRefreshTest {
             manager.upsertAll(subscription, listOf(upload))
             assertEquals(1, database.feedDAO().getMemberships(subscription).size)
         } finally {
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 

@@ -36,10 +36,13 @@ class ProfileTransferTest {
 
     @After
     fun cleanup() {
-        ProfileManager.setDefaultProfile(context, ProfileManager.DEFAULT_PROFILE_ID)
-        ProfileManager.deleteProfile(context, source)
-        ProfileManager.deleteProfile(context, target)
-        database.close()
+        try {
+            ProfileManager.setDefaultProfile(context, ProfileManager.DEFAULT_PROFILE_ID)
+            ProfileManager.deleteProfile(context, source)
+            ProfileManager.deleteProfile(context, target)
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
     }
 
     @Test

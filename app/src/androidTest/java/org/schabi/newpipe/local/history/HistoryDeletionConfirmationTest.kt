@@ -39,7 +39,7 @@ class HistoryDeletionConfirmationTest {
 
     @After
     fun cleanup() {
-        database.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 
     @Test(timeout = 30_000)

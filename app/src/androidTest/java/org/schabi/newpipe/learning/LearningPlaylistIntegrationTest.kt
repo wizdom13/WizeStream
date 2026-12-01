@@ -36,7 +36,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.schabi.newpipe.MainActivity
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.database.AppDatabase
@@ -67,9 +66,7 @@ class LearningPlaylistIntegrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
     private val managerField = LearningContentManager::class.java.getDeclaredField("instance").apply { isAccessible = true }
-    private var oldDatabase: Any? = null
     private var oldManager: Any? = null
     private lateinit var database: AppDatabase
     private lateinit var manager: LearningContentManager
@@ -83,7 +80,6 @@ class LearningPlaylistIntegrationTest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
-        oldDatabase = databaseField.get(null)
         oldManager = managerField.get(null)
         database = TestDatabase.createReplacingNewPipeDatabase()
         managerField.set(null, null)
@@ -99,11 +95,13 @@ class LearningPlaylistIntegrationTest {
 
     @After
     fun cleanup() {
-        InfoCache.getInstance().removeInfo(0, REMOTE_URL, InfoCache.Type.PLAYLIST)
-        (LearningContentManager::class.java.getDeclaredField("disposables").apply { isAccessible = true }.get(manager) as CompositeDisposable).dispose()
-        managerField.set(null, oldManager)
-        databaseField.set(null, oldDatabase)
-        database.close()
+        try {
+            InfoCache.getInstance().removeInfo(0, REMOTE_URL, InfoCache.Type.PLAYLIST)
+            (LearningContentManager::class.java.getDeclaredField("disposables").apply { isAccessible = true }.get(manager) as CompositeDisposable).dispose()
+            managerField.set(null, oldManager)
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
         prefs.edit().apply {
             savedPreferences.forEach { (key, value) ->
                 when (value) {

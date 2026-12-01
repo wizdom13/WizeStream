@@ -20,7 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -72,12 +71,18 @@ class ProfileHistoryJournalTest {
 
     @After
     fun tearDown() {
-        ProfileManager.setActiveProfile(context, previousProfile)
-        if (::profileId.isInitialized) ProfileManager.deleteProfile(context, profileId)
-        restoreBoolean(watchKey, previousWatch)
-        restoreBoolean(IncognitoMode.KEY, previousIncognito)
-        if (::phone.isInitialized) NewPipeDatabase.close()
-        if (::tablet.isInitialized) tablet.close()
+        try {
+            ProfileManager.setActiveProfile(context, previousProfile)
+            if (::profileId.isInitialized) ProfileManager.deleteProfile(context, profileId)
+            restoreBoolean(watchKey, previousWatch)
+            restoreBoolean(IncognitoMode.KEY, previousIncognito)
+        } finally {
+            try {
+                if (::phone.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(phone)
+            } finally {
+                if (::tablet.isInitialized) tablet.close()
+            }
+        }
     }
 
     @Test

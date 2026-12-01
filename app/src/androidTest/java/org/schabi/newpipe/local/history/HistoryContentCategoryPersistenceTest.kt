@@ -44,12 +44,15 @@ class HistoryContentCategoryPersistenceTest {
 
     @After
     fun tearDown() {
-        val editor = preferences.edit()
-        previousPreferences.forEach { (key, value) ->
-            if (value == null) editor.remove(key) else editor.putBoolean(key, value)
+        try {
+            val editor = preferences.edit()
+            previousPreferences.forEach { (key, value) ->
+                if (value == null) editor.remove(key) else editor.putBoolean(key, value)
+            }
+            editor.commit()
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
         }
-        editor.commit()
-        database.close()
     }
 
     @Test
