@@ -1,6 +1,7 @@
 package org.schabi.newpipe.fragments.list.chat
 
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import android.os.Looper
@@ -120,6 +121,26 @@ class LiveChatPanelStateTest {
         send(Result.success(emptyList()))
         assertEquals(context.getString(R.string.live_chat_read_only), status().text)
         assertEquals(View.GONE, retry().visibility)
+    }
+
+    @Test
+    fun copyKeepsTheCompleteSelectedMessageWhenIncomingRowsReplaceIt() {
+        val completeMessage = "A long chat message with a URL https://example.com/watch and several lines\n".repeat(8)
+        send(Result.success(listOf(message(completeMessage))))
+        val messages = fragment.requireView().findViewById<ListView>(R.id.liveChatMessages)
+        messages.measure(
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY)
+        )
+        messages.layout(0, 0, 400, 600)
+        assertTrue(messages.onItemLongClickListener.onItemLongClick(messages, messages.getChildAt(0), 0, 0L))
+        val popup = ShadowPopupMenu.getLatestPopupMenu()
+
+        send(Result.success((1..201).map { message("New message $it") }))
+        assertEquals(200, messages.count)
+        assertTrue(popup.menu.performIdentifierAction(android.R.id.copy, 0))
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertEquals("Fixture: ${completeMessage.trim()}", clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
 
     private fun send(result: Result<List<BulletCommentsInfoItem>>) {

@@ -33,6 +33,7 @@ import org.schabi.newpipe.player.LiveChatRecordingDialog
 import org.schabi.newpipe.player.LiveChatRepository
 import org.schabi.newpipe.player.LiveChatUnavailableException
 import org.schabi.newpipe.util.ContentBlockingHelper
+import org.schabi.newpipe.util.external_communication.ShareUtils
 
 /** Read-only live chat. No requests while this tab is hidden or the app is backgrounded. */
 class LiveChatFragment : Fragment() {
@@ -63,6 +64,7 @@ class LiveChatFragment : Fragment() {
     private var list: ListView? = null
     private var retryButton: Button? = null
     private var actionsPopup: PopupMenu? = null
+    private var messagePopup: PopupMenu? = null
 
     private enum class ChatState { WAITING, LIVE, UNAVAILABLE, FAILED, OVERLAY }
 
@@ -182,6 +184,20 @@ class LiveChatFragment : Fragment() {
         list = view.findViewById<ListView>(R.id.liveChatMessages).also {
             adapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, rows)
             it.adapter = adapter
+            it.setOnItemLongClickListener { _, row, position, _ ->
+                val message = rows.getOrNull(position) ?: return@setOnItemLongClickListener false
+                messagePopup?.dismiss()
+                messagePopup = PopupMenu(ContextThemeWrapper(requireContext(), R.style.WizeStreamPopupMenu), row).apply {
+                    menu.add(0, android.R.id.copy, 0, android.R.string.copy)
+                    setOnMenuItemClickListener { item ->
+                        if (item.itemId != android.R.id.copy) return@setOnMenuItemClickListener false
+                        ShareUtils.copyToClipboard(requireContext(), message)
+                        true
+                    }
+                    show()
+                }
+                true
+            }
         }
         view.findViewById<Button>(R.id.liveChatRetry).setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
@@ -212,6 +228,8 @@ class LiveChatFragment : Fragment() {
     }
 
     override fun onPause() {
+        messagePopup?.dismiss()
+        messagePopup = null
         stop()
         super.onPause()
     }
@@ -292,6 +310,8 @@ class LiveChatFragment : Fragment() {
         retryButton = null
         actionsPopup?.dismiss()
         actionsPopup = null
+        messagePopup?.dismiss()
+        messagePopup = null
         rows.clear()
         super.onDestroyView()
     }
