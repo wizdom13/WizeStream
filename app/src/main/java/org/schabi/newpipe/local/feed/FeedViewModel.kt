@@ -27,6 +27,7 @@ import org.schabi.newpipe.local.feed.service.FeedEventManager
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ErrorResultEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ProgressEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.SuccessResultEvent
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.DEFAULT_THROTTLE_TIMEOUT
 import org.schabi.newpipe.util.StreamFilterSelection
 
@@ -37,7 +38,8 @@ class FeedViewModel(
     initialShowPartiallyPlayedItems: Boolean,
     initialShowFutureItems: Boolean
 ) : ViewModel() {
-    private val feedDatabaseManager = FeedDatabaseManager(application)
+    private val profileId = ProfileManager.getActiveProfileId(application)
+    private val feedDatabaseManager = FeedDatabaseManager(application, profileId)
     private val selectedGroup = BehaviorProcessor.createDefault(groupId)
     private val cachedFeedWindow = BehaviorProcessor.createDefault(FeedPagination.Window())
     private var loadedFeedCount = 0
@@ -200,7 +202,7 @@ class FeedViewModel(
                 .map { streams -> streams.map(::StreamItem) }
 
             Flowable.combineLatest(
-                FeedEventManager.events(query.scope),
+                FeedEventManager.events(query.scope, profileId),
                 items,
                 feedDatabaseManager.notLoadedCount(query.groupId, query.scope),
                 feedDatabaseManager.oldestSubscriptionUpdate(query.groupId, query.scope),
@@ -254,7 +256,7 @@ class FeedViewModel(
                     state
                 }
                 if (event is ErrorResultEvent || event is SuccessResultEvent) {
-                    FeedEventManager.reset(scope, event)
+                    FeedEventManager.reset(scope, event, profileId)
                 }
             },
             { error -> mutableStateLiveData.value = FeedState.ErrorState(error) }

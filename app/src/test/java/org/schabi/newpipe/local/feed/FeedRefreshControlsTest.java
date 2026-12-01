@@ -160,7 +160,7 @@ public class FeedRefreshControlsTest {
         assertTrue(methodBody(service, "private fun cancelLoading()", "private fun stopService()")
                 .contains("feedLoadManager.cancel()"));
         assertTrue(methodBody(service, "private fun cancelLoading()", "private fun stopService()")
-                .contains("FeedEventManager.reset(feedScope)"));
+                .contains("FeedEventManager.reset(feedScope, profileId)"));
         assertTrue(methodBody(service, "private fun cancelLoading()", "private fun stopService()")
                 .contains("stopService()"));
         assertTrue(methodBody(
