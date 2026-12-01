@@ -896,6 +896,7 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
             List<FeedArchive.BackupRow> previousFeedArchive = null;
             boolean archiveChanged = false;
             PodcastSnapshotFiles.RestorePlan podcastRestore = null;
+            Runnable shortcutRollback = null;
 
             try {
                 manager.ensureDbDirectoryExists();
@@ -955,6 +956,8 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                 }
 
                 if (databaseRollback != null) {
+                    shortcutRollback = org.schabi.newpipe.shortcuts.LauncherShortcuts
+                            .invalidateLocalPlaylists(context);
                     manager.finishDbReplacement(databaseRollback);
                 }
                 if (podcastRestore != null) {
@@ -975,6 +978,9 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                     }
                     if (archiveChanged && previousFeedArchive != null) {
                         FeedArchiveBackup.restore(context, previousFeedArchive);
+                    }
+                    if (shortcutRollback != null) {
+                        shortcutRollback.run();
                     }
                 } catch (final Exception rollbackError) {
                     e.addSuppressed(rollbackError);

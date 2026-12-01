@@ -290,7 +290,9 @@ public class MainActivity extends AppCompatActivity {
                         nativePipController.updatePictureInPictureParams());
 
         if (getSupportFragmentManager().getBackStackEntryCount() == 0
-                || getIntent().hasExtra(LearningReminders.EXTRA_PROFILE_ID)) {
+                || getIntent().hasExtra(LearningReminders.EXTRA_PROFILE_ID)
+                || org.schabi.newpipe.shortcuts.LauncherShortcuts
+                        .isShortcutIntent(getIntent())) {
             initFragments();
         }
 
@@ -884,6 +886,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onNewIntent(final Intent intent) {
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.invalidateNavigation(this);
         if (DEBUG) {
             Log.d(TAG, "onNewIntent() called with: intent = [" + intent + "]");
         }
@@ -926,7 +929,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onUserInteraction() {
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.invalidateNavigation(this);
+        super.onUserInteraction();
+    }
+
+    @Override
     public void onBackPressed() {
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.invalidateNavigation(this);
         if (DEBUG) {
             Log.d(TAG, "onBackPressed() called");
         }
@@ -1125,7 +1135,9 @@ public class MainActivity extends AppCompatActivity {
         if (getIntent() != null && (getIntent().hasExtra(Constants.KEY_LINK_TYPE)
                 || getIntent().getBooleanExtra(KEY_OPEN_LOCAL_MEDIA_AUDIO, false)
                 || getIntent().hasExtra(LearningReminders.EXTRA_PROFILE_ID)
-                || getIntent().hasExtra(TvRemoteKeyDispatcher.EXTRA_DESTINATION))) {
+                || getIntent().hasExtra(TvRemoteKeyDispatcher.EXTRA_DESTINATION)
+                || org.schabi.newpipe.shortcuts.LauncherShortcuts
+                        .isShortcutIntent(getIntent()))) {
             // When user watch a video inside popup and then tries to open the video in main player
             // while the app is closed he will see a blank fragment on place of kiosk.
             // Let's open it first
@@ -1495,6 +1507,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleIntent(final Intent intent) {
         try {
+            if (org.schabi.newpipe.shortcuts.LauncherShortcuts.handleIntent(this, intent)) {
+                return;
+            }
             if (DEBUG) {
                 Log.d(TAG, "handleIntent() called with: intent = [" + intent + "]");
             }
