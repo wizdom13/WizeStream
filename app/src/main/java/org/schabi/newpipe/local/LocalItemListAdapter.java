@@ -134,6 +134,10 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
         notifyDataSetChanged();
     }
 
+    public boolean isSeparatorLayoutEnabled() {
+        return separatorProvider != null;
+    }
+
     private void rebuildRows() {
         separators = separatorProvider == null ? Collections.emptyMap()
                 : separatorProvider.apply(localItems);

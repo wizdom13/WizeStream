@@ -55,7 +55,7 @@ class LocalPlaylistSortingTest {
     }
 
     @Test
-    fun reversePlaylistOrderShowsLastAddedFirstWithoutChangingJoinIndices() {
+    fun reversePlaylistOrderPreservesSavedOccurrencesWithoutChangingJoinIndices() {
         val original = listOf(entry(11), entry(12), entry(13))
         val reversed = LocalPlaylistSorting.sort(original, LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER)
         assertEquals(listOf(13L, 12L, 11L), reversed.map { it.streamId })
