@@ -299,6 +299,7 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
             (preference, newValue) -> {
                 ImageStrategy.setPreferredImageQuality(PreferredImageQuality
                     .fromPreferenceKey(requireContext(), (String) newValue));
+                org.schabi.newpipe.util.image.VideoFrameThumbnails.clearCache();
                 final var loader = SingletonImageLoader.get(preference.getContext());
                 loader.getMemoryCache().clear();
                 loader.getDiskCache().clear();

@@ -200,7 +200,9 @@ internal class PlayerLifecycleController(
 
     fun reloadPlayQueueManager() {
         playQueueManager?.dispose()
-        playQueueManager = player.playQueue?.let { MediaSourceManager(player, it) }
+        playQueueManager = player.playQueue?.let {
+            MediaSourceManager(player, it) { org.schabi.newpipe.player.helper.PlaybackBufferSettings.preparationWindow(context) }
+        }
     }
 
     fun shutdown() {
@@ -226,7 +228,7 @@ internal class PlayerLifecycleController(
                 setParameters(trackSelectionParameters)
             }
         }
-        val loadController = LoadController()
+        val loadController = LoadController(org.schabi.newpipe.player.helper.PlaybackBufferSettings.createLoadControl(context))
         val exoPlayer = ExoPlayer.Builder(context, renderFactory)
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(player.getBandwidthMeterForLifecycle())

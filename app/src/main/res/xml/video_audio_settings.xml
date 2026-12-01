@@ -3,6 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/settings_category_video_audio_title">
 
+    <org.schabi.newpipe.settings.custom.DisplayAspectRatioPreference
+        android:key="player_display_aspect_ratio"
+        android:title="@string/player_aspect_ratio_title"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
     <ListPreference
         android:defaultValue="default"
         android:entries="@array/player_controls_timeout_entries"
@@ -671,4 +677,10 @@
         android:summary="@string/player_seek_buttons_summary"
         android:defaultValue="false"
         app:iconSpaceReserved="false" app:singleLineTitle="false" />
+    <org.schabi.newpipe.settings.custom.PlaybackBufferPreference
+        android:key="playback_buffer_preset"
+        android:title="@string/playback_buffer_title"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
 </PreferenceScreen>

@@ -1,12 +1,15 @@
 package org.schabi.newpipe.views
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.util.AttributeSet
 import android.view.SurfaceView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
 import androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+import androidx.preference.PreferenceManager
+import org.schabi.newpipe.player.ui.DisplayAspectRatio
 
 class ExpandableSurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(context, attrs) {
     private var miniPlayerMode = false
@@ -15,6 +18,12 @@ class ExpandableSurfaceView(context: Context, attrs: AttributeSet?) : SurfaceVie
     private var maxHeight = 0
     var videoAspectRatio = 0f
         private set
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    private var displayAspectRatio = 0f
+    private val ratioListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == DisplayAspectRatio.KEY) restoreDisplayAspectRatio()
+    }
+    val effectiveAspectRatio: Float get() = displayAspectRatio.takeIf { it > 0 } ?: videoAspectRatio
     private var baseScaleX = 1f
     private var baseScaleY = 1f
     var userZoomScale = MIN_USER_ZOOM
@@ -25,10 +34,34 @@ class ExpandableSurfaceView(context: Context, attrs: AttributeSet?) : SurfaceVie
         private set
 
     init {
+        restoreDisplayAspectRatio()
         // Keep the decoder surface alive during fullscreen, PiP and sheet transitions.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             setSurfaceLifecycle(SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        preferences.registerOnSharedPreferenceChangeListener(ratioListener)
+        restoreDisplayAspectRatio()
+    }
+
+    override fun onDetachedFromWindow() {
+        preferences.unregisterOnSharedPreferenceChangeListener(ratioListener)
+        super.onDetachedFromWindow()
+    }
+
+    private fun restoreDisplayAspectRatio() {
+        setDisplayAspectRatio(DisplayAspectRatio.parse(preferences.getString(DisplayAspectRatio.KEY, DisplayAspectRatio.ORIGINAL)) ?: 0f)
+    }
+
+    fun setDisplayAspectRatio(ratio: Float) {
+        val safe = ratio.takeIf { it.isFinite() && it in 0.25f..4f } ?: 0f
+        if (displayAspectRatio == safe) return
+        displayAspectRatio = safe
+        resetUserTransform()
+        requestLayout()
     }
 
     fun setMiniPlayerMode(enabled: Boolean) {
@@ -37,23 +70,24 @@ class ExpandableSurfaceView(context: Context, attrs: AttributeSet?) : SurfaceVie
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val ratio = effectiveAspectRatio
         baseScaleX = 1f
         baseScaleY = 1f
         if (miniPlayerMode) {
             val availableWidth = MeasureSpec.getSize(widthMeasureSpec)
             val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
-            val ratio = videoAspectRatio.takeIf { it > 0 } ?: (16f / 9f)
+            val miniRatio = ratio.takeIf { it > 0 } ?: (16f / 9f)
             setMeasuredDimension(
-                minOf(availableWidth, (availableHeight * ratio).toInt()),
-                minOf(availableHeight, (availableWidth / ratio).toInt())
+                minOf(availableWidth, (availableHeight * miniRatio).toInt()),
+                minOf(availableHeight, (availableWidth / miniRatio).toInt())
             )
             return
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (videoAspectRatio <= 0f) return
+        if (ratio <= 0f) return
 
         var width = MeasureSpec.getSize(widthMeasureSpec)
-        val preferredHeight = if (maxHeight > 0 && resizeMode != RESIZE_MODE_FIT && videoAspectRatio < 1) {
+        val preferredHeight = if (maxHeight > 0 && resizeMode != RESIZE_MODE_FIT && ratio < 1) {
             maxHeight
         } else {
             baseHeight
@@ -71,18 +105,18 @@ class ExpandableSurfaceView(context: Context, attrs: AttributeSet?) : SurfaceVie
         if (width <= 0 || height <= 0) return
 
         val viewAspectRatio = width.toFloat() / height
-        val aspectDeformation = videoAspectRatio / viewAspectRatio - 1
+        val aspectDeformation = ratio / viewAspectRatio - 1
         if (resizeMode == RESIZE_MODE_FIT) {
             if (aspectDeformation > 0) {
-                height = (width / videoAspectRatio).toInt()
+                height = (width / ratio).toInt()
             } else {
-                width = (height * videoAspectRatio).toInt()
+                width = (height * ratio).toInt()
             }
         } else if (resizeMode == RESIZE_MODE_ZOOM) {
             if (aspectDeformation < 0) {
-                baseScaleY = viewAspectRatio / videoAspectRatio
+                baseScaleY = viewAspectRatio / ratio
             } else {
-                baseScaleX = videoAspectRatio / viewAspectRatio
+                baseScaleX = ratio / viewAspectRatio
             }
         }
         setMeasuredDimension(width, height)
