@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Transaction
 import io.reactivex.rxjava3.core.Flowable
+import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
 import java.time.OffsetDateTime
 import org.schabi.newpipe.database.BasicDAO
@@ -92,6 +93,52 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         """
     )
     abstract fun getHistoryForProfile(profileId: String): Flowable<MutableList<StreamHistoryEntry>>
+
+    /**
+     * Observe both history and stream metadata without hydrating history entries. Repeated values
+     * still signal changes: an existing history item's title or latest visit may have changed.
+     */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM streams
+            INNER JOIN stream_history ON uid = stream_id
+            WHERE profile_id = :profileId
+        )
+        """
+    )
+    abstract fun observeHistoryChangesForProfile(profileId: String): Flowable<Boolean>
+
+    /** Bound joined rows in SQLite before Room hydrates stream metadata. Keep separate visits. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM streams
+        INNER JOIN stream_history ON uid = stream_id
+        WHERE profile_id = :profileId
+        ORDER BY access_date DESC
+        LIMIT :limit
+        """
+    )
+    abstract fun getRecentHistoryForProfile(
+        profileId: String,
+        limit: Int
+    ): Single<List<StreamHistoryEntry>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM streams
+        INNER JOIN stream_history ON uid = stream_id
+        WHERE profile_id = :profileId AND stream_id = :streamId
+        ORDER BY access_date DESC
+        LIMIT 1
+        """
+    )
+    abstract fun getHistoryItemForProfile(
+        profileId: String,
+        streamId: Long
+    ): Maybe<StreamHistoryEntry>
 
     @Transaction
     @Query(

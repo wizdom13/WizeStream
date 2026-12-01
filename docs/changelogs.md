@@ -63,6 +63,16 @@ Release history is listed newest first. The number beside each release is its An
 - Browse IPTV-org by country or region, including Worldwide, or choose its separate International playlist while retaining existing saved country directories.
 - Preserve channel favorites and stream origins across directory refreshes and overlapping areas, and support large regional directories with bounded loading and storage.
 
+### Android Auto playback
+
+- Preserve local media, radio and Live TV details when playing History or saved playlists in Android Auto, including playlist order and the selected item.
+- Honor paused preparation independently of saved-position resume, and cancel unfinished playback requests after a new selection, profile switch or player shutdown.
+
+### Android Auto history
+
+- Keep car history notifications lightweight during playback, and load only the recent entries needed for History, Continue listening and playback resumption.
+- Preserve profile-specific history, separate visits and the latest saved entry when looking up a history item.
+
 ### Chat replay
 
 - Copy the complete text of a normal live-chat message from its long-press menu, including messages longer than the visible row.

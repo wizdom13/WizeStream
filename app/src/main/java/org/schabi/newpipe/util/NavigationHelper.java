@@ -214,17 +214,18 @@ public final class NavigationHelper {
      *
      * @param context application or service context
      * @param queue queue selected in the car browser
-     * @param resumePlayback whether playback should start immediately
+     * @param playWhenReady whether playback should start immediately
      */
     public static void playOnCarAudioPlayer(final Context context,
                                             final PlayQueue queue,
-                                            final boolean resumePlayback) {
+                                            final boolean playWhenReady) {
         final Intent intent = getPlayerIntent(context, PlayerService.class, queue,
                 PlayerIntentType.AllOthers)
                 .putExtra(Player.PLAYER_TYPE, PlayerType.AUDIO)
                 .putExtra(Player.PLAYBACK_PRESENTATION_MODE,
                         PlaybackPresentationMode.CAR_AUDIO)
-                .putExtra(Player.RESUME_PLAYBACK, resumePlayback);
+                .putExtra(Player.PLAY_WHEN_READY, playWhenReady)
+                .putExtra(Player.RESUME_PLAYBACK, true);
         ContextCompat.startForegroundService(context, intent);
     }
 

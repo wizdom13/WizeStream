@@ -89,7 +89,7 @@ class MediaBrowserImpl(
             }
         )
         profileDisposables.add(
-            database.streamHistoryDAO().getHistoryForProfile(profileId).subscribe(
+            database.streamHistoryDAO().observeHistoryChangesForProfile(profileId).subscribe(
                 { notifyHistoryCollectionsChanged() },
                 { throwable -> Log.e(TAG, "History observation failed", throwable) }
             )
@@ -236,11 +236,11 @@ class MediaBrowserImpl(
                     throw parseError(parentId)
                 }
 
-                ID_HISTORY -> return populateHistory()
+                ID_HISTORY -> return populateHistory(CarBrowsePolicy.MAX_BROWSE_ITEMS)
 
-                ID_CONTINUE -> return populateContinueListening()
+                ID_CONTINUE -> return populateHistory(CarBrowsePolicy.MAX_CONTINUE_ITEMS)
 
-                ID_RECENT -> return populateResumption()
+                ID_RECENT -> return populateHistory(CarBrowsePolicy.MAX_RESUMPTION_ITEMS)
 
                 else -> throw parseError(parentId)
             }
@@ -386,30 +386,11 @@ class MediaBrowserImpl(
         return buildInfoItemMediaId(item).build().toString()
     }
 
-    private fun populateHistory(): Single<List<MediaItem>> {
-        val history = database.streamHistoryDAO()
-            .getHistoryForProfile(ProfileManager.getActiveProfileId(context))
-            .firstOrError()
-        return history.map { items ->
-            CarBrowsePolicy.browse(items).map { this.createHistoryMediaItem(it) }
-        }
-    }
-
-    private fun populateContinueListening(): Single<List<MediaItem>> {
+    private fun populateHistory(limit: Int): Single<List<MediaItem>> {
         return database.streamHistoryDAO()
-            .getHistoryForProfile(ProfileManager.getActiveProfileId(context))
-            .firstOrError()
+            .getRecentHistoryForProfile(ProfileManager.getActiveProfileId(context), limit)
             .map { items ->
-                CarBrowsePolicy.continueListening(items).map(this::createHistoryMediaItem)
-            }
-    }
-
-    private fun populateResumption(): Single<List<MediaItem>> {
-        return database.streamHistoryDAO()
-            .getHistoryForProfile(ProfileManager.getActiveProfileId(context))
-            .firstOrError()
-            .map { items ->
-                CarBrowsePolicy.resumption(items).map(this::createHistoryMediaItem)
+                items.map(this::createHistoryMediaItem)
             }
     }
 
