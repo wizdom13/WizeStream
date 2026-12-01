@@ -726,15 +726,9 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
         final ExecutorService executor = Executors.newSingleThreadExecutor();
         executor.execute(() -> {
             try {
-                // Room checkpoint, ZIP compression, and archive serialization may be expensive.
+                // Room snapshots, ZIP compression, and archive serialization may be expensive.
                 // Do not hold the fragment's UI thread while exporting a larger feed archive.
-                NewPipeDatabase.checkpoint();
-                final SharedPreferences preferences = PreferenceManager
-                        .getDefaultSharedPreferences(context);
-                final SharedPreferences localRecommendations = context.getSharedPreferences(
-                        LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE);
-                manager.exportDatabase(preferences, file,
-                        new BackupFileLocator(context).getDb(), localRecommendations, context);
+                manager.exportDatabaseSnapshot(context, file);
                 activity.runOnUiThread(() -> {
                     if (isAdded()) {
                         saveLastImportExportDataUri(exportDataUri);
