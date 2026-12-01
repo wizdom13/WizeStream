@@ -20,6 +20,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Keep provider credentials on their original origin across redirects and honor requests that need the original redirect response, including BiliBili short links, while preserving Invidious destination checks.
 
+### Playback reconnection
+
+- Reconnect the retained mini-player when starting new playback after dismissing the previous player, while ignoring connections and updates from retired playback.
+
 ### Playback resume
 
 - Cancel pending history lookups when a newer playback action arrives, preventing a delayed resume from replacing the selected video, radio station or queue, or starting after a profile change or player shutdown.

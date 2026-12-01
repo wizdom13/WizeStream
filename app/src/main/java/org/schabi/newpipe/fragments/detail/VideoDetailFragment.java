@@ -366,9 +366,10 @@ public final class VideoDetailFragment
     @Override
     public void onPlayerConnected(@NonNull final Player connectedPlayer,
                                   final boolean playAfterConnect) {
-        if (playerDismissed) {
+        if (!DetailPlayerConnection.accepts(connectedPlayer, playerService, playerDismissed)) {
             return;
         }
+        playerDismissed = false;
         player = connectedPlayer;
         updateDirectStreamDetails();
         if (previousPlayback != null) {
