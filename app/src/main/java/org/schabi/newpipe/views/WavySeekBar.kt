@@ -15,7 +15,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.Gravity
@@ -106,6 +105,12 @@ class WavySeekBar @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (wavy) {
+            val playedFraction = if (max > 0) progress.toFloat() / max else 0f
+            val layers = progressDrawable as? LayerDrawable
+            (layers?.findDrawableByLayerId(android.R.id.background) as? UnplayedSeekBarTrack)?.playedFraction = playedFraction
+            ((layers?.findDrawableByLayerId(android.R.id.secondaryProgress) as? ClipDrawable)?.drawable as? UnplayedSeekBarTrack)?.playedFraction = playedFraction
+        }
         if (chapterSegments.isEmpty() || max <= 0) {
             super.onDraw(canvas)
             return
@@ -151,12 +156,12 @@ class WavySeekBar @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun waveLayers(): Drawable {
-        fun flat() = GradientDrawable().apply {
-            setColor(Color.GRAY)
-            cornerRadius = 2 * density
-        }
         return LayerDrawable(
-            arrayOf(flat(), ClipDrawable(flat(), Gravity.LEFT, ClipDrawable.HORIZONTAL), ClipDrawable(WaveTrack(density), Gravity.LEFT, ClipDrawable.HORIZONTAL))
+            arrayOf(
+                UnplayedSeekBarTrack(density),
+                ClipDrawable(UnplayedSeekBarTrack(density), Gravity.LEFT, ClipDrawable.HORIZONTAL),
+                ClipDrawable(WaveTrack(density), Gravity.LEFT, ClipDrawable.HORIZONTAL)
+            )
         ).apply {
             setId(0, android.R.id.background)
             setId(1, android.R.id.secondaryProgress)

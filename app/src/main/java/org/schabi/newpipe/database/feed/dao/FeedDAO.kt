@@ -132,10 +132,13 @@ abstract class FeedDAO {
         )
         AND (
             :uploadDateBefore IS NULL
-            OR s.upload_date IS NULL
-            OR s.upload_date < CASE WHEN :useCurrentTime
-                THEN (julianday('now') - 2440587.5) * 86400000
-                ELSE :uploadDateBefore END
+            OR s.upcoming_status = 0
+            OR (s.upcoming_status IS NULL AND (
+                s.upload_date IS NULL
+                OR s.upload_date <= CASE WHEN :useCurrentTime
+                    THEN (julianday('now') - 2440587.5) * 86400000
+                    ELSE :uploadDateBefore END
+            ))
         )
 
         GROUP BY s.uid
