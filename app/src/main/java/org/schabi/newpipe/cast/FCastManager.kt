@@ -89,6 +89,10 @@ object FCastManager {
     @JvmStatic
     fun canSendToHomeAudio(context: Context): Boolean = YtFifoUtils.shouldShowHomeAudio(context)
 
+    /** Keep the details and player actions on the same supported receiver/handoff path. */
+    @JvmStatic
+    fun canShowDevicePicker(context: Context, info: StreamInfo): Boolean = canCast(context, info) || canSendToTv(context, info) || canSendToHomeAudio(context)
+
     @JvmStatic
     fun showDevicePicker(context: Context, info: StreamInfo, localPlayer: Player?) {
         if (!isAvailable() && !canSendToTv(context, info) && !canSendToHomeAudio(context)) return
