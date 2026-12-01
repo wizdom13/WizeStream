@@ -286,6 +286,37 @@ class ProgressiveFeedRefreshTest {
     }
 
     @Test
+    fun aNewProfilesFeedCannotDisplayOrClearTheOriginalProfilesRefresh() {
+        val original = ProfileManager.getActiveProfileId(context)
+        val first = model()
+        val originalProgress = FeedEventManager.Event.ProgressEvent(1, 3, updateDescription = "Original profile channel")
+        FeedEventManager.postEvent(scope, originalProgress, original)
+        tick()
+        assertEquals("Original profile channel", state(first).progress?.updateDescription)
+        val other = requireNotNull(ProfileManager.createProfile(context, "Separate feed")).id
+        try {
+            assertTrue(ProfileManager.setActiveProfile(context, other))
+            val second = model()
+            tick()
+            assertEquals(null, state(second).progress)
+
+            FeedEventManager.postEvent(scope, FeedEventManager.Event.ProgressEvent(2, 3, updateDescription = "Still original"), original)
+            tick()
+            assertEquals("Still original", state(first).progress?.updateDescription)
+            assertEquals(null, state(second).progress)
+            FeedEventManager.postEvent(scope, FeedEventManager.Event.ProgressEvent(1, 2, updateDescription = "Other profile channel"), other)
+            tick()
+            FeedEventManager.reset(scope, original)
+            tick()
+            assertEquals(null, state(first).progress)
+            assertEquals("Other profile channel", state(second).progress?.updateDescription)
+        } finally {
+            ProfileManager.setActiveProfile(context, original)
+            FeedEventManager.reset(scope, other)
+        }
+    }
+
+    @Test
     fun modelKeepsHighlightBaselineAcrossProgressCompletionAndReactivation() {
         manager.storeResults(io.reactivex.rxjava3.core.Flowable.just(Notification.createOnNext(update(0, "cached", 3))))
             .test().assertComplete().assertNoErrors()

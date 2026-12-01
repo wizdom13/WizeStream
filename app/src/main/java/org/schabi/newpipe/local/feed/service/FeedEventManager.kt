@@ -6,37 +6,44 @@ import io.reactivex.rxjava3.processors.BehaviorProcessor
 import java.util.concurrent.ConcurrentHashMap
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.IdleEvent
+import org.schabi.newpipe.profiles.ProfileManager
 
 object FeedEventManager {
-    private val processors = ConcurrentHashMap<FeedScope, BehaviorProcessor<Event>>()
+    private data class Owner(val profileId: String, val scope: FeedScope)
 
-    fun postEvent(scope: FeedScope, event: Event) {
+    private val processors = ConcurrentHashMap<Owner, BehaviorProcessor<Event>>()
+
+    @JvmOverloads
+    fun postEvent(scope: FeedScope, event: Event, profileId: String = ProfileManager.DEFAULT_PROFILE_ID) {
         synchronized(processors) {
-            processor(scope).onNext(event)
+            processor(scope, profileId).onNext(event)
         }
     }
 
-    fun events(scope: FeedScope): Flowable<Event> {
-        return processor(scope).hide()
+    @JvmOverloads
+    fun events(scope: FeedScope, profileId: String = ProfileManager.DEFAULT_PROFILE_ID): Flowable<Event> {
+        return processor(scope, profileId).hide()
     }
 
-    fun reset(scope: FeedScope) {
-        postEvent(scope, IdleEvent)
+    @JvmOverloads
+    fun reset(scope: FeedScope, profileId: String = ProfileManager.DEFAULT_PROFILE_ID) {
+        postEvent(scope, IdleEvent, profileId)
     }
 
     /** Do not clear a newer refresh when a delayed observer consumes an old result. */
-    fun reset(scope: FeedScope, consumedEvent: Event) {
+    @JvmOverloads
+    fun reset(scope: FeedScope, consumedEvent: Event, profileId: String = ProfileManager.DEFAULT_PROFILE_ID) {
         synchronized(processors) {
-            val processor = processor(scope)
+            val processor = processor(scope, profileId)
             if (processor.value === consumedEvent) {
                 processor.onNext(IdleEvent)
             }
         }
     }
 
-    private fun processor(scope: FeedScope): BehaviorProcessor<Event> {
+    private fun processor(scope: FeedScope, profileId: String): BehaviorProcessor<Event> {
         return synchronized(processors) {
-            processors.getOrPut(scope) { BehaviorProcessor.createDefault(IdleEvent) }
+            processors.getOrPut(Owner(profileId, scope)) { BehaviorProcessor.createDefault(IdleEvent) }
         }
     }
 

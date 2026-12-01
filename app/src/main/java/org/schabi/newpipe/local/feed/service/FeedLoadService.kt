@@ -44,6 +44,7 @@ import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.ktx.throttleLatestDropOverflow
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ErrorResultEvent
+import org.schabi.newpipe.profiles.ProfileManager
 
 class FeedLoadService : Service() {
     companion object {
@@ -90,6 +91,7 @@ class FeedLoadService : Service() {
 
     private lateinit var feedLoadManager: FeedLoadManager
     private lateinit var feedScope: FeedScope
+    private lateinit var profileId: String
 
     // /////////////////////////////////////////////////////////////////////////
     // Lifecycle
@@ -97,7 +99,8 @@ class FeedLoadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        feedLoadManager = FeedLoadManager(this)
+        profileId = ProfileManager.getActiveProfileId(this)
+        feedLoadManager = FeedLoadManager(this, profileId)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -161,7 +164,7 @@ class FeedLoadService : Service() {
         feedLoadManager.cancel()
         loadingDisposable?.dispose()
         if (::feedScope.isInitialized) {
-            FeedEventManager.reset(feedScope)
+            FeedEventManager.reset(feedScope, profileId)
         }
         stopService()
     }
@@ -173,7 +176,7 @@ class FeedLoadService : Service() {
         }
         disposeAll()
         if (wasLoading && ::feedScope.isInitialized) {
-            FeedEventManager.reset(feedScope)
+            FeedEventManager.reset(feedScope, profileId)
         }
         super.onDestroy()
     }
@@ -295,7 +298,7 @@ class FeedLoadService : Service() {
     // /////////////////////////////////////////////////////////////////////////
 
     private fun handleError(error: Throwable) {
-        FeedEventManager.postEvent(feedScope, ErrorResultEvent(error))
+        FeedEventManager.postEvent(feedScope, ErrorResultEvent(error), profileId)
         stopService()
     }
 }

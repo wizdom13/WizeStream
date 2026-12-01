@@ -461,7 +461,7 @@ class FeedLoadManager @JvmOverloads constructor(
     private fun postEvent(event: FeedEventManager.Event) {
         synchronized(cancelSignal) {
             if (!cancelSignal.get()) {
-                feedScope?.let { FeedEventManager.postEvent(it, event) }
+                feedScope?.let { FeedEventManager.postEvent(it, event, profileId) }
             }
         }
     }
