@@ -17,13 +17,17 @@ import coil3.target.Target
 import coil3.toBitmap
 import java.util.concurrent.Future
 import org.schabi.newpipe.extractor.Image as ExtractorImage
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.media.LocalMediaThumbnailLoader
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.radio.RadioArtwork
 import org.schabi.newpipe.player.radio.RadioNowPlaying
+import org.schabi.newpipe.util.StreamTypeUtil
 import org.schabi.newpipe.util.image.CoilHelper
+import org.schabi.newpipe.util.image.ExtractorImageCompat
 import org.schabi.newpipe.util.image.ImageStrategy
 
 /** Owns remote and local thumbnail loading, cancellation, and UI delivery. */
@@ -33,7 +37,7 @@ internal class PlayerThumbnailController(private val player: Player) {
     private var localLoad: Future<*>? = null
     private var radioStation: PlayQueueItem? = null
     private var radioArtwork: RadioArtwork? = null
-    private var radioGeneration = 0L
+    private var loadGeneration = 0L
 
     fun loadRadio(snapshot: RadioNowPlaying) {
         if (radioStation === snapshot.station && radioArtwork == snapshot.track?.artwork) return
@@ -42,8 +46,8 @@ internal class PlayerThumbnailController(private val player: Player) {
         radioArtwork = snapshot.track?.artwork
         updateThumbnail(null)
         if (!ImageStrategy.shouldLoadImages()) return
-        val generation = radioGeneration
-        fun current() = generation == radioGeneration && player.playQueue?.item === snapshot.station
+        val generation = loadGeneration
+        fun current() = generation == loadGeneration && player.playQueue?.item === snapshot.station
         fun request(artwork: RadioArtwork?) {
             val builder = if (artwork == null) {
                 CoilHelper.getImageRequest(player.context, snapshot.station.localThumbnailUrl, org.schabi.newpipe.R.drawable.ic_radio, false)
@@ -75,47 +79,70 @@ internal class PlayerThumbnailController(private val player: Player) {
         updateThumbnail(null)
     }
 
-    fun load(thumbnails: List<ExtractorImage>) {
+    fun load(info: StreamInfo) {
+        val audio = StreamTypeUtil.isAudio(info.streamType)
+        // RSS exposes the show's artwork separately from the episode image. Keep its fallback
+        // role explicit: a list of thumbnail resolutions is not an ordered artwork fallback.
+        val showArtwork = if (audio && info.serviceId == ServiceList.Podcasts.serviceId) {
+            ExtractorImageCompat.uploaderAvatarImages(info)
+        } else {
+            emptyList()
+        }
+        load(ExtractorImageCompat.thumbnailImages(info), showArtwork, audio)
+    }
+
+    fun load(thumbnails: List<ExtractorImage>) = load(thumbnails, emptyList(), false)
+
+    private fun load(thumbnails: List<ExtractorImage>, fallback: List<ExtractorImage>, audio: Boolean) {
         if (Player.DEBUG) {
             Log.d(Player.TAG, "Thumbnail - load() called with thumbnails = [${thumbnails.size}]")
         }
         cancel()
-        updateThumbnail(null)
-        if (thumbnails.isEmpty()) {
-            return
-        }
-
-        remoteLoad = CoilHelper.loadScaledDownThumbnail(
-            player.context,
-            thumbnails,
-            object : Target {
-                override fun onError(error: Image?) {
-                    Log.e(Player.TAG, "Thumbnail - onError() called")
-                    updateThumbnail(null)
-                }
-
-                override fun onStart(placeholder: Image?) {
-                    if (Player.DEBUG) {
-                        Log.d(Player.TAG, "Thumbnail - onStart() called")
-                    }
-                }
-
-                override fun onSuccess(result: Image) {
-                    if (Player.DEBUG) {
-                        Log.d(Player.TAG, "Thumbnail - onSuccess() called with: image = [$result]")
-                    }
-                    updateThumbnail(result.toBitmap())
-                }
+        val placeholder = if (audio) LocalMediaThumbnailLoader.audioPlaceholderBitmap(player.context) else null
+        updateThumbnail(placeholder)
+        if (!ImageStrategy.shouldLoadImages()) return
+        val generation = loadGeneration
+        val candidates = listOf(thumbnails, fallback).mapNotNull { images ->
+            ImageStrategy.choosePreferredImage(images)?.takeIf(String::isNotBlank)?.let { it to images }
+        }.distinctBy { it.first }.map { it.second }
+        fun current() = generation == loadGeneration
+        var requestNumber = 0
+        fun request(index: Int) {
+            if (!current()) return
+            if (index >= candidates.size || !ImageStrategy.shouldLoadImages()) {
+                updateThumbnail(placeholder)
+                return
             }
-        )
+            val number = ++requestNumber
+            val disposable = CoilHelper.loadScaledDownThumbnail(
+                player.context,
+                candidates[index],
+                object : Target {
+                    override fun onError(error: Image?) {
+                        if (current()) request(index + 1)
+                    }
+
+                    override fun onSuccess(result: Image) {
+                        if (current()) {
+                            updateThumbnail(if (ImageStrategy.shouldLoadImages()) result.toBitmap() else placeholder)
+                        }
+                    }
+                }
+            )
+            // A synchronous error can start the fallback before enqueue returns. Do not replace
+            // that newer disposable with the already failed request.
+            if (current() && number == requestNumber) remoteLoad = disposable else disposable.dispose()
+        }
+        request(0)
     }
 
     fun loadLocal(item: PlayQueueItem) {
         cancel()
         updateThumbnail(null)
+        val generation = loadGeneration
         localLoad = LocalMediaThumbnailLoader.loadBitmap(player.context, item) { bitmap ->
             val metadata = player.currentMetadata
-            if (metadata is LocalMediaItemTag && metadata.item.isSameItem(item)) {
+            if (generation == loadGeneration && metadata is LocalMediaItemTag && metadata.item.isSameItem(item)) {
                 val displayedBitmap =
                     if (bitmap != null || item.streamType != StreamType.AUDIO_STREAM) {
                         bitmap
@@ -128,7 +155,7 @@ internal class PlayerThumbnailController(private val player: Player) {
     }
 
     fun cancel() {
-        radioGeneration++
+        loadGeneration++
         radioStation = null
         radioArtwork = null
         remoteLoad?.dispose()
@@ -138,6 +165,7 @@ internal class PlayerThumbnailController(private val player: Player) {
     }
 
     fun clear() {
+        cancel()
         updateThumbnail(null)
     }
 
