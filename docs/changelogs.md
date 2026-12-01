@@ -137,6 +137,12 @@ Release history is listed newest first. The number beside each release is its An
 - Optionally remember applied content, sort, date, duration and downloaded-only search filters for each profile, service and YouTube Music mode. Restore them for new searches while preserving saved searches and restored screens.
 - Resolve remembered filters by stable provider names when extractor IDs change, skip saving incognito choices, and add a clear action in Content settings.
 
+### Playlist editing order
+
+- Keep the displayed order when opening playlist editing, and preserve reversed order when saving manual moves and restoring the screen.
+- Switch metadata-based sorts to Playlist order only after a manual move, with a visible explanation, while preserving duplicate entries and filtered-out items.
+- Name the reverse option Reverse playlist order to distinguish saved position from the date a video was added.
+
 ### Preview and provider feedback
 
 - Keep seek-preview bitmaps alive when they already match the display size and clear unavailable previews.
