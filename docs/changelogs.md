@@ -19,6 +19,11 @@ Release history is listed newest first. The number beside each release is its An
 - Fill podcast Related items with other episodes from the same feed in publisher order, reusing the playback request and preserving saved-episode fallback.
 - Search for podcast shows through Podcast Index without an account or API key, then open the publisher's feed to subscribe. Keep local library filtering, direct feed entry and OPML import, with visible search-provider attribution and privacy information.
 
+### Audio podcast player
+
+- Show episode artwork for audio podcasts, fall back to show artwork after an image failure, and use a neutral audio image when artwork is unavailable or images are disabled.
+- Hide Video adjustments when the current media or presentation has no video, dismiss unavailable adjustment dialogs, and prevent earlier artwork requests from replacing the current episode.
+
 ### Subscription group cards
 
 - Keep Classic channel-group cards in one horizontally scrollable row, including New, Import, All, custom groups and Ungrouped, instead of wrapping above the subscriptions.
