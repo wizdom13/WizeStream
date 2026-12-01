@@ -20,5 +20,6 @@ class PortraitPlayerActionsTest {
         assertEquals(listOf("cast", "share"), revised.take(2))
         assertEquals(default.toSet(), revised.toSet())
         assertEquals(default.size, revised.size)
+        assertTrue(revised.indexOf("cast_tv") > revised.indexOf("share"))
     }
 }

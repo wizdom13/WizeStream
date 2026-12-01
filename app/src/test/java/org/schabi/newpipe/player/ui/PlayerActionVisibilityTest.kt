@@ -30,9 +30,12 @@ class PlayerActionVisibilityTest {
     @Test
     fun castDestinationsAndKodiHaveIndependentIdentities() {
         assertEquals("cast", PlayerActionVisibility.actionForView(R.id.castToPairedDevice)?.key)
+        assertEquals("cast_tv", PlayerActionVisibility.actionForView(R.id.castToTv)?.key)
         assertEquals("cast_tv", PlayerActionVisibility.actionForView(R.id.detail_controls_cast)?.key)
         assertEquals("kodi", PlayerActionVisibility.actionForView(R.id.playWithKodi)?.key)
         assertEquals("kodi", PlayerActionVisibility.actionForView(R.id.detail_controls_play_with_kodi)?.key)
+        assertEquals(View.VISIBLE, PlayerActionVisibility.visibility(View.VISIBLE, "cast_tv", setOf("cast", "kodi")))
+        assertEquals(View.VISIBLE, PlayerActionVisibility.visibility(View.VISIBLE, "cast", setOf("cast_tv", "kodi")))
     }
 
     @Test

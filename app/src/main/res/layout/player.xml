@@ -513,9 +513,22 @@
                                 android:minWidth="48dp"
                                 android:padding="@dimen/player_main_icon_buttons_padding"
                                 android:scaleType="fitXY"
-                                android:src="@drawable/ic_cast"
+                                android:src="@drawable/ic_remote_control"
                                 app:tint="@color/white"
                                 tools:ignore="RtlHardcoded" />
+
+                            <org.schabi.newpipe.player.ui.PlayerActionImageButton
+                                android:id="@+id/castToTv"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/cast_to_tv"
+                                android:focusable="true"
+                                android:padding="@dimen/player_main_icon_buttons_padding"
+                                android:src="@drawable/ic_cast"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
 
                             <org.schabi.newpipe.player.ui.PlayerActionImageButton
                                 android:id="@+id/castToPairedDevice"
@@ -526,7 +539,7 @@
                                 android:contentDescription="@string/device_cast_title"
                                 android:focusable="true"
                                 android:padding="@dimen/player_main_icon_buttons_padding"
-                                android:src="@drawable/ic_cast"
+                                android:src="@drawable/ic_devices"
                                 app:tint="@color/white" />
 
                             <org.schabi.newpipe.player.ui.PlayerActionImageButton

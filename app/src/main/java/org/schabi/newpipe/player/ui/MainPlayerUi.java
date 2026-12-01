@@ -131,6 +131,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private final CompositeDisposable learningNoteDisposables = new CompositeDisposable();
     @Nullable
     private PlayerNoteButton noteButton;
+    @Nullable
+    private TvCastControl tvCastControl;
 
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -203,6 +205,12 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void initListeners() {
         super.initListeners();
+
+        if (tvCastControl != null) {
+            tvCastControl.close();
+        }
+        tvCastControl = TvCastControl.forMainPlayer(
+                binding.castToTv, player, this::getParentActivity);
 
         binding.screenRotationButton.setOnClickListener(
                 makeOnClickListener(this::toggleFullscreenWithOrientation));
@@ -318,6 +326,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     protected void deinitListeners() {
         super.deinitListeners();
 
+        if (tvCastControl != null) {
+            tvCastControl.close();
+            tvCastControl = null;
+        }
+
         binding.queueButton.setOnClickListener(null);
         binding.commentsButton.setOnClickListener(null);
         binding.segmentsButton.setOnClickListener(null);
@@ -430,6 +443,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
         closeItemsList();
         showHideKodiButton();
+        if (tvCastControl != null) {
+            tvCastControl.update(player.getCurrentStreamInfo().orElse(null));
+        }
         binding.fullScreenButton.setVisibility(View.GONE);
         setupScreenRotationButton();
         binding.resizeTextView.setVisibility(View.VISIBLE);
@@ -871,6 +887,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         updateVideoContentIdentity(info.getServiceId(), info.getUrl());
         binding.openInBrowser.setVisibility(View.VISIBLE);
         showHideKodiButton();
+        if (tvCastControl != null) {
+            tvCastControl.update(info);
+        }
         updateLearningNoteButtonVisibility(info);
         showOrHideButtons();
         refreshChapterPanel(info.getStreamSegments());
@@ -884,6 +903,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         updateVideoContentIdentity(tag.getServiceId(), tag.getStreamUrl());
         binding.openInBrowser.setVisibility(View.GONE);
         binding.playWithKodi.setVisibility(View.GONE);
+        if (tvCastControl != null) {
+            tvCastControl.update(null);
+        }
         binding.learningNoteButton.setVisibility(View.GONE);
         showOrHideButtons();
         refreshChapterPanel(tag.getStreamSegments());

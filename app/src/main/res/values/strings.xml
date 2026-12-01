@@ -1580,7 +1580,7 @@
     <!-- TV casting -->
     <string name="cast">Cast</string>
     <string name="cast_to_tv">Cast to TV</string>
-    <string name="cast_searching">Searching for TVs…</string>
+    <string name="cast_searching">Searching for compatible TVs…</string>
     <string name="cast_receiver_help">Get receiver</string>
     <string name="cast_connecting">Connecting to %1$s…</string>
     <string name="cast_connected">Casting to %1$s</string>
@@ -2025,12 +2025,12 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="comment_image_previous">Previous image</string>
     <string name="comment_image_next">Next image</string>
     <string name="device_sync_remote_playback_key">device_sync_remote_playback_enabled</string>
-    <string name="device_cast_title">Cast to WizeStream device</string>
-    <string name="device_cast_choose">Choose a paired device</string>
+    <string name="device_cast_title">Play on WizeStream device</string>
+    <string name="device_cast_choose">Choose a paired WizeStream device</string>
     <string name="device_cast_receiver_title">Allow remote playback control</string>
     <string name="device_cast_receiver_summary">Let trusted paired WizeStream devices start and control playback here. Off by default; keeps a foreground listener active while enabled.</string>
-    <string name="device_cast_no_peers">Pair a device in Settings → Device Sync first</string>
-    <string name="device_cast_no_video">Choose a supported service video before casting</string>
+    <string name="device_cast_no_peers">Pair another WizeStream device in Settings → Device Sync first</string>
+    <string name="device_cast_no_video">Choose a supported service video to play on the paired device</string>
     <string name="device_cast_commands">Control %1$s</string>
     <string name="device_cast_send">Play current video on device</string>
     <string name="device_cast_play">Play</string>
