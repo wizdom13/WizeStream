@@ -23,6 +23,7 @@ import org.schabi.newpipe.database.sync.HistorySyncChangeEntity
 import org.schabi.newpipe.database.sync.HistorySyncOriginStateEntity
 import org.schabi.newpipe.database.sync.HistorySyncPeerStateEntity
 import org.schabi.newpipe.database.sync.HistorySyncRecordEntity
+import org.schabi.newpipe.local.history.LiveResumeRepository
 import org.schabi.newpipe.profiles.ProfileManager
 
 internal interface HistorySyncStore {
@@ -463,6 +464,30 @@ internal class RoomHistorySyncStore internal constructor(
                     }
                     syncDao.upsertRecord(change.toRecordEntity(currentRecord))
                     affected += 1
+                    // Live positions are deliberately not synchronized. An accepted explicit
+                    // deletion must still clear the device's checkpoint; absence of a progress
+                    // record during ordinary watch materialization must not clear it.
+                    when (change.recordType) {
+                        HistoryRecordType.WATCH_ALL_TOMBSTONE,
+                        HistoryRecordType.PLAYBACK_ALL_TOMBSTONE -> {
+                            LiveResumeRepository.invalidate(change.profileId)
+                            database.liveResumeDAO().deleteAllForProfile(change.profileId)
+                        }
+
+                        HistoryRecordType.WATCH_STREAM_TOMBSTONE -> {
+                            change.record?.watchStreamTombstone?.stream?.identity?.let { identity ->
+                                clearLiveCheckpoint(change.profileId, identity)
+                            }
+                        }
+
+                        HistoryRecordType.PLAYBACK_PROGRESS -> if (change.type == HistoryChangeType.DELETE) {
+                            change.record?.playbackProgress?.stream?.identity?.let { identity ->
+                                clearLiveCheckpoint(change.profileId, identity)
+                            }
+                        }
+
+                        else -> Unit
+                    }
                     when (change.recordType) {
                         HistoryRecordType.WATCH_EVENT ->
                             affectedStreams += ProfiledHistoryStreamIdentity(
@@ -722,6 +747,8 @@ internal class RoomHistorySyncStore internal constructor(
             existing?.uid?.let { streamId ->
                 streamHistoryDao.deleteStreamHistoryForProfile(profileId, streamId)
                 streamStateDao.deleteStateForProfile(profileId, streamId)
+                LiveResumeRepository.invalidate(profileId)
+                database.liveResumeDAO().delete(profileId, streamId)
             }
             return
         }
@@ -788,6 +815,13 @@ internal class RoomHistorySyncStore internal constructor(
                     )
                 )
             }
+        }
+    }
+
+    private fun clearLiveCheckpoint(profileId: String, identity: HistoryStreamIdentity) {
+        LiveResumeRepository.invalidate(profileId)
+        streamDao.getStreamDirect(identity.serviceId, identity.url)?.uid?.let { streamId ->
+            database.liveResumeDAO().delete(profileId, streamId)
         }
     }
 

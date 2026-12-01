@@ -61,6 +61,7 @@ internal class PlayerSeekController(private val player: Player) {
 
     fun seekTo(positionMillis: Long) {
         if (!canSeekCurrentWindow()) return
+        player.cancelLiveResume()
         player.channelSkipController.manualSeek(positionMillis)
         if (Player.DEBUG) {
             Log.d(Player.TAG, "seekBy() called with: position = [$positionMillis]")

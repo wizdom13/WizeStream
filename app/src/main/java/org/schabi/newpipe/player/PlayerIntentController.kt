@@ -63,6 +63,7 @@ internal class PlayerIntentController(
         playbackGeneration++
         resumeRequest.set(null)
         timestampRequest.set(null)
+        player.cancelLiveResume()
 
         if (intentType != PlayerIntentType.TimestampChange) {
             historyController.updateLearningSession()
@@ -203,8 +204,13 @@ internal class PlayerIntentController(
                 item,
                 Consumer { state ->
                     startPlayback {
-                        if (!state.isFinished(item.duration)) {
-                            newQueue.setRecovery(newQueue.index, state.progressMillis)
+                        when (state) {
+                            is PlaybackResumeState.Live -> player.prepareLiveResume(newQueue, state)
+
+                            is PlaybackResumeState.OnDemand -> if (!state.state.isFinished(item.duration)) {
+                                newQueue.setRecovery(newQueue.index, state.state.progressMillis)
+                                player.guardOnDemandResume(newQueue, profileId)
+                            }
                         }
                     }
                 },

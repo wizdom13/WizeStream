@@ -56,7 +56,8 @@ object Migrations {
     const val DB_VER_34 = 34
     const val DB_VER_35 = 35
     const val DB_VER_36 = 36
-    const val DB_VER_CURRENT = DB_VER_36
+    const val DB_VER_37 = 37
+    const val DB_VER_CURRENT = DB_VER_37
 
     private val TAG = Migrations::class.java.getName()
     private val isDebug = MainActivity.DEBUG
@@ -1116,5 +1117,18 @@ object Migrations {
             "CREATE INDEX IF NOT EXISTS index_pending_stream_notifications_profile_id_generation_dismissed " +
                 "ON pending_stream_notifications (profile_id, generation, dismissed)"
         )
+    }
+
+    val MIGRATION_36_37 = Migration(DB_VER_36, DB_VER_37) { db ->
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS live_resume_states (" +
+                "profile_id TEXT NOT NULL, stream_id INTEGER NOT NULL, " +
+                "presentation_start_ms INTEGER NOT NULL, position_time_ms INTEGER NOT NULL, " +
+                "saved_at_ms INTEGER NOT NULL, PRIMARY KEY(profile_id, stream_id), " +
+                "FOREIGN KEY(stream_id) REFERENCES streams(uid) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_live_resume_states_stream_id ON live_resume_states (stream_id)")
+        // Old live offsets have no window/broadcast anchor. They cannot become valid checkpoints.
+        db.execSQL("DELETE FROM stream_state WHERE stream_id IN (SELECT uid FROM streams WHERE stream_type IN ('LIVE_STREAM', 'AUDIO_LIVE_STREAM'))")
     }
 }

@@ -52,6 +52,7 @@ internal class PlayerLifecycleController(
     private var pendingAudioTrackRecoveryRestart: Runnable? = null
 
     fun initPlayback(queue: PlayQueue, playOnReady: Boolean) {
+        player.beginLiveResumeQueue(queue)
         player.liveQualityController.resetForNewItem()
         cancelPendingAudioTrackRecoveryRestart()
         val trackSelectionParameters = player.getTrackSelectorForLifecycle()?.parameters
@@ -175,6 +176,7 @@ internal class PlayerLifecycleController(
         historyController.clear()
         progressController.clear()
         streamItemDisposable.clear()
+        player.clearLiveResume()
         player.UIs().destroyAll(Any::class.java)
     }
 
