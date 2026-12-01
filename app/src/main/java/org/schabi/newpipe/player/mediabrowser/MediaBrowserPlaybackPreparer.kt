@@ -1,14 +1,16 @@
 package org.schabi.newpipe.player.mediabrowser
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.preference.PreferenceManager
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
-import io.reactivex.rxjava3.disposables.Disposable
+import io.reactivex.rxjava3.disposables.SerialDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.function.BiConsumer
 import org.schabi.newpipe.MainActivity
@@ -21,6 +23,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager
 import org.schabi.newpipe.local.playlist.RemotePlaylistManager
 import org.schabi.newpipe.player.playqueue.ChannelTabPlayQueue
+import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlaylistPlayQueue
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
@@ -47,13 +50,31 @@ class MediaBrowserPlaybackPreparer(
     private val clearMediaSessionError: Runnable
 ) {
     private val database = NewPipeDatabase.getInstance(context)
-    private var disposable: Disposable? = null
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    private val pending = SerialDisposable()
+    private var generation = 0L
+    private var disposed = false
+    private val profileListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY) cancelPending()
+    }
+
+    private class Preparation(val generation: Long, val profileId: String) {
+        val subscription = SerialDisposable()
+    }
+
+    init {
+        preferences.registerOnSharedPreferenceChangeListener(profileListener)
+    }
 
     @Volatile
     private var playWhenReady = false
 
     fun dispose() {
-        disposable?.dispose()
+        if (disposed) return
+        disposed = true
+        generation++
+        preferences.unregisterOnSharedPreferenceChangeListener(profileListener)
+        pending.dispose()
     }
 
     fun setPlayWhenReady(playWhenReady: Boolean) {
@@ -61,68 +82,84 @@ class MediaBrowserPlaybackPreparer(
     }
 
     fun prepareFromMediaItem(mediaItem: MediaItem) {
+        if (disposed) return
+        cancelPending()
+        val profileId = ProfileManager.getActiveProfileId(context)
+        val request = Preparation(generation, profileId)
+        // Install ownership before subscribing, including for immediate or reentrant results.
+        pending.set(request.subscription)
         val searchQuery = mediaItem.requestMetadata.searchQuery
         when {
-            mediaItem.mediaId.isNotBlank() -> onPrepareFromMediaId(mediaItem.mediaId)
-            !searchQuery.isNullOrBlank() -> onPrepareFromSearch(searchQuery.toString())
+            mediaItem.mediaId.isNotBlank() -> onPrepareFromMediaId(request, mediaItem.mediaId)
+            !searchQuery.isNullOrBlank() -> onPrepareFromSearch(request, searchQuery.toString())
             else -> onUnsupportedError()
         }
     }
 
-    private fun onPrepareFromMediaId(mediaId: String) {
+    private fun cancelPending() {
+        generation++
+        pending.set(null)
+    }
+
+    private fun isCurrent(request: Preparation): Boolean = !disposed &&
+        request.generation == generation && !request.subscription.isDisposed &&
+        request.profileId == ProfileManager.getActiveProfileId(context)
+
+    private fun onPrepareFromMediaId(request: Preparation, mediaId: String) {
         if (MainActivity.DEBUG) {
             Log.d(TAG, "onPrepareFromMediaId($mediaId, $playWhenReady)")
         }
 
-        disposable?.dispose()
-        disposable = extractPlayQueueFromMediaId(mediaId)
-            .subscribeOn(Schedulers.io())
-            .observeOn(AndroidSchedulers.mainThread())
-            .subscribe(
-                { playQueue ->
-                    clearMediaSessionError.run()
-                    NavigationHelper.playOnCarAudioPlayer(context, playQueue, playWhenReady)
-                },
-                { throwable ->
-                    Log.e(TAG, "Failed to start playback of media ID [$mediaId]", throwable)
-                    onPrepareError(throwable)
-                }
-            )
+        submit(request, Single.defer { extractPlayQueueFromMediaId(mediaId, request.profileId) })
     }
 
-    private fun onPrepareFromSearch(query: String) {
+    private fun onPrepareFromSearch(request: Preparation, query: String) {
         if (query.isBlank()) {
             onContentNotFoundError()
             return
         }
 
-        disposable?.dispose()
         val serviceId = ServiceHelper.getSelectedServiceId(context)
         if (!ServiceSearchSupport.supportsSearch(serviceId)) {
             onUnsupportedError()
             return
         }
-        disposable = ExtractorHelper.searchFor(serviceId, query, listOf(), "")
-            .map { searchInfo ->
-                CarAudioSearchResultSelector.firstPlayable(searchInfo.relatedItems)
-                    ?: throw ContentNotAvailableException("No playable result for: $query")
-            }
-            .flatMap { item ->
-                ExtractorHelper.getStreamInfo(item.serviceId, item.url, false)
-            }
-            .map { info -> SinglePlayQueue(info) as PlayQueue }
-            .subscribeOn(Schedulers.io())
-            .observeOn(AndroidSchedulers.mainThread())
-            .subscribe(
-                { playQueue ->
-                    clearMediaSessionError.run()
-                    NavigationHelper.playOnCarAudioPlayer(context, playQueue, playWhenReady)
-                },
-                { throwable ->
-                    Log.e(TAG, "Failed to start voice search [$query]", throwable)
-                    onPrepareError(throwable)
+        submit(
+            request,
+            Single.defer { ExtractorHelper.searchFor(serviceId, query, listOf(), "") }
+                .map { searchInfo ->
+                    CarAudioSearchResultSelector.firstPlayable(searchInfo.relatedItems)
+                        ?: throw ContentNotAvailableException("No playable result for: $query")
                 }
-            )
+                .flatMap { item -> ExtractorHelper.getStreamInfo(item.serviceId, item.url, false) }
+                .map { info -> SinglePlayQueue(info) as PlayQueue }
+        )
+    }
+
+    private fun submit(request: Preparation, source: Single<PlayQueue>) {
+        request.subscription.set(
+            source.subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(
+                    { playQueue ->
+                        if (!isCurrent(request)) return@subscribe
+                        if (playQueue.isEmpty && playQueue.isComplete) {
+                            onContentNotFoundError()
+                            return@subscribe
+                        }
+                        clearMediaSessionError.run()
+                        if (isCurrent(request)) {
+                            NavigationHelper.playOnCarAudioPlayer(context, playQueue, playWhenReady)
+                        }
+                    },
+                    { throwable ->
+                        if (isCurrent(request)) {
+                            Log.e(TAG, "Failed to prepare car playback", throwable)
+                            onPrepareError(throwable)
+                        }
+                    }
+                )
+        )
     }
 
     //region Errors
@@ -149,18 +186,18 @@ class MediaBrowserPlaybackPreparer(
     //endregion
 
     //region Building play queues from playlists and history
-    private fun extractLocalPlayQueue(playlistId: Long, index: Int): Single<PlayQueue> {
+    private fun extractLocalPlayQueue(profileId: String, playlistId: Long, index: Int): Single<PlayQueue> {
         return LocalPlaylistManager(
             database,
-            ProfileManager.getActiveProfileId(context)
+            profileId
         ).getPlaylistStreams(playlistId).firstOrError()
-            .map { items -> SinglePlayQueue(items.map { it.toStreamInfoItem() }, index) }
+            .map { items -> LocalMediaPlayQueue(items.map { it.toPlayQueueItem() }, index) }
     }
 
-    private fun extractRemotePlayQueue(playlistId: Long, index: Int): Single<PlayQueue> {
+    private fun extractRemotePlayQueue(profileId: String, playlistId: Long, index: Int): Single<PlayQueue> {
         return RemotePlaylistManager(
             database,
-            ProfileManager.getActiveProfileId(context)
+            profileId
         ).getPlaylist(playlistId).firstOrError()
             .flatMap { ExtractorHelper.getPlaylistInfo(it.serviceId, it.url, false) }
             // ignore info.errors, i.e. ignore errors about specific items, since there would
@@ -168,7 +205,7 @@ class MediaBrowserPlaybackPreparer(
             .map { info -> PlaylistPlayQueue(info, index) }
     }
 
-    private fun extractPlayQueueFromMediaId(mediaId: String): Single<PlayQueue> {
+    private fun extractPlayQueueFromMediaId(mediaId: String, profileId: String): Single<PlayQueue> {
         try {
             val mediaIdUri = mediaId.toUri()
             val path = ArrayList(mediaIdUri.pathSegments)
@@ -178,12 +215,13 @@ class MediaBrowserPlaybackPreparer(
 
             return when (path.removeAt(0)) {
                 ID_BOOKMARKS -> extractPlayQueueFromPlaylistMediaId(
+                    profileId,
                     mediaId,
                     path,
                     mediaIdUri.getQueryParameter(ID_URL)
                 )
 
-                ID_HISTORY -> extractPlayQueueFromHistoryMediaId(mediaId, path)
+                ID_HISTORY -> extractPlayQueueFromHistoryMediaId(profileId, mediaId, path)
 
                 ID_INFO_ITEM -> extractPlayQueueFromInfoItemMediaId(
                     mediaId,
@@ -200,6 +238,7 @@ class MediaBrowserPlaybackPreparer(
 
     @Throws(ContentNotAvailableException::class)
     private fun extractPlayQueueFromPlaylistMediaId(
+        profileId: String,
         mediaId: String,
         path: MutableList<String>,
         url: String?
@@ -216,9 +255,9 @@ class MediaBrowserPlaybackPreparer(
                 val playlistId = path[0].toLong()
                 val index = path[1].toInt()
                 return if (playlistType == ID_LOCAL) {
-                    extractLocalPlayQueue(playlistId, index)
+                    extractLocalPlayQueue(profileId, playlistId, index)
                 } else {
-                    extractRemotePlayQueue(playlistId, index)
+                    extractRemotePlayQueue(profileId, playlistId, index)
                 }
             }
 
@@ -238,6 +277,7 @@ class MediaBrowserPlaybackPreparer(
 
     @Throws(ContentNotAvailableException::class)
     private fun extractPlayQueueFromHistoryMediaId(
+        profileId: String,
         mediaId: String,
         path: List<String>
     ): Single<PlayQueue> {
@@ -247,14 +287,9 @@ class MediaBrowserPlaybackPreparer(
 
         val streamId = path[0].toLong()
         return database.streamHistoryDAO()
-            .getHistoryForProfile(ProfileManager.getActiveProfileId(context))
-            .firstOrError()
-            .map { items ->
-                val infoItems = items
-                    .filter { it.streamId == streamId }
-                    .map { it.toStreamInfoItem() }
-                SinglePlayQueue(infoItems, 0)
-            }
+            .getHistoryItemForProfile(profileId, streamId)
+            .switchIfEmpty(Single.error(ContentNotAvailableException("History item is no longer available")))
+            .map { entry -> SinglePlayQueue(entry.streamEntity.toPlayQueueItem()) }
     }
 
     @Throws(ContentNotAvailableException::class)
