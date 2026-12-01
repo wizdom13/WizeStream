@@ -134,6 +134,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     private MenuItem menuSubscribeProfileButton;
     private SubscriptionEntity channelSubscription;
     private ChannelFeedRefreshMenu channelFeedRefreshMenu;
+    private ChannelSectionMenu channelSectionMenu;
 
     public static ChannelFragment getInstance(final int serviceId, final String url,
                                               final String name) {
@@ -259,8 +260,10 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         };
         activity.addMenuProvider(menuProvider, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
         channelFeedRefreshMenu = ChannelFeedRefreshMenu.attach(this);
+        channelSectionMenu = ChannelSectionMenu.attach(this);
         if (currentInfo != null) {
             channelFeedRefreshMenu.bind(currentInfo);
+            channelSectionMenu.bind(currentInfo);
         }
     }
 
@@ -413,6 +416,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     @Override
     public void onDestroyView() {
         channelFeedRefreshMenu = null;
+        channelSectionMenu = null;
         super.onDestroyView();
     }
 
@@ -1097,6 +1101,9 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         currentInfo = result;
         if (channelFeedRefreshMenu != null) {
             channelFeedRefreshMenu.bind(result);
+        }
+        if (channelSectionMenu != null) {
+            channelSectionMenu.bind(result);
         }
         setInitialData(result.getServiceId(), result.getOriginalUrl(), result.getName());
 
