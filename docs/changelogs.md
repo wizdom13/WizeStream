@@ -158,6 +158,10 @@ Release history is listed newest first. The number beside each release is its An
 - Choose approximate beginning, middle or end frames for video lists in Content settings, using provider storyboards or supported local videos and completed downloads without requiring DeArrow, with ordinary artwork as the fallback.
 - Keep Original artwork as the default, limit new storyboard requests to unmetered networks by default, and bound background work and caches while cancelling recycled rows and respecting image-loading and profile changes.
 
+### Manual backups
+
+- Export a consistent database snapshot, including recent saved changes, so ongoing library updates cannot change the database while the backup ZIP is being written; clean up the temporary copy after success or failure.
+
 ---
 
 ## WizeStream 1.57.0 (`1057000`)
