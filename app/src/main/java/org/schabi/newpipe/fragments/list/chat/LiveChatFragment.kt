@@ -31,6 +31,7 @@ import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.player.LiveChatRecorder
 import org.schabi.newpipe.player.LiveChatRecordingDialog
 import org.schabi.newpipe.player.LiveChatRepository
+import org.schabi.newpipe.player.LiveChatUnavailableException
 import org.schabi.newpipe.util.ContentBlockingHelper
 
 /** Read-only live chat. No requests while this tab is hidden or the app is backgrounded. */
@@ -63,7 +64,7 @@ class LiveChatFragment : Fragment() {
     private var retryButton: Button? = null
     private var actionsPopup: PopupMenu? = null
 
-    private enum class ChatState { WAITING, LIVE, UNAVAILABLE, OVERLAY }
+    private enum class ChatState { WAITING, LIVE, UNAVAILABLE, FAILED, OVERLAY }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = inflater.inflate(R.layout.live_chat_panel, container, false)
 
@@ -229,7 +230,9 @@ class LiveChatFragment : Fragment() {
                         renderState(ChatState.LIVE)
                         append(messages)
                     },
-                    onFailure = { renderState(ChatState.UNAVAILABLE) }
+                    onFailure = {
+                        renderState(if (it is LiveChatUnavailableException) ChatState.UNAVAILABLE else ChatState.FAILED)
+                    }
                 )
             }
         }
@@ -241,11 +244,12 @@ class LiveChatFragment : Fragment() {
                 ChatState.WAITING -> R.string.live_chat_waiting
                 ChatState.LIVE -> R.string.live_chat_read_only
                 ChatState.UNAVAILABLE -> R.string.live_chat_unavailable
+                ChatState.FAILED -> R.string.live_chat_load_failed
                 ChatState.OVERLAY -> R.string.live_chat_overlay_active
             }
         )
         retryButton?.apply {
-            isVisible = state == ChatState.UNAVAILABLE || state == ChatState.OVERLAY
+            isVisible = state == ChatState.UNAVAILABLE || state == ChatState.FAILED || state == ChatState.OVERLAY
             setText(if (state == ChatState.OVERLAY) R.string.live_chat_use_list else R.string.retry)
         }
         actionsPopup?.menu?.findItem(R.id.liveChatDanmaku)?.isEnabled = state != ChatState.OVERLAY

@@ -1256,6 +1256,11 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         return streamType;
     }
 
+    @Override
+    public boolean isChatReplayCandidate() {
+        return YoutubeLiveChatParser.isReplayCandidate(playerResponse, nextResponse);
+    }
+
     public void setStreamType() {
         streamType = YoutubeStreamKind.resolve(playerResponse,
                 !StringUtils.isBlank(ServiceList.YouTube.getTokens()));
