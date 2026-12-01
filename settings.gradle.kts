@@ -4,9 +4,13 @@
  */
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         google()
+        // Resolve plugin dependencies through the same Central mirror as app dependencies.
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven(url = "https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
