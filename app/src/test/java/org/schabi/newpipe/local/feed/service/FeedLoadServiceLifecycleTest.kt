@@ -26,6 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.local.feed.FeedScope
+import org.schabi.newpipe.profiles.ProfileManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -74,6 +75,35 @@ class FeedLoadServiceLifecycleTest {
             verify(loader).cancel()
             assertFalse(result.hasObservers())
             FeedEventManager.events(scope).take(1).test().assertValue(FeedEventManager.Event.IdleEvent)
+        }
+    }
+
+    @Test
+    fun stoppingAfterAProfileSwitchClearsOnlyTheOriginalRefresh() {
+        val application = RuntimeEnvironment.getApplication()
+        val original = ProfileManager.getActiveProfileId(application)
+        val other = requireNotNull(ProfileManager.createProfile(application, "Other refresh owner")).id
+        try {
+            assertTrue(ProfileManager.setActiveProfile(application, original))
+            withRefresh { service, loader, result ->
+                service.onStartCommand(FeedLoadService.createLoadIntent(service, -1, scope), 0, 1)
+                val originalProgress = FeedEventManager.Event.ProgressEvent(1, 3, updateDescription = "Original channel")
+                FeedEventManager.postEvent(scope, originalProgress, original)
+                assertTrue(ProfileManager.setActiveProfile(application, other))
+                val otherProgress = FeedEventManager.Event.ProgressEvent(2, 4, updateDescription = "Other channel")
+                FeedEventManager.postEvent(scope, otherProgress, other)
+
+                service.onDestroy()
+
+                verify(loader).cancel()
+                assertFalse(result.hasObservers())
+                FeedEventManager.events(scope, original).take(1).test().assertValue(FeedEventManager.Event.IdleEvent)
+                FeedEventManager.events(scope, other).take(1).test().assertValue(otherProgress)
+            }
+        } finally {
+            ProfileManager.setActiveProfile(application, original)
+            FeedEventManager.reset(scope, original)
+            FeedEventManager.reset(scope, other)
         }
     }
 
