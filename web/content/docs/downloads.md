@@ -29,7 +29,7 @@ When supported, a full video download can queue one caption track as a **separat
 
 Companion caption behavior applies to full downloads rather than segment downloads. For playback outside WizeStream, the external player must support the caption format and sidecar-file naming/location you use.
 
-**Under review:** [inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855) extends downloads to captions supplied directly by a service or plugin. It is outside the reviewed 1.56.0 release and `pipe` snapshot; a caption that currently plays is not automatically downloadable.
+**Available since 1.57.0:** [inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855) also supports captions supplied directly as text by a service or plugin, including companion captions. Exports use the normal filename and download controls, support cancellation and retry, and convert supported inline TTML to SRT. Availability still depends on the caption data and format the source supplies.
 
 ## Chapters, transcripts and audio artwork
 

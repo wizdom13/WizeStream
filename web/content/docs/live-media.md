@@ -26,11 +26,11 @@ Open channel details for information, favorites, previous/next, sleep timers and
 
 ## Revisit watched TV channels
 
-**Development after 1.56.0:** Live TV channels appear in **History** once playback starts. Entries keep the channel name, group, logo, last-played time and visit count, separately for each profile. Use the **Live** history filter to find them alongside other live streams. Pausing, buffering and repeated metadata updates do not add extra visits.
+**Available since 1.57.0:** Live TV channels appear in **History** once playback starts. Entries keep the channel name, group, logo, last-played time and visit count, separately for each profile. Use the **Live** history filter to find them alongside other live streams. Pausing, buffering and repeated metadata updates do not add extra visits.
 
 Selecting an entry tunes its saved channel URL live again, including after an app restart. It does not replay the earlier broadcast or restore an old playback position. Supported background and popup actions remain available. A saved URL still needs to be available from its broadcaster.
 
-Disabled watch history and Incognito prevent recording. TV entries can be deleted through the existing History controls and included in History JSON exports and imports; they are not exchanged through Device Sync. These changes require a build containing the Live TV history integration and are not included in the published 1.56.0 release.
+Disabled watch history and Incognito prevent recording. TV entries can be deleted through the existing History controls and included in History JSON exports and imports; they are not exchanged through Device Sync.
 
 ## Import your own TV source
 

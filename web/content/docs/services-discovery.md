@@ -14,12 +14,21 @@ WizeStream integrates extractor source directly into the Android app. Services p
 | BitChute and Rumble | Integrated browsing and playback support. |
 | Odysee | Experimental support; expect limitations. |
 | Vimeo | Public videos, shared unlisted links, creator/channel uploads, Staff Picks, showcases and live events. Optional API search and public comments. |
+| Podcasts | Public RSS 2.0 and Atom feeds with audio or video episodes; OPML subscription transfer since 1.57.0. |
 
 Live Radio and Live TV use separate station/channel directories and imported stream lists. They do not turn every directory item into a supported social-platform subscription. See [live media and local files](live-media.html).
 
+## Add RSS podcasts
+
+**Available since 1.57.0:** open **Subscriptions → Add podcast**, paste the show's actual HTTP or HTTPS feed URL, then choose **Open** and **Subscribe**. Podcasts are a built-in service and do not require a plugin. Subscriptions belong to the active profile and can use its existing channel groups. Refresh **What's New** to fetch recent episodes.
+
+Use **Subscriptions → Import from → Podcasts** to read an OPML file, or **Export to → Podcasts (OPML)** to transfer the current profile's podcast subscriptions to another app. OPML contains show names and feed URLs, not downloaded media, playback history or subscription groups. A show's website or an Apple Podcasts catalog page is not a substitute for its feed URL.
+
+**Unreleased development after 1.57.0:** Podcast Index show search and related episodes from the same feed are present in the reviewed source. They are not part of the published 1.57.0 APK. The [podcast guide](https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/docs/podcasts.md) describes these later capabilities and their network behavior; direct feed entry and OPML are already released.
+
 ## Choose which services appear
 
-**Development change after 1.56.0:** open **Settings → Content → Manage services**, or tap the sliders button beside the service selector. Search the list and use the switches to show the built-in and installed plugin services you use. YouTube and YouTube Music have separate choices, and each profile remembers its own selection. **Show all** restores the visible entries.
+**Available since 1.57.0:** open **Settings → Content → Manage services**, or tap the sliders button beside the service selector. Search the list and use the switches to show the built-in and installed plugin services you use. YouTube and YouTube Music have separate choices, and each profile remembers its own selection. **Show all** restores the visible entries.
 
 Updating the app keeps the existing list until you customize it. Once a profile has a chosen list, newly added built-in services appear as **New** on this screen without expanding that list automatically. Plugin updates and reinstallations preserve an earlier visibility choice. A plugin that is not yet available shows guidance to check Plugins, including whether a restart is required.
 
@@ -31,7 +40,7 @@ At least one available browsing entry must remain visible. If you hide the curre
 
 Select the service before searching. Use its available content, date, duration, feature and sorting filters. YouTube Music has its own filter context. Supported presets can preserve repeatable search choices for a profile and service.
 
-**These Vimeo features are included in the reviewed 1.56.0 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads use a progressive video file or a supported completed HLS source within the [download limits](downloads.html#completed-hls-video-downloads).
+**These Vimeo features are included in the reviewed 1.57.0 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads use a progressive video file or a supported completed HLS source within the [download limits](downloads.html#completed-hls-video-downloads).
 
 Global keyword search and reading public video comments/replies require an optional **public-only Vimeo API token**. Follow [Vimeo's official instructions](https://help.vimeo.com/hc/en-us/articles/12427789081745-How-to-generate-a-personal-access-token) to create your own API app and generate an **Unauthenticated** token, then verify it under **Settings > Content > Vimeo > Set public API token**. WizeStream accepts only the public scope, stores the token encrypted on the device, and excludes it from backups and Device Sync. Search uses relevance order; comments use Vimeo's chronological order. Removing the token disables these API features. Public playback, showcases and events do not require a token. If a large showcase's public embed omits members, configured API access can load the remaining pages; partial lists are never labeled complete.
 
@@ -55,7 +64,7 @@ Plugins execute inside the app with its permissions; a valid package signature i
 
 ### Install from projects, URLs and files
 
-The following options arrived in **1.53.0** and are included in the reviewed **1.56.0 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
+The following options arrived in **1.53.0** and are included in the reviewed **1.57.0 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
 
 - **Add repository** accepts a public HTTPS catalog or supported GitHub/GitLab project, release, or catalog link. Choose **From storage** in that dialog to import a local `index.json` snapshot.
 - **Install from project or URL** finds signed plugin entries in a public project's catalogs and releases, or through a catalog/package URL. Installing this way does not add a repository.
