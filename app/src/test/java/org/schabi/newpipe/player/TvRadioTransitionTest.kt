@@ -79,7 +79,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSurfaceView
 import org.schabi.newpipe.R
-import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.error.ErrorPanelHelper
 import org.schabi.newpipe.fragments.detail.TabAdapter
@@ -246,7 +245,7 @@ class TvRadioTransitionTest {
             Disposable.empty()
         }.`when`(history).restoreStreamState(
             any() ?: channel,
-            any() ?: Consumer<StreamStateEntity> {},
+            any() ?: Consumer<PlaybackResumeState> {},
             any() ?: Consumer<Throwable> {},
             any() ?: Action {}
         )
@@ -276,7 +275,7 @@ class TvRadioTransitionTest {
             lookup
         }.`when`(history).restoreStreamState(
             any() ?: channel,
-            any() ?: Consumer<StreamStateEntity> {},
+            any() ?: Consumer<PlaybackResumeState> {},
             any() ?: Consumer<Throwable> {},
             any() ?: Action {}
         )

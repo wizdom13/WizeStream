@@ -51,6 +51,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.sync.HistorySyncRecorder;
 import org.schabi.newpipe.util.ExtractorHelper;
+import org.schabi.newpipe.util.StreamTypeUtil;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -284,6 +285,8 @@ public class HistoryRecordManager {
             final long streamId = streamTable.upsert(new StreamEntity(info));
             recordWatchStreamDelete(streamId);
             streamStateTable.deleteStateForProfile(profileId, streamId);
+            LiveResumeRepository.invalidate(profileId);
+            database.liveResumeDAO().delete(profileId, streamId);
             streamHistoryTable.deleteStreamHistoryForProfile(profileId, streamId);
         })).subscribeOn(Schedulers.io())
                 .doOnComplete(() -> RecommendationWorkDispatcher.manuallySetWatched(
@@ -312,6 +315,8 @@ public class HistoryRecordManager {
             }
             recordWatchStreamDelete(streamId);
             streamStateTable.deleteStateForProfile(profileId, streamId);
+            LiveResumeRepository.invalidate(profileId);
+            database.liveResumeDAO().delete(profileId, streamId);
             streamHistoryTable.deleteStreamHistoryForProfile(profileId, streamId);
         })).subscribeOn(Schedulers.io());
     }
@@ -322,6 +327,8 @@ public class HistoryRecordManager {
                 return 0;
             }
             recordWatchAllDelete();
+            LiveResumeRepository.invalidate(profileId);
+            database.liveResumeDAO().deleteAllForProfile(profileId);
             return streamHistoryTable.deleteAllForProfile(profileId);
         }))
                 .doOnSuccess(deleted ->
@@ -336,6 +343,8 @@ public class HistoryRecordManager {
                 return 0;
             }
             recordProgressAllDelete();
+            LiveResumeRepository.invalidate(profileId);
+            database.liveResumeDAO().deleteAllForProfile(profileId);
             return streamStateTable.deleteAllForProfile(profileId);
         }))
                 .doOnSuccess(deleted ->
@@ -453,7 +462,8 @@ public class HistoryRecordManager {
     ///////////////////////////////////////////////////////
 
     public Maybe<StreamStateEntity> loadStreamState(final PlayQueueItem queueItem) {
-        if (queueItem.isLiveTv() || IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(queueItem.getStreamType())
+                || IncognitoMode.isEnabled(sharedPreferences)) {
             return Maybe.empty();
         }
         final Single<Long> streamId = queueItem.isLocalMedia()
@@ -469,7 +479,8 @@ public class HistoryRecordManager {
     }
 
     public Maybe<StreamStateEntity> loadStreamState(final StreamInfo info) {
-        if (IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(info.getStreamType())
+                || IncognitoMode.isEnabled(sharedPreferences)) {
             return Maybe.empty();
         }
         return Single.fromCallable(() -> streamTable.upsert(new StreamEntity(info)))
@@ -482,7 +493,8 @@ public class HistoryRecordManager {
     }
 
     public Completable saveStreamState(@NonNull final StreamInfo info, final long progressMillis) {
-        if (IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(info.getStreamType())
+                || IncognitoMode.isEnabled(sharedPreferences)) {
             return Completable.complete();
         }
         return Completable.fromAction(() -> database.runInTransaction(() -> {
@@ -513,7 +525,8 @@ public class HistoryRecordManager {
      */
     public Completable saveStreamState(@NonNull final PlayQueueItem item,
                                        final long progressMillis) {
-        if (item.isLiveTv() || IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(item.getStreamType())
+                || IncognitoMode.isEnabled(sharedPreferences)) {
             return Completable.complete();
         }
         return Completable.fromAction(() -> database.runInTransaction(() -> {

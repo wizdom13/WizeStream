@@ -151,7 +151,7 @@ public class MediaSessionPlayerUi extends PlayerUi
         // ForwardingPlayer means that all media session actions called on this player are
         // forwarded directly to the connected exoplayer, except for the overridden methods. So
         // override play and pause since our player adds more functionality to them over exoplayer.
-        return new ForwardingPlayer(player.getExoPlayer()) {
+        final ForwardingPlayer transport = new ForwardingPlayer(player.getExoPlayer()) {
             @Override
             public void play() {
                 player.play();
@@ -198,6 +198,7 @@ public class MediaSessionPlayerUi extends PlayerUi
                 }
             }
         };
+        return new ManualSeekSessionPlayer(transport, player::cancelLiveResumeForManualSeek);
     }
 
 

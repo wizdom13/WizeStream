@@ -80,5 +80,6 @@ internal class PlayerQueueSynchronizer(
                 }
             }
         }
+        player.updateLiveResume()
     }
 }

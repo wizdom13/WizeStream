@@ -7,18 +7,21 @@ package org.schabi.newpipe.player
 
 import android.util.Log
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import org.schabi.newpipe.R
-import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.learning.LearningSessionTracker
 import org.schabi.newpipe.local.history.HistoryRecordManager
+import org.schabi.newpipe.local.history.LiveResumeRepository
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.recommendations.RecommendationWatchTracker
+import org.schabi.newpipe.util.StreamTypeUtil
 
 /** Owns playback history persistence and active learning-session accounting. */
 internal class PlayerHistoryController(private val player: Player) {
@@ -27,6 +30,7 @@ internal class PlayerHistoryController(private val player: Player) {
     private val updates = CompositeDisposable()
     private val radioHistory = RadioSongHistoryController(player.context, updates)
     private val liveTvHistory = LiveTvHistoryController(player.context, updates)
+    private val liveResume = LiveResumeRepository(player.context)
 
     fun onRadioMetadata(metadata: androidx.media3.common.Metadata) {
         radioHistory.onMetadata(currentDirectItem()?.takeIf { it.isRadio }, metadata, player.isPlaying)
@@ -49,12 +53,23 @@ internal class PlayerHistoryController(private val player: Player) {
     /** The playback intent owns this lookup separately from pending history writes. */
     fun restoreStreamState(
         item: PlayQueueItem,
-        onSuccess: Consumer<in StreamStateEntity>,
+        onSuccess: Consumer<in PlaybackResumeState>,
         onError: Consumer<in Throwable>,
         onComplete: Action
-    ): Disposable = records().loadStreamState(item)
-        .observeOn(AndroidSchedulers.mainThread())
-        .subscribe(onSuccess, onError, onComplete)
+    ): Disposable {
+        val profileId = ProfileManager.getActiveProfileId(player.context)
+        val generation = LiveResumeRepository.generation(profileId)
+        val ordinary: Maybe<PlaybackResumeState> = if (StreamTypeUtil.isLiveStream(item.streamType)) {
+            Maybe.empty()
+        } else {
+            records().loadStreamState(item).map<PlaybackResumeState> { PlaybackResumeState.OnDemand(it) }
+        }
+        return liveResume.load(profileId, item)
+            .map<PlaybackResumeState> { PlaybackResumeState.Live(it, generation) }
+            .switchIfEmpty(ordinary)
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe(onSuccess, onError, onComplete)
+    }
 
     fun registerViewed() {
         val item = player.currentItem
@@ -77,6 +92,7 @@ internal class PlayerHistoryController(private val player: Player) {
         if (!isWatchHistoryEnabled()) {
             return
         }
+        if (player.saveLiveResume()) return
         val item = player.currentItem
         if (item?.isLocalMedia == true) {
             updates.add(

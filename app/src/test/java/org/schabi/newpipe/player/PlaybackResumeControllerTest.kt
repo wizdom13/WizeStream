@@ -82,7 +82,7 @@ class PlaybackResumeControllerTest {
             request.disposable
         }.`when`(history).restoreStreamState(
             any() ?: item("unused"),
-            any() ?: Consumer<StreamStateEntity> {},
+            any() ?: Consumer<PlaybackResumeState> {},
             any() ?: Consumer<Throwable> {},
             any() ?: Action {}
         )
@@ -108,14 +108,14 @@ class PlaybackResumeControllerTest {
     @Test fun currentResumeRestoresPositionAndHonorsPausedPlayback() {
         controller.handle(intent(queue("resume"), resume = true).putExtra(Player.PLAY_WHEN_READY, false))
         assertTrue(starts.isEmpty())
-        restores.single().success.accept(StreamStateEntity(1, 25_000))
+        restores.single().success.accept(PlaybackResumeState.OnDemand(StreamStateEntity(1, 25_000)))
         assertEquals(25_000L, currentQueue!!.item!!.recoveryPosition)
         assertEquals(false, starts.single().second)
     }
 
     @Test fun finishedHistoryStartsFromTheBeginning() {
         controller.handle(intent(queue("finished"), resume = true))
-        restores.single().success.accept(StreamStateEntity(1, 599_000))
+        restores.single().success.accept(PlaybackResumeState.OnDemand(StreamStateEntity(1, 599_000)))
         assertEquals(PlayQueueItem.RECOVERY_UNSET, currentQueue!!.item!!.recoveryPosition)
         assertEquals(1, starts.size)
     }
@@ -136,7 +136,7 @@ class PlaybackResumeControllerTest {
             controller.handle(intent(queue("latest-$completion"), resume = true))
             val latest = restores.last()
             assertTrue(old.disposable.isDisposed)
-            latest.success.accept(StreamStateEntity(1, 45_000))
+            latest.success.accept(PlaybackResumeState.OnDemand(StreamStateEntity(1, 45_000)))
             val selected = currentQueue
             old.finish(completion)
             assertSame(selected, currentQueue)
@@ -274,13 +274,13 @@ class PlaybackResumeControllerTest {
     /** Deliver callbacks even after disposal to model a result already queued for the UI thread. */
     private class HistoryRequest(
         val item: PlayQueueItem,
-        val success: Consumer<StreamStateEntity>,
+        val success: Consumer<PlaybackResumeState>,
         val error: Consumer<Throwable>,
         val empty: Action,
         val disposable: Disposable = Disposable.empty()
     ) {
         fun finish(completion: Completion) = when (completion) {
-            Completion.SUCCESS -> success.accept(StreamStateEntity(1, 25_000))
+            Completion.SUCCESS -> success.accept(PlaybackResumeState.OnDemand(StreamStateEntity(1, 25_000)))
             Completion.ERROR -> error.accept(IllegalStateException("History unavailable"))
             Completion.EMPTY -> empty.run()
         }
