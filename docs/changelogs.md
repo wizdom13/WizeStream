@@ -38,6 +38,7 @@ Release history is listed newest first. The number beside each release is its An
 
 ### Chat replay
 
+- Copy the complete text of a normal live-chat message from its long-press menu, including messages longer than the visible row.
 - Offer YouTube chat replay for completed broadcasts without changing their normal video playback, and confirm chat availability from the provider response.
 - Read supported live and replay continuation formats, preserve replay position and seeking, and show retryable chat failures separately from unavailable chat instead of silently returning no messages.
 
