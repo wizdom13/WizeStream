@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_view_genres">View genres</string>
+    <string name="radio_station_genres">Genres: %1$s</string>
+</resources>

@@ -29,7 +29,7 @@ internal data class RadioStation(
         .put("stationId", stationId)
         .put("country", country)
         .put("language", language)
-        .put("genres", genres)
+        .put("genres", RadioStationGenres.forStorage(genres))
         .put("websiteUrl", websiteUrl)
         .put("codec", codec)
         .put("bitrateKbps", bitrateKbps)
@@ -59,7 +59,7 @@ internal data class RadioStation(
             return RadioStation(
                 name, url, json.optString("details"), json.optBoolean("hls"), secureRadioUrl(json.optString("logoUrl")),
                 json.optString("stationId").take(256), json.optString("country").take(128),
-                json.optString("language").take(256), json.optString("genres").take(512),
+                json.optString("language").take(256), RadioStationGenres.forStorage(json.optString("genres")),
                 secureRadioUrl(json.optString("websiteUrl")), json.optString("codec").take(64),
                 json.optInt("bitrateKbps").coerceIn(0, 100_000),
                 DirectStreamDescriptor.Source.entries.firstOrNull { it.name == json.optString("source") }
