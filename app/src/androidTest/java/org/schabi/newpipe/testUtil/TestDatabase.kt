@@ -2,6 +2,7 @@ package org.schabi.newpipe.testUtil
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.util.IdentityHashMap
 import java.util.concurrent.Executor
 import org.junit.Assert.assertSame
 import org.junit.rules.TestRule
@@ -17,19 +18,20 @@ class TestDatabase : TestRule {
 
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
-            var previousDatabase: Any? = null
+            var failure: Throwable? = null
             try {
-                synchronized(NewPipeDatabase::class.java) {
-                    previousDatabase = databaseField.get(null)
-                    database = createReplacingNewPipeDatabase()
-                }
+                database = createReplacingNewPipeDatabase()
                 base.evaluate()
+            } catch (error: Throwable) {
+                failure = error
+                throw error
             } finally {
-                // Detach the fixture before closing it so later tests never inherit its closed DB.
-                synchronized(NewPipeDatabase::class.java) {
-                    databaseField.set(null, previousDatabase)
+                try {
+                    if (::database.isInitialized) closeReplacingNewPipeDatabase(database)
+                } catch (error: Throwable) {
+                    if (failure == null) throw error
+                    failure.addSuppressed(error)
                 }
-                if (::database.isInitialized) database.close()
             }
         }
     }
@@ -38,7 +40,9 @@ class TestDatabase : TestRule {
         private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply {
             isAccessible = true
         }
+        private val previousDatabases = IdentityHashMap<AppDatabase, AppDatabase?>()
 
+        /** Pair manual fixtures with [closeReplacingNewPipeDatabase], including in failing tests. */
         @JvmOverloads
         fun createReplacingNewPipeDatabase(queryExecutor: Executor? = null): AppDatabase {
             val database = Room.inMemoryDatabaseBuilder(
@@ -57,6 +61,7 @@ class TestDatabase : TestRule {
             // Serialize with lazy initialization so an in-flight background open cannot
             // overwrite the fixture after its identity has been checked.
             synchronized(NewPipeDatabase::class.java) {
+                previousDatabases[database] = databaseField.get(null) as AppDatabase?
                 databaseField.set(null, database)
                 assertSame(
                     "Mocking database failed!",
@@ -66,6 +71,24 @@ class TestDatabase : TestRule {
             }
 
             return database
+        }
+
+        /** Restores the fixture's owner before closing it, without replacing a newer fixture. */
+        fun closeReplacingNewPipeDatabase(database: AppDatabase) {
+            synchronized(NewPipeDatabase::class.java) {
+                if (!previousDatabases.containsKey(database)) return
+                val previousDatabase = previousDatabases.remove(database)
+                // If nested fixtures close out of order, their eventual restoration must skip
+                // this retired database. Keep only active owners, without guessing from isOpen:
+                // a valid Room database may not have opened its connection yet.
+                previousDatabases.entries.forEach { entry ->
+                    if (entry.value === database) entry.setValue(previousDatabase)
+                }
+                if (databaseField.get(null) === database) {
+                    databaseField.set(null, previousDatabase)
+                }
+            }
+            database.close()
         }
     }
 }

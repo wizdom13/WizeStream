@@ -10,7 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
@@ -26,16 +25,14 @@ class FeedGroupPickerTest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
-        val field = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-        val oldDatabase = field.get(null)
         val database = TestDatabase.createReplacingNewPipeDatabase()
-        val profile = ProfileManager.getActiveProfileId(context)
-        database.subscriptionDAO().insertAll(
-            (0 until 100).map {
-                SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@picker-$it", name = "Channel %03d".format(it), profileId = profile)
-            }
-        )
         try {
+            val profile = ProfileManager.getActiveProfileId(context)
+            database.subscriptionDAO().insertAll(
+                (0 until 100).map {
+                    SubscriptionEntity(serviceId = 0, url = "https://www.youtube.com/@picker-$it", name = "Channel %03d".format(it), profileId = profile)
+                }
+            )
             ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
                     FeedGroupDialog.newInstance().showNow(activity.supportFragmentManager, "picker-test")
@@ -75,8 +72,7 @@ class FeedGroupPickerTest {
                 }
             }
         } finally {
-            field.set(null, oldDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 

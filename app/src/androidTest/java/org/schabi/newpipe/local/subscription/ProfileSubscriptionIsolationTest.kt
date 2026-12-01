@@ -11,7 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
@@ -37,7 +36,7 @@ class ProfileSubscriptionIsolationTest {
         } finally {
             try {
                 if (::database.isInitialized) {
-                    NewPipeDatabase.close()
+                    TestDatabase.closeReplacingNewPipeDatabase(database)
                     // Closing Room cancels its coroutine scope. Drain the queued cleanup before
                     // stopping the executor so cancellation work can still be dispatched.
                     queryExecutor.submit {}.get(10, SECONDS)

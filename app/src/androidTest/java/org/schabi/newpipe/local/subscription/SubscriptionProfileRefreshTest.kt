@@ -84,18 +84,21 @@ class SubscriptionProfileRefreshTest {
 
     @After
     fun tearDown() {
-        instrumentation.runOnMainSync { viewModelStore.clear() }
-        ProfileManager.deleteProfile(context, studyProfileId)
-        ProfileManager.setActiveProfile(context, previousProfileId)
-        val editor = preferences.edit()
-            .putString(context.getString(R.string.current_service_key), previousService)
-            .putString(layoutKey, previousSubscriptionLayout)
-            .remove(collapseKey)
-            .remove(SubscriptionGroupViewPreferences.KEY)
-        previousGroupListViewMode?.let { editor.putBoolean(SubscriptionGroupViewPreferences.KEY, it) }
-        previousChannelsCollapsed?.let { editor.putBoolean(collapseKey, it) }
-        editor.commit()
-        database.close()
+        try {
+            instrumentation.runOnMainSync { viewModelStore.clear() }
+            ProfileManager.deleteProfile(context, studyProfileId)
+            ProfileManager.setActiveProfile(context, previousProfileId)
+            val editor = preferences.edit()
+                .putString(context.getString(R.string.current_service_key), previousService)
+                .putString(layoutKey, previousSubscriptionLayout)
+                .remove(collapseKey)
+                .remove(SubscriptionGroupViewPreferences.KEY)
+            previousGroupListViewMode?.let { editor.putBoolean(SubscriptionGroupViewPreferences.KEY, it) }
+            previousChannelsCollapsed?.let { editor.putBoolean(collapseKey, it) }
+            editor.commit()
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
     }
 
     @Test

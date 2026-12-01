@@ -43,7 +43,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.MainActivity
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.learning.model.LearningContentSourceEntity
@@ -73,8 +72,6 @@ class PlaylistOpeningUiTest {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val queryExecutor = Executors.newSingleThreadExecutor()
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-    private var oldDatabase: AppDatabase? = null
     private lateinit var database: AppDatabase
     private lateinit var savedPreferences: Map<String, Any?>
     private lateinit var first: String
@@ -85,7 +82,6 @@ class PlaylistOpeningUiTest {
     @Before
     fun setup() {
         savedPreferences = preferences.all.toMap()
-        oldDatabase = databaseField.get(null) as? AppDatabase
         database = TestDatabase.createReplacingNewPipeDatabase(queryExecutor)
         val suffix = UUID.randomUUID().toString().take(8)
         first = requireNotNull(ProfileManager.createProfile(context, "Opening A $suffix")).id
@@ -110,11 +106,13 @@ class PlaylistOpeningUiTest {
             if (::savedPreferences.isInitialized) restorePreferences()
         } finally {
             try {
-                queryExecutor.submit {}.get(5, SECONDS)
-                if (::database.isInitialized) NewPipeDatabase.close()
+                try {
+                    queryExecutor.submit {}.get(5, SECONDS)
+                } finally {
+                    if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+                }
                 queryExecutor.submit {}.get(5, SECONDS)
             } finally {
-                databaseField.set(null, oldDatabase?.takeIf { it.isOpen })
                 queryExecutor.shutdown()
                 assertTrue("Playlist queries did not stop", queryExecutor.awaitTermination(5, SECONDS))
             }

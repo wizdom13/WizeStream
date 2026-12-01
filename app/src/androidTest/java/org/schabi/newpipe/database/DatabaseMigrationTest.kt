@@ -1,23 +1,28 @@
 package org.schabi.newpipe.database
 
 import android.content.ContentValues
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
+import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.profiles.ProfileManager
@@ -27,6 +32,7 @@ import org.schabi.newpipe.sync.HistoryStreamIdentity
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
     companion object {
+        private const val MIGRATION_DATABASE_NAME = "newpipe-migration-test.db"
         private const val DEFAULT_SERVICE_ID = 0
         private const val DEFAULT_URL = "https://www.youtube.com/watch?v=cDphUib5iG4"
         private const val DEFAULT_TITLE = "Test Title"
@@ -51,8 +57,50 @@ class DatabaseMigrationTest {
     )
 
     @Test
+    fun migrationFixturesPreserveTheApplicationDatabaseFileAndOwner() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val applicationDatabase = NewPipeDatabase.getInstance(context)
+        val applicationFile = context.getDatabasePath(AppDatabase.DATABASE_NAME)
+        assertEquals(AppDatabase.DATABASE_NAME, applicationDatabase.openHelper.databaseName)
+        val sentinel = StreamEntity(
+            serviceId = DEFAULT_SERVICE_ID,
+            url = "https://example.com/migration-isolation/${UUID.randomUUID()}",
+            title = "Application row",
+            streamType = DEFAULT_TYPE,
+            duration = DEFAULT_DURATION,
+            uploader = DEFAULT_UPLOADER_NAME
+        )
+        sentinel.uid = applicationDatabase.streamDAO().insert(sentinel)
+        try {
+            assertTrue(applicationFile.isFile)
+            migrateDatabaseFrom22to23AddsSavedSearchFeeds()
+
+            // A fresh connection detects replacement of the file even if Room still holds
+            // an open connection to the original, unlinked database.
+            SQLiteDatabase.openDatabase(applicationFile.path, null, SQLiteDatabase.OPEN_READONLY).use { onDisk ->
+                assertEquals(Migrations.DB_VER_CURRENT, onDisk.version)
+                onDisk.rawQuery(
+                    "SELECT title FROM streams WHERE service_id = ? AND url = ?",
+                    arrayOf(sentinel.serviceId.toString(), sentinel.url)
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(sentinel.title, cursor.getString(0))
+                    assertFalse(cursor.moveToNext())
+                }
+            }
+            assertNull(getMigratedDatabase().streamDAO().getStreamDirect(sentinel.serviceId, sentinel.url))
+            assertSame(applicationDatabase, NewPipeDatabase.getInstance(context))
+            sentinel.title = "Application remains writable"
+            assertEquals(1, applicationDatabase.streamDAO().update(sentinel))
+            assertEquals(sentinel.title, NewPipeDatabase.getInstance(context).streamDAO().getStreamDirect(sentinel.uid)?.title)
+        } finally {
+            applicationDatabase.streamDAO().delete(sentinel)
+        }
+    }
+
+    @Test
     fun migrate36to37KeepsVodProgressAndDoesNotInventLiveAnchors() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_36).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_36).use { database ->
             database.execSQL(
                 "INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES " +
                     "(41, 0, 'https://example.com/video', 'Video', 'VIDEO_STREAM', 600, 'Channel'), " +
@@ -60,7 +108,7 @@ class DatabaseMigrationTest {
             )
             database.execSQL("INSERT INTO stream_state (profile_id, stream_id, progress_time) VALUES ('profile-a', 41, 30000), ('profile-a', 42, 40000), ('profile-b', 42, 60000)")
         }
-        testHelper.runMigrationsAndValidate(AppDatabase.DATABASE_NAME, Migrations.DB_VER_37, true, Migrations.MIGRATION_36_37).use { migrated ->
+        testHelper.runMigrationsAndValidate(MIGRATION_DATABASE_NAME, Migrations.DB_VER_37, true, Migrations.MIGRATION_36_37).use { migrated ->
             migrated.execSQL("PRAGMA foreign_keys = ON")
             migrated.query("SELECT profile_id, stream_id, progress_time FROM stream_state").use { cursor ->
                 assertTrue(cursor.moveToFirst())
@@ -85,7 +133,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate35to36PreservesMuteChoicesAndCachedContentWithoutInventingPendingAlerts() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_35).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_35).use { database ->
             database.execSQL(
                 "INSERT INTO subscriptions (uid, service_id, url, name, notification_mode, " +
                     "notification_keywords, profile_id, feed_muted) VALUES " +
@@ -99,7 +147,7 @@ class DatabaseMigrationTest {
             database.execSQL("INSERT INTO feed (stream_id, subscription_id, youtube_mode_mask, first_discovered_at) VALUES (42, 41, 1, 1000)")
         }
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_36,
             true,
             Migrations.MIGRATION_35_36
@@ -147,13 +195,13 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate34through36KeepsUnmutedDefaultAndEmptyPendingAlerts() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_34).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_34).use { database ->
             database.execSQL("INSERT INTO subscriptions (uid, service_id, url, name, notification_mode, profile_id) VALUES (41, 0, 'https://example.com/channel', 'Channel', 1, 'profile-a')")
             database.execSQL("INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES (42, 0, 'https://example.com/cached', 'Cached video', 'VIDEO_STREAM', 60, 'Channel')")
             database.execSQL("INSERT INTO feed (stream_id, subscription_id, youtube_mode_mask, first_discovered_at) VALUES (42, 41, 1, 1000)")
         }
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_36,
             true,
             Migrations.MIGRATION_34_35,
@@ -176,7 +224,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate34to35PreservesSubscriptionsAndFeedWithUnmutedDefaults() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_34).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_34).use { database ->
             database.execSQL(
                 "INSERT INTO subscriptions (uid, service_id, url, name, notification_mode, " +
                     "notification_keywords, youtube_mode_mask, profile_id, handle) VALUES " +
@@ -190,7 +238,7 @@ class DatabaseMigrationTest {
             database.execSQL("INSERT INTO feed_group_subscription_join (group_id, subscription_id) VALUES (9, 41)")
         }
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_35,
             true,
             Migrations.MIGRATION_34_35
@@ -236,7 +284,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate33to34PreservesStreamsAndHistoryWithoutGuessingUpcomingStatus() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_33).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_33).use { database ->
             for ((index, date) in listOf<Long?>(null, 0L, 4_102_444_800_000L).withIndex()) {
                 database.insert(
                     "streams",
@@ -257,7 +305,7 @@ class DatabaseMigrationTest {
             database.execSQL("INSERT INTO stream_history (stream_id, access_date, repeat_count, profile_id) VALUES (1, 123456789, 3, 'profile-a')")
         }
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_34,
             true,
             Migrations.MIGRATION_33_34
@@ -301,7 +349,7 @@ class DatabaseMigrationTest {
         val payloads = fields.map { (_, field) ->
             JSONObject().put(field, JSONObject().put("stream", JSONObject().put("serviceId", 0).put("url", url))).toString()
         } + listOf("{damaged", null, "{\"searchEvent\":{\"query\":\"unchanged\"}}")
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_32).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_32).use { database ->
             payloads.forEachIndexed { index, payload ->
                 database.insert(
                     "history_sync_records",
@@ -328,7 +376,7 @@ class DatabaseMigrationTest {
             }
         }
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_33,
             true,
             Migrations.MIGRATION_32_33
@@ -352,11 +400,11 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate30to31PreservesSubscriptionMetadata() {
-        val old = testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_30)
+        val old = testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_30)
         old.execSQL("INSERT INTO subscriptions (uid, service_id, url, name, notification_mode) VALUES (42, 0, 'https://www.youtube.com/channel/UCtest', 'Travel', 0)")
         old.close()
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_31,
             true,
             Migrations.MIGRATION_30_31
@@ -371,7 +419,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrate31to32PreservesHistoryAndLeavesCategoriesUnknown() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_31).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_31).use { database ->
             database.insert(
                 "streams",
                 SQLiteDatabase.CONFLICT_FAIL,
@@ -398,7 +446,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_32,
             true,
             Migrations.MIGRATION_31_32
@@ -460,7 +508,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrateDatabaseFrom2to3() {
-        val databaseInV2 = testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_2)
+        val databaseInV2 = testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_2)
 
         databaseInV2.run {
             insert(
@@ -495,74 +543,74 @@ class DatabaseMigrationTest {
         }
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_3,
             true,
             Migrations.MIGRATION_2_3
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_4,
             true,
             Migrations.MIGRATION_3_4
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_5,
             true,
             Migrations.MIGRATION_4_5
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_6,
             true,
             Migrations.MIGRATION_5_6
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_7,
             true,
             Migrations.MIGRATION_6_7
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_8,
             true,
             Migrations.MIGRATION_7_8
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_9,
             true,
             Migrations.MIGRATION_8_9
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_10,
             true,
             Migrations.MIGRATION_9_10
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11,
             true,
             Migrations.MIGRATION_10_11
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -604,7 +652,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrateDatabaseFrom7to8() {
-        val databaseInV7 = testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_7)
+        val databaseInV7 = testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_7)
 
         val defaultSearch1 = " abc "
         val defaultSearch2 = " abc"
@@ -651,39 +699,39 @@ class DatabaseMigrationTest {
         }
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_8,
             true,
             Migrations.MIGRATION_7_8
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_9,
             true,
             Migrations.MIGRATION_8_9
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_10,
             true,
             Migrations.MIGRATION_9_10
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11,
             true,
             Migrations.MIGRATION_10_11
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -700,7 +748,7 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrateDatabaseFrom8to9() {
-        val databaseInV8 = testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_8)
+        val databaseInV8 = testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_8)
 
         val localUid1: Long
         val localUid2: Long
@@ -755,32 +803,32 @@ class DatabaseMigrationTest {
         }
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_9,
             true,
             Migrations.MIGRATION_8_9
         )
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_10,
             true,
             Migrations.MIGRATION_9_10
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11,
             true,
             Migrations.MIGRATION_10_11
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -830,30 +878,30 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom9to10() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_9
         ).close()
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_10,
             true,
             Migrations.MIGRATION_9_10
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11,
             true,
             Migrations.MIGRATION_10_11
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -863,24 +911,24 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom10to11() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_10
         ).close()
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11,
             true,
             Migrations.MIGRATION_10_11
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -890,18 +938,18 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom11to12() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_11
         ).close()
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12,
             true,
             Migrations.MIGRATION_11_12
         )
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -911,12 +959,12 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom12to13() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_12
         ).close()
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13,
             true,
             Migrations.MIGRATION_12_13
@@ -926,7 +974,7 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom13to14DefaultsSubscriptionsToRegularYoutube() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_13
         ).apply {
             insert(
@@ -943,7 +991,7 @@ class DatabaseMigrationTest {
         }
 
         testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_14,
             true,
             Migrations.MIGRATION_13_14
@@ -958,7 +1006,7 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom14to15SeparatesYoutubeFeedModes() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_14
         ).apply {
             insert(
@@ -1006,7 +1054,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_15,
             true,
             Migrations.MIGRATION_14_15
@@ -1034,7 +1082,7 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom15to16AddsUploaderAvatar() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_15
         ).apply {
             insert(
@@ -1054,7 +1102,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_16,
             true,
             Migrations.MIGRATION_15_16
@@ -1081,13 +1129,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom16to17AddsLearningNotes() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_16
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_17,
             true,
             Migrations.MIGRATION_16_17
@@ -1100,13 +1148,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom17to18AddsLearningSessions() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_17
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_18,
             true,
             Migrations.MIGRATION_17_18
@@ -1119,13 +1167,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom18to19AddsMembershipRestriction() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_18
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_19,
             true,
             Migrations.MIGRATION_18_19
@@ -1144,13 +1192,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom19to20AddsLocalMediaSourceColumns() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_19
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_20,
             true,
             Migrations.MIGRATION_19_20
@@ -1173,13 +1221,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom20to21AddsLearningContentSelection() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_20
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_21,
             true,
             Migrations.MIGRATION_20_21
@@ -1204,13 +1252,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom21to22AddsNotificationKeywordFilters() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_21
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_22,
             true,
             Migrations.MIGRATION_21_22
@@ -1249,13 +1297,13 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom22to23AddsSavedSearchFeeds() {
         val database = testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_22
         )
         database.close()
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_23,
             true,
             Migrations.MIGRATION_22_23
@@ -1270,13 +1318,13 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrateDatabaseFrom23to24PreservesFeedMembershipsWithUnknownDiscoveryTime() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_23).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_23).use { database ->
             database.execSQL("INSERT INTO subscriptions (uid, service_id, url, notification_mode) VALUES (7, 0, 'https://example.com/channel', 0)")
             database.execSQL("INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES (42, 0, 'https://example.com/video', 'Video', 'VIDEO_STREAM', 60, 'Channel')")
             database.execSQL("INSERT INTO feed (stream_id, subscription_id, youtube_mode_mask) VALUES (42, 7, 1)")
         }
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_24,
             true,
             Migrations.MIGRATION_23_24
@@ -1293,7 +1341,7 @@ class DatabaseMigrationTest {
     fun migrateDatabaseFrom24to25ScopesSubscriptionsAndGroupsToDefaultProfile() {
         val defaultProfileId = "00000000-0000-0000-0000-000000000000"
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_24
         ).use { database ->
             database.execSQL(
@@ -1308,7 +1356,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_25,
             true,
             Migrations.MIGRATION_24_25
@@ -1345,7 +1393,7 @@ class DatabaseMigrationTest {
     fun migrateDatabaseFrom25to26ScopesWatchHistoryAndProgressToDefaultProfile() {
         val defaultProfileId = "00000000-0000-0000-0000-000000000000"
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_25
         ).use { database ->
             database.execSQL(
@@ -1370,7 +1418,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_26,
             true,
             Migrations.MIGRATION_25_26
@@ -1414,7 +1462,7 @@ class DatabaseMigrationTest {
     fun migrateDatabaseFrom26to27ScopesPlaylistsAndSavedFeedsToDefaultProfile() {
         val defaultProfileId = "00000000-0000-0000-0000-000000000000"
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_26
         ).use { database ->
             database.execSQL(
@@ -1435,7 +1483,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_27,
             true,
             Migrations.MIGRATION_26_27
@@ -1481,7 +1529,7 @@ class DatabaseMigrationTest {
     fun migrateDatabaseFrom27to28ScopesSyncJournalsToDefaultProfile() {
         val defaultProfileId = "00000000-0000-0000-0000-000000000000"
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_27
         ).use { database ->
             database.execSQL(
@@ -1506,7 +1554,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_28,
             true,
             Migrations.MIGRATION_27_28
@@ -1559,7 +1607,7 @@ class DatabaseMigrationTest {
     @Test
     fun migrateDatabaseFrom28to29PersistsShortFormClassification() {
         testHelper.createDatabase(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_28
         ).use { database ->
             database.execSQL(
@@ -1577,7 +1625,7 @@ class DatabaseMigrationTest {
         }
 
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_29,
             true,
             Migrations.MIGRATION_28_29
@@ -1597,14 +1645,14 @@ class DatabaseMigrationTest {
 
     @Test
     fun migrateDatabaseFrom29to30KeepsSearchHistoryInDefaultProfile() {
-        testHelper.createDatabase(AppDatabase.DATABASE_NAME, Migrations.DB_VER_29).use { database ->
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_29).use { database ->
             database.execSQL(
                 "INSERT INTO search_history (id, service_id, search, creation_date) " +
                     "VALUES (42, 0, 'kept query', 1000)"
             )
         }
         val migrated = testHelper.runMigrationsAndValidate(
-            AppDatabase.DATABASE_NAME,
+            MIGRATION_DATABASE_NAME,
             Migrations.DB_VER_30,
             true,
             Migrations.MIGRATION_29_30
@@ -1622,7 +1670,7 @@ class DatabaseMigrationTest {
         val database: AppDatabase = Room.databaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
-            AppDatabase.DATABASE_NAME
+            MIGRATION_DATABASE_NAME
         )
             .addMigrations(
                 Migrations.MIGRATION_13_14,

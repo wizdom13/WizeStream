@@ -66,7 +66,7 @@ public class SubscriptionManagerTest {
 
     @After
     public void cleanUp() {
-        database.close();
+        TestDatabase.Companion.closeReplacingNewPipeDatabase(database);
     }
 
     @Test
