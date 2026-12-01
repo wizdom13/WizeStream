@@ -1,15 +1,15 @@
 {
   "name": "WizeStream",
-  "release": "1.56.0",
+  "release": "1.57.0",
   "releaseDate": "2026-11-30",
-  "reviewed": "2026-11-30",
-  "sourceCommit": "c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca",
+  "reviewed": "2026-12-01",
+  "sourceCommit": "d960b185302a63564b9ffadb8e4229de42abdbb2",
   "repository": "https://github.com/wizdom13/WizeStream",
   "projects": [
     {
       "key": "wizestream",
       "name": "WizeStream",
-      "version": "1.56.0 + marked development changes",
+      "version": "1.57.0 + marked development changes",
       "url": "https://github.com/wizdom13/WizeStream",
       "status": "Active"
     },
@@ -79,7 +79,7 @@
       "feature": "Streaming services",
       "cells": {
         "wizestream": {
-          "text": "YouTube/Music, SoundCloud, PeerTube, Bandcamp, media.ccc.de, Bilibili, Niconico, Rumble, BitChute; experimental Odysee; Vimeo",
+          "text": "YouTube/Music, SoundCloud, PeerTube, Bandcamp, media.ccc.de, Bilibili, Niconico, Rumble, BitChute; experimental Odysee; Vimeo; RSS/Atom podcasts",
           "level": "yes",
           "next": false
         },
@@ -482,9 +482,9 @@
       "feature": "Adjustable buffer target",
       "cells": {
         "wizestream": {
-          "text": "Media3 defaults; no exposed total-duration target",
-          "level": "partial",
-          "next": false
+          "text": "Streaming-buffer presets and validated custom targets in development; 1.57.0 uses Media3 defaults",
+          "level": "yes",
+          "next": true
         },
         "newpipe": {
           "text": "Not integrated",
@@ -761,7 +761,7 @@
       "feature": "Video, audio and caption downloads",
       "cells": {
         "wizestream": {
-          "text": "Yes; separate companion captions supported",
+          "text": "Video/audio downloads, separate companion captions and inline caption export",
           "level": "yes",
           "next": false
         },
@@ -1011,7 +1011,7 @@
         "wizestream": {
           "text": "Per-profile channel visits, live reopening and History JSON transfer; excluded from Device Sync",
           "level": "yes",
-          "next": true
+          "next": false
         },
         "newpipe": {
           "text": "Not integrated",
@@ -1071,7 +1071,7 @@
       "feature": "Appearance and navigation",
       "cells": {
         "wizestream": {
-          "text": "Material 3 dialogs, floating navigation, exact custom colors and theme packs; per-profile service visibility in development",
+          "text": "Material 3 dialogs, floating navigation, exact custom colors and theme packs; per-profile service visibility",
           "level": "yes",
           "next": false
         },
@@ -1288,9 +1288,9 @@
       "feature": "Saved searches and filter presets",
       "cells": {
         "wizestream": {
-          "text": "Profile/service presets and reusable cached search feeds",
+          "text": "Profile/service presets and saved search feeds; automatic filter memory in development",
           "level": "yes",
-          "next": false
+          "next": true
         },
         "newpipe": {
           "text": "Not integrated",
@@ -1786,7 +1786,7 @@
         "wizestream": {
           "text": "Collapse rows or temporarily disable choices; retained per profile/group",
           "level": "yes",
-          "next": true
+          "next": false
         },
         "newpipe": {
           "text": "Not integrated",
@@ -1816,32 +1816,44 @@
       "project": "WizeStream",
       "links": [
         [
-          "Reviewed release 1.56.0",
-          "https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0"
+          "Reviewed release 1.57.0",
+          "https://github.com/wizdom13/WizeStream/releases/tag/v1.57.0"
         ],
         [
           "Reviewed source and feature inventory",
-          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/README.md"
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/README.md"
         ],
         [
           "Release history and development changes",
-          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/changelogs.md"
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/docs/changelogs.md"
         ],
         [
           "Service plugin contracts",
-          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/plugins.md"
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/docs/plugins.md"
         ],
         [
           "HLS download scope",
-          "https://github.com/wizdom13/WizeStream/blob/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca/docs/hls-downloads.md"
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/docs/hls-downloads.md"
         ],
         [
-          "Manage services (development)",
-          "https://github.com/wizdom13/WizeStream/blob/pipe/README.md#manage-the-service-list"
+          "Manage services (since 1.57.0)",
+          "https://github.com/wizdom13/WizeStream/blob/b71c6c862f17cfa553bbfa6113d74ee5eddda534/docs/changelogs.md#manage-services"
         ],
         [
-          "Live TV history (development)",
-          "https://github.com/wizdom13/WizeStream/blob/pipe/app/src/main/java/org/schabi/newpipe/player/LiveTvHistoryController.kt"
+          "Live TV history (since 1.57.0)",
+          "https://github.com/wizdom13/WizeStream/blob/b71c6c862f17cfa553bbfa6113d74ee5eddda534/app/src/main/java/org/schabi/newpipe/player/LiveTvHistoryController.kt"
+        ],
+        [
+          "RSS podcasts and OPML (since 1.57.0)",
+          "https://github.com/wizdom13/WizeStream/blob/b71c6c862f17cfa553bbfa6113d74ee5eddda534/docs/podcasts.md"
+        ],
+        [
+          "Buffering controls (development)",
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/app/src/main/java/org/schabi/newpipe/player/helper/PlaybackBufferSettings.kt"
+        ],
+        [
+          "Remembered search filters (development)",
+          "https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/app/src/main/java/org/schabi/newpipe/fragments/list/search/RememberedSearchFilters.kt"
         ]
       ]
     },
@@ -2118,6 +2130,6 @@
     }
   ],
   "baseUrl": "https://wizestream.org/",
-  "releaseCommit": "f219fa1880997de913b534dd59ba39a07d4c56e2",
+  "releaseCommit": "b71c6c862f17cfa553bbfa6113d74ee5eddda534",
   "comparisonReviewed": "2026-11-30"
 }
