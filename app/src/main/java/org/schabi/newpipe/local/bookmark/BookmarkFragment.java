@@ -45,6 +45,8 @@ import org.schabi.newpipe.learning.LearningContentManager;
 import org.schabi.newpipe.learning.LearningMode;
 import org.schabi.newpipe.learning.LearningPlaylistMarker;
 import org.schabi.newpipe.local.BaseLocalListFragment;
+import org.schabi.newpipe.local.LibraryServiceScope;
+import org.schabi.newpipe.local.feed.FeedScope;
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager;
 import org.schabi.newpipe.local.playlist.PlaylistCompactControls;
 import org.schabi.newpipe.local.playlist.RemotePlaylistManager;
@@ -113,6 +115,9 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     public String selectedCategory = PlaylistCategories.ALL;
     @State
     public String categoryProfileId;
+    @State
+    public int selectedLibraryService = LibraryServiceScope.FOLLOW_SELECTED;
+    private int playlistServiceId = LibraryServiceScope.ALL_SERVICES;
 
     ///////////////////////////////////////////////////////////////////////////
     // Fragment LifeCycle - Creation
@@ -128,7 +133,10 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         categoryProfileId = ProfileManager.getActiveProfileId(requireContext());
         if (!categoryProfileId.equals(restoredProfileId)) {
             itemsListState = null;
+            selectedLibraryService = LibraryServiceScope.FOLLOW_SELECTED;
         }
+        playlistServiceId = LibraryServiceScope.resolve(requireContext(), selectedLibraryService)
+                .getServiceId();
         final AppDatabase database = NewPipeDatabase.getInstance(activity);
         localPlaylistManager = new LocalPlaylistManager(database, categoryProfileId);
         remotePlaylistManager = new RemotePlaylistManager(database, categoryProfileId);
@@ -210,6 +218,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                     () -> itemsListState = null);
             PlaylistOpeningPreferences.rememberCategory(requireContext(),
                     categoryProfileId, selectedCategory);
+            refreshServiceScope();
         }
     }
 
@@ -278,6 +287,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             selectionController.show();
         });
         updateCategoryLabel();
+        updateServiceFilter();
 
         itemListAdapter.setUseItemHandle(true);
         updateEditMode();
@@ -350,6 +360,10 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             debounceSaver.setNoChangesToSave();
         }
         isLoadingComplete.set(false);
+        disposables.add(FeedScope.changes(requireContext())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(scope -> refreshServiceScope(), error -> showError(new ErrorInfo(error,
+                        UserAction.REQUESTED_BOOKMARK, "Loading playlist service scope"))));
         disposables.add(NewPipeDatabase.getInstance(requireContext()).learningContentDAO()
                 .observeSourceIds().subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread()).subscribe(ids -> {
@@ -509,10 +523,13 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 this::editSeparatorRow);
         itemListAdapter.clearStreamItemList();
         itemListAdapter.setItemHandleEnabled(editMode && !isPlaylistListFiltered());
-        setEmptyStateMessage(isPlaylistListFiltered()
-                ? R.string.search_no_results : R.string.empty_list_subtitle);
+        setEmptyStateMessage(playlistServiceId != LibraryServiceScope.ALL_SERVICES
+                && !isContextualSearchActive() ? R.string.playlist_service_empty
+                : isPlaylistListFiltered() ? R.string.search_no_results
+                : R.string.empty_list_subtitle);
 
         final List<PlaylistLocalItem> categoryPlaylists = completePlaylists.stream()
+                .filter(playlist -> PlaylistServiceFilter.includes(playlist, playlistServiceId))
                 .filter(playlist -> LEARNING_CATEGORY.equals(selectedCategory)
                         ? isLearningPlaylist(playlist)
                         : categories.matches(categoryKey(playlist), selectedCategory))
@@ -522,7 +539,9 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 playlist -> new String[]{playlist.getOrderingName()}));
         results.addAll(NoteSearch.bookmarkStreams(bookmarkNotes, contextualSearchQuery,
                 categoryPlaylists.stream().map(BookmarkFragment::categoryKey)
-                        .collect(java.util.stream.Collectors.toSet())));
+                        .collect(java.util.stream.Collectors.toSet())).stream()
+                .filter(item -> PlaylistServiceFilter.includes(item, playlistServiceId))
+                .collect(java.util.stream.Collectors.toList()));
 
         if (results.isEmpty()) {
             showEmptyState();
@@ -1042,7 +1061,42 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     }
 
     private boolean isPlaylistListFiltered() {
-        return !PlaylistCategories.allowsReordering(isContextualSearchActive(), selectedCategory);
+        return selectedLibraryService != LibraryServiceScope.ALL_SERVICES
+                || !PlaylistCategories.allowsReordering(isContextualSearchActive(),
+                        selectedCategory);
+    }
+
+    private void updateServiceFilter() {
+        if (getView() != null) {
+            PlaylistServiceFilter.bind(getView(), categoryProfileId, selectedLibraryService,
+                    this::setLibraryServiceFilter);
+        }
+    }
+
+    private void refreshServiceScope() {
+        final int serviceId = LibraryServiceScope.resolve(requireContext(), selectedLibraryService)
+                .getServiceId();
+        updateServiceFilter();
+        if (playlistServiceId != serviceId) {
+            playlistServiceId = serviceId;
+            itemsListState = null;
+            if (selectionController != null) {
+                selectionController.close();
+            }
+            if (getView() != null) {
+                showFilteredPlaylists();
+            }
+        }
+    }
+
+    private void setLibraryServiceFilter(final int selection) {
+        if (selectedLibraryService == selection) {
+            return;
+        }
+        captureCanonicalOrderFromAdapter();
+        saveImmediate();
+        selectedLibraryService = selection;
+        refreshServiceScope();
     }
 
     private static String categoryKey(final PlaylistLocalItem playlist) {

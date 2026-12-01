@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.info_list.ItemViewMode
 import org.schabi.newpipe.ktx.throttleLatestDropOverflow
+import org.schabi.newpipe.local.LibraryServiceScope
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.search.ContextualSearchHelper
@@ -42,7 +43,10 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private val mutableStateLiveData = MutableLiveData<SubscriptionState>()
     private val mutableFeedGroupsLiveData = MutableLiveData<Pair<List<Group>, Boolean>>()
     private val filterQuery = BehaviorProcessor.createDefault("")
-    private val serviceFilter = BehaviorProcessor.createDefault(SubscriptionServiceFilter.ALL_SERVICES)
+    private val serviceFilter = BehaviorProcessor.createDefault(SubscriptionServiceFilter.FOLLOW_SELECTED)
+    private val serviceScope = Flowable.combineLatest(serviceFilter, FeedScope.changes(application)) { selection, selected ->
+        LibraryServiceScope.resolve(selection, selected)
+    }.distinctUntilChanged()
     val stateLiveData: LiveData<SubscriptionState> = mutableStateLiveData
     val feedGroupsLiveData: LiveData<Pair<List<Group>, Boolean>> = mutableFeedGroupsLiveData
 
@@ -57,7 +61,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         stateItemsDisposable.dispose()
         feedGroupItemsDisposable.dispose()
         activeProfileId = profileId
-        serviceFilter.onNext(SubscriptionServiceFilter.ALL_SERVICES)
+        serviceFilter.onNext(SubscriptionServiceFilter.FOLLOW_SELECTED)
 
         // The ViewModel survives activity recreation when switching profiles. Drop its cached
         // rows before observing the new profile, including when that profile has no subscriptions.
@@ -101,7 +105,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private fun observeSubscriptions(profileId: String): Disposable {
         val subscriptionManager = SubscriptionManager(getApplication(), profileId)
         // Observe the complete profile so choices and saved order survive filtering.
-        // The explicit screen filter is independent of the selected browsing service.
+        // Resolve the view's scope separately; filtering must never overwrite hidden saved rows.
         val subscriptions = subscriptionManager.getSubscriptionsForScope(
             scope = FeedScope(FeedScope.ALL_SERVICES, 0)
         )
@@ -114,14 +118,14 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             subscriptions,
             SubscriptionLayout(getApplication(), profileId).observe(),
             filterQuery.distinctUntilChanged(),
-            serviceFilter.distinctUntilChanged(),
+            serviceScope,
             SubscriptionOrderPreferences(getApplication(), profileId).observe()
-        ) { entities, saved, query, serviceId, order ->
+        ) { entities, saved, query, scope, order ->
             val visible = entities.filter {
-                SubscriptionServiceFilter.matches(serviceId, it) && SubscriptionSearch.matches(query, it)
+                scope.includes(it) && SubscriptionSearch.matches(query, it)
             }
             val visibleKeys = visible.map(SubscriptionLayout::key).toSet()
-            val filtered = ContextualSearchHelper.isActive(query) || serviceId != SubscriptionServiceFilter.ALL_SERVICES
+            val filtered = ContextualSearchHelper.isActive(query) || scope.serviceId != SubscriptionServiceFilter.ALL_SERVICES
             val manual = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key))
             val arranged = SubscriptionOrderPreferences.arrange(manual, entities, order).filter { entry ->
                 if (entry.separator != null) !filtered && visible.isNotEmpty() else entry.key in visibleKeys

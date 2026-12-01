@@ -49,8 +49,14 @@ import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.learning.model.LearningContentSourceEntity
 import org.schabi.newpipe.database.playlist.PlaylistLocalItem
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
+import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.learning.LearningMode
+import org.schabi.newpipe.local.LibraryServiceScope
 import org.schabi.newpipe.local.LocalItemListAdapter
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.profiles.ProfileTransferPreferences
@@ -58,6 +64,7 @@ import org.schabi.newpipe.settings.tabs.Tab
 import org.schabi.newpipe.settings.tabs.TabsManager
 import org.schabi.newpipe.testUtil.TestDatabase
 import org.schabi.newpipe.util.NavigationHelper
+import org.schabi.newpipe.util.ServiceHelper
 
 @RunWith(AndroidJUnit4::class)
 class PlaylistOpeningUiTest {
@@ -84,6 +91,7 @@ class PlaylistOpeningUiTest {
         first = requireNotNull(ProfileManager.createProfile(context, "Opening A $suffix")).id
         second = requireNotNull(ProfileManager.createProfile(context, "Opening B $suffix")).id
         assertTrue(ProfileManager.setActiveProfile(context, first))
+        ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId)
         firstRows = seedPlaylists(first, "A")
         secondRows = seedPlaylists(second, "B")
         TabsManager.getManager(context).saveTabs(listOf(Tab.Type.BLANK.tab))
@@ -311,17 +319,76 @@ class PlaylistOpeningUiTest {
         assertEquals("music", PlaylistOpeningPreferences.getLastCategory(context, second))
     }
 
+    @Test
+    fun selectedServiceAndExplicitAllSurviveRecreationWithoutLosingMixedOrEmptyPlaylists() {
+        val podcast = seedServicePlaylist(first, "Podcast episodes", listOf(ServiceList.Podcasts.serviceId), 40)
+        val mixed = seedServicePlaylist(first, "Mixed episodes", listOf(0, ServiceList.Podcasts.serviceId), 50)
+        val empty = seedServicePlaylist(first, "Empty playlist", emptyList(), 60)
+        database.playlistRemoteDAO().insert(
+            PlaylistRemoteEntity(serviceId = 0, orderingName = "YouTube bookmark", url = "https://www.youtube.com/playlist?list=fixture", thumbnailUrl = null, uploader = "Fixture", displayIndex = 70, streamCount = 2, profileId = first)
+        )
+        val originalOrder = persistedOrder(first)
+        val mixedContents = database.playlistStreamDAO().getOrderedStreamsDirectForProfile(first, mixed).map { it.uid }
+        val videoNames = listOf("A Course", "A Music", "A Other", "Mixed episodes", "YouTube bookmark")
+        val podcastNames = listOf("Podcast episodes", "Mixed episodes")
+        val allNames = listOf("A Course", "A Music", "A Other", "Podcast episodes", "Mixed episodes", "Empty playlist", "YouTube bookmark")
+
+        withBookmarks { scenario ->
+            assertNames(scenario, videoNames, LibraryServiceScope.FOLLOW_SELECTED)
+            onActivity(scenario) { ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId) }
+            assertNames(scenario, podcastNames, LibraryServiceScope.FOLLOW_SELECTED)
+            scenario.recreate()
+            assertNames(scenario, podcastNames, LibraryServiceScope.FOLLOW_SELECTED)
+
+            onView(withId(R.id.playlist_service_filter)).perform(click())
+            chooseDialogText(context.getString(R.string.subscription_service_all))
+            assertNames(scenario, allNames, LibraryServiceScope.ALL_SERVICES)
+            onActivity(scenario) { ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId) }
+            assertNames(scenario, allNames, LibraryServiceScope.ALL_SERVICES)
+            scenario.recreate()
+            assertNames(scenario, allNames, LibraryServiceScope.ALL_SERVICES)
+
+            onView(withId(R.id.playlist_service_filter)).perform(click())
+            chooseDialogText(context.getString(R.string.library_service_selected_name, ServiceList.YouTube.serviceInfo.name))
+            assertNames(scenario, videoNames, LibraryServiceScope.FOLLOW_SELECTED)
+            onActivity(scenario) { ServiceHelper.setSelectedServiceId(context, ServiceList.PeerTube.serviceId) }
+            assertNames(scenario, emptyList(), LibraryServiceScope.FOLLOW_SELECTED)
+
+            // A restored All choice belongs to this screen's profile, not the next profile.
+            onView(withId(R.id.playlist_service_filter)).perform(click())
+            chooseDialogText(context.getString(R.string.subscription_service_all))
+            assertNames(scenario, allNames, LibraryServiceScope.ALL_SERVICES)
+            onActivity(scenario) {
+                assertTrue(ProfileManager.setActiveProfile(context, second))
+                ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId)
+            }
+            scenario.recreate()
+            assertNames(scenario, listOf("B Course", "B Music", "B Other"), LibraryServiceScope.FOLLOW_SELECTED)
+        }
+        assertEquals(originalOrder, persistedOrder(first))
+        assertEquals(mixedContents, database.playlistStreamDAO().getOrderedStreamsDirectForProfile(first, mixed).map { it.uid })
+        assertEquals(1, database.playlistStreamDAO().getOrderedStreamsDirectForProfile(first, podcast).size)
+        assertTrue(database.playlistStreamDAO().getOrderedStreamsDirectForProfile(first, empty).isEmpty())
+    }
+
+    @Test
+    fun aServiceDialogCannotChangeTheOldScreenAfterItsProfileWasSwitched() {
+        withBookmarks { scenario ->
+            assertNames(scenario, listOf("A Course", "A Music", "A Other"), LibraryServiceScope.FOLLOW_SELECTED)
+            onActivity(scenario) { activity ->
+                current(activity).requireView().findViewById<View>(R.id.playlist_service_filter).performClick()
+                assertTrue(ProfileManager.setActiveProfile(context, second))
+            }
+            chooseDialogText(context.getString(R.string.subscription_service_all))
+            onActivity(scenario) { assertEquals(LibraryServiceScope.FOLLOW_SELECTED, current(it).selectedLibraryService) }
+            scenario.recreate()
+            assertNames(scenario, listOf("B Course", "B Music", "B Other"), LibraryServiceScope.FOLLOW_SELECTED)
+        }
+    }
+
     private fun seedPlaylists(profile: String, prefix: String): List<Long> {
         val rows = listOf("Course", "Music", "Other").mapIndexed { index, name ->
-            database.playlistDAO().insert(
-                PlaylistEntity(
-                    name = "$prefix $name",
-                    isThumbnailPermanent = false,
-                    thumbnailStreamId = PlaylistEntity.DEFAULT_THUMBNAIL_ID,
-                    displayIndex = (index + 1) * 10L,
-                    profileId = profile
-                )
-            )
+            seedServicePlaylist(profile, "$prefix $name", listOf(ServiceList.YouTube.serviceId), (index + 1) * 10L)
         }
         val categories = PlaylistCategories().apply {
             rename("courses", "Courses")
@@ -331,6 +398,30 @@ class PlaylistOpeningUiTest {
         }
         preferences.edit().putString(PlaylistCategories.preferenceKey(profile), categories.toJson()).commit()
         return rows
+    }
+
+    private fun seedServicePlaylist(profile: String, title: String, services: List<Int>, index: Long): Long {
+        val streams = services.map { serviceId ->
+            database.streamDAO().insert(StreamEntity(serviceId = serviceId, url = "https://example.org/episode/${UUID.randomUUID()}", title = "Episode", streamType = StreamType.AUDIO_STREAM, duration = 60, uploader = "Show"))
+        }
+        val id = database.playlistDAO().insert(PlaylistEntity(name = title, isThumbnailPermanent = false, thumbnailStreamId = streams.firstOrNull() ?: PlaylistEntity.DEFAULT_THUMBNAIL_ID, displayIndex = index, profileId = profile))
+        database.playlistStreamDAO().insertAllForProfile(profile, id, streams.mapIndexed { position, stream -> PlaylistStreamEntity(id, stream, position) })
+        return id
+    }
+
+    private fun assertNames(scenario: ActivityScenario<MainActivity>, names: List<String>, selection: Int) {
+        var observed = "no playlist view"
+        awaitCondition({ "Expected service selection=$selection rows=$names; observed $observed" }) {
+            var matches = false
+            onActivity(scenario) { activity ->
+                val fragment = current(activity)
+                val adapter = fragment.requireView().findViewById<RecyclerView>(R.id.items_list).adapter as LocalItemListAdapter
+                val actual = adapter.itemsList.filterIsInstance<PlaylistLocalItem>().map { it.orderingName }
+                observed = "selection=${fragment.selectedLibraryService} rows=$actual"
+                matches = fragment.selectedLibraryService == selection && actual == names
+            }
+            matches
+        }
     }
 
     private fun withBookmarks(block: (ActivityScenario<MainActivity>) -> Unit) {

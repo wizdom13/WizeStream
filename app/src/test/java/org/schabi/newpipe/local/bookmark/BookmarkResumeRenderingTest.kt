@@ -34,6 +34,7 @@ import org.schabi.newpipe.database.playlist.PlaylistMetadataEntry
 import org.schabi.newpipe.error.ErrorPanelHelper
 import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.learning.LearningMode
+import org.schabi.newpipe.local.LibraryServiceScope
 import org.schabi.newpipe.local.LocalItemListAdapter
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.sync.HistorySyncRecorder
@@ -69,6 +70,9 @@ class BookmarkResumeRenderingTest {
         doReturn(root).`when`(fragment).getView()
         fragment.useAsFrontPage(true)
         fragment.categoryProfileId = ProfileManager.DEFAULT_PROFILE_ID
+        // These tests exercise unrestricted ordering; the default service-filtered library
+        // deliberately disables reordering a subset.
+        fragment.selectedLibraryService = LibraryServiceScope.ALL_SERVICES
         fragment.field("activity", activity)
         fragment.field("errorPanelHelper", mock(ErrorPanelHelper::class.java))
         installAdapter(listOf(playlist(1, "First"), playlist(2, "Second")))
