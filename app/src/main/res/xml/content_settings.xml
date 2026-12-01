@@ -182,6 +182,22 @@
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
 
+    <SwitchPreferenceCompat
+        android:key="@string/remember_search_filters_key"
+        android:title="@string/remember_search_filters_title"
+        android:summary="@string/remember_search_filters_summary"
+        android:defaultValue="false"
+        android:persistent="false"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="@string/clear_remembered_search_filters_key"
+        android:title="@string/clear_remembered_search_filters_title"
+        android:summary="@string/clear_remembered_search_filters_summary"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
     <ListPreference
         android:defaultValue="@string/image_quality_default"
         android:entries="@array/image_quality_description"

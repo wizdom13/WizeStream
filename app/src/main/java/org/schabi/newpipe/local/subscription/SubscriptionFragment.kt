@@ -45,6 +45,7 @@ import org.schabi.newpipe.local.history.ListFastScroller
 import org.schabi.newpipe.local.search.ContextualSearchHelper
 import org.schabi.newpipe.local.search.ContextualSearchable
 import org.schabi.newpipe.local.subscription.SubscriptionViewModel.SubscriptionState
+import org.schabi.newpipe.local.subscription.dialog.FeedExclusionsDialog
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupReorderDialog
 import org.schabi.newpipe.local.subscription.dialog.SubscriptionLayoutDialog
@@ -263,6 +264,24 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         }.setIcon(R.drawable.ic_search)
         setClickListenerToMenuItem(menu.add(R.string.subscription_arrange)) {
             SubscriptionLayoutDialog.newInstance(activeProfileId).show(parentFragmentManager, "subscription_layout")
+        }
+        setClickListenerToMenuItem(menu.add(R.string.feed_exclusions_title)) {
+            FeedExclusionsDialog.newInstance(activeProfileId).show(parentFragmentManager, "feed_exclusions")
+        }
+        if (!sortingEnabled) {
+            val order = SubscriptionOrderPreferences(requireContext(), activeProfileId)
+            val submenu = menu.addSubMenu(R.string.subscription_display_order)
+            SubscriptionOrderPreferences.Mode.entries.forEach { mode ->
+                submenu.add(mode.label).apply {
+                    isCheckable = true
+                    isChecked = order.get() == mode
+                    setOnMenuItemClickListener {
+                        order.set(mode)
+                        activity.invalidateOptionsMenu()
+                        true
+                    }
+                }
+            }
         }
         menu.add(R.string.subscription_sort_enable).apply {
             isCheckable = true
@@ -489,6 +508,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     private fun toggleSorting() {
         val anchor = if (sortingEnabled) sortController?.scrollAnchor() else browseScrollAnchor()
         sortingEnabled = !sortingEnabled
+        if (sortingEnabled) SubscriptionOrderPreferences(requireContext(), activeProfileId).set(SubscriptionOrderPreferences.Mode.MANUAL)
         sortController?.setEnabled(sortingEnabled)
         updateSortingVisibility()
         if (sortingEnabled) sortController?.scrollTo(anchor) else restoreBrowseScroll(anchor)

@@ -207,6 +207,64 @@ class SubscriptionUpdatesTest {
         counts.cancel()
     }
 
+    @Test
+    fun alphabeticalModesUpdateVisibleRowsAndPreserveManualSectionsAndPositions() {
+        val alpha = channel("Alpha")
+        val beta = channel("Beta")
+        val gamma = channel("Gamma")
+        val zulu = channel("Zulu")
+        val saved = listOf(
+            SubscriptionLayout.Entry(SubscriptionLayout.key(alpha)),
+            SubscriptionLayout.Entry(SubscriptionLayout.key(beta)),
+            SubscriptionLayout.Entry("separator:section", "Section"),
+            SubscriptionLayout.Entry(SubscriptionLayout.key(zulu)),
+            SubscriptionLayout.Entry(SubscriptionLayout.key(gamma))
+        )
+        val layout = SubscriptionLayout(context, profile)
+        layout.save(saved)
+        val order = SubscriptionOrderPreferences(context, profile)
+        observe()
+        order.set(SubscriptionOrderPreferences.Mode.ASCENDING)
+        tick()
+        assertEquals(listOf(alpha.uid, beta.uid, gamma.uid, zulu.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        assertTrue(state().subscriptions[2] is SubscriptionSeparatorItem)
+        order.set(SubscriptionOrderPreferences.Mode.DESCENDING)
+        tick()
+        assertEquals(listOf(beta.uid, alpha.uid, zulu.uid, gamma.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        assertTrue(state().subscriptions[2] is SubscriptionSeparatorItem)
+        assertEquals(saved, layout.read())
+        order.set(SubscriptionOrderPreferences.Mode.MANUAL)
+        tick()
+        assertEquals(listOf(alpha.uid, beta.uid, zulu.uid, gamma.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        assertEquals(saved, layout.read())
+    }
+
+    @Test
+    fun alphabeticalOrderFollowsRenamesAndNewChannelsAndIsIsolatedByProfile() {
+        val beta = channel("Beta")
+        val delta = channel("Delta")
+        val foreignZ = channel("Zulu", "other-profile")
+        val foreignA = channel("Alpha", "other-profile")
+        SubscriptionOrderPreferences(context, profile).set(SubscriptionOrderPreferences.Mode.ASCENDING)
+        SubscriptionOrderPreferences(context, "other-profile").set(SubscriptionOrderPreferences.Mode.DESCENDING)
+        observe()
+        assertEquals(listOf(beta.uid, delta.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        dao.update(delta.copy(name = "Alpha"))
+        val charlie = channel("Charlie")
+        tick()
+        assertEquals(listOf(delta.uid, beta.uid, charlie.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        model.setFilterQuery("Alpha")
+        tick()
+        assertEquals(listOf(delta.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        model.setFilterQuery("")
+        model.setProfile("other-profile")
+        tick()
+        assertEquals(listOf(foreignZ.uid, foreignA.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+        model.setProfile(profile)
+        tick()
+        assertEquals(listOf(delta.uid, beta.uid, charlie.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
+    }
+
     private fun observe() {
         model = SubscriptionViewModel(context)
         store.put("subscriptions", model)
