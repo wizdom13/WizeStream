@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.widget.ActionBarContextView
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -123,6 +124,64 @@ class PlaylistSelectionUiTest {
                 }
             }
         }.commit()
+    }
+
+    @Test
+    fun enteringReverseEditingPreservesOrderWithoutChangingSavedEntries() {
+        withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
+            assertDisplayedIds(scenario, fragment, originalIds.reversed())
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            scenario.onActivity { assertTrue(fragment.editMode) }
+            assertDisplayedIds(scenario, fragment, originalIds.reversed())
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            assertDisplayedIds(scenario, fragment, originalIds.reversed())
+            assertEquals(originalIds, persistedIds())
+            assertEquals(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER, LocalPlaylistSortPreferences.get(context, profile, playlistId))
+        }
+    }
+
+    @Test
+    fun reverseDragPersistsAndRetainsItsDisplayAcrossRecreationWhileEditing() {
+        withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            moveFirstTwoRows(scenario, fragment)
+            val expected = originalIds.toMutableList().apply { add(lastIndex - 1, removeAt(lastIndex)) }
+            waitFor { persistedIds() == expected }
+            assertDisplayedIds(scenario, fragment, expected.reversed())
+            scenario.recreate()
+            lateinit var restored: LocalPlaylistFragment
+            scenario.onActivity { restored = it.supportFragmentManager.findFragmentById(R.id.settings_fragment_holder) as LocalPlaylistFragment }
+            assertDisplayedIds(scenario, restored, expected.reversed())
+            scenario.onActivity { assertTrue(restored.editMode) }
+            assertEquals(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER, LocalPlaylistSortPreferences.get(context, profile, playlistId))
+        }
+    }
+
+    @Test
+    fun metadataSortedEditingChangesToSavedOrderOnlyAfterAnActualMove() {
+        withPlaylist(LocalPlaylistSortMode.LONGEST_FIRST) { scenario, fragment ->
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            assertDisplayedIds(scenario, fragment, originalIds)
+            assertEquals(LocalPlaylistSortMode.LONGEST_FIRST, LocalPlaylistSortPreferences.get(context, profile, playlistId))
+            moveFirstTwoRows(scenario, fragment)
+            val expected = originalIds.toMutableList().apply { add(1, removeAt(0)) }
+            waitFor { persistedIds() == expected }
+            assertEquals(LocalPlaylistSortMode.PLAYLIST_ORDER, LocalPlaylistSortPreferences.get(context, profile, playlistId))
+            assertDisplayedIds(scenario, fragment, expected)
+        }
+    }
+
+    @Test
+    fun filteredReverseEditingCannotMoveOrDiscardHiddenEntries() {
+        withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
+            scenario.onActivity { fragment.setContextualSearchQuery("Match") }
+            waitFor { rowCount(scenario, fragment) == 3 }
+            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            moveFirstTwoRows(scenario, fragment, accepted = false)
+            assertEquals(originalIds, persistedIds())
+            scenario.onActivity { fragment.setContextualSearchQuery("") }
+            assertDisplayedIds(scenario, fragment, originalIds.reversed())
+        }
     }
 
     @Test
@@ -427,6 +486,29 @@ class PlaylistSelectionUiTest {
                 return parent.id == R.id.items_list && parent.getChildAdapterPosition(view) == position
             }
         }).perform(if (longPress) longClick() else click())
+    }
+
+    private fun moveFirstTwoRows(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, accepted: Boolean = true) {
+        scenario.onActivity {
+            val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+            (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(adapter(fragment).getAdapterPositionForItemIndex(0), 0)
+        }
+        waitFor {
+            var ready = false
+            scenario.onActivity {
+                val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+                ready = (0..1).all { recycler.findViewHolderForAdapterPosition(adapter(fragment).getAdapterPositionForItemIndex(it)) != null }
+            }
+            ready
+        }
+        scenario.onActivity {
+            val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+            val source = checkNotNull(recycler.findViewHolderForAdapterPosition(adapter(fragment).getAdapterPositionForItemIndex(0)))
+            val target = checkNotNull(recycler.findViewHolderForAdapterPosition(adapter(fragment).getAdapterPositionForItemIndex(1)))
+            val callback = LocalPlaylistFragment::class.java.getDeclaredMethod("getItemTouchCallback").apply { isAccessible = true }.invoke(fragment) as ItemTouchHelper.Callback
+            assertEquals(accepted, callback.onMove(recycler, source, target))
+            callback.clearView(recycler, source)
+        }
     }
 
     private fun chooseAction(id: Int, title: Int) {

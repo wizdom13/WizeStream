@@ -178,9 +178,6 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             playlistSortName = LocalPlaylistSortPreferences.get(requireContext(),
                     ProfileManager.getActiveProfileId(requireContext()), playlistId).name();
         }
-        if (editMode) {
-            playlistSortName = LocalPlaylistSortMode.PLAYLIST_ORDER.name();
-        }
         playlistProfileId = ProfileManager.getActiveProfileId(requireContext());
         playlistManager = new LocalPlaylistManager(
                 NewPipeDatabase.getInstance(requireContext()), playlistProfileId);
@@ -283,16 +280,9 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             if (!selectionController.finishBeforeChange()) {
                 return;
             }
+            captureUnfilteredItemsFromAdapter();
             editMode = !editMode;
-            if (editMode) {
-                // Editing always uses the saved order, not the temporary sorted view.
-                playlistSortName = LocalPlaylistSortMode.PLAYLIST_ORDER.name();
-                applyPlaylistSearch();
-            } else {
-                // Preserve any reordered entries before restoring the user's view-only sort.
-                captureUnfilteredItemsFromAdapter();
-                playlistSortName = LocalPlaylistSortPreferences.get(requireContext(),
-                        ProfileManager.getActiveProfileId(requireContext()), playlistId).name();
+            if (!editMode) {
                 applyPlaylistSearch();
             }
             updateEditMode();
@@ -815,16 +805,11 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     }
 
     private void captureUnfilteredItemsFromAdapter() {
-        // A filtered or sorted view must never replace the saved playlist order.
-        if (itemListAdapter == null || isPlaylistSortActive()
-                || isPlaylistFiltered()) {
+        if (itemListAdapter == null) {
             return;
         }
-        unfilteredItems.clear();
-        itemListAdapter.getItemsList().stream()
-                .filter(PlaylistStreamEntry.class::isInstance)
-                .map(PlaylistStreamEntry.class::cast)
-                .forEach(unfilteredItems::add);
+        LocalPlaylistEditOrder.capture(unfilteredItems, itemListAdapter.getItemsList(),
+                playlistSortName, isPlaylistFiltered());
     }
 
     private void replaceUnfilteredItems(
@@ -1207,8 +1192,16 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
                 final int sourceIndex = source.getBindingAdapterPosition();
                 final int targetIndex = target.getBindingAdapterPosition();
+                final var move = LocalPlaylistEditOrder.beforeMove(unfilteredItems,
+                        itemListAdapter.getItemsList(), itemListAdapter.getItemIndex(sourceIndex),
+                        itemListAdapter.getItemIndex(targetIndex), playlistSortName,
+                        isPlaylistFiltered(), itemListAdapter.isSeparatorLayoutEnabled(),
+                        separators);
                 final boolean isSwapped = itemListAdapter.swapItems(sourceIndex, targetIndex);
                 if (isSwapped) {
+                    playlistSortName = LocalPlaylistEditOrder.afterMove(requireContext(),
+                            playlistProfileId, playlistId, unfilteredItems,
+                            itemListAdapter.getItemsList(), playlistSortName, move);
                     debounceSaver.setHasChangesToSave();
                 }
                 return isSwapped;
