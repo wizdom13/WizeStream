@@ -6,14 +6,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.bulletComments.BulletCommentsExtractor
+import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -37,6 +40,12 @@ class LiveChatRepositoryTest {
         assertTrue(LiveChatRepository.supports(info(StreamType.VIDEO_STREAM, upcoming = true)))
         assertFalse(LiveChatRepository.supports(info(StreamType.VIDEO_STREAM)))
         assertFalse(LiveChatRepository.supports(info(StreamType.LIVE_STREAM, service = 99)))
+
+        val archived = info(StreamType.VIDEO_STREAM).apply { isChatReplayCandidate = true }
+        assertTrue(LiveChatRepository.supports(archived))
+        assertEquals(StreamType.VIDEO_STREAM, archived.streamType)
+        archived.isSupportBulletComments = false
+        assertFalse(LiveChatRepository.supports(archived))
     }
 
     @Test
@@ -51,7 +60,8 @@ class LiveChatRepositoryTest {
     fun disabledChatReportsFailureAndDisconnects() = runBlocking {
         val extractor = mock(BulletCommentsExtractor::class.java)
         `when`(extractor.isDisabled).thenReturn(true)
-        assertTrue(LiveChatRepository.observe { extractor }.first().isFailure)
+        val result = LiveChatRepository.observe { extractor }.first()
+        assertTrue(result.exceptionOrNull() is LiveChatUnavailableException)
         verify(extractor).disconnect()
     }
 
@@ -89,8 +99,26 @@ class LiveChatRepositoryTest {
 
         assertTrue(LiveChatRepository.observe({ 42_000L }) { extractor }.first().isSuccess)
 
-        verify(extractor).setCurrentPlayPosition(42_000L)
+        inOrder(extractor).apply {
+            verify(extractor).fetchPage()
+            verify(extractor).setCurrentPlayPosition(42_000L)
+            verify(extractor).initialPage
+        }
         verify(extractor).disconnect()
+    }
+
+    @Test
+    fun pollingFailuresAlsoReachTheUiAndUseBoundedRetries() = runBlocking {
+        val opened = mutableListOf<BulletCommentsExtractor>()
+        val results = LiveChatRepository.observe(retryDelayMillis = 0L) {
+            mock(BulletCommentsExtractor::class.java).also {
+                `when`(it.liveMessages).thenThrow(ParsingException("Fixture continuation failure"))
+                opened += it
+            }
+        }.toList()
+        assertEquals(4, results.size)
+        assertTrue(results.all { it.exceptionOrNull() is ParsingException })
+        opened.forEach { verify(it).disconnect() }
     }
 
     @Test

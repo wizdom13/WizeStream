@@ -680,6 +680,11 @@ public abstract class StreamExtractor extends Extractor {
         return true;
     }
 
+    /** Provider metadata suggests chat replay; availability still requires a chat request. */
+    public boolean isChatReplayCandidate() throws ParsingException {
+        return false;
+    }
+
     public boolean isRoundPlayStream() {
         return false;
     }

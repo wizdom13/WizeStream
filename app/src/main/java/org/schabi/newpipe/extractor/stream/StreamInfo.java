@@ -452,6 +452,11 @@ public class StreamInfo extends Info {
             streamInfo.addError(e);
         }
         try {
+            streamInfo.setChatReplayCandidate(extractor.isChatReplayCandidate());
+        } catch (final Exception e) {
+            streamInfo.addError(e);
+        }
+        try {
             streamInfo.setSupportRelatedItems(extractor.isSupportRelatedItems());
         } catch (final Exception e) {
             streamInfo.addError(e);
@@ -549,6 +554,7 @@ public class StreamInfo extends Info {
     private boolean supportComments;
     // Null when reading a saved result from before providers could disable live comments.
     private Boolean supportBulletComments = true;
+    private boolean chatReplayCandidate;
     private boolean supportRelatedItems;
     private boolean isRoundPlayStream;
     private long startAt = -1;
@@ -1006,6 +1012,14 @@ public class StreamInfo extends Info {
 
     public void setSupportBulletComments(final boolean supportBulletComments) {
         this.supportBulletComments = supportBulletComments;
+    }
+
+    public boolean isChatReplayCandidate() {
+        return chatReplayCandidate;
+    }
+
+    public void setChatReplayCandidate(final boolean candidate) {
+        chatReplayCandidate = candidate;
     }
 
     public boolean isSupportRelatedItems() {

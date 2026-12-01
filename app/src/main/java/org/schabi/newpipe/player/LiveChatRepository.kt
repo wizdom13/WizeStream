@@ -40,10 +40,11 @@ object LiveChatRepository {
 
     @JvmStatic
     fun supports(info: StreamInfo): Boolean {
-        if (info.serviceId != ServiceList.YouTube.serviceId) return false
-        return info.isUpcoming || info.streamType == StreamType.LIVE_STREAM ||
+        if (info.serviceId != ServiceList.YouTube.serviceId || !info.isSupportBulletComments) return false
+        return info.isUpcoming || info.isChatReplayCandidate || info.streamType == StreamType.LIVE_STREAM ||
             info.streamType == StreamType.AUDIO_LIVE_STREAM ||
-            info.streamType == StreamType.POST_LIVE_STREAM
+            info.streamType == StreamType.POST_LIVE_STREAM ||
+            info.streamType == StreamType.POST_LIVE_AUDIO_STREAM
     }
 
     @Synchronized
@@ -83,14 +84,16 @@ object LiveChatRepository {
                 extractor = factory()
                 extractor.fetchPage()
                 if (extractor.isDisabled) {
-                    emit(Result.failure(IllegalStateException("Live chat unavailable")))
+                    emit(Result.failure(LiveChatUnavailableException()))
                     return@flow
                 }
+                // Set replay position before starting the extractor's asynchronous first poll.
+                positionProvider()?.let(extractor::setCurrentPlayPosition)
                 extractor.initialPage
                 while (currentCoroutineContext().isActive) {
-                    positionProvider()?.let(extractor::setCurrentPlayPosition)
                     emit(Result.success(extractor.liveMessages.orEmpty()))
                     delay(1000)
+                    positionProvider()?.let(extractor::setCurrentPlayPosition)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
