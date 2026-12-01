@@ -42,6 +42,7 @@ import java.util.function.Supplier;
 
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.disposables.Disposable;
 
 public final class CommentRepliesFragment
         extends BaseListInfoFragment<CommentsInfoItem, CommentRepliesInfo> {
@@ -55,6 +56,7 @@ public final class CommentRepliesFragment
     private String translatedHeaderComment;
     private boolean showingTranslatedHeaderComment;
     private int headerTranslationGeneration;
+    private Disposable headerTranslationRequest = Disposable.disposed();
 
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -89,7 +91,7 @@ public final class CommentRepliesFragment
 
     @Override
     public void onDestroyView() {
-        headerTranslationGeneration++;
+        cancelHeaderTranslation();
         translatedHeaderComment = null;
         showingTranslatedHeaderComment = false;
         disposables.clear();
@@ -160,7 +162,7 @@ public final class CommentRepliesFragment
 
     private void setupHeaderTranslation(@NonNull final CommentRepliesHeaderBinding binding,
                                         @NonNull final CommentsInfoItem item) {
-        headerTranslationGeneration++;
+        cancelHeaderTranslation();
         translatedHeaderComment = null;
         showingTranslatedHeaderComment = false;
 
@@ -177,7 +179,7 @@ public final class CommentRepliesFragment
         }
 
         final int generation = headerTranslationGeneration;
-        CommentTranslationProvider.checkAvailability(
+        headerTranslationRequest = CommentTranslationProvider.requestAvailability(
                 requireContext(),
                 originalText,
                 available -> {
@@ -192,6 +194,12 @@ public final class CommentRepliesFragment
                                     ? view -> onHeaderTranslateClicked(binding, item)
                                     : null);
                 });
+    }
+
+    private void cancelHeaderTranslation() {
+        headerTranslationGeneration++;
+        headerTranslationRequest.dispose();
+        headerTranslationRequest = Disposable.disposed();
     }
 
     private void onHeaderTranslateClicked(@NonNull final CommentRepliesHeaderBinding binding,
@@ -209,10 +217,11 @@ public final class CommentRepliesFragment
             return;
         }
 
+        cancelHeaderTranslation();
         binding.translateButton.setEnabled(false);
         binding.translateButton.setText(R.string.comment_translating);
         final int generation = headerTranslationGeneration;
-        CommentTranslationProvider.translate(
+        headerTranslationRequest = CommentTranslationProvider.requestTranslation(
                 requireContext(),
                 item.getCommentTextContent(),
                 new CommentTranslationProvider.Callback() {

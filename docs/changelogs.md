@@ -80,6 +80,10 @@ Release history is listed newest first. The number beside each release is its An
 - Show reported video codecs consistently beside ordinary and live quality choices, without duplicating legacy AV1 labels.
 - Give volume boost a distinct speaker-plus icon and choose one mute button location: beside fullscreen, in the action row, or hidden. Keep remembered channel mute choices when moving or hiding the control.
 
+### Comment translation lifecycle
+
+- Cancel translation work for comments and replies that are replaced or closed, and limit queued language checks during scrolling and window resizing.
+
 ### Channel video sections
 
 - Choose Show, Hide or Use default for a channel’s comments and Related items from its Video sections menu, with independent choices for each profile. Default inherits a parent account choice when available, then Content settings.
