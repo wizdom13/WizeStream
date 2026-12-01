@@ -27,7 +27,7 @@ class SubscriptionHandleStorageTest {
 
     @After
     fun close() {
-        database.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 
     @Test

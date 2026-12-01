@@ -19,7 +19,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.database.AppDatabase
@@ -41,8 +40,6 @@ class SubscriptionImportShortcutTest {
     private lateinit var collapseKey: String
     private lateinit var previous: Map<String, *>
     private lateinit var database: AppDatabase
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-    private var previousDatabase: Any? = null
 
     @Before
     fun setUp() {
@@ -51,7 +48,6 @@ class SubscriptionImportShortcutTest {
         previous = preferences.all.filterKeys { it in listOf(shortcutKey, collapseKey, SubscriptionGroupViewPreferences.KEY) }
         preferences.edit().remove(shortcutKey).remove(SubscriptionGroupViewPreferences.KEY)
             .putBoolean(collapseKey, false).commit()
-        previousDatabase = databaseField.get(null)
         database = TestDatabase.createReplacingNewPipeDatabase()
         database.feedGroupDAO().insert(
             FeedGroupEntity(uid = 0, name = "Keep this group", icon = FeedGroupIcon.EDUCATION, profileId = profileId)
@@ -66,8 +62,7 @@ class SubscriptionImportShortcutTest {
         try {
             assertTrue(editor.commit())
         } finally {
-            databaseField.set(null, previousDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 

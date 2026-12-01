@@ -28,7 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.history.model.SearchHistoryEntry
@@ -87,10 +86,13 @@ class LocalProfileDeletionSyncTest {
 
     @After
     fun tearDown() {
-        NewPipeDatabase.close()
-        tablet.database.close()
-        phone.context.clear()
-        tablet.context.clear()
+        try {
+            if (::phone.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(phone.database)
+        } finally {
+            if (::tablet.isInitialized) tablet.database.close()
+            if (::phone.isInitialized) phone.context.clear()
+            if (::tablet.isInitialized) tablet.context.clear()
+        }
     }
 
     @Test

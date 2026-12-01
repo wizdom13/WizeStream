@@ -68,7 +68,7 @@ class HistoryInitialLoadingTest {
     @After
     fun tearDown() {
         try {
-            if (::database.isInitialized) database.close()
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
         } finally {
             preferences.edit().apply {
                 putString(context.getString(R.string.saved_tabs_key), originalTabs)

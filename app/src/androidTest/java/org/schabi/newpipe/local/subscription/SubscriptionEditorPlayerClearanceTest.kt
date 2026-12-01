@@ -28,7 +28,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.MainActivity
-import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
@@ -52,8 +51,6 @@ class SubscriptionEditorPlayerClearanceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-    private val databaseField = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
-    private var previousDatabase: Any? = null
     private lateinit var database: AppDatabase
     private lateinit var previousPreferences: Map<String, Any?>
 
@@ -97,7 +94,6 @@ class SubscriptionEditorPlayerClearanceTest {
             .commit()
         ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId)
         TabsManager.getManager(context).saveTabs(listOf(Tab.Type.SUBSCRIPTIONS.tab, Tab.Type.BLANK.tab))
-        previousDatabase = databaseField.get(null)
         database = TestDatabase.createReplacingNewPipeDatabase()
         database.subscriptionDAO().insertAll(
             (0 until CHANNEL_COUNT).map { index ->
@@ -128,8 +124,7 @@ class SubscriptionEditorPlayerClearanceTest {
                 }
             }.commit()
         } finally {
-            databaseField.set(null, previousDatabase)
-            database.close()
+            TestDatabase.closeReplacingNewPipeDatabase(database)
         }
     }
 

@@ -36,8 +36,11 @@ class RadioSongHistoryStoreTest {
 
     @After
     fun cleanup() {
-        preferences.edit().putBoolean(historyKey, previousHistory).putBoolean(IncognitoMode.KEY, previousIncognito).commit()
-        database.close()
+        try {
+            preferences.edit().putBoolean(historyKey, previousHistory).putBoolean(IncognitoMode.KEY, previousIncognito).commit()
+        } finally {
+            if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
     }
 
     @Test

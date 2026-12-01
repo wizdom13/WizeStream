@@ -22,7 +22,7 @@ class SelectFeedGroupFragmentProfileIsolationTest {
 
     @After
     fun tearDown() {
-        database.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 
     @Test

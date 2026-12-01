@@ -25,7 +25,7 @@ class RemotePlaylistManagerTest {
 
     @After
     fun cleanUp() {
-        database.close()
+        TestDatabase.closeReplacingNewPipeDatabase(database)
     }
 
     @Test
