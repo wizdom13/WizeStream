@@ -77,6 +77,23 @@ class DownloaderRedirectTest {
     }
 
     @Test
+    fun requestStreamingReturnsUnfollowedLocationInBothBackendModes() {
+        for (backend in listOf(false, true)) {
+            val downloader = downloader(backend)
+            LocalServer(1) { Reply(302, "https://other.example/not-requested") }.use { server ->
+                downloader.getStreaming(request(server.url(), follow = false), 2500).use { response ->
+                    assertEquals(302, response.responseCode())
+                    assertEquals("https://other.example/not-requested", response.getHeader("Location"))
+                    assertEquals(server.url(), response.latestUrl())
+                    assertEquals("fixture", response.body().reader().readText())
+                }
+                assertEquals(1, server.requests().size)
+                assertEquals(!backend, downloader.client.followRedirects)
+            }
+        }
+    }
+
+    @Test
     fun sameOriginRedirectsRetainProviderHeadersAndSignedQuery() {
         for (backend in listOf(false, true)) {
             val downloader = downloader(backend)
@@ -103,6 +120,8 @@ class DownloaderRedirectTest {
                         EntryPoint.ASYNC -> assertEquals(200, async(downloader, request(origin.url())).responseCode())
 
                         EntryPoint.STREAM -> downloader.getStreaming(origin.url(), HEADERS, null).use { assertEquals("fixture", it.body().reader().readText()) }
+
+                        EntryPoint.REQUEST_STREAM -> downloader.getStreaming(request(origin.url()), 5000).use { assertEquals("fixture", it.body().reader().readText()) }
 
                         EntryPoint.POST_STREAM -> downloader.postStreaming(origin.url(), HEADERS, "body".toByteArray(), null).use {
                             assertEquals("fixture", it.body().reader().readText())
@@ -205,7 +224,7 @@ class DownloaderRedirectTest {
         assertEquals("Fixture", request.headers["user-agent"])
     }
 
-    private enum class EntryPoint { SYNC, ASYNC, STREAM, POST_STREAM, CLIENT }
+    private enum class EntryPoint { SYNC, ASYNC, STREAM, REQUEST_STREAM, POST_STREAM, CLIENT }
     private data class ObservedRequest(val method: String, val path: String, val headers: Map<String, String>, val body: String)
     private data class Reply(val code: Int = 200, val location: String? = null)
 

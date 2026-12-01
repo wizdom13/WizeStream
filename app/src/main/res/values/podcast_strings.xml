@@ -4,6 +4,14 @@
     <string name="podcast_add_message">Open a podcast RSS feed to view its episodes and subscribe.</string>
     <string name="podcast_feed_url_hint">Podcast RSS feed URL</string>
     <string name="podcast_feed_url_invalid">Enter a valid HTTP or HTTPS podcast feed URL</string>
+    <string name="podcast_search_hint">Search podcasts with Podcast Index</string>
+    <string name="podcast_search_attribution">Search by Podcast Index</string>
+    <string name="podcast_search_privacy">Privacy policy</string>
+    <string name="podcast_search_disclosure">Submitted searches and your IP address are sent to Podcast Index.</string>
+    <plurals name="podcast_episodes">
+        <item quantity="one">%s episode</item>
+        <item quantity="other">%s episodes</item>
+    </plurals>
     <string name="podcast_profile_changed">The active profile changed. Open the podcast again from the profile you want to use.</string>
     <string name="podcast_opml">Podcasts (OPML)</string>
     <string name="podcast_opml_import_instructions">Choose an OPML file exported by another podcast app. Existing subscriptions are kept. Refresh What’s New to load episodes after importing.</string>

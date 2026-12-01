@@ -317,6 +317,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             searchFilterMemory = new SearchFilterMemorySession(requireContext(), this);
         }
         searchFilterMemory.restore(this, service, savedInstanceState != null);
+        PodcastSearchPresentation.configure(this, searchBinding);
         updateSearchFilterVisibility();
         searchBinding.searchDownloadedOnly.setChecked(downloadedOnly);
         searchBinding.searchDownloadedOnly.setOnCheckedChangeListener((chip, selected) -> {
@@ -335,7 +336,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         // Add the service name to search string hint
         // to make it more obvious which platform is being searched.
         if (service != null) {
-            if (contentFilter.length == 0) {
+            if (serviceId == ServiceList.Podcasts.getServiceId()) {
+                searchEditText.setHint(R.string.podcast_search_hint);
+            } else if (contentFilter.length == 0) {
                 searchEditText.setHint(
                         getString(R.string.search_with_service_name,
                                 getSearchServiceName()));
@@ -692,7 +695,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             supportActionBar.setDisplayHomeAsUpEnabled(true);
         }
 
-        if (!TextUtils.isEmpty(searchString)) {
+        if (!TextUtils.isEmpty(searchString)
+                && serviceId != ServiceList.Podcasts.getServiceId()) {
             menu.add(Menu.NONE, MENU_DEEP_SEARCH, Menu.NONE, R.string.search_fetch_more)
                     .setEnabled(!isLoading.get() && (supportsMonthlySearch()
                             || (Page.isValid(nextPage) && collectedSearchItems.size() < 20000)))
@@ -1219,6 +1223,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             return;
         } catch (final Exception ignored) {
             // Exception occurred, it's not a url
+        }
+        if (PodcastSearchPresentation.openFeedLinkIfRequested(
+                getParentFragmentManager(), serviceId, theSearchString)) {
+            return;
         }
 
         // prepare search
