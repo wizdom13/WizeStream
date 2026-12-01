@@ -123,8 +123,8 @@ public class LocalPlaylistStreamItemHolder extends LocalItemHolder {
         updateDurationMarginForProgress();
 
         // Default thumbnail is shown on error, while loading and if the url is empty
-        CoilHelper.INSTANCE.loadThumbnail(itemThumbnailView,
-                item.getStreamEntity().getThumbnailUrl());
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.load(itemThumbnailView,
+                item.getStreamEntity());
 
         itemView.setOnClickListener(view -> {
             if (itemBuilder.getOnItemSelectedListener() != null) {

@@ -172,6 +172,8 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
         if (view instanceof ViewHolderHeader) return;
         ViewHolderItem h = (ViewHolderItem) view;
 
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(h.icon);
+
         if (h.item.mission instanceof DownloadMission) {
             mPendingDownloadsItems.remove(h);
             if (mPendingDownloadsItems.size() < 1) {
@@ -222,18 +224,23 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             thumbnailUrl = mission.thumbnailUrl;
         }
 
-        if (thumbnailUrl == null || thumbnailUrl.isEmpty()) {
-            CoilHelper.INSTANCE.clearImage(h.icon);
-            ImageViewCompat.setImageTintList(h.icon, h.iconTint);
-            h.icon.setPadding(h.iconPadding, h.iconPadding, h.iconPadding, h.iconPadding);
-            h.icon.setScaleType(h.iconScaleType);
-            h.icon.setImageResource(Utility.getIconForFileType(type));
-        } else {
-            ImageViewCompat.setImageTintList(h.icon, null);
-            h.icon.setPadding(0, 0, 0, 0);
-            h.icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            CoilHelper.INSTANCE.loadThumbnail(h.icon, thumbnailUrl);
-        }
+        final String fallbackThumbnailUrl = thumbnailUrl;
+        final Runnable loadArtwork = () -> {
+            if (fallbackThumbnailUrl == null || fallbackThumbnailUrl.isEmpty()) {
+                CoilHelper.INSTANCE.clearImage(h.icon);
+                ImageViewCompat.setImageTintList(h.icon, h.iconTint);
+                h.icon.setPadding(h.iconPadding, h.iconPadding, h.iconPadding, h.iconPadding);
+                h.icon.setScaleType(h.iconScaleType);
+                h.icon.setImageResource(Utility.getIconForFileType(type));
+            } else {
+                ImageViewCompat.setImageTintList(h.icon, null);
+                h.icon.setPadding(0, 0, 0, 0);
+                h.icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                CoilHelper.INSTANCE.loadThumbnail(h.icon, fallbackThumbnailUrl);
+            }
+        };
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.loadDownload(h.icon,
+                item.mission, loadArtwork);
         final String displayName = title == null || title.isEmpty()
                 ? item.mission.storage.getName() : title;
         h.name.setText(DownloadCaptionGrouping.displayName(item.mission, displayName));
