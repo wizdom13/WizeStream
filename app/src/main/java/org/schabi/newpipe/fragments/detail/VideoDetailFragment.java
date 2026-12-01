@@ -1531,9 +1531,10 @@ public final class VideoDetailFragment
         if (previousPlayback != null) {
             previousPlayback.beforeSelection(player, newServiceId, newUrl);
         }
-        if (isPlayerAvailable() && newQueue != null && playQueue != null
+        if (isPlayerAvailable() && player.videoPlayerSelected()
+                && newQueue != null && playQueue != null
                 && playQueue.getItem() != null && !playQueue.getItem().getUrl().equals(newUrl)) {
-            // Preloading can be disabled since playback is surely being replaced.
+            // Only the main player is replaced here; background and popup playback continues.
             player.disablePreloadingOfCurrentTrack();
         }
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_buffer_title">Buffering and source preparation</string>
+    <string name="playback_buffer_summary">%1$s · Playback buffer, memory target and next-item preparation</string>
+    <string name="playback_buffer_details">Details</string>
+    <string name="playback_buffer_custom">Custom buffering</string>
+    <string name="playback_buffer_explanation">Original preserves Media3’s streaming and local playback defaults and prepares one next source plus the previous source on any network.\n\nData saver uses a 5–15 second streaming buffer, a 16 MiB encoded-media memory target and no new adjacent-source preparation.\n\nLonger buffer uses 30–90 seconds, a 64 MiB target and one next source on unmetered networks.\n\nCustom offers bounded values. The memory target is not a mobile-data allowance; a sample or segment can exceed it. A longer buffer can use more data when you leave a video early.\n\nSource preparation obtains metadata and manifests for up to two next items, plus one previous item; it may wrap to the start of the queue. Queue pagination still fetches item listings when needed, including when source preparation is off. Already prepared or in-flight work can finish. The existing playback disk cache and saved downloads are separate.\n\nClose the player and start playback again to apply buffer changes. Source-preparation limits are rechecked before new queue work.</string>
+    <string name="playback_buffer_custom_help">Streaming buffer times are in seconds. The minimum must cover both startup thresholds. Local playback keeps Media3’s timing defaults. Buffer changes apply when the player is next created.</string>
+    <string name="playback_buffer_min">Minimum buffer (1–60 seconds)</string>
+    <string name="playback_buffer_max">Maximum buffer (minimum–120 seconds)</string>
+    <string name="playback_buffer_start">Start playback after (0.1–10 seconds)</string>
+    <string name="playback_buffer_rebuffer">Resume after rebuffering (0.1–20 seconds)</string>
+    <string name="playback_buffer_memory">Encoded-media RAM target (8–128 MiB)</string>
+    <string name="playback_buffer_ahead">Next sources to prepare (0–2)</string>
+    <string name="playback_buffer_unmetered">Prepare adjacent sources only on unmetered networks</string>
+    <string name="playback_buffer_invalid">Use the displayed ranges. Maximum must be at least minimum; minimum must cover both playback thresholds. Memory must be 8–128 MiB and next sources must be 0, 1 or 2.</string>
+    <string-array name="playback_buffer_preset_names">
+        <item>Original</item>
+        <item>Data saver</item>
+        <item>Longer buffer</item>
+        <item>Custom…</item>
+    </string-array>
+</resources>

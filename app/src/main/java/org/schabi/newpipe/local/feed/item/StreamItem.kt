@@ -83,6 +83,7 @@ data class StreamItem(
     override fun initializeViewBinding(view: View) = ListStreamItemBinding.bind(view)
 
     override fun unbind(viewHolder: GroupieViewHolder<ListStreamItemBinding>) {
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(viewHolder.binding.itemThumbnailView)
         StreamUploaderBinding.clear(viewHolder.itemView)
         super.unbind(viewHolder)
     }
@@ -151,7 +152,7 @@ data class StreamItem(
             stream.url,
             stream.duration
         )
-        CoilHelper.loadThumbnail(viewBinding.itemThumbnailView, stream.thumbnailUrl)
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.load(viewBinding.itemThumbnailView, stream)
         DownloadedBadgeBinder.bind(viewBinding.itemThumbnailView, stream.serviceId, stream.url)
 
         if (itemVersion != ItemVersion.MINI) {

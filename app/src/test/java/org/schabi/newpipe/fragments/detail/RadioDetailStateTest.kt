@@ -14,6 +14,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -42,6 +48,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doCallRealMethod
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.framework
 import org.mockito.Mockito.mock
@@ -62,6 +70,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.PlayerType
+import org.schabi.newpipe.player.helper.LoadController
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
@@ -254,6 +264,21 @@ class RadioDetailStateTest {
     }
 
     @Test
+    fun selectingVideoDetailsKeepsBackgroundPlaybackLoading() {
+        assertLoadingAfterVideoSelection(PlayerType.AUDIO, true)
+    }
+
+    @Test
+    fun selectingVideoDetailsKeepsPopupPlaybackLoading() {
+        assertLoadingAfterVideoSelection(PlayerType.POPUP, true)
+    }
+
+    @Test
+    fun mainPlayerReplacementStillSuspendsOldSourceLoading() {
+        assertLoadingAfterVideoSelection(PlayerType.MAIN, false)
+    }
+
+    @Test
     fun tappingTheCollapsedRadioMetadataExpandsDetailsWithoutStartingVideoOrAnExtractor() {
         bind(VideoDetailFragment.getInstance(station.serviceId, station.url, station.title, queue(station)))
         mockStatic(ExtractorHelper::class.java).use { extractor ->
@@ -372,6 +397,49 @@ class RadioDetailStateTest {
         assertEquals(loadedImages, imageRequests.size)
         assertSame(selectedQueue, fragment.playQueue)
         verify(adapter, never()).clearAllItems()
+    }
+
+    private fun assertLoadingAfterVideoSelection(type: PlayerType, shouldKeepLoading: Boolean) {
+        val activeUrl = "https://video.example/active"
+        val activeQueue = SinglePlayQueue(StreamInfoItem(0, activeUrl, "Active", StreamType.VIDEO_STREAM))
+        bind(VideoDetailFragment.getInstance(0, activeUrl, "Active", activeQueue))
+        val control = LoadController()
+        control.onPrepared(PlayerId.UNSET)
+        val timeline = SinglePeriodTimeline(60_000_000, true, false, false, null, MediaItem.fromUri(activeUrl))
+        val parameters = LoadControl.Parameters(PlayerId.UNSET, timeline, MediaPeriodId(timeline.getUidOfPeriod(0)), 0, 0, 1f, true, false, C.TIME_UNSET, C.TIME_UNSET)
+        try {
+            val player = mock(Player::class.java)
+            doCallRealMethod().`when`(player).setPlayerTypeForIntent(type)
+            doCallRealMethod().`when`(player).videoPlayerSelected()
+            player.setPlayerTypeForIntent(type)
+            doReturn(activeQueue).`when`(player).playQueue
+            doReturn(PlayerUiList()).`when`(player).UIs()
+            doAnswer {
+                control.disablePreloadingOfCurrentTrack()
+                null
+            }.`when`(player).disablePreloadingOfCurrentTrack()
+            field(fragment, "player", player)
+            assertTrue(control.shouldContinueLoading(parameters))
+
+            val selectedUrl = "https://video.example/selected"
+            val selectedQueue = SinglePlayQueue(StreamInfoItem(0, selectedUrl, "Selected", StreamType.VIDEO_STREAM))
+            val network = Single.never<StreamInfo>()
+            mockStatic(ExtractorHelper::class.java).use { extractor ->
+                extractor.`when`<Single<StreamInfo>> { ExtractorHelper.getStreamInfo(0, selectedUrl, false) }.thenReturn(network)
+                mockStatic(DownloadedCopyRepository::class.java).use { copies ->
+                    copies.`when`<Single<StreamInfo>> {
+                        DownloadedCopyRepository.streamInfoOrNetwork(activity, 0, selectedUrl, "Selected", network)
+                    }.thenReturn(network)
+                    fragment.selectAndLoadVideo(0, selectedUrl, "Selected", selectedQueue)
+                }
+            }
+
+            assertSame(selectedQueue, fragment.playQueue)
+            assertSame(activeQueue, player.playQueue)
+            assertEquals("Loading after detail selection with $type playback", shouldKeepLoading, control.shouldContinueLoading(parameters))
+        } finally {
+            control.onReleased(PlayerId.UNSET)
+        }
     }
 
     private fun bind(value: VideoDetailFragment) {

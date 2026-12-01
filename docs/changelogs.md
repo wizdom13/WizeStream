@@ -9,6 +9,83 @@ Release history is listed newest first. The number beside each release is its An
 - Keep Classic channel-group cards in one horizontally scrollable row, including New, Import, All, custom groups and Ungrouped, instead of wrapping above the subscriptions.
 - Preserve group actions and scroll position, with complete icons and space for two-line names at larger text sizes; retain the existing List and Floating layouts and their visible-row setting.
 
+### Extractor requests
+
+- Keep provider credentials on their original origin across redirects and honor requests that need the original redirect response, including BiliBili short links, while preserving Invidious destination checks.
+
+### Playback resume
+
+- Cancel pending history lookups when a newer playback action arrives, preventing a delayed resume from replacing the selected video, radio station or queue, or starting after a profile change or player shutdown.
+
+### Automatic downloads
+
+- Run automatic channel downloads for eligible inactive profiles, keep downloads and podcast data with their owner, and skip late results after removal, muting or download-rule changes.
+
+### Playback targets
+
+- Separate TV casting, playback on paired WizeStream devices, and Kodi with distinct player actions and icons; open the existing TV receiver picker directly from the main player.
+
+### Chat replay
+
+- Offer YouTube chat replay for completed broadcasts without changing their normal video playback, and confirm chat availability from the provider response.
+- Read supported live and replay continuation formats, preserve replay position and seeking, and show retryable chat failures separately from unavailable chat instead of silently returning no messages.
+
+### Live DVR resume
+
+- Resume rewound online broadcasts at the same program moment when the source provides reliable broadcast and timeline information, including YouTube Full live playback.
+- Start at the live position when the saved moment has left the available window, the broadcast changed, or its timing cannot be verified; retain direct TV and radio live playback behavior.
+- Keep live checkpoints separate from ordinary video progress, private to the active profile and this device, and clear them with history while respecting Incognito and disabled watch history.
+
+### Player timeline
+
+- Keep the wavy seek bar separate from straight buffered and remaining tracks while preserving chapter gaps and the native thumb.
+- Update the open chapter list at actual chapter boundaries and immediately after playback changes, preserving exact seek timestamps.
+
+### Player channel navigation
+
+- Open the uploader channel from its name or avatar in the fullscreen player while keeping playback in the miniplayer.
+
+### Player quality and sound controls
+
+- Show reported video codecs consistently beside ordinary and live quality choices, without duplicating legacy AV1 labels.
+- Give volume boost a distinct speaker-plus icon and choose one mute button location: beside fullscreen, in the action row, or hidden. Keep remembered channel mute choices when moving or hiding the control.
+
+### Feed visibility and refresh
+
+- Apply visibility changes immediately and let explicit upcoming or watch-status filters override their defaults before cached-feed pagination. Use the provider’s upcoming status consistently when a publication date is missing or approximate.
+- Add a pull-to-refresh switch for What’s New while keeping manual refresh and cancellation available; preserve the existing floating Refresh button preference.
+
+### Subscription management
+
+- Manage channels excluded from the All feed in a searchable list, select all or matching channels, and restore them together with Undo while keeping subscriptions and channel-group membership intact.
+- Choose Manual, Name A–Z or Name Z–A ordering for each profile. Alphabetical views preserve separators and the saved manual arrangement; entering the Subscription Editor returns to Manual.
+
+### Video aspect ratio
+
+- Choose Original, 1:1, 4:3, 16:9, 18:9, 21:9 or a validated custom display shape in Video and audio settings or by holding the player’s Fit/Fill/Zoom control, with the original geometry and scaling defaults preserved.
+
+### Buffering controls
+
+- Add Original, Data saver, Longer buffer and validated custom streaming-buffer presets, with bounded memory targets and up to two next-source preparations, optional unmetered-only preparation and clear separation from the playback disk cache.
+
+### Remember search filters
+
+- Optionally remember applied content, sort, date, duration and downloaded-only search filters for each profile, service and YouTube Music mode. Restore them for new searches while preserving saved searches and restored screens.
+- Resolve remembered filters by stable provider names when extractor IDs change, skip saving incognito choices, and add a clear action in Content settings.
+
+### Preview and provider feedback
+
+- Keep seek-preview bitmaps alive when they already match the display size and clear unavailable previews.
+- Load BiliBili danmaku from decoded or compressed XML, recover missing video-part metadata, and use source timestamps without an added delay.
+- Show valid BiliBili comment pictures consistently in inline previews and the image viewer, including HTTP and protocol-relative CDN URLs.
+
+### Video thumbnail frames
+
+- Choose approximate beginning, middle or end frames for video lists in Content settings, using provider storyboards or supported local videos and completed downloads without requiring DeArrow, with ordinary artwork as the fallback.
+- Keep Original artwork as the default, limit new storyboard requests to unmetered networks by default, and bound background work and caches while cancelling recycled rows and respecting image-loading and profile changes.
+
+---
+
 ## WizeStream 1.57.0 (`1057000`)
 
 ### Manage services
