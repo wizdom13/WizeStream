@@ -23,8 +23,6 @@ import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.ShortsThumbnailPolicy;
 import org.schabi.newpipe.util.MembersOnlyContentHelper;
 import org.schabi.newpipe.util.StreamTypeUtil;
-import org.schabi.newpipe.util.image.CoilHelper;
-import org.schabi.newpipe.util.image.ExtractorImageCompat;
 import org.schabi.newpipe.views.AnimatedProgressBar;
 
 import java.util.concurrent.TimeUnit;
@@ -149,8 +147,7 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
 
         // Default thumbnail is shown on error, while loading and if the url is empty
         itemThumbnailView.setScaleType(ShortsThumbnailPolicy.scaleType(item));
-        CoilHelper.INSTANCE.loadThumbnail(itemThumbnailView,
-                ExtractorImageCompat.thumbnailImages(item));
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.load(itemThumbnailView, item);
 
         itemView.setOnClickListener(view -> {
             if (item.requiresMembership()) {
@@ -246,6 +243,7 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
 
     @Override
     public void recycle() {
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(itemThumbnailView);
         StreamUploaderBinding.clear(itemView);
         sponsorshipBadge.clear();
         cancelProgressLoad();

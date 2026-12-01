@@ -132,12 +132,13 @@ public class LocalStatisticStreamItemHolder extends LocalItemHolder {
         }
 
         // Default thumbnail is shown on error, while loading and if the url is empty
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(itemThumbnailView);
         if (item.getStreamEntity().isRadio()) {
             CoilHelper.INSTANCE.loadRadioLogo(itemThumbnailView,
                     item.getStreamEntity().getThumbnailUrl());
         } else {
-            CoilHelper.INSTANCE.loadThumbnail(itemThumbnailView,
-                    item.getStreamEntity().getThumbnailUrl());
+            org.schabi.newpipe.util.image.VideoFrameThumbnails.load(itemThumbnailView,
+                    item.getStreamEntity());
         }
 
         itemView.setOnClickListener(view -> {

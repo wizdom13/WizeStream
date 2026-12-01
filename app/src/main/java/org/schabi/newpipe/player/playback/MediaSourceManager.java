@@ -48,8 +48,8 @@ public class MediaSourceManager {
     private final String TAG = "MediaSourceManager@" + hashCode();
 
     /**
-     * Determines how many streams before and after the current stream should be loaded.
-     * The default value (1) ensures seamless playback under typical network settings.
+     * Supplies the number of next sources to prepare, rechecking current data restrictions.
+     * The default value (1) also retains one previous source for quick back navigation.
      * <p>
      * The streams after the current will be loaded into the playlist timeline while the
      * streams before will only be cached for future usage.
@@ -57,17 +57,7 @@ public class MediaSourceManager {
      *
      * @see #onMediaSourceReceived(PlayQueueItem, ManagedMediaSource)
      */
-    private static final int WINDOW_SIZE = 1;
-
-    /**
-     * Determines the maximum number of disposables allowed in the {@link #loaderReactor}.
-     * Once exceeded, new calls to {@link #loadImmediate()} will evict all disposables in the
-     * {@link #loaderReactor} in order to load a new set of items.
-     *
-     * @see #loadImmediate()
-     * @see #maybeLoadItem(PlayQueueItem)
-     */
-    private static final int MAXIMUM_LOADER_SIZE = WINDOW_SIZE * 2 + 1;
+    private final java.util.function.IntSupplier preparationWindow;
 
     @NonNull
     private final PlaybackListener playbackListener;
@@ -127,13 +117,20 @@ public class MediaSourceManager {
 
     public MediaSourceManager(@NonNull final PlaybackListener listener,
                               @NonNull final PlayQueue playQueue) {
-        this(listener, playQueue, 400L,
+        this(listener, playQueue, () -> 1);
+    }
+
+    public MediaSourceManager(@NonNull final PlaybackListener listener,
+                              @NonNull final PlayQueue playQueue,
+                              @NonNull final java.util.function.IntSupplier preparationWindow) {
+        this(listener, playQueue, preparationWindow, 400L,
                 /*playbackNearEndGapMillis=*/TimeUnit.MILLISECONDS.convert(30, TimeUnit.SECONDS),
                 /*progressUpdateIntervalMillis*/TimeUnit.MILLISECONDS.convert(2, TimeUnit.SECONDS));
     }
 
     private MediaSourceManager(@NonNull final PlaybackListener listener,
                                @NonNull final PlayQueue playQueue,
+                               @NonNull final java.util.function.IntSupplier preparationWindow,
                                final long loadDebounceMillis,
                                final long playbackNearEndGapMillis,
                                final long progressUpdateIntervalMillis) {
@@ -148,6 +145,7 @@ public class MediaSourceManager {
 
         this.playbackListener = listener;
         this.playQueue = playQueue;
+        this.preparationWindow = preparationWindow;
 
         this.playbackNearEndGapMillis = playbackNearEndGapMillis;
         this.progressUpdateIntervalMillis = progressUpdateIntervalMillis;
@@ -284,7 +282,11 @@ public class MediaSourceManager {
     //////////////////////////////////////////////////////////////////////////*/
 
     private boolean isPlayQueueReady() {
-        final boolean isWindowLoaded = playQueue.size() - playQueue.getIndex() > WINDOW_SIZE;
+        // Queue pagination needs the original one-item metadata lookahead even when optional
+        // adjacent-source preparation is disabled. A larger preparation window must not add
+        // playback blocks solely to fetch more queue metadata.
+        final boolean isWindowLoaded = playQueue.size() - playQueue.getIndex()
+                > 1;
         return playQueue.isComplete() || isWindowLoaded;
     }
 
@@ -382,7 +384,7 @@ public class MediaSourceManager {
         if (DEBUG) {
             Log.d(TAG, "MediaSource - loadImmediate() called");
         }
-        final ItemsToLoad itemsToLoad = getItemsToLoad(playQueue);
+        final ItemsToLoad itemsToLoad = getItemsToLoad(playQueue, preparationWindow.getAsInt());
         if (itemsToLoad == null) {
             return;
         }
@@ -567,7 +569,8 @@ public class MediaSourceManager {
             Log.d(TAG, "MediaSource - maybeClearLoaders() called.");
         }
         if (!loadingItems.contains(playQueue.getItem())
-                && loaderReactor.size() > MAXIMUM_LOADER_SIZE) {
+                && loaderReactor.size() > org.schabi.newpipe.player.helper.SourcePreparationPolicy
+                        .maximumLoaders(preparationWindow.getAsInt())) {
             loaderReactor.clear();
             loadingItems.clear();
         }
@@ -598,7 +601,8 @@ public class MediaSourceManager {
     //////////////////////////////////////////////////////////////////////////*/
 
     @Nullable
-    private static ItemsToLoad getItemsToLoad(@NonNull final PlayQueue playQueue) {
+    private static ItemsToLoad getItemsToLoad(@NonNull final PlayQueue playQueue,
+                                            final int prepareAhead) {
         // The current item has higher priority
         final int currentIndex = playQueue.getIndex();
         final PlayQueueItem currentItem = playQueue.getItem(currentIndex);
@@ -609,19 +613,11 @@ public class MediaSourceManager {
         // The rest are just for seamless playback
         // Although timeline is not updated prior to the current index, these sources are still
         // loaded into the cache for faster retrieval at a potentially later time.
-        final int leftBound = Math.max(0, currentIndex - MediaSourceManager.WINDOW_SIZE);
-        final int rightLimit = currentIndex + MediaSourceManager.WINDOW_SIZE + 1;
-        final int rightBound = Math.min(playQueue.size(), rightLimit);
-        final Set<PlayQueueItem> neighbors = new ArraySet<>(
-                playQueue.getStreams().subList(leftBound, rightBound));
-
-        // Do a round robin
-        final int excess = rightLimit - playQueue.size();
-        if (excess >= 0) {
-            neighbors.addAll(playQueue.getStreams()
-                    .subList(0, Math.min(playQueue.size(), excess)));
+        final Set<PlayQueueItem> neighbors = new ArraySet<>();
+        for (final int index : org.schabi.newpipe.player.helper.SourcePreparationPolicy
+                .neighborIndices(playQueue.size(), currentIndex, prepareAhead)) {
+            neighbors.add(playQueue.getItem(index));
         }
-        neighbors.remove(currentItem);
 
         return new ItemsToLoad(currentItem, neighbors);
     }

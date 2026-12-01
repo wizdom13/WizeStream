@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="video_frame_thumbnail_request" type="id" />
+    <string name="video_frame_thumbnail_title">Video list thumbnails</string>
+    <string name="video_frame_thumbnail_summary">%1$s · Uses approximate provider storyboard frames where available, or a local frame for device videos and completed downloads. Keeps ordinary artwork when unavailable. This selection does not need DeArrow. Extra provider metadata and image requests may be needed for visible video cards.</string>
+    <string name="video_frame_thumbnail_unmetered_title">Load storyboard frames only on unmetered networks</string>
+    <string name="video_frame_thumbnail_unmetered_summary">Cached frames and supported local videos still work offline. Turning off image loading also turns off frame extraction and storyboard requests.</string>
+    <string-array name="video_frame_thumbnail_entries">
+        <item>Original artwork</item>
+        <item>Beginning (approximate)</item>
+        <item>Middle (approximate)</item>
+        <item>End (approximate)</item>
+    </string-array>
+    <string-array name="video_frame_thumbnail_values" translatable="false">
+        <item>original</item><item>beginning</item><item>middle</item><item>end</item>
+    </string-array>
+</resources>

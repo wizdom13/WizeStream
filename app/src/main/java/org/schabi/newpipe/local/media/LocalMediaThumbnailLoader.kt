@@ -65,6 +65,7 @@ object LocalMediaThumbnailLoader {
     internal fun invalidateCache() = synchronized(cacheLock) {
         cacheGeneration.incrementAndGet()
         if (cacheStorage.isInitialized()) cache.evictAll()
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clearCache()
     }
 
     private fun cached(key: String, generation: Long): Bitmap? = synchronized(cacheLock) {
@@ -173,7 +174,25 @@ object LocalMediaThumbnailLoader {
         mimeType: String?,
         thumbnailUri: String?
     ) {
-        clear(target)
+        if (isVideo) {
+            org.schabi.newpipe.util.image.VideoFrameThumbnails.loadLocal(target, contentUri) {
+                loadOriginal(target, contentUri, mediaStoreId, isVideo, mimeType, thumbnailUri)
+            }
+        } else {
+            org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(target)
+            loadOriginal(target, contentUri, mediaStoreId, isVideo, mimeType, thumbnailUri)
+        }
+    }
+
+    private fun loadOriginal(
+        target: ImageView,
+        contentUri: String,
+        mediaStoreId: Long,
+        isVideo: Boolean,
+        mimeType: String?,
+        thumbnailUri: String?
+    ) {
+        clearOriginal(target)
         target.setImageResource(
             if (isVideo) {
                 R.drawable.placeholder_thumbnail_video
@@ -183,9 +202,8 @@ object LocalMediaThumbnailLoader {
         )
         val requestKey = "$isVideo:$contentUri"
         val generation = cacheGeneration.get()
-        target.tag = requestKey
-
         if (!ImageStrategy.shouldLoadImages()) return
+        target.tag = requestKey
 
         cached(requestKey, generation)?.let {
             target.setImageBitmap(it)
@@ -194,6 +212,7 @@ object LocalMediaThumbnailLoader {
 
         val context = target.context.applicationContext
         thumbnailExecutor.execute {
+            if (!ImageStrategy.shouldLoadImages()) return@execute
             val bitmap = loadBitmap(
                 context,
                 contentUri,
@@ -204,12 +223,17 @@ object LocalMediaThumbnailLoader {
                 generation
             )
             mainHandler.post {
-                if (generation == cacheGeneration.get() && target.tag == requestKey && bitmap != null) target.setImageBitmap(bitmap)
+                if (generation == cacheGeneration.get() && target.tag == requestKey && bitmap != null && ImageStrategy.shouldLoadImages()) target.setImageBitmap(bitmap)
             }
         }
     }
 
     fun clear(target: ImageView) {
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(target)
+        clearOriginal(target)
+    }
+
+    private fun clearOriginal(target: ImageView) {
         target.tag = null
         CoilUtils.dispose(target)
         target.setImageResource(R.drawable.placeholder_thumbnail_video)

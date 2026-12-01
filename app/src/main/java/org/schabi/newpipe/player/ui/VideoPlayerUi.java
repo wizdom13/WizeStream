@@ -235,6 +235,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             return true;
         });
         binding.resizeTextView.setOnClickListener(makeOnClickListener(this::onResizeClicked));
+        PlayerAspectRatioUi.bind(binding.resizeTextView);
         binding.danmakuToggle.setOnClickListener(makeOnClickListener(danmakuController::toggle));
         binding.playbackLiveSync.setOnClickListener(makeOnClickListener(player::seekToDefault));
         binding.playbackLiveSync.setOnLongClickListener(
@@ -329,6 +330,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.captionTextView.setOnClickListener(null);
         binding.captionTextView.setOnLongClickListener(null);
         binding.resizeTextView.setOnClickListener(null);
+        binding.resizeTextView.setOnLongClickListener(null);
         binding.danmakuToggle.setOnClickListener(null);
         binding.playbackLiveSync.setOnClickListener(null);
         binding.playbackLiveSync.setOnLongClickListener(null);

@@ -11,6 +11,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,6 +41,7 @@ class MetadataSessionIntegrationTest {
         var platform: PlatformController? = null
         var platformCallback: PlatformController.Callback? = null
         var pendingConnection: ListenableFuture<MediaController>? = null
+        var pendingSetup: PlayerMessage? = null
         var resolved: MediaMetadata? = null
         try {
             instrumentation.runOnMainSync {
@@ -55,8 +57,14 @@ class MetadataSessionIntegrationTest {
                 val activeSession = MediaSession.Builder(context, metadataPlayer)
                     .setId("live-metadata-${System.nanoTime()}").build().also { session = it }
                 pendingConnection = MediaController.Builder(context, activeSession.token).buildAsync()
+                // The source acknowledgement replaces the masking timeline asynchronously. Deliver
+                // this message through both loopers before capturing the timeline's identity.
+                pendingSetup = playback.createMessage { _, _ -> }
+                    .setLooper(playback.applicationLooper).send()
             }
             controller = requireNotNull(pendingConnection).get(10, TimeUnit.SECONDS)
+            assertTrue("The initial playback timeline was not acknowledged", requireNotNull(pendingSetup).blockUntilDelivered(10_000))
+            pendingSetup = null
             instrumentation.waitForIdleSync()
             val media3Updated = CountDownLatch(1)
             val platformUpdated = CountDownLatch(1)
@@ -129,6 +137,7 @@ class MetadataSessionIntegrationTest {
             }
         } finally {
             instrumentation.runOnMainSync {
+                pendingSetup?.cancel()
                 platformCallback?.let { platform?.unregisterCallback(it) }
                 controller?.release()
                 if (controller == null) pendingConnection?.cancel(true)

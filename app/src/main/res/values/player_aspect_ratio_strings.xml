@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_aspect_ratio_title">Video aspect ratio</string>
+    <string name="player_aspect_ratio_original">Original</string>
+    <string name="player_aspect_ratio_custom">Custom…</string>
+    <string name="player_aspect_ratio_help">How it works</string>
+    <string name="player_aspect_ratio_summary">%1$s · Hold the player’s Fit/Fill/Zoom control to change this while watching. A custom shape stretches the picture.</string>
+    <string name="player_aspect_ratio_control_hint">Tap to switch Fit, Fill and Zoom. Hold to choose the video aspect ratio.</string>
+    <string name="player_aspect_ratio_explanation">Original preserves the video’s shape. Choosing another ratio stretches the picture to that shape. Fit shows the whole shape with borders; Zoom crops it to cover the screen. Fill stretches directly to the screen and ignores the chosen ratio. This setting is remembered for flat video, including the miniplayer; 360° projection uses its own geometry.</string>
+    <string name="player_aspect_ratio_custom_help">Enter width and height proportions, such as 16 and 9. Each value must be 0.01–10000; the resulting ratio must be between 1:4 and 4:1.</string>
+    <string name="player_aspect_ratio_width">Width proportion</string>
+    <string name="player_aspect_ratio_height">Height proportion</string>
+    <string name="player_aspect_ratio_invalid">Use positive width and height values from 0.01 to 10000 and a ratio from 1:4 to 4:1.</string>
+</resources>

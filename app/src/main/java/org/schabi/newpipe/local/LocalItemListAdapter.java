@@ -676,6 +676,8 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
 
     @Override
     public void onViewRecycled(@NonNull final RecyclerView.ViewHolder holder) {
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(
+                holder.itemView.findViewById(R.id.itemThumbnailView));
         holder.itemView.setSelected(false);
         StreamUploaderBinding.clear(holder.itemView);
         noteBadges.clear(holder.itemView);
