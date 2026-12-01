@@ -100,6 +100,10 @@ Release history is listed newest first. The number beside each release is its An
 - Keep long station names and details compact without shortening their accessibility text, and add View genres to the station actions while preserving Save and Remove.
 - Show station genres in a separate list and search the directory by a selected genre, clearing earlier name, country and language filters and respecting the active profile.
 
+### Radio player controls
+
+- Add an accessible close button over expanded radio artwork, using the same stop-and-dismiss behavior as the mini-player close button in regular and wide layouts.
+
 ### Video aspect ratio
 
 - Choose Original, 1:1, 4:3, 16:9, 18:9, 21:9 or a validated custom display shape in Video and audio settings or by holding the player’s Fit/Fill/Zoom control, with the original geometry and scaling defaults preserved.

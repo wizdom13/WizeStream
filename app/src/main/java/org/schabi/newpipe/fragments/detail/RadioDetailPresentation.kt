@@ -4,6 +4,7 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.view.View
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -11,6 +12,23 @@ import org.schabi.newpipe.util.image.CoilHelper
 
 /** Keep the station header while replacing extractor-only details with direct-stream controls. */
 internal object RadioDetailPresentation {
+    @JvmStatic
+    fun bindClose(binding: FragmentVideoDetailBinding, dismiss: Runnable) {
+        binding.overlayCloseButton.setOnClickListener { dismiss.run() }
+        binding.detailRadioCloseButton.setOnClickListener {
+            if (it.visibility == View.VISIBLE && it.isEnabled) dismiss.run()
+        }
+    }
+
+    @JvmStatic
+    fun updateClose(binding: FragmentVideoDetailBinding?, radio: Boolean, sheetState: Int) {
+        val button = binding?.detailRadioCloseButton ?: return
+        val visible = radio && sheetState == BottomSheetBehavior.STATE_EXPANDED
+        if (!visible && button.hasFocus()) button.clearFocus()
+        button.isEnabled = visible
+        button.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
     @JvmStatic
     fun show(binding: FragmentVideoDetailBinding, station: PlayQueueItem) {
         binding.detailLocalLikes.bind(null)

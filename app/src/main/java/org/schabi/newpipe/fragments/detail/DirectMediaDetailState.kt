@@ -68,6 +68,7 @@ internal object DirectMediaDetailState {
     @JvmStatic
     fun updateSheet(binding: FragmentVideoDetailBinding?, behavior: BottomSheetBehavior<FrameLayout>?, radio: Boolean) {
         if (behavior == null) return
+        RadioDetailPresentation.updateClose(binding, radio, behavior.state)
         behavior.isDraggable = true
         val canExpand = behavior.state == BottomSheetBehavior.STATE_COLLAPSED
         binding?.let {

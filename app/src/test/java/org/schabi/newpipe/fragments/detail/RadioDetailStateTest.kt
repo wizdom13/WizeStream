@@ -180,6 +180,7 @@ class RadioDetailStateTest {
         assertTrue(sheet.isDraggable)
         assertFalse(binding.overlayMetadataLayout.isClickable)
         assertEquals(View.VISIBLE, binding.directStreamDetails.root.visibility)
+        assertEquals(View.VISIBLE, binding.detailRadioCloseButton.visibility)
     }
 
     @Test
@@ -227,6 +228,7 @@ class RadioDetailStateTest {
             extractor.verifyNoInteractions()
             val channel = PlayQueueItem.liveTv("Channel", "https://tv.example/live.m3u8", "News", "application/x-mpegURL", null)
             fragment.selectAndLoadVideo(channel.serviceId, channel.url, channel.title, queue(channel))
+            assertEquals(View.GONE, binding.detailRadioCloseButton.visibility)
             assertEquals(View.VISIBLE, binding.directStreamDetails.directStreamTvModes.visibility)
             assertEquals(View.GONE, binding.viewPager.visibility)
             assertEquals("Channel", binding.detailVideoTitleView.text.toString())
@@ -249,6 +251,7 @@ class RadioDetailStateTest {
             assertTrue(sheet.isDraggable)
             assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
             assertEquals(View.GONE, binding.directStreamDetails.root.visibility)
+            assertEquals(View.GONE, binding.detailRadioCloseButton.visibility)
             assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP, binding.detailThumbnailImageView.scaleType)
 
             val restoredVideo = VideoDetailFragment()
@@ -259,6 +262,7 @@ class RadioDetailStateTest {
             assertStation()
             assertTrue(sheet.isDraggable)
             assertEquals(View.VISIBLE, binding.directStreamDetails.root.visibility)
+            assertEquals(View.VISIBLE, binding.detailRadioCloseButton.visibility)
             assertEquals(View.GONE, binding.directStreamDetails.directStreamTvModes.visibility)
         }
     }
