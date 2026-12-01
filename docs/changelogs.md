@@ -49,6 +49,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Separate TV casting, playback on paired WizeStream devices, and Kodi with distinct player actions and icons; open the existing TV receiver picker directly from the main player.
 
+### Regional Live TV
+
+- Browse IPTV-org by country or region, including Worldwide, or choose its separate International playlist while retaining existing saved country directories.
+- Preserve channel favorites and stream origins across directory refreshes and overlapping areas, and support large regional directories with bounded loading and storage.
+
 ### Chat replay
 
 - Copy the complete text of a normal live-chat message from its long-press menu, including messages longer than the visible row.

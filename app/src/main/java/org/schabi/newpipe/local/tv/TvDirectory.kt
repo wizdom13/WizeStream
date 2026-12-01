@@ -13,26 +13,23 @@ internal enum class TvDirectorySource(val key: String, val title: String) {
     FREE_TV("free-tv", "Free-TV")
 }
 
-internal data class TvDirectoryCountry(val code: String, val name: String, val iptv: Boolean, val free: String) {
-    fun label(locale: Locale = Locale.getDefault()): String = Locale.Builder().setRegion(code).build().getDisplayCountry(locale).takeIf { it != code } ?: name
-    fun supports(source: TvDirectorySource): Boolean = if (source == TvDirectorySource.IPTV_ORG) iptv else free.isNotEmpty()
-    fun address(source: TvDirectorySource): String {
-        require(supports(source))
-        return if (source == TvDirectorySource.IPTV_ORG) {
-            "https://iptv-org.github.io/iptv/countries/${code.lowercase(Locale.ROOT)}.m3u"
-        } else {
-            "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_$free.m3u8"
-        }
+internal data class TvDirectorySelection(
+    val source: TvDirectorySource,
+    val area: TvDirectoryArea,
+    val areaLabel: String = area.label()
+) {
+    init {
+        require(area.supports(source))
     }
+
+    // Existing country IDs remain unchanged so saved selections and favorites keep working.
+    val id: String get() = "directory:${source.key}:" + if (area.scope == TvDirectoryScope.COUNTRY) area.code else area.identityScope
+    val name: String get() = "${source.title} · $areaLabel"
+    val address: String get() = area.address(source)
+    val country: String get() = area.code.takeIf { area.scope == TvDirectoryScope.COUNTRY }.orEmpty()
 }
 
-internal data class TvDirectorySelection(val source: TvDirectorySource, val country: TvDirectoryCountry) {
-    val id: String get() = "directory:${source.key}:${country.code}"
-    val name: String get() = "${source.title} · ${country.label()}"
-    val address: String get() = country.address(source)
-}
-
-/** Country lists are bundled; playlists are fetched only after choosing a country. */
+/** Geographic catalogs are bundled; only the selected playlist is downloaded. */
 internal object TvDirectory {
     const val REFRESH_INTERVAL = 24 * 60 * 60 * 1000L
     private var catalog: List<TvDirectoryCountry>? = null
@@ -50,21 +47,31 @@ internal object TvDirectory {
         }.also { catalog = it }
     }
 
-    fun choices(context: Context, source: TvDirectorySource): List<TvDirectoryCountry> = countries(context)
-        .filter { it.supports(source) }.sortedWith(compareBy(Collator.getInstance()) { it.label() })
+    fun choices(context: Context, source: TvDirectorySource, scope: TvDirectoryScope = TvDirectoryScope.COUNTRY): List<TvDirectoryArea> = when (scope) {
+        TvDirectoryScope.COUNTRY -> countries(context)
+        TvDirectoryScope.REGION -> tvDirectoryRegions
+        TvDirectoryScope.INTERNATIONAL -> listOf(TvDirectoryInternational)
+    }.filter { it.supports(source) }.sortedWith(compareBy(Collator.getInstance()) { it.label(context) })
 
-    fun selection(context: Context, playlist: TvPlaylist): TvDirectorySelection? {
-        val parts = playlist.id.split(':')
-        if (parts.size != 3 || parts[0] != "directory") return null
+    fun selection(context: Context, playlist: TvPlaylist): TvDirectorySelection? = selection(context, playlist.id, playlist.address)
+
+    fun selection(context: Context, id: String, address: String?): TvDirectorySelection? {
+        val parts = id.split(':')
+        if (parts.size !in 3..4 || parts[0] != "directory") return null
         val source = TvDirectorySource.entries.firstOrNull { it.key == parts[1] } ?: return null
-        val country = countries(context).firstOrNull { it.code == parts[2] && it.supports(source) } ?: return null
-        return TvDirectorySelection(source, country).takeIf { it.address == playlist.address }
+        val area = when {
+            parts.size == 3 -> countries(context).firstOrNull { it.code == parts[2] }
+            parts[2] == TvDirectoryScope.REGION.key -> tvDirectoryRegions.firstOrNull { it.code == parts[3] }
+            parts[2] == TvDirectoryScope.INTERNATIONAL.key && parts[3] == TvDirectoryInternational.code -> TvDirectoryInternational
+            else -> null
+        }?.takeIf { it.supports(source) } ?: return null
+        return TvDirectorySelection(source, area, area.label(context)).takeIf { it.address == address }
     }
 
     fun stale(playlist: TvPlaylist, now: Long): Boolean = playlist.updatedAt <= 0 || now < playlist.updatedAt || now - playlist.updatedAt >= REFRESH_INTERVAL
 
     suspend fun load(selection: TvDirectorySelection): Pair<TvPlaylist, Int> {
-        val result = TvPlaylistLoader.load(selection.address, selection.name).second
+        val result = TvPlaylistLoader.load(selection.address, selection.name, TvPlaylistLimits.DIRECTORY).second
         return prepare(selection, result)
     }
 
@@ -75,7 +82,8 @@ internal object TvDirectory {
         }.map { channel ->
             channel.copy(
                 name = directoryName(channel.name).ifBlank { channel.name },
-                country = selection.country.code,
+                country = selection.country,
+                directoryScope = selection.area.identityScope,
                 tvgId = directoryId(channel.tvgId),
                 origins = channel.urls.map { url ->
                     TvStreamOrigin(
@@ -84,7 +92,7 @@ internal object TvDirectory {
                         selection.source.title,
                         selection.address,
                         channel.tvgId,
-                        selection.country.code
+                        selection.country
                     )
                 }
             )
@@ -96,26 +104,39 @@ internal object TvDirectory {
     }
 }
 
-private fun directoryName(name: String): String = name.replace(Regex("\\s*\\(\\d{3,4}p\\)", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("\\s*\\[Not 24/7]", RegexOption.IGNORE_CASE), "").replace("Ⓖ", "").replace("Ⓢ", "").trim()
+private val directoryQuality = Regex("\\s*\\(\\d{3,4}p\\)", RegexOption.IGNORE_CASE)
+private val directoryNotAlwaysOn = Regex("\\s*\\[Not 24/7]", RegexOption.IGNORE_CASE)
+private val directoryQualityId = Regex("@(SD|HD|FHD|UHD|4K|8K)$", RegexOption.IGNORE_CASE)
 
-private fun directoryId(id: String): String = id.replace(Regex("@(SD|HD|FHD|UHD|4K|8K)$", RegexOption.IGNORE_CASE), "").lowercase(Locale.ROOT)
+private fun directoryName(name: String): String = name.replace(directoryQuality, "")
+    .replace(directoryNotAlwaysOn, "").replace("Ⓖ", "").replace("Ⓢ", "").trim()
+
+private fun directoryId(id: String): String = id.replace(directoryQualityId, "").lowercase(Locale.ROOT)
+
+private val TvChannel.identityScope: String get() = directoryScope.ifEmpty { country.takeIf(String::isNotEmpty)?.let { "country:$it" }.orEmpty() }
 
 internal fun TvChannel.directoryIdentity(): String = when {
-    country.isEmpty() -> url
+    identityScope.isEmpty() -> url
+
     tvgId.isNotEmpty() -> "channel:$tvgId"
-    else -> "$country:${name.lowercase(Locale.ROOT)}"
+
+    identityScope.startsWith("country:") -> "$identityScope:${name.lowercase(Locale.ROOT)}"
+
+    // Broad areas can contain unrelated stations with the same name in different countries.
+    else -> url
 }
 
-/** Merge country-scoped directory entries, while retaining custom channels with distinct URLs. */
+/** Merge identified directory channels across overlapping areas, keeping custom imports distinct. */
 internal fun combineTvChannels(channels: List<TvChannel>): List<TvChannel> {
     val output = linkedMapOf<String, TvChannel>()
     val names = mutableMapOf<String, String>()
     val seenUrls = mutableSetOf<String>()
     for (channel in channels) {
-        val nameKey = "${channel.country}:${channel.name.lowercase(Locale.ROOT)}"
+        val scope = channel.identityScope
+        val countryScoped = scope.startsWith("country:")
+        val nameKey = "$scope:${channel.name.lowercase(Locale.ROOT)}"
         val named = names[nameKey]?.let(output::get)
-        val key = if (channel.country.isNotEmpty() && named != null && (channel.tvgId.isEmpty() || named.tvgId.isEmpty() || named.tvgId == channel.tvgId)) {
+        val key = if (countryScoped && named != null && (channel.tvgId.isEmpty() || named.tvgId.isEmpty() || named.tvgId == channel.tvgId)) {
             requireNotNull(names[nameKey])
         } else {
             channel.directoryIdentity()
@@ -126,7 +147,7 @@ internal fun combineTvChannels(channels: List<TvChannel>): List<TvChannel> {
         if (existing == null) {
             val retained = added.take(32)
             output[key] = channel.copy(url = retained.first(), alternatives = retained.drop(1), origins = channel.origins.filter { it.url in retained })
-            if (channel.country.isNotEmpty()) names.putIfAbsent(nameKey, key)
+            if (countryScoped) names.putIfAbsent(nameKey, key)
         } else {
             val urls = (existing.urls + added).distinct().take(32)
             output[key] = existing.copy(
@@ -136,7 +157,7 @@ internal fun combineTvChannels(channels: List<TvChannel>): List<TvChannel> {
                 tvgId = existing.tvgId.ifEmpty { channel.tvgId },
                 origins = (existing.origins + channel.origins).filter { it.url in urls }.distinctBy { it.url }
             )
-            if (channel.country.isNotEmpty()) names.putIfAbsent(nameKey, key)
+            if (countryScoped) names.putIfAbsent(nameKey, key)
         }
     }
     return output.values.toList()
