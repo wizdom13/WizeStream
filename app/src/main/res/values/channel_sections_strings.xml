@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_sections_title">Video sections</string>
+    <string name="channel_sections_dialog_title">Video sections for %1$s</string>
+    <string name="channel_sections_summary">Choose which sections appear below this channel’s videos in the current profile. Default uses the parent account’s choice when available, then your Content settings.</string>
+    <string name="channel_sections_inherit">Use default</string>
+    <string name="channel_sections_show">Show</string>
+    <string name="channel_sections_hide">Hide</string>
+</resources>
