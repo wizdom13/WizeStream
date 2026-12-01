@@ -27,9 +27,9 @@ object PlaylistMetadataSnapshots {
                     isThumbnailPermanent = cursor.nullableLong(PlaylistEntity.PLAYLIST_THUMBNAIL_PERMANENT)?.let { it != 0L },
                     thumbnailStreamId = cursor.nullableLong(PlaylistEntity.PLAYLIST_THUMBNAIL_STREAM_ID),
                     streamCount = cursor.long(PlaylistMetadataEntry.PLAYLIST_STREAM_COUNT)
-                )
+                ).apply { serviceIdsCsv = cursor.string(PlaylistMetadataEntry.PLAYLIST_SERVICE_IDS) }
             },
-            { LocalKey(it.uid, it.orderingName, it.thumbnailUrl, it.displayIndex, it.isThumbnailPermanent, it.thumbnailStreamId, it.streamCount) }
+            { LocalKey(it.uid, it.orderingName, it.thumbnailUrl, it.displayIndex, it.isThumbnailPermanent, it.thumbnailStreamId, it.streamCount, it.serviceIdsCsv?.split(',')?.toSet().orEmpty()) }
         )
     }
 
@@ -112,6 +112,7 @@ object PlaylistMetadataSnapshots {
         val index: Long?,
         val permanentThumbnail: Boolean?,
         val thumbnailStreamId: Long?,
-        val streamCount: Long
+        val streamCount: Long,
+        val services: Set<String>
     )
 }

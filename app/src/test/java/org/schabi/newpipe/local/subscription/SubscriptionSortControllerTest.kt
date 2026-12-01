@@ -188,7 +188,7 @@ class SubscriptionSortControllerTest {
         controller.setQuery("Cars")
         assertFalse(controller.controls.subscriptionSortSelect.isEnabled)
         assertEquals(listOf(1L), controller.selectedChannels().map { it.uid })
-        // The editor's live observer always refreshes from the complete profile, with ALL scope.
+        // The editor keeps a complete profile snapshot while resolving its own visible scope.
         val updated = channels.map { if (it.uid == 2L) it.copy(name = "Music updated") else it }
         controller.update(updated, original, scope)
         controller.setQuery("")
@@ -221,20 +221,43 @@ class SubscriptionSortControllerTest {
     }
 
     @Test
-    fun scopeChangesAndRecreationRetainSelectionOnlyWithinTheSameProfile() {
+    fun followingScopeDropsHiddenSelectionAndRecreationNeverRestoresAnotherProfilesSelection() {
         row(0).sortSelected.performClick()
         controller.update(channels, keys.map(::Entry) + separator, FeedScope(1, 0))
         assertEquals("Music", row(0).sortLabel.text.toString())
+        assertTrue(controller.selectedChannels().isEmpty())
+        row(0).sortSelected.performClick()
         val saved = Bundle()
         controller.saveState(saved)
         controller.close()
         controller = SubscriptionSortController(activity, profile, binding, saved)
         controller.update(channels, keys.map(::Entry) + separator, scope)
-        assertTrue(row(0).sortSelected.isChecked)
+        assertTrue(row(1).sortSelected.isChecked)
+        assertFalse(row(0).sortSelected.isChecked)
         controller.close()
         controller = SubscriptionSortController(activity, "other-profile", binding, saved)
         controller.update(channels, keys.map(::Entry) + separator, scope)
         assertEquals(false, row(0).sortSelected.isChecked)
+    }
+
+    @Test
+    fun scopeChangesAndClosingInvalidatePendingMoveAndSeparatorDialogs() {
+        val original = keys.map(::Entry) + separator
+        row(0).sortDrag.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val move = ShadowDialog.getLatestDialog() as AlertDialog
+        controller.update(channels, original, FeedScope(1, 0))
+        assertFalse(move.isShowing)
+        move.listView.performItemClick(null, 1, 1)
+        assertEquals(original, SubscriptionLayout(activity, profile).read())
+
+        controller.editSeparator(separator)
+        val edit = ShadowDialog.getLatestDialog() as AlertDialog
+        findInput(edit.window!!.decorView)!!.setText("Stale change")
+        controller.close()
+        assertFalse(edit.isShowing)
+        edit.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(original, SubscriptionLayout(activity, profile).read())
     }
 
     @Test

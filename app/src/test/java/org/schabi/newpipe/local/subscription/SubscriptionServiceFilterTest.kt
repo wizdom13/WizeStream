@@ -61,11 +61,9 @@ class SubscriptionServiceFilterTest {
             channel(2_000_000_001),
             channel(-2)
         )
-        assertEquals(channels, channels.filter { SubscriptionServiceFilter.matches(SubscriptionServiceFilter.ALL_SERVICES, it) })
-        assertEquals(channels, channels.filter(SubscriptionServiceFilter.scope(SubscriptionServiceFilter.ALL_SERVICES)::includes))
-        assertEquals(listOf(channels[3]), channels.filter { SubscriptionServiceFilter.matches(2_000_000_001, it) })
-        assertEquals(listOf(channels[3]), channels.filter(SubscriptionServiceFilter.scope(2_000_000_001)::includes))
-        assertFalse(SubscriptionServiceFilter.matches(3, channels[3]))
+        assertEquals(channels, channels.filter(SubscriptionServiceFilter.scope(context, SubscriptionServiceFilter.ALL_SERVICES)::includes))
+        assertEquals(listOf(channels[3]), channels.filter(SubscriptionServiceFilter.scope(context, 2_000_000_001)::includes))
+        assertFalse(SubscriptionServiceFilter.scope(context, 3).includes(channels[3]))
     }
 
     @Test
@@ -76,19 +74,23 @@ class SubscriptionServiceFilterTest {
             channel(0, SubscriptionEntity.YOUTUBE_MODE_ALL)
         )
         val channels = youtube + channel(1)
-        assertEquals(youtube, channels.filter { SubscriptionServiceFilter.matches(0, it) })
-        assertEquals(youtube, channels.filter(SubscriptionServiceFilter.scope(0)::includes))
+        assertEquals(youtube, channels.filter(SubscriptionServiceFilter.scope(context, 0)::includes))
     }
 
     @Test
-    fun optionsAlwaysStartWithAllAndContainOnlyDistinctSavedServicesInStableLabelOrder() {
+    fun optionsStartWithSelectedAndAllThenDistinctSavedServicesInStableLabelOrder() {
         val all = SubscriptionServiceFilter.Option(
             SubscriptionServiceFilter.ALL_SERVICES,
             context.getString(R.string.subscription_service_all)
         )
-        assertEquals(listOf(all), SubscriptionServiceFilter.options(context, emptyList()))
+        val selected = SubscriptionServiceFilter.Option(
+            SubscriptionServiceFilter.FOLLOW_SELECTED,
+            context.getString(R.string.library_service_selected_name, "YouTube")
+        )
+        assertEquals(listOf(selected, all), SubscriptionServiceFilter.options(context, emptyList()))
         val ids = listOf(10, 0, 1, 10, SubscriptionServiceFilter.ALL_SERVICES, 0)
         val expected = listOf(
+            selected,
             all,
             SubscriptionServiceFilter.Option(1, "SoundCloud"),
             SubscriptionServiceFilter.Option(10, "Vimeo"),
@@ -116,7 +118,7 @@ class SubscriptionServiceFilterTest {
         assertEquals("YouTube", SubscriptionServiceFilter.name(guarded, 0))
         assertEquals(context.getString(R.string.subscription_service_all), SubscriptionServiceFilter.name(guarded, SubscriptionServiceFilter.ALL_SERVICES))
         assertEquals(
-            listOf(SubscriptionServiceFilter.ALL_SERVICES, id, 10),
+            listOf(SubscriptionServiceFilter.FOLLOW_SELECTED, SubscriptionServiceFilter.ALL_SERVICES, id, 10),
             SubscriptionServiceFilter.options(guarded, listOf(10, id, id)).map { it.serviceId }
         )
         assertEquals(0, receiptReads)
@@ -153,8 +155,8 @@ class SubscriptionServiceFilterTest {
         val ids = listOf(1_234_567, 2_345_678)
         pluginState.edit().putString("installed", "not valid JSON").commit()
         val options = SubscriptionServiceFilter.options(context, ids)
-        assertEquals(ids.toSet(), options.drop(1).map { it.serviceId }.toSet())
-        assertEquals(ids.map(::unavailable).toSet(), options.drop(1).map { it.label }.toSet())
+        assertEquals(ids.toSet(), options.drop(2).map { it.serviceId }.toSet())
+        assertEquals(ids.map(::unavailable).toSet(), options.drop(2).map { it.label }.toSet())
         assertEquals(unavailable(999), SubscriptionServiceFilter.name(context, 999))
     }
 
