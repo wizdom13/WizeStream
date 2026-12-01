@@ -75,6 +75,11 @@ Release history is listed newest first. The number beside each release is its An
 - Show reported video codecs consistently beside ordinary and live quality choices, without duplicating legacy AV1 labels.
 - Give volume boost a distinct speaker-plus icon and choose one mute button location: beside fullscreen, in the action row, or hidden. Keep remembered channel mute choices when moving or hiding the control.
 
+### Channel video sections
+
+- Choose Show, Hide or Use default for a channel’s comments and Related items from its Video sections menu, with independent choices for each profile. Default inherits a parent account choice when available, then Content settings.
+- Remove hidden sections from player navigation, swiping and the wide recommendations sidebar, and refresh the displayed channel when its choices change.
+
 ### Feed visibility and refresh
 
 - Apply visibility changes immediately and let explicit upcoming or watch-status filters override their defaults before cached-feed pagination. Use the provider’s upcoming status consistently when a publication date is missing or approximate.

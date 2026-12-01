@@ -260,6 +260,17 @@ public final class VideoDetailFragment
                     if (currentInfo != null && binding != null) {
                         updateLikeDislikeViews(currentInfo);
                     }
+                } else if (ChannelSectionPreferences.affects(
+                        activity, key, currentInfo, this.serviceId, this.url, this.playQueue)) {
+                    tabSettingsChanged = true;
+                }
+                if (tabSettingsChanged && binding != null && isResumed()
+                        && !getChildFragmentManager().isStateSaved()) {
+                    tabSettingsChanged = false;
+                    initTabs();
+                    if (currentInfo != null) {
+                        updateTabs(currentInfo);
+                    }
                 }
             };
 
@@ -871,7 +882,7 @@ public final class VideoDetailFragment
         updateDetailNavigationVisibility();
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems
+            if (shouldShowRelatedItems()
                     && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(
                         fullscreen ? View.GONE : View.VISIBLE);
@@ -1942,7 +1953,7 @@ public final class VideoDetailFragment
                     CommentsFragment.getInstance(serviceId, url, title), COMMENTS_TAB_TAG);
         }
 
-        if (showRelatedItems && binding.relatedItemsLayout == null) {
+        if (shouldShowRelatedItems() && binding.relatedItemsLayout == null) {
             // temp empty fragment. will be updated in handleResult
             pageAdapter.addFragment(EmptyFragment.newInstance(false), RELATED_TAB_TAG);
         }
@@ -2001,6 +2012,10 @@ public final class VideoDetailFragment
     }
 
     private void updateTabs(@NonNull final StreamInfo info) {
+        if (ChannelSectionTabs.needsRebuild(pageAdapter, shouldShowComments(),
+                shouldShowRelatedItems(), binding.relatedItemsLayout != null)) {
+            initTabs();
+        }
         final boolean supportsLiveChat = LiveChatRepository.supports(info);
         final int chatIndex = pageAdapter.getItemPositionByTitle(
                 VideoDetailNavigationMapper.LIVE_CHAT_TAB_TAG);
@@ -2024,7 +2039,7 @@ public final class VideoDetailFragment
             }
         }
         updateDetailNavigationItems();
-        if (showRelatedItems
+        if (shouldShowRelatedItems()
                 && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
             if (binding.relatedItemsLayout == null) { // phone
                 pageAdapter.updateItem(RELATED_TAB_TAG, RelatedItemsFragment.getInstance(info));
@@ -2035,6 +2050,8 @@ public final class VideoDetailFragment
                         .commitAllowingStateLoss();
                 binding.relatedItemsLayout.setVisibility(isFullscreen() ? View.GONE : View.VISIBLE);
             }
+        } else {
+            ChannelSectionTabs.hideRelatedSidebar(this, binding.relatedItemsLayout);
         }
 
         if (showDescription) {
@@ -2057,7 +2074,9 @@ public final class VideoDetailFragment
 
     private boolean shouldShowComments() {
         try {
-            return showComments
+            return ChannelSectionPreferences.visible(activity,
+                    ChannelSectionPreferences.Section.COMMENTS, currentInfo,
+                    serviceId, url, playQueue, showComments)
                     && org.schabi.newpipe.util.VimeoCommentsSupport.supportsUrl(serviceId, url)
                     && NewPipe.getService(serviceId)
                     .getServiceInfo()
@@ -2066,6 +2085,12 @@ public final class VideoDetailFragment
         } catch (final ExtractionException e) {
             return false;
         }
+    }
+
+    private boolean shouldShowRelatedItems() {
+        return ChannelSectionPreferences.visible(activity,
+                ChannelSectionPreferences.Section.RELATED, currentInfo,
+                serviceId, url, playQueue, showRelatedItems);
     }
 
     public void updateDetailNavigationVisibility() {
@@ -3003,7 +3028,7 @@ public final class VideoDetailFragment
         binding.detailSecondaryControlPanel.setVisibility(View.GONE);
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems
+            if (shouldShowRelatedItems()
                     && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(
                         isFullscreen() ? View.GONE : View.INVISIBLE);
@@ -3628,7 +3653,7 @@ public final class VideoDetailFragment
         }
 
         if (binding.relatedItemsLayout != null) {
-            if (showRelatedItems
+            if (shouldShowRelatedItems()
                     && !DirectMediaDetailState.isRadioOrTv(serviceId, url, playQueue)) {
                 binding.relatedItemsLayout.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
             } else {
