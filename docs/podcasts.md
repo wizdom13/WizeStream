@@ -49,6 +49,17 @@ External sharing, copying and browser actions use the episode's public page or m
 the feed URL as the fallback. WizeStream's internal identity is retained in its own queues,
 bookmarks and history.
 
+## Related episodes
+
+An episode's **Related items** tab shows other episodes from the same show's current feed,
+in the publisher's feed order. The current episode and repeated episode IDs are excluded.
+This uses the feed already fetched for playback; it does not contact a recommendation service.
+
+The normal optional autoplay setting can continue with these episodes. Feed order is not
+necessarily chronological, so this does not promise the next episode in a numbered series.
+If an older saved episode has disappeared from the feed, it can still show the show's current
+episodes. If the feed is unavailable and playback uses saved metadata, the related list is empty.
+
 ## Supported feeds and limits
 
 Supported progressive enclosure containers include MP3, M4A/M4B, Ogg, Opus, WebM, MP4 and 3GP.
