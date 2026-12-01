@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_service_selected">Selected service</string>
+    <string name="library_service_selected_name">Selected service (%1$s)</string>
+    <string name="library_service_filter">Services</string>
+</resources>

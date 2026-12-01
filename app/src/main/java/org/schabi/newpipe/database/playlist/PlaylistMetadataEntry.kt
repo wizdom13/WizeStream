@@ -33,10 +33,15 @@ open class PlaylistMetadataEntry(
     open val streamCount: Long
 ) : PlaylistLocalItem {
 
+    /** Derived from playlist entries; a local playlist can contain several providers. */
+    @ColumnInfo(name = PLAYLIST_SERVICE_IDS)
+    var serviceIdsCsv: String? = null
+
     override val localItemType: LocalItemType
         get() = LocalItemType.PLAYLIST_LOCAL_ITEM
 
     companion object {
         const val PLAYLIST_STREAM_COUNT: String = "streamCount"
+        const val PLAYLIST_SERVICE_IDS: String = "serviceIds"
     }
 }

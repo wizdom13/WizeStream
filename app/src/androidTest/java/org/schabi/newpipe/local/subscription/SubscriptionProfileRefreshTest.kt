@@ -40,6 +40,7 @@ import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.databinding.FragmentSubscriptionBinding
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.local.subscription.SubscriptionViewModel.SubscriptionState
 import org.schabi.newpipe.local.subscription.item.ChannelItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupCardGridItem
@@ -156,10 +157,10 @@ class SubscriptionProfileRefreshTest {
         val studyChannel = addChannel(studyProfileId, "Matching study channel")
         val studyGroup = addGroup(studyProfileId, "Matching study group")
         addChannel(studyProfileId, "Unrelated channel")
-        val otherService = addChannel(studyProfileId, "Matching other service", serviceId = 1)
-        val musicChannel = addChannel(studyProfileId, "Matching music channel", youtubeModeMask = SubscriptionEntity.YOUTUBE_MODE_MUSIC)
+        addChannel(studyProfileId, "Matching other service", serviceId = 1)
+        addChannel(studyProfileId, "Matching music channel", youtubeModeMask = SubscriptionEntity.YOUTUBE_MODE_MUSIC)
         addGroup(studyProfileId, "Unrelated group")
-        awaitRows(viewModel, listOf(studyChannel, otherService, musicChannel), listOf(studyGroup))
+        awaitRows(viewModel, listOf(studyChannel), listOf(studyGroup))
         instrumentation.runOnMainSync {
             val groups = requireNotNull(viewModel.feedGroupsLiveData.value)
             assertEquals(false, groups.second)
@@ -174,7 +175,7 @@ class SubscriptionProfileRefreshTest {
     }
 
     @Test
-    fun subscriptionLibraryKeepsAllServicesWhenBrowsingServiceChanges() {
+    fun subscriptionLibraryFollowsNavigationUnlessAllIsExplicitlySelected() {
         val profile = ProfileManager.DEFAULT_PROFILE_ID
         val youtube = addChannel(profile, "YouTube")
         val peertube = addChannel(profile, "PeerTube", serviceId = 3)
@@ -186,14 +187,20 @@ class SubscriptionProfileRefreshTest {
             viewModelStore.put("subscriptions", viewModel)
         }
         val expected = listOf(youtube, peertube, music)
-        awaitRows(viewModel, expected, emptyList())
+        awaitRows(viewModel, listOf(youtube), emptyList())
         instrumentation.runOnMainSync {
             ServiceHelper.setSelectedServiceId(context, 3)
             viewModel.setFilterQuery("PeerTube")
         }
         awaitRows(viewModel, listOf(peertube), emptyList())
         instrumentation.runOnMainSync { viewModel.setFilterQuery("") }
+        awaitRows(viewModel, listOf(peertube), emptyList())
+        instrumentation.runOnMainSync { viewModel.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES) }
         awaitRows(viewModel, expected, emptyList())
+        instrumentation.runOnMainSync { ServiceHelper.setYoutubeMusicMode(context) }
+        awaitRows(viewModel, expected, emptyList())
+        instrumentation.runOnMainSync { viewModel.setServiceFilter(SubscriptionServiceFilter.FOLLOW_SELECTED) }
+        awaitRows(viewModel, listOf(music), emptyList())
     }
 
     @Test
@@ -205,18 +212,18 @@ class SubscriptionProfileRefreshTest {
         val otherPeer = addChannel(profile, "Other PeerTube", serviceId = 3)
         val matchingGroup = addGroup(profile, "Matching group")
         val otherGroup = addGroup(profile, "Other group")
-        val studyYoutube = addChannel(studyProfileId, "Study YouTube")
+        addChannel(studyProfileId, "Study YouTube")
         val studyPeer = addChannel(studyProfileId, "Study PeerTube", serviceId = 3)
         val studyGroup = addGroup(studyProfileId, "Study group")
         ServiceHelper.setSelectedServiceId(context, 3)
 
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             val viewModel = installFragment(scenario)
-            awaitRows(viewModel, listOf(regular, music, peer, otherPeer), listOf(matchingGroup, otherGroup))
+            awaitRows(viewModel, listOf(peer, otherPeer), listOf(matchingGroup, otherGroup))
             clickHeaderAction(scenario, R.id.channels_header_collapse)
             awaitActivity(scenario, "The channels did not collapse") { browseItems(it).none { item -> item is ChannelItem } }
             clickHeaderAction(scenario, R.id.channels_header_filter)
-            onView(withText(R.string.subscription_service_all)).inRoot(isDialog()).check(matches(isChecked()))
+            onView(withText(context.getString(R.string.library_service_selected_name, "PeerTube"))).inRoot(isDialog()).check(matches(isChecked()))
             onView(withText("YouTube")).inRoot(isDialog()).perform(click())
             awaitRows(viewModel, listOf(regular, music), listOf(matchingGroup, otherGroup))
             awaitBrowseRows(scenario, listOf(regular, music))
@@ -261,10 +268,10 @@ class SubscriptionProfileRefreshTest {
             assertTrue(ProfileManager.setActiveProfile(context, studyProfileId))
             scenario.recreate()
             assertRetainedViewModel(scenario, viewModel)
-            awaitRows(viewModel, listOf(studyYoutube, studyPeer), listOf(studyGroup))
-            awaitBrowseRows(scenario, listOf(studyYoutube, studyPeer))
+            awaitRows(viewModel, listOf(studyPeer), listOf(studyGroup))
+            awaitBrowseRows(scenario, listOf(studyPeer))
             scenario.onActivity { activity ->
-                assertEquals(SubscriptionServiceFilter.ALL_SERVICES, fragment(activity).selectedServiceId)
+                assertEquals(SubscriptionServiceFilter.FOLLOW_SELECTED, fragment(activity).selectedServiceId)
                 assertFalse(binding(activity).subscriptionSortPanel.isShown)
             }
             assertEquals(3, ServiceHelper.getSelectedServiceId(context))
@@ -272,13 +279,13 @@ class SubscriptionProfileRefreshTest {
     }
 
     @Test
-    fun deletingTheSelectedServicesLastChannelResetsTheChoiceAndClearsDisplayedRows() {
+    fun deletingTheSelectedServicesLastChannelKeepsTheChoiceAndAnEmptyView() {
         val profile = ProfileManager.DEFAULT_PROFILE_ID
         val youtube = addChannel(profile, "Unrelated YouTube")
         val peer = addChannel(profile, "Matching PeerTube", serviceId = 3)
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             val viewModel = installFragment(scenario)
-            awaitRows(viewModel, listOf(youtube, peer), emptyList())
+            awaitRows(viewModel, listOf(youtube), emptyList())
             clickHeaderAction(scenario, R.id.channels_header_filter)
             onView(withText("PeerTube")).inRoot(isDialog()).perform(click())
             scenario.onActivity { fragment(it).setContextualSearchQuery("Matching") }
@@ -286,18 +293,71 @@ class SubscriptionProfileRefreshTest {
             awaitBrowseRows(scenario, listOf(peer))
 
             database.subscriptionDAO().delete(database.subscriptionDAO().getSubscription(peer))
-            // All services has the same empty result under this query, so deduplication may not
-            // emit another state after the fragment resets its missing service choice.
             awaitActivity(scenario, "The removed service left a stale displayed channel") { activity ->
                 val rows = browseItems(activity)
-                fragment(activity).selectedServiceId == SubscriptionServiceFilter.ALL_SERVICES &&
+                fragment(activity).selectedServiceId == 3 &&
                     rows.none { it is ChannelItem } && rows.any { it is SearchNoResultsPlaceholderItem }
             }
             awaitRows(viewModel, emptyList(), emptyList())
             assertEquals(listOf(0), (viewModel.stateLiveData.value as SubscriptionState.LoadedState).serviceIds)
             clickHeaderAction(scenario, R.id.channels_header_filter)
-            onView(withText(R.string.subscription_service_all)).inRoot(isDialog()).check(matches(isChecked()))
+            onView(withText("PeerTube")).inRoot(isDialog()).check(matches(isChecked()))
             onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+            scenario.onActivity { fragment(it).setContextualSearchQuery("") }
+            awaitRows(viewModel, emptyList(), emptyList())
+            clickHeaderAction(scenario, R.id.channels_header_filter)
+            onView(withText(R.string.subscription_service_all)).inRoot(isDialog()).perform(click())
+            awaitRows(viewModel, listOf(youtube), emptyList())
+        }
+    }
+
+    @Test
+    fun selectedProviderAndModeFollowRecreationInBrowseAndEditorWhileExplicitAllPersists() {
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val youtube = addChannel(profile, "YouTube fixture")
+        val music = addChannel(profile, "Music fixture", youtubeModeMask = SubscriptionEntity.YOUTUBE_MODE_MUSIC)
+        val podcast = addChannel(profile, "Podcast fixture", serviceId = ServiceList.Podcasts.serviceId)
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            val viewModel = installFragment(scenario)
+            awaitRows(viewModel, listOf(youtube), emptyList())
+            awaitBrowseRows(scenario, listOf(youtube))
+            clickHeaderAction(scenario, R.id.channels_header_edit)
+            awaitEditorRows(scenario, listOf("YouTube fixture"))
+            instrumentation.runOnMainSync { ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId) }
+            scenario.recreate()
+            assertRetainedViewModel(scenario, viewModel)
+            awaitRows(viewModel, listOf(podcast), emptyList())
+            awaitEditorRows(scenario, listOf("Podcast fixture"))
+            scenario.onActivity { activity ->
+                assertEquals(SubscriptionServiceFilter.FOLLOW_SELECTED, fragment(activity).selectedServiceId)
+                assertEquals("1", binding(activity).subscriptionSortList.findViewById<TextView>(R.id.channels_header_count).text.toString())
+            }
+            val podcastUrl = requireNotNull(database.subscriptionDAO().getSubscription(podcast).url)
+            scenario.onActivity { fragment(it).setContextualSearchQuery(podcastUrl) }
+            awaitRows(viewModel, listOf(podcast), emptyList())
+            awaitEditorRows(scenario, listOf("Podcast fixture"))
+            scenario.onActivity { activity ->
+                assertEquals("1", binding(activity).subscriptionSortList.findViewById<TextView>(R.id.channels_header_count).text.toString())
+            }
+            clickHeaderAction(scenario, R.id.channels_header_edit)
+            awaitBrowseRows(scenario, listOf(podcast))
+            scenario.onActivity { fragment(it).setContextualSearchQuery("") }
+            clickHeaderAction(scenario, R.id.channels_header_edit)
+            instrumentation.runOnMainSync { ServiceHelper.setYoutubeMusicMode(context) }
+            scenario.recreate()
+            awaitRows(viewModel, listOf(music), emptyList())
+            awaitEditorRows(scenario, listOf("Music fixture"))
+            clickHeaderAction(scenario, R.id.channels_header_filter)
+            onView(withText(R.string.subscription_service_all)).inRoot(isDialog()).perform(click())
+            awaitRows(viewModel, listOf(youtube, music, podcast), emptyList())
+            instrumentation.runOnMainSync { ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId) }
+            scenario.recreate()
+            awaitRows(viewModel, listOf(youtube, music, podcast), emptyList())
+            awaitEditorRows(scenario, listOf("YouTube fixture", "Music fixture", "Podcast fixture"))
+            scenario.onActivity { activity ->
+                assertEquals(SubscriptionServiceFilter.ALL_SERVICES, fragment(activity).selectedServiceId)
+                assertEquals("3", binding(activity).subscriptionSortList.findViewById<TextView>(R.id.channels_header_count).text.toString())
+            }
         }
     }
 

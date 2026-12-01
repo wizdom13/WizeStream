@@ -30,9 +30,11 @@ private const val PROFILE_METADATA_QUERY = """
         FROM streams
         WHERE streams.uid = thumbnail_stream_id
     ) AS thumbnail_url,
-    COALESCE(COUNT(playlist_id), 0) AS streamCount
+    COALESCE(COUNT(playlist_id), 0) AS streamCount,
+    GROUP_CONCAT(DISTINCT streams.service_id) AS serviceIds
     FROM playlists
     LEFT JOIN playlist_stream_join ON playlists.uid = playlist_id
+    LEFT JOIN streams ON streams.uid = stream_id
     WHERE playlists.profile_id = :profileId
     GROUP BY playlists.uid
     ORDER BY display_index
@@ -225,16 +227,18 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
     @Transaction
     @Query(
         """
-        SELECT uid, name, is_thumbnail_permanent, thumbnail_stream_id, display_index,
+        SELECT playlists.uid, name, is_thumbnail_permanent, thumbnail_stream_id, display_index,
         (
             SELECT thumbnail_url
             FROM streams
             WHERE streams.uid = thumbnail_stream_id
         ) AS thumbnail_url,
-        COALESCE(COUNT(playlist_id), 0) AS streamCount
+        COALESCE(COUNT(playlist_id), 0) AS streamCount,
+        GROUP_CONCAT(DISTINCT streams.service_id) AS serviceIds
         FROM playlists
         LEFT JOIN playlist_stream_join ON playlists.uid = playlist_id
-        GROUP BY uid
+        LEFT JOIN streams ON streams.uid = stream_id
+        GROUP BY playlists.uid
         ORDER BY display_index
         """
     )
@@ -311,6 +315,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
             WHERE streams.uid = thumbnail_stream_id
         ) AS thumbnail_url,
         COALESCE(COUNT(playlist_id), 0) AS streamCount,
+        GROUP_CONCAT(DISTINCT streams.service_id) AS serviceIds,
         COALESCE(SUM(url = :streamUrl), 0) AS timesStreamIsContained
         FROM playlists
         LEFT JOIN playlist_stream_join ON playlists.uid = playlist_id
@@ -334,6 +339,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
             WHERE streams.uid = thumbnail_stream_id
         ) AS thumbnail_url,
         COALESCE(COUNT(playlist_id), 0) AS streamCount,
+        GROUP_CONCAT(DISTINCT streams.service_id) AS serviceIds,
         COALESCE(SUM(url = :streamUrl), 0) AS timesStreamIsContained
         FROM playlists
         LEFT JOIN playlist_stream_join ON playlists.uid = playlist_id
