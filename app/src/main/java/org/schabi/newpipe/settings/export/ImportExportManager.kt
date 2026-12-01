@@ -2,6 +2,8 @@ package org.schabi.newpipe.settings.export
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabase
+import androidx.preference.PreferenceManager
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonParser
 import com.grack.nanojson.JsonParserException
@@ -10,6 +12,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.EOFException
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -21,10 +24,12 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteIfExists
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.Migrations
 import org.schabi.newpipe.local.feed.archive.FeedArchiveBackup
 import org.schabi.newpipe.local.feed.quickadd.QuickAddPreference
 import org.schabi.newpipe.local.subscription.PodcastEpisodeBackup
+import org.schabi.newpipe.recommendations.LocalRecommendations
 import org.schabi.newpipe.streams.io.SharpInputStream
 import org.schabi.newpipe.streams.io.SharpOutputStream
 import org.schabi.newpipe.streams.io.StoredFileHelper
@@ -71,6 +76,25 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
         internal val backup: Path,
         internal val previousDatabaseExisted: Boolean
     )
+
+    /** Exports a consistent Room snapshot, including committed WAL rows, on the caller's worker. */
+    @Throws(Exception::class)
+    fun exportDatabaseSnapshot(context: Context, file: StoredFileHelper) {
+        val application = context.applicationContext
+        val snapshot = File.createTempFile("manual-backup-", ".db", application.cacheDir)
+        try {
+            DatabaseSnapshot.create(NewPipeDatabase.getInstance(application).openHelper.writableDatabase, snapshot)
+            exportDatabase(
+                PreferenceManager.getDefaultSharedPreferences(application),
+                file,
+                snapshot.toPath(),
+                application.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE),
+                application
+            )
+        } finally {
+            SQLiteDatabase.deleteDatabase(snapshot)
+        }
+    }
 
     /**
      * Exports given [SharedPreferences] to the file in given outputPath.
