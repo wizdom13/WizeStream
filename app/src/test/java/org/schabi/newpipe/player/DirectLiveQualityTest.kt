@@ -60,7 +60,7 @@ class DirectLiveQualityTest {
                 assertEquals(listOf(1080, 720, 480), controller.options.map { it.height })
                 assertEquals(3, fixture.selectTracks()!!.length())
 
-                assertEquals("H264 720p", controller.select(2))
+                assertEquals("720p · H264", controller.select(2))
                 val manual = fixture.selectTracks()!!
                 assertEquals(1, manual.length())
                 assertEquals(720, manual.selectedFormat.height)
@@ -70,7 +70,7 @@ class DirectLiveQualityTest {
                 assertTrue(controller.isAutoSelected)
                 assertEquals(3, fixture.selectTracks()!!.length())
                 assertTrue(fixture.selector.parameters.overrides.isEmpty())
-                assertEquals("${fixture.context.getString(R.string.auto)} · 480p", controller.currentLabel)
+                assertEquals("${fixture.context.getString(R.string.auto)} · 480p · H264", controller.currentLabel)
             }
         }
     }
@@ -204,11 +204,11 @@ class DirectLiveQualityTest {
             fixture.renderedFormat = hlsFormats().first { it.height == 480 }
             assertTrue(DirectMediaPresentation.updateQuality(label, fixture.player))
             assertEquals(View.VISIBLE, label.visibility)
-            assertEquals("${fixture.context.getString(R.string.auto)} · 480p", label.text.toString())
+            assertEquals("${fixture.context.getString(R.string.auto)} · 480p · H264", label.text.toString())
 
             fixture.controller.select(2)
             DirectMediaPresentation.updateQuality(label, fixture.player)
-            assertEquals("H264 720p", label.text.toString())
+            assertEquals("720p · H264", label.text.toString())
             for (mode in listOf(PlaybackPresentationMode.LISTEN_VISUALIZER, PlaybackPresentationMode.AUDIO_BACKGROUND, PlaybackPresentationMode.CAR_AUDIO)) {
                 fixture.mode = mode
                 DirectMediaPresentation.updateQuality(label, fixture.player)

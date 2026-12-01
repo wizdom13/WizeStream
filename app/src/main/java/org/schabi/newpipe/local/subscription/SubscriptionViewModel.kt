@@ -114,14 +114,16 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             subscriptions,
             SubscriptionLayout(getApplication(), profileId).observe(),
             filterQuery.distinctUntilChanged(),
-            serviceFilter.distinctUntilChanged()
-        ) { entities, saved, query, serviceId ->
+            serviceFilter.distinctUntilChanged(),
+            SubscriptionOrderPreferences(getApplication(), profileId).observe()
+        ) { entities, saved, query, serviceId, order ->
             val visible = entities.filter {
                 SubscriptionServiceFilter.matches(serviceId, it) && SubscriptionSearch.matches(query, it)
             }
             val visibleKeys = visible.map(SubscriptionLayout::key).toSet()
             val filtered = ContextualSearchHelper.isActive(query) || serviceId != SubscriptionServiceFilter.ALL_SERVICES
-            val arranged = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key)).filter { entry ->
+            val manual = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key))
+            val arranged = SubscriptionOrderPreferences.arrange(manual, entities, order).filter { entry ->
                 if (entry.separator != null) !filtered && visible.isNotEmpty() else entry.key in visibleKeys
             }
             SubscriptionRows(visible, arranged, entities.map { it.serviceId }.distinct().sorted())

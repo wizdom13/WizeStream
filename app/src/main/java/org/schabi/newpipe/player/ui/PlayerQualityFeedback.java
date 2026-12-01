@@ -61,7 +61,7 @@ final class PlayerQualityFeedback {
                 }
                 for (final VideoStream stream : streams) {
                     if (formatId.equals(Integer.toString(stream.getItag()))) {
-                        return stream.getResolution();
+                        return org.schabi.newpipe.player.helper.VideoQualityLabels.stream(stream);
                     }
                 }
             }

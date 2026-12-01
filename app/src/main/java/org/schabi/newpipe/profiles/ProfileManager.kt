@@ -249,6 +249,8 @@ object ProfileManager {
         org.schabi.newpipe.local.subscription.PodcastEpisodeStorage.forgetProfile(context, profileId)
         org.schabi.newpipe.plugin.AndroidPluginPreferences.forgetProfile(context, profileId)
         org.schabi.newpipe.local.feed.FeedSeenStore.forgetProfile(context, profileId)
+        org.schabi.newpipe.local.feed.FeedAllExclusions.clearProfile(context, profileId)
+        org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences.clearProfile(context, profileId)
         KidsMode.forgetProfile(context, profileId)
         org.schabi.newpipe.local.playlist.LocalPlaylistSortPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.bookmark.PlaylistOpeningPreferences.clearProfile(context, profileId)
@@ -258,6 +260,7 @@ object ProfileManager {
         val localEditor = localRecommendations.edit()
         localRecommendations.all.keys.filter { it.startsWith("$profileId:") }.forEach(localEditor::remove)
         localEditor.apply()
+        org.schabi.newpipe.fragments.list.search.RememberedSearchFilters.clearProfile(context, profileId)
         org.schabi.newpipe.download.offline.OfflineLibrary.forgetProfile(context, profileId)
     }
 

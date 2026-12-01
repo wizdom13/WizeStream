@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_exclusions_title">Channels excluded from All feed</string>
+    <string name="feed_exclusions_summary">Excluded channels remain subscribed and appear in their channel groups. Select channels to show them in the All feed again.</string>
+    <string name="feed_exclusions_search">Search excluded channels</string>
+    <string name="feed_exclusions_empty">No subscribed channels are excluded from the All feed.</string>
+    <string name="feed_exclusions_no_matches">No excluded channels match your search.</string>
+    <string name="feed_exclusions_loading">Loading excluded channels…</string>
+    <string name="feed_exclusions_restore">Show in All feed</string>
+    <string name="feed_exclusions_select_matching">Select matching</string>
+    <string name="feed_exclusions_clear_matching">Clear matching selection</string>
+    <plurals name="feed_exclusions_selected">
+        <item quantity="one">%d channel selected</item>
+        <item quantity="other">%d channels selected</item>
+    </plurals>
+    <plurals name="feed_exclusions_restored">
+        <item quantity="one">%d channel shown in the All feed</item>
+        <item quantity="other">%d channels shown in the All feed</item>
+    </plurals>
+    <string name="subscription_display_order">Channel order</string>
+    <string name="subscription_order_manual">Manual</string>
+    <string name="subscription_order_ascending">Name A–Z</string>
+    <string name="subscription_order_descending">Name Z–A</string>
+</resources>

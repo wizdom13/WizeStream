@@ -39,7 +39,7 @@ class LiveQualityControllerTest {
 
         val option = LiveQualityController.optionFromFormat(format)
 
-        assertEquals("AV1 1080p60", option?.label)
+        assertEquals("1080p60 · AV1", option?.label)
     }
 
     @Test

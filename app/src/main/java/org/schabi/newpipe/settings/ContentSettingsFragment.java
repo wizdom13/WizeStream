@@ -43,6 +43,12 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
     private String youtubeRestrictedModeEnabledKey;
 
     @Override
+    public void onResume() {
+        super.onResume();
+        RememberSearchFilterSettings.bind(this);
+    }
+
+    @Override
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
         youtubeRestrictedModeEnabledKey = getString(R.string.youtube_restricted_mode_enabled);
 

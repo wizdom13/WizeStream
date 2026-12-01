@@ -156,7 +156,7 @@ class ChannelMuteControlsTest {
         assertTrue(binding.channelMuteButton.isActivated)
         assertTrue(binding.popupMuteButton.isActivated)
         assertEquals(context.getString(R.string.channel_playback_unmute), binding.channelMuteButton.contentDescription)
-        assertEquals(context.getString(R.string.unmute), binding.switchMute.contentDescription)
+        assertEquals(context.getString(R.string.channel_playback_unmute), binding.switchMute.contentDescription)
         binding.channelMuteButton.performClick()
         binding.popupMuteButton.performClick()
         assertTrue(muted)

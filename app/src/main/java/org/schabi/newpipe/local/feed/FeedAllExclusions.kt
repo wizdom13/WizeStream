@@ -15,7 +15,7 @@ object FeedAllExclusions {
 
     fun channelKey(serviceId: Int, url: String): String = "$serviceId:$url"
 
-    private fun read(context: Context, profileId: String): Set<String> {
+    fun read(context: Context, profileId: String): Set<String> {
         return PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
             .getStringSet(preferenceKey(profileId), emptySet()).orEmpty().toSet()
     }
@@ -24,6 +24,7 @@ object FeedAllExclusions {
         return channelKey(serviceId, url) in read(context, profileId)
     }
 
+    @Synchronized
     fun toggle(context: Context, profileId: String, serviceId: Int, url: String): Boolean {
         val updated = read(context, profileId).toMutableSet()
         val key = channelKey(serviceId, url)
@@ -34,10 +35,33 @@ object FeedAllExclusions {
             updated.add(key)
             true
         }
-        PreferenceManager.getDefaultSharedPreferences(context.applicationContext).edit()
-            .putStringSet(preferenceKey(profileId), updated)
-            .apply()
+        write(context, profileId, updated)
         return excluded
+    }
+
+    /** Return only the exclusions this action removed, for an undo that preserves other edits. */
+    @Synchronized
+    fun reinclude(context: Context, profileId: String, selected: Set<String>): Set<String> {
+        val current = read(context, profileId)
+        val removed = current.intersect(selected)
+        if (removed.isNotEmpty()) write(context, profileId, current - removed)
+        return removed
+    }
+
+    @Synchronized
+    fun undoReinclude(context: Context, profileId: String, removed: Set<String>) {
+        if (removed.isNotEmpty()) write(context, profileId, read(context, profileId) + removed)
+    }
+
+    @Synchronized
+    fun clearProfile(context: Context, profileId: String) {
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext).edit()
+            .remove(preferenceKey(profileId)).apply()
+    }
+
+    private fun write(context: Context, profileId: String, values: Set<String>) {
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext).edit()
+            .putStringSet(preferenceKey(profileId), values).apply()
     }
 
     /** Emits when exclusions change without polling or retaining a Fragment/Activity. */
@@ -46,7 +70,7 @@ object FeedAllExclusions {
             val app = context.applicationContext
             val preferences = PreferenceManager.getDefaultSharedPreferences(app)
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-                if (changed == preferenceKey(profileId) && !emitter.isCancelled) {
+                if ((changed == null || changed == preferenceKey(profileId)) && !emitter.isCancelled) {
                     emitter.onNext(read(app, profileId))
                 }
             }
