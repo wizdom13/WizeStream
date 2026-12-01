@@ -8,6 +8,12 @@ import org.json.JSONObject
 
 internal class TvPlaylistLimitException : IOException()
 
+/** Larger, still bounded budgets for the built-in worldwide and regional directories. */
+internal enum class TvPlaylistLimits(val maxBytes: Int, val maxStreams: Int) {
+    IMPORT(4 * 1024 * 1024, 5000),
+    DIRECTORY(8 * 1024 * 1024, 20000)
+}
+
 internal fun tvUrl(value: String, base: String? = null): String? {
     val url = value.trim().toHttpUrlOrNull() ?: base?.toHttpUrlOrNull()?.resolve(value.trim())
     return url?.takeIf { it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.toString().length <= 8192 }
@@ -23,14 +29,19 @@ internal data class TvChannel(
     val tvgId: String = "",
     val country: String = "",
     val alternatives: List<String> = emptyList(),
-    val origins: List<TvStreamOrigin> = emptyList()
+    val origins: List<TvStreamOrigin> = emptyList(),
+    val directoryScope: String = ""
 ) {
     val urls: List<String> get() = listOf(url) + alternatives
     fun json(): JSONObject = JSONObject().put("name", name).put("url", url).put("group", group).put("logo", logo).put("hls", hls)
         .put("tvgId", tvgId).put("country", country).put("alternatives", JSONArray(alternatives))
         .put("origins", JSONArray().apply { origins.forEach { put(it.json()) } })
+        .put("directoryScope", directoryScope)
 
     companion object {
+        private val countryCode = Regex("[A-Z]{2}")
+        private val directoryScopeCode = Regex("country:[A-Z]{2}|region:[A-Z]{2,8}|international:INT")
+
         fun parse(json: JSONObject): TvChannel? {
             val url = tvUrl(json.optString("url")) ?: return null
             val name = json.optString("name").trim().take(256).takeIf(String::isNotEmpty) ?: return null
@@ -46,17 +57,20 @@ internal data class TvChannel(
                 tvUrl(json.optString("logo")),
                 json.optBoolean("hls"),
                 json.optString("tvgId").take(256),
-                json.optString("country").takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty(),
+                json.optString("country").takeIf { it.matches(countryCode) }.orEmpty(),
                 streams,
                 (0 until origins.length()).mapNotNull { origins.optJSONObject(it)?.let(TvStreamOrigin::parse) }
-                    .filter { it.url == url || it.url in streams }.distinctBy { it.url }
+                    .filter { it.url == url || it.url in streams }.distinctBy { it.url },
+                json.optString("directoryScope").takeIf {
+                    it.matches(directoryScopeCode)
+                }.orEmpty()
             )
         }
     }
 }
 
 internal data class TvPlaylist(val id: String, val name: String, val address: String?, val channels: List<TvChannel>, val updatedAt: Long = 0) {
-    val streamCount: Int get() = channels.sumOf { it.urls.size }
+    val streamCount: Int get() = channels.sumOf { 1 + it.alternatives.size }
     fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("address", address)
         .put("channels", JSONArray().apply { channels.forEach { put(it.json()) } }).put("updatedAt", updatedAt)
 }
@@ -72,10 +86,10 @@ internal object M3uParser {
         it.trim().startsWith("#EXT-X-TARGETDURATION:") || it.trim().startsWith("#EXT-X-STREAM-INF:")
     }
 
-    fun parse(text: String, base: String? = null): TvImport {
-        if (text.toByteArray(Charsets.UTF_8).size > MAX_BYTES) throw TvPlaylistLimitException()
+    fun parse(text: String, base: String? = null, limits: TvPlaylistLimits = TvPlaylistLimits.IMPORT): TvImport {
+        if (text.toByteArray(Charsets.UTF_8).size > limits.maxBytes) throw TvPlaylistLimitException()
         if (isHls(text)) throw IOException("Expected a channel playlist")
-        val lines = text.removePrefix("\uFEFF").lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        val lines = text.removePrefix("\uFEFF").lineSequence().map(String::trim).filter(String::isNotEmpty)
         if (lines.none { it.startsWith("#EXTM3U", true) || it.startsWith("#EXTINF:", true) } &&
             lines.filterNot { it.startsWith('#') }.any { it.toHttpUrlOrNull() == null }
         ) {
@@ -108,7 +122,7 @@ internal object M3uParser {
                 if (url == null) {
                     skipped++
                 } else {
-                    if (channels.size >= MAX_CHANNELS && url !in channels) throw TvPlaylistLimitException()
+                    if (channels.size >= limits.maxStreams && url !in channels) throw TvPlaylistLimitException()
                     channels.putIfAbsent(url, TvChannel(title.ifEmpty { url.toHttpUrlOrNull()!!.host }, url, group, logo, tvgId = tvgId))
                 }
                 title = ""

@@ -63,4 +63,30 @@ class M3uParserTest {
         assertThrows(IOException::class.java) { TvPlaylistLoader.read(ByteArray(M3uParser.MAX_BYTES + 1).inputStream()) }
         assertThrows(IOException::class.java) { M3uParser.parse("#EXTM3U\n# no playable entries") }
     }
+
+    @Test
+    fun directoryBudgetsAcceptWorldwideSizedListsWithoutWeakeningCustomImportsOrTruncating() {
+        fun playlist(count: Int): String = buildString {
+            append("#EXTM3U\n")
+            repeat(count) { index -> append("#EXTINF:-1,Channel $index\nhttps://tv.example/$index.m3u8\n") }
+        }
+        val largerThanImport = playlist(TvPlaylistLimits.IMPORT.maxStreams + 1)
+        assertThrows(TvPlaylistLimitException::class.java) { M3uParser.parse(largerThanImport) }
+        val directory = M3uParser.parse(largerThanImport, limits = TvPlaylistLimits.DIRECTORY)
+        assertEquals(5001, directory.channels.size)
+        assertEquals("Channel 5000", directory.channels.last().name)
+        assertThrows(TvPlaylistLimitException::class.java) {
+            M3uParser.parse(playlist(TvPlaylistLimits.DIRECTORY.maxStreams + 1), limits = TvPlaylistLimits.DIRECTORY)
+        }
+    }
+
+    @Test
+    fun directoryByteBudgetsAreEnforcedBeforeParsingOrReadingAnOversizedBody() {
+        val body = "#".repeat(TvPlaylistLimits.IMPORT.maxBytes + 1)
+        assertThrows(TvPlaylistLimitException::class.java) { TvPlaylistLoader.read(body.byteInputStream()) }
+        assertEquals(body, TvPlaylistLoader.read(body.byteInputStream(), TvPlaylistLimits.DIRECTORY))
+        val tooLarge = "#".repeat(TvPlaylistLimits.DIRECTORY.maxBytes + 1)
+        assertThrows(TvPlaylistLimitException::class.java) { TvPlaylistLoader.read(tooLarge.byteInputStream(), TvPlaylistLimits.DIRECTORY) }
+        assertThrows(TvPlaylistLimitException::class.java) { M3uParser.parse(tooLarge, limits = TvPlaylistLimits.DIRECTORY) }
+    }
 }

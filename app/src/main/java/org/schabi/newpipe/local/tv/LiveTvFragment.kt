@@ -121,9 +121,10 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         view.findViewById<View>(R.id.tv_import_file).setOnClickListener { importFile.launch(arrayOf("*/*")) }
         view.findViewById<View>(R.id.tv_playlists).setOnClickListener { choosePlaylist() }
         view.findViewById<View>(R.id.tv_browse).setOnClickListener {
+            val target = profile
             val previous = library.playlists.asReversed().firstNotNullOfOrNull { TvDirectory.selection(requireContext(), it) }
             TvDirectoryPicker(layoutInflater, ::trackDialog).show(previous) { selection ->
-                val target = profile
+                if (!ready || target != profile || ProfileManager.getActiveProfileId(requireContext()) != target) return@show
                 runWork(R.string.tv_directory_error) {
                     val loaded = withContext(Dispatchers.IO) { TvDirectory.load(selection) }
                     addPlaylist(loaded.first, loaded.second, target)
