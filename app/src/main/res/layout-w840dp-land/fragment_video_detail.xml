@@ -157,6 +157,21 @@
                             android:layout_height="match_parent"
                             android:descendantFocusability="afterDescendants" />
 
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/detail_radio_close_button"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="top|start"
+                            android:layout_margin="8dp"
+                            android:background="@drawable/radio_page_close_background"
+                            android:contentDescription="@string/close"
+                            android:focusable="true"
+                            android:foreground="@drawable/tv_focus_ring"
+                            android:padding="@dimen/player_main_icon_buttons_padding"
+                            android:src="@drawable/ic_close"
+                            android:visibility="gone"
+                            app:tint="@color/white" />
+
                     </FrameLayout>
 
                 </org.schabi.newpipe.views.CustomCollapsingToolbarLayout>
