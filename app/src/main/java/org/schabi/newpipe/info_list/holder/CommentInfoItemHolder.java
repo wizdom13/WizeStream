@@ -23,6 +23,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
+import org.schabi.newpipe.extractor.comments.CommentPictures;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.info_list.InfoItemBuilder;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
@@ -205,7 +206,8 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     }
 
     private void bindCommentPictures(@NonNull final CommentsInfoItem item) {
-        final java.util.List<Image> pictures = new java.util.ArrayList<>(item.getPictures());
+        final java.util.List<Image> pictures =
+                CommentPictures.displayable(item.getPictures());
         if (!ImageStrategy.shouldLoadImages() || pictures.isEmpty()) {
             CoilHelper.INSTANCE.clearImage(commentImagePreview);
             commentImagePreview.setVisibility(View.GONE);

@@ -130,19 +130,6 @@ public class BilibiliCommentsInfoItemExtractor implements CommentsInfoItemExtrac
     @Nonnull
     @Override
     public Collection<Image> getPictures() throws ParsingException {
-        JsonArray array = data.getObject("content").getArray("pictures");
-        if (array.size() != 0) {
-            return array.stream()
-                    .map(x -> {
-                        JsonObject jsonObject = (JsonObject) x;
-                        String src = jsonObject.getString("img_src");
-                        int width = jsonObject.getInt("img_width");
-                        int height = jsonObject.getInt("img_height");
-                        return new Image(src, height, width, Image.ResolutionLevel.fromHeight(height));
-                    })
-                    .collect(Collectors.toList());
-        } else {
-            return CommentsInfoItemExtractor.super.getPictures();
-        }
+        return BilibiliCommentPictures.parse(data.getObject("content"));
     }
 }

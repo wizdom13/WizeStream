@@ -17,6 +17,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.comments.CommentPictures
 
 /** In-app, swipe-free picture viewer; no external browser or tracking is needed. */
 class CommentImageViewerDialog : DialogFragment() {
@@ -115,10 +116,7 @@ class CommentImageViewerDialog : DialogFragment() {
         fun show(activity: FragmentActivity, pictures: Collection<Image>) {
             if (!ImageStrategy.shouldLoadImages()) return
             if (activity.supportFragmentManager.findFragmentByTag(TAG) != null) return
-            val urls = pictures.map(Image::getUrl)
-                .filter { it.length <= 2_048 && it.startsWith("https://", ignoreCase = true) }
-                .distinct()
-                .take(10)
+            val urls = CommentPictures.displayable(pictures).map(Image::getUrl)
             if (urls.isEmpty()) return
             val dialog = CommentImageViewerDialog()
             dialog.arguments = Bundle().apply { putStringArrayList(URLS, ArrayList(urls)) }
