@@ -26,11 +26,15 @@ import java.util.concurrent.TimeUnit
  * Discovery does not establish trust. A discovered address is used only for dialing the already
  * trusted PeerID, which is authenticated by the libp2p Noise connection before it is saved.
  */
-internal class AndroidPeerDiscovery(context: Context) {
-    private val connectivityManager = context.applicationContext
-        .getSystemService(ConnectivityManager::class.java)
-    private val nsdManager = context.applicationContext
-        .getSystemService(NsdManager::class.java)
+internal class AndroidPeerDiscovery(
+    private val connectivityManager: ConnectivityManager,
+    private val nsdManager: NsdManager
+) {
+    constructor(context: Context) : this(
+        requireNotNull(context.applicationContext.getSystemService(ConnectivityManager::class.java)),
+        requireNotNull(context.applicationContext.getSystemService(NsdManager::class.java))
+    )
+
     private val lock = Object()
     private val addressesByPeerId = mutableMapOf<String, LinkedHashSet<String>>()
     private val servicePeerIds = mutableMapOf<String, String>()
@@ -38,44 +42,49 @@ internal class AndroidPeerDiscovery(context: Context) {
     private val pendingResolutions = ArrayDeque<NsdServiceInfo>()
     private val lastWaitAtByPeerId = mutableMapOf<String, Long>()
 
-    @Volatile
     private var localPeerId: String? = null
+    private var listenPort: Int? = null
+    private var generation = 0L
+    private var registrationListener: NsdManager.RegistrationListener? = null
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private var activeResolution: Resolution? = null
 
-    @Volatile
-    private var discoveryStarted = false
-
-    @Volatile
-    private var registrationStarted = false
-
-    private var resolving = false
-
-    private val registrationListener = object : NsdManager.RegistrationListener {
+    private fun registrationListener() = object : NsdManager.RegistrationListener {
         override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
             Log.i(TAG, "Registered local synchronization discovery service")
         }
 
         override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-            registrationStarted = false
+            synchronized(lock) {
+                if (registrationListener !== this) return
+                registrationListener = null
+            }
             Log.w(TAG, "Could not advertise synchronization service: $errorCode")
         }
 
-        override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
+        override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+            synchronized(lock) {
+                if (registrationListener === this) registrationListener = null
+            }
+        }
 
         override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
             Log.w(TAG, "Could not stop synchronization service advertisement: $errorCode")
         }
     }
 
-    private val discoveryListener = object : NsdManager.DiscoveryListener {
+    private fun discoveryListener() = object : NsdManager.DiscoveryListener {
         override fun onDiscoveryStarted(serviceType: String) {
             Log.i(TAG, "Started local synchronization peer discovery")
         }
 
         override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-            if (serviceInfo.serviceName == serviceName(localPeerId.orEmpty())) {
-                return
-            }
             synchronized(lock) {
+                if (discoveryListener !== this ||
+                    serviceInfo.serviceName == serviceName(localPeerId.orEmpty())
+                ) {
+                    return
+                }
                 pendingResolutions.addLast(serviceInfo)
             }
             resolveNext()
@@ -83,6 +92,7 @@ internal class AndroidPeerDiscovery(context: Context) {
 
         override fun onServiceLost(serviceInfo: NsdServiceInfo) {
             synchronized(lock) {
+                if (discoveryListener !== this) return
                 servicePeerIds.remove(serviceInfo.serviceName)?.let { peerId ->
                     addressesByPeerId.remove(peerId)
                     serviceInfoByPeerId.remove(peerId)
@@ -90,10 +100,19 @@ internal class AndroidPeerDiscovery(context: Context) {
             }
         }
 
-        override fun onDiscoveryStopped(serviceType: String) = Unit
+        override fun onDiscoveryStopped(serviceType: String) {
+            synchronized(lock) {
+                if (discoveryListener === this) discoveryListener = null
+                lock.notifyAll()
+            }
+        }
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-            discoveryStarted = false
+            synchronized(lock) {
+                if (discoveryListener !== this) return
+                discoveryListener = null
+                lock.notifyAll()
+            }
             Log.w(TAG, "Could not start synchronization peer discovery: $errorCode")
         }
 
@@ -104,9 +123,22 @@ internal class AndroidPeerDiscovery(context: Context) {
 
     @Synchronized
     fun start(peerId: String, port: Int) {
-        localPeerId = peerId
-        if (!registrationStarted) {
-            registrationStarted = true
+        val changedListener = synchronized(lock) {
+            localPeerId != peerId || listenPort != port
+        }
+        if (changedListener) stop()
+        synchronized(lock) {
+            localPeerId = peerId
+            listenPort = port
+        }
+        val registration = synchronized(lock) {
+            if (registrationListener == null) {
+                registrationListener().also { registrationListener = it }
+            } else {
+                null
+            }
+        }
+        if (registration != null) {
             val serviceInfo = NsdServiceInfo().apply {
                 serviceName = serviceName(peerId)
                 serviceType = SERVICE_TYPE
@@ -117,26 +149,72 @@ internal class AndroidPeerDiscovery(context: Context) {
                 nsdManager.registerService(
                     serviceInfo,
                     NsdManager.PROTOCOL_DNS_SD,
-                    registrationListener
+                    registration
                 )
             }.onFailure {
-                registrationStarted = false
+                synchronized(lock) {
+                    if (registrationListener === registration) registrationListener = null
+                }
                 Log.w(TAG, "Could not advertise synchronization service", it)
             }
         }
-        if (!discoveryStarted) {
-            discoveryStarted = true
+        val discovery = synchronized(lock) {
+            if (discoveryListener == null) {
+                clearDiscoveredPeers()
+                discoveryListener().also { discoveryListener = it }
+            } else {
+                null
+            }
+        }
+        if (discovery != null) {
             runCatching {
                 nsdManager.discoverServices(
                     SERVICE_TYPE,
                     NsdManager.PROTOCOL_DNS_SD,
-                    discoveryListener
+                    discovery
                 )
             }.onFailure {
-                discoveryStarted = false
+                synchronized(lock) {
+                    if (discoveryListener === discovery) discoveryListener = null
+                    lock.notifyAll()
+                }
                 Log.w(TAG, "Could not discover synchronization peers", it)
             }
         }
+    }
+
+    @Synchronized
+    fun stop() {
+        val listeners = synchronized(lock) {
+            val previous = registrationListener to discoveryListener
+            // Android may deliver callbacks after unregister/stop returns. Detach their ownership
+            // before asking the framework to stop, so they cannot update a restarted listener.
+            registrationListener = null
+            discoveryListener = null
+            localPeerId = null
+            listenPort = null
+            clearDiscoveredPeers()
+            previous
+        }
+        listeners.first?.let { listener ->
+            runCatching { nsdManager.unregisterService(listener) }
+                .onFailure { Log.w(TAG, "Could not stop synchronization advertisement", it) }
+        }
+        listeners.second?.let { listener ->
+            runCatching { nsdManager.stopServiceDiscovery(listener) }
+                .onFailure { Log.w(TAG, "Could not stop synchronization discovery", it) }
+        }
+    }
+
+    /** Called with [lock] held. An in-flight legacy resolve must finish before another can start. */
+    private fun clearDiscoveredPeers() {
+        generation++
+        pendingResolutions.clear()
+        addressesByPeerId.clear()
+        servicePeerIds.clear()
+        serviceInfoByPeerId.clear()
+        lastWaitAtByPeerId.clear()
+        lock.notifyAll()
     }
 
     fun addressesFor(peer: TrustedPeer): List<String> {
@@ -148,7 +226,10 @@ internal class AndroidPeerDiscovery(context: Context) {
     private fun mdnsAddressesFor(peerId: String): List<String> {
         var requestResolution = false
         val now = System.currentTimeMillis()
+        val requestedGeneration: Long
         synchronized(lock) {
+            if (discoveryListener == null) return emptyList()
+            requestedGeneration = generation
             val lastWait = lastWaitAtByPeerId[peerId] ?: 0L
             if (now - lastWait < EMPTY_RESULT_COOLDOWN_MILLIS) {
                 return addressesByPeerId[peerId]?.toList().orEmpty()
@@ -165,14 +246,20 @@ internal class AndroidPeerDiscovery(context: Context) {
         }
         synchronized(lock) {
             val deadline = now + DISCOVERY_WAIT_MILLIS
-            while (addressesByPeerId[peerId].isNullOrEmpty()) {
+            while (generation == requestedGeneration && discoveryListener != null &&
+                addressesByPeerId[peerId].isNullOrEmpty()
+            ) {
                 val remaining = deadline - System.currentTimeMillis()
                 if (remaining <= 0) {
                     break
                 }
                 lock.wait(remaining)
             }
-            return addressesByPeerId[peerId]?.toList().orEmpty()
+            return if (generation == requestedGeneration) {
+                addressesByPeerId[peerId]?.toList().orEmpty()
+            } else {
+                emptyList()
+            }
         }
     }
 
@@ -258,45 +345,49 @@ internal class AndroidPeerDiscovery(context: Context) {
 
     @Suppress("DEPRECATION")
     private fun resolveNext() {
-        val serviceInfo = synchronized(lock) {
-            if (resolving || pendingResolutions.isEmpty()) {
+        val request = synchronized(lock) {
+            if (discoveryListener == null || activeResolution != null || pendingResolutions.isEmpty()) {
                 return
             }
-            resolving = true
-            pendingResolutions.removeFirst()
+            Resolution(generation, pendingResolutions.removeFirst()).also { activeResolution = it }
         }
         runCatching {
             nsdManager.resolveService(
-                serviceInfo,
+                request.serviceInfo,
                 object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                        finishResolution()
+                        finishResolution(request)
                     }
 
                     override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                        recordResolvedService(serviceInfo)
-                        finishResolution()
+                        recordResolvedService(request.generation, serviceInfo)
+                        finishResolution(request)
                     }
                 }
             )
         }.onFailure {
-            finishResolution()
+            finishResolution(request)
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun recordResolvedService(serviceInfo: NsdServiceInfo) {
+    private fun recordResolvedService(requestGeneration: Long, serviceInfo: NsdServiceInfo) {
         val peerId = serviceInfo.attributes[PEER_ID_ATTRIBUTE]
             ?.toString(Charsets.UTF_8)
             ?.takeIf(String::isNotBlank)
             ?: return
         val address = serviceInfo.host as? Inet4Address ?: return
-        if (peerId == localPeerId || serviceInfo.port !in MIN_PORT..MAX_PORT) {
+        if (serviceInfo.port !in MIN_PORT..MAX_PORT) {
             return
         }
         val multiaddress =
             "/ip4/${address.hostAddress}/tcp/${serviceInfo.port}/p2p/$peerId"
         synchronized(lock) {
+            if (generation != requestGeneration || discoveryListener == null ||
+                peerId == localPeerId
+            ) {
+                return
+            }
             servicePeerIds[serviceInfo.serviceName] = peerId
             serviceInfoByPeerId[peerId] = serviceInfo
             addressesByPeerId.getOrPut(peerId, ::linkedSetOf).apply {
@@ -309,9 +400,10 @@ internal class AndroidPeerDiscovery(context: Context) {
         }
     }
 
-    private fun finishResolution() {
+    private fun finishResolution(request: Resolution) {
         synchronized(lock) {
-            resolving = false
+            if (activeResolution !== request) return
+            activeResolution = null
         }
         resolveNext()
     }
@@ -319,6 +411,8 @@ internal class AndroidPeerDiscovery(context: Context) {
     private fun serviceName(peerId: String): String {
         return "$SERVICE_NAME_PREFIX${peerId.takeLast(SERVICE_PEER_ID_SUFFIX_LENGTH)}"
     }
+
+    private class Resolution(val generation: Long, val serviceInfo: NsdServiceInfo)
 
     companion object {
         private const val TAG = "DeviceSyncDiscovery"
