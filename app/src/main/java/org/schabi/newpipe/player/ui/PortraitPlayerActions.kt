@@ -20,6 +20,7 @@ object PortraitPlayerActions {
         Action("captions", R.id.captionTextView, R.string.caption_setting_title),
         Action("ab_repeat", R.id.abRepeatButton, R.string.ab_repeat),
         Action("kodi", R.id.playWithKodi, R.string.play_with_kodi_title),
+        Action("cast_tv", R.id.castToTv, R.string.cast_to_tv),
         Action("cast", R.id.castToPairedDevice, R.string.device_cast_title),
         Action("browser", R.id.openInBrowser, R.string.open_in_browser),
         Action("share", R.id.share, R.string.share),
