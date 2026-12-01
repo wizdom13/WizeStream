@@ -989,6 +989,7 @@ public final class VideoDetailFragment
         viewPagerBaseStartMargin = 0;
         viewPagerBaseBottomMargin = 0;
         CoilUtils.dispose(binding.overlayThumbnail);
+        binding.detailRadioCloseButton.setOnClickListener(null);
         super.onDestroyView();
         detailNavigation = null;
         binding = null;
@@ -1111,7 +1112,7 @@ public final class VideoDetailFragment
         binding.overlayThumbnail.setOnClickListener(overlayListener);
         binding.overlayMetadataLayout.setOnClickListener(overlayListener);
         binding.overlayButtonsLayout.setOnClickListener(overlayListener);
-        binding.overlayCloseButton.setOnClickListener(v -> bottomSheetBehavior
+        RadioDetailPresentation.bindClose(binding, () -> bottomSheetBehavior
                 .setState(BottomSheetBehavior.STATE_HIDDEN));
         binding.overlayPlayQueueButton.setOnClickListener(v -> openPlayQueue(requireContext()));
         binding.overlayPlayPauseButton.setOnClickListener(v -> {
@@ -4592,6 +4593,7 @@ public final class VideoDetailFragment
     }
 
     private void updateBottomSheetState(final int newState) {
+        RadioDetailPresentation.updateClose(binding, isRadioQueue(), newState);
         if (newState != BottomSheetBehavior.STATE_EXPANDED && radioNowPlayingDetails != null) {
             radioNowPlayingDetails.dismissSearch();
         }
