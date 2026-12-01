@@ -1442,6 +1442,18 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         if (!playableResponseSelected || needsDirectStreamFallback()) {
             tryFetchVisionOsJsonPlayer(contentCountry, localization, videoId);
             playableResponseSelected = selectPlayablePlayerResponse(videoId);
+        } else {
+            final YoutubeLiveManifestDiscovery.Result liveManifest =
+                    YoutubeLiveManifestDiscovery.discoverIfNeeded(playerResponse,
+                            Arrays.asList(visionOsStreamingData, safariStreamingData,
+                                    iosStreamingData, tvHtml5SimplyEmbedStreamingData,
+                                    androidStreamingData, webStreamingData),
+                            localization, contentCountry, videoId, errors::add);
+            if (liveManifest != null) {
+                visionOsPlayerResponse = liveManifest.getResponse();
+                visionOsStreamingData = liveManifest.getStreamingData();
+                visionOsCpn = liveManifest.getNonce();
+            }
         }
 
         CancellableCall primaryCall = null;

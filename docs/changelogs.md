@@ -43,6 +43,11 @@ Release history is listed newest first. The number beside each release is its An
 - Start at the live position when the saved moment has left the available window, the broadcast changed, or its timing cannot be verified; retain direct TV and radio live playback behavior.
 - Keep live checkpoints separate from ordinary video progress, private to the active profile and this device, and clear them with history while respecting Incognito and disabled watch history.
 
+### Live rewind discovery
+
+- Check for an available visionOS DASH rewind window when an anonymous YouTube live response supplies only HLS, while preserving the original playable stream and authenticated playback behavior.
+- Limit optional live-manifest discovery to one shared deadline, cancel timed-out requests, and retain playback when the provider has no additional rewind window.
+
 ### Player timeline
 
 - Keep the wavy seek bar separate from straight buffered and remaining tracks while preserving chapter gaps and the native thumb.
