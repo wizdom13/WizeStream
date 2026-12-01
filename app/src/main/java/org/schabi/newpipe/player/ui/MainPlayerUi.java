@@ -64,7 +64,6 @@ import org.schabi.newpipe.player.PlaybackPresentationMode;
 import org.schabi.newpipe.player.boost.VolumeBoostDialog;
 import org.schabi.newpipe.player.equalizer.EqualizerDialog;
 import org.schabi.newpipe.player.equalizer.EqualizerState;
-import org.schabi.newpipe.player.video.VideoAdjustmentDialog;
 import org.schabi.newpipe.player.event.PlayerServiceEventListener;
 import org.schabi.newpipe.player.gesture.BasePlayerGestureListener;
 import org.schabi.newpipe.player.gesture.MainPlayerGestureListener;
@@ -202,7 +201,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         return new MainPlayerGestureListener(this);
     }
 
-    private androidx.appcompat.app.AlertDialog videoAdjustmentDialog;
+    private VideoAdjustmentControl videoAdjustmentControl;
 
     @Override
     protected void initListeners() {
@@ -232,13 +231,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.volumeBoostButton.setOnClickListener(v ->
                 getParentActivity().ifPresent(activity ->
                         VolumeBoostDialog.show(activity, player)));
-        binding.videoAdjustmentsButton.setOnClickListener(v ->
-                getParentActivity().ifPresent(activity -> {
-                    if (videoAdjustmentDialog == null || !videoAdjustmentDialog.isShowing()) {
-                        videoAdjustmentDialog = VideoAdjustmentDialog.show(
-                                activity, player.getVideoAdjustments());
-                    }
-                }));
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.close();
+        }
+        videoAdjustmentControl = VideoAdjustmentControl.forMainPlayer(
+                binding.videoAdjustmentsButton, player, this::getParentActivity);
         binding.listenModeButton.setOnClickListener(v -> {
             final boolean listening = player.getPlaybackPresentationMode()
                     == PlaybackPresentationMode.LISTEN_VISUALIZER;
@@ -348,7 +345,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.sleepTimerButton.setOnClickListener(null);
         binding.equalizerButton.setOnClickListener(null);
         binding.volumeBoostButton.setOnClickListener(null);
-        binding.videoAdjustmentsButton.setOnClickListener(null);
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.close();
+            videoAdjustmentControl = null;
+        }
         binding.listenModeButton.setOnClickListener(null);
         binding.addToPlaylistButton.setOnClickListener(null);
         if (noteButton != null) {
@@ -403,10 +403,6 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         ambientMode.clear();
         binding.getRoot().configure(false, 60_000);
         getParentActivity().ifPresent(FullscreenCommentsSidebar::hide);
-        if (videoAdjustmentDialog != null) {
-            videoAdjustmentDialog.dismiss();
-            videoAdjustmentDialog = null;
-        }
         setTouchLocked(false);
         super.destroy();
 
@@ -474,7 +470,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.sleepTimerButton.setVisibility(View.VISIBLE);
         binding.equalizerButton.setVisibility(View.VISIBLE);
         binding.volumeBoostButton.setVisibility(View.VISIBLE);
-        binding.videoAdjustmentsButton.setVisibility(View.VISIBLE);
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.refresh();
+        }
         binding.equalizerButton.setActivated(player.getEqualizerState().isEnabled());
         onVolumeBoostChanged(player.getVolumeBoostGainMb(),
                 player.isVolumeBoostOperational());
@@ -504,6 +502,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             @NonNull final PlaybackPresentationMode mode) {
         super.onPlaybackPresentationModeChanged(mode);
         updateListenModeUi(mode);
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.refresh();
+        }
         updateStreamRelatedViews();
         if (mode.rendersVideo()) {
             setupVideoSurfaceIfNeeded();
@@ -891,6 +892,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onMetadataChanged(@NonNull final StreamInfo info) {
         ambientMode.setThumbnail(null);
         super.onMetadataChanged(info);
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.refresh();
+        }
         updateAmbientMode();
         updateVideoContentIdentity(info.getServiceId(), info.getUrl());
         binding.openInBrowser.setVisibility(View.VISIBLE);
@@ -910,6 +914,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onMetadataChanged(@NonNull final MediaItemTag tag) {
         ambientMode.setThumbnail(null);
         super.onMetadataChanged(tag);
+        if (videoAdjustmentControl != null) {
+            videoAdjustmentControl.refresh();
+        }
         updateAmbientMode();
         updateVideoContentIdentity(tag.getServiceId(), tag.getStreamUrl());
         binding.openInBrowser.setVisibility(View.GONE);

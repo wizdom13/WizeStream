@@ -128,6 +128,19 @@ class RssServiceTest {
     }
 
     @Test
+    fun audioEpisodeKeepsShowArtworkAvailableForAPlaybackFallback() {
+        response = Fixture(feed().replace("<title>Audio episode</title>", "<title>Audio episode</title><itunes:image href=\"https://images.example.org/episode.jpg\"/>"))
+        val episode = info("audio-guid")
+        assertEquals(listOf("https://images.example.org/episode.jpg"), episode.thumbnails.map { it.url })
+        assertEquals(listOf("https://images.example.org/show.jpg"), episode.uploaderAvatars.map { it.url })
+
+        response = Fixture(feed())
+        val withoutEpisodeImage = info("audio-guid")
+        assertEquals(listOf("https://images.example.org/show.jpg"), withoutEpisodeImage.thumbnails.map { it.url })
+        assertEquals(listOf("https://images.example.org/show.jpg"), withoutEpisodeImage.uploaderAvatars.map { it.url })
+    }
+
+    @Test
     fun relatedEpisodesReuseOneFetchAndPreservePublisherOrderAndMetadata() {
         response = Fixture(relatedFeed())
         val episode = info("current-guid")
