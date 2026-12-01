@@ -129,6 +129,20 @@ public abstract class Downloader {
     }
 
     /**
+     * Streaming request with explicit redirect policy and a caller deadline. The default fallback
+     * buffers through execute(request) and does not enforce timeoutMs; transports may override this
+     * method to stream with a deadline while preserving every request option.
+     */
+    public StreamingResponse getStreaming(final Request request, final long timeoutMs)
+            throws IOException, ReCaptchaException {
+        final Response response = execute(request);
+        final byte[] raw = response.rawResponseBody() == null
+                ? new byte[0] : response.rawResponseBody();
+        return new StreamingResponse(response.responseCode(), response.responseHeaders(),
+                new ByteArrayInputStream(raw), response.latestUrl());
+    }
+
+    /**
      * Do a HEAD request.
      *
      * @param url the URL that is pointing to the wanted resource

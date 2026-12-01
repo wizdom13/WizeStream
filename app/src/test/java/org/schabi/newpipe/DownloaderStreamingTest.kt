@@ -18,6 +18,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,7 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.network.ExtractorRedirectOptions
 
 class DownloaderStreamingTest {
     private val url = "https://example.org/plugin-stream"
@@ -142,6 +144,62 @@ class DownloaderStreamingTest {
         }
         assertEquals(listOf("GET", "POST"), requests.map { it.httpMethod() })
         assertArrayEquals(payload, requests.last().dataToSend())
+    }
+
+    @Test
+    fun requestStreamingForwardsEveryOptionAndItsDeadlineWithoutBuffering() {
+        val body = TrackedBody()
+        val downloader = DownloaderImpl.init(
+            OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals("POST", request.method)
+                assertEquals("Search fixture", request.header("User-Agent"))
+                assertEquals(listOf("one", "two"), request.headers.values("X-Multi"))
+                assertNull(request.header("Accept-Language"))
+                assertFalse(request.tag(ExtractorRedirectOptions::class.java)!!.followRedirects)
+                val sent = Buffer()
+                request.body!!.writeTo(sent)
+                assertArrayEquals(byteArrayOf(0, -1, 42), sent.readByteArray())
+                assertEquals(2500, chain.connectTimeoutMillis())
+                assertEquals(2500, chain.readTimeoutMillis())
+                assertEquals(TimeUnit.MILLISECONDS.toNanos(2500), chain.call().timeout().timeoutNanos())
+                HttpResponse.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+            }
+        )
+        val request = Request.newBuilder().post(url, byteArrayOf(0, -1, 42)).followRedirects(false)
+            .localization(Localization("fr", "FR")).automaticLocalizationHeader(false)
+            .headers(mapOf("User-Agent" to listOf("Search fixture"), "X-Multi" to listOf("one", "two"))).build()
+        downloader.getStreaming(request, 2500).use { response ->
+            assertEquals(0, body.reads)
+            assertArrayEquals(body.payload, response.body().readBytes())
+        }
+        assertTrue(body.closed)
+        assertEquals(8000, downloader.client.callTimeoutMillis)
+        assertTrue(downloader.client.followRedirects)
+    }
+
+    @Test
+    fun requestStreamingDefaultPreservesLegacyDownloaderCompatibilityAndRequestIdentity() {
+        val request = Request.newBuilder().get(url).followRedirects(false)
+            .localization(Localization("fr", "FR")).automaticLocalizationHeader(false)
+            .headers(mapOf("User-Agent" to listOf("Search fixture"))).build()
+        val payload = byteArrayOf(0, -1, 42)
+        val legacy = object : Downloader() {
+            override fun execute(input: Request): Response {
+                assertSame(request, input)
+                assertFalse(input.followRedirects())
+                assertEquals("fr", input.localization()!!.languageCode)
+                assertEquals(setOf("User-Agent"), input.headers().keys)
+                return Response(200, "fixture", mapOf("X-Fixture" to listOf("legacy")), "not raw bytes", payload, url)
+            }
+
+            override fun executeAsync(request: Request, callback: AsyncCallback) = throw UnsupportedOperationException("Synchronous fixture")
+        }
+        legacy.getStreaming(request, 2500).use {
+            assertEquals(url, it.latestUrl())
+            assertEquals("legacy", it.getHeader("X-Fixture"))
+            assertArrayEquals(payload, it.body().readBytes())
+        }
     }
 
     private class TrackedBody : ResponseBody() {

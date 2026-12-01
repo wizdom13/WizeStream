@@ -23,7 +23,6 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.downloader.StreamingResponse
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
-import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.feed.FeedInfo
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
@@ -348,13 +347,15 @@ class RssServiceTest {
     }
 
     @Test
-    fun unavailableDiscoveryDoesNotAdvertiseAnEmptySearchOrKiosk() {
-        assertNull(service.searchQHFactory)
+    fun directorySearchDoesNotAddAnUnimplementedDiscoveryKiosk() {
+        assertEquals(RssSearchQueryHandlerFactory, service.searchQHFactory)
         assertTrue(service.kioskList.availableKiosks.isEmpty())
         assertNull(service.kioskList.defaultKioskId)
-        assertThrows(ContentNotSupportedException::class.java) { service.getSearchExtractor("query") }
-        assertThrows(ContentNotSupportedException::class.java) { service.getSearchExtractor("query", emptyList(), emptyList()) }
-        assertThrows(ContentNotSupportedException::class.java) { service.getSearchExtractor(SearchQueryHandler("", "", "query", emptyList(), emptyList())) }
+        assertTrue(service.getSearchExtractor("query") is RssSearchExtractor)
+        assertTrue(service.getSearchExtractor("query", emptyList(), emptyList()) is RssSearchExtractor)
+        assertTrue(service.getSearchExtractor(SearchQueryHandler("", "", "query", emptyList(), emptyList())) is RssSearchExtractor)
+        assertNull(service.suggestionExtractor)
+        assertTrue(requests.isEmpty())
     }
 
     private fun info(id: String): StreamInfo = StreamInfo.getInfo(service, RssLinks.episodeUrl(feedUrl, id))
