@@ -412,6 +412,9 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         }
         super.onCreateOptionsMenu(menu, inflater);
         inflater.inflate(R.menu.menu_local_playlist, menu);
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.addMenu(this, menu,
+                () -> org.schabi.newpipe.shortcuts.LauncherShortcutTarget
+                        .localPlaylist(playlistId, name));
 
         menu.findItem(R.id.menu_item_delete_playlist).setVisible(!useAsFrontPage);
         menu.findItem(R.id.menu_item_sort_playlist).setVisible(!editMode);

@@ -371,6 +371,9 @@ public class MainFragment extends BaseFragment
                     + "menu = [" + menu + "], inflater = [" + inflater + "]");
         }
         inflater.inflate(R.menu.menu_main_fragment, menu);
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.addMenu(this, menu,
+                () -> org.schabi.newpipe.shortcuts.LauncherShortcutTarget
+                        .service(requireContext()));
         notifyCurrentSubscriptionActions();
 
         final MenuItem searchItem = menu.findItem(R.id.action_search);

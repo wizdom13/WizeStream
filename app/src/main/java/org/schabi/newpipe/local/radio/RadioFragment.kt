@@ -65,6 +65,9 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     override fun onViewCreated(view: View, state: Bundle?) {
         super.onViewCreated(view, state)
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.installMenu(this) {
+            org.schabi.newpipe.shortcuts.LauncherShortcutTarget.radioPage(requireContext())
+        }
         val context = requireContext()
         preferences = context.getSharedPreferences(RadioStationStore.PREFERENCES, Context.MODE_PRIVATE)
         header = view.findViewById(R.id.radio_header)
@@ -246,9 +249,18 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
                 }
             }
         }
+        actions += R.string.launcher_shortcut_add to {
+            org.schabi.newpipe.shortcuts.LauncherShortcuts.request(
+                this,
+                org.schabi.newpipe.shortcuts.LauncherShortcutTarget.radio(station),
+                target
+            )
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(station.name)
-            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, index -> actions[index].second() }
+            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, index ->
+                if (ProfileManager.getActiveProfileId(requireContext()) == target) actions[index].second()
+            }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
