@@ -38,8 +38,10 @@ import org.schabi.newpipe.database.playlist.dao.PlaylistStreamDAO
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
+import org.schabi.newpipe.database.stream.dao.LiveResumeDAO
 import org.schabi.newpipe.database.stream.dao.StreamDAO
 import org.schabi.newpipe.database.stream.dao.StreamStateDAO
+import org.schabi.newpipe.database.stream.model.LiveResumeEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.database.subscription.SubscriptionDAO
@@ -77,6 +79,7 @@ import org.schabi.newpipe.database.sync.SubscriptionSyncRecordEntity
         StreamEntity::class,
         StreamHistoryEntity::class,
         StreamStateEntity::class,
+        LiveResumeEntity::class,
         PlaylistEntity::class,
         PlaylistStreamEntity::class,
         PlaylistRemoteEntity::class,
@@ -125,6 +128,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun streamDAO(): StreamDAO
     abstract fun streamHistoryDAO(): StreamHistoryDAO
     abstract fun streamStateDAO(): StreamStateDAO
+    abstract fun liveResumeDAO(): LiveResumeDAO
     abstract fun subscriptionDAO(): SubscriptionDAO
     abstract fun subscriptionSyncDAO(): SubscriptionSyncDAO
     abstract fun playlistSyncDAO(): PlaylistSyncDAO

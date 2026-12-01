@@ -198,6 +198,9 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
         AND NOT EXISTS (SELECT 1 FROM stream_state ss
         WHERE ss.stream_id = streams.uid)
 
+        AND NOT EXISTS (SELECT 1 FROM live_resume_states lr
+        WHERE lr.stream_id = streams.uid)
+
         AND NOT EXISTS (SELECT 1 FROM playlist_stream_join ps
         WHERE ps.stream_id = streams.uid)
 
