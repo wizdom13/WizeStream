@@ -106,6 +106,7 @@ Project highlights:
   channel tabs and playlists
 - Bulk playlist and queue downloads with embedded media metadata
 - Signed service plugins, including legacy PipePipe compatibility and native WizeStream integrations
+- Built-in RSS/Atom podcasts with audio/video episodes and OPML subscription transfer
 - Live Radio, Live TV and local media alongside the built-in streaming services
 - Optional DeArrow titles and thumbnails, and open TV casting to FCast and Chromecast-compatible
   receivers on Android 8 and newer
@@ -122,22 +123,28 @@ release. See the [release history](docs/changelogs.md) and [published releases](
 for version-specific availability.
 
 The latest release checked for this documentation is
-[**WizeStream 1.56.0 (30 November 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0),
-tagged at [`f219fa18`](https://github.com/wizdom13/WizeStream/tree/f219fa1880997de913b534dd59ba39a07d4c56e2).
+[**WizeStream 1.57.0 (30 November 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.57.0),
+tagged at [`b71c6c86`](https://github.com/wizdom13/WizeStream/tree/b71c6c862f17cfa553bbfa6113d74ee5eddda534).
 The source review covers `pipe` at
-[`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca)
-on 30 November 2026. Feed filter collapse/enable controls and legacy plugin token-setting compatibility
-are merged development changes after that release. See the
+[`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
+on 1 December 2026. That development snapshot reports version **1.57.1**; it is separate from
+the published 1.57.0 release. See the
 [release availability page](https://wizestream.org/releases.html) for the distinction.
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
 radio song information, TV quality selection and Material 3 dialogs. The sections below describe them.
 
-**In development:** [RSS/Atom podcasts and OPML transfer (#1842)](https://github.com/wizdom13/WizeStream/pull/1842),
+**Included in 1.57.0:** [RSS/Atom podcasts and OPML transfer (#1842)](https://github.com/wizdom13/WizeStream/pull/1842),
 [inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855), and
-[plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854)
-are under review and are **not included in 1.56.0 or this reviewed `pipe` snapshot**.
+[plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854), together
+with per-profile service visibility, Live TV watch history, feed filter presentation controls,
+and legacy plugin token-setting compatibility.
+
+**Merged development after 1.57.0:** Podcast Index show search and related episodes, Android
+launcher shortcuts, horizontally scrolling classic subscription groups, and further playback,
+library and network fixes. These changes are present in the reviewed source; use the published
+release notes to check when they become available in a stable APK.
 
 ---
 
@@ -184,6 +191,12 @@ WizeStream supports these services through extractor source integrated directly 
 - Rumble
 - Odysee (experimental)
 - Vimeo (public videos, shared unlisted links, creators/channels, Staff Picks, showcases and live events)
+- Podcasts (public RSS 2.0 and Atom feeds with audio or video enclosures)
+
+For podcasts, use **Subscriptions → Add podcast** to open a feed URL, or import an OPML file
+through **Subscriptions → Import from → Podcasts**. See the [podcast guide](docs/podcasts.md)
+for subscription transfer, episode identity and supported formats. Podcast Index show search
+is a merged development feature after 1.57.0.
 
 For Vimeo, use **Open link** or share a video, channel, showcase/album or event URL to WizeStream.
 Public showcases open as playlists; event links follow the broadcast or recording Vimeo selects.
@@ -218,11 +231,12 @@ shared upstream, but WizeStream remains responsible for defects caused by its bu
 
 ## Feature comparison
 
-Selected Android features reviewed on 30 November 2026. **— Not integrated** means the cited
+WizeStream feature availability was checked on 1 December 2026; the other applications' cited
+release documentation was reviewed on 30 November 2026. **— Not integrated** means the cited
 release documentation does not describe an equivalent built-in integration; forks, separate add-ons
 and future releases are outside this comparison. **Inherited** refers to a documented
 NewPipe capability retained in BravePipe's NewPipe-based app. Service coverage and availability
-can vary by version, build, and provider. The reviewed versions are WizeStream **1.56.0** plus
+can vary by version, build, and provider. The reviewed versions are WizeStream **1.57.0** plus
 marked development changes, NewPipe **0.29.3**, PipePipe **5.6.0**, and BravePipe **0.28.8-2.8.3**.
 The [website comparison](https://wizestream.org/compare.html) also includes LibreTube **32.1**
 and historical Tubular, with additional source links.
@@ -259,7 +273,7 @@ and historical Tubular, with additional source links.
 | Live TV cache and refresh | Cached country lists, refresh when lists are over a day old on opening or resuming, and manual refresh | — | — | — |
 | Live TV playback | Existing video player with fullscreen, TV remote controls, and manual alternative-stream selection | — | — | — |
 | Live TV profiles | Playlists and favorites stored separately per profile | — | — | — |
-| Live TV watch history | Development after 1.56.0: per-profile channel visits, live reopening, and History JSON transfer | — | — | — |
+| Live TV watch history | Per-profile channel visits, live reopening, and History JSON transfer (since 1.57.0) | — | — | — |
 | Internet radio directory | Worldwide Radio Browser stations | — | — | — |
 | Radio search and filters | Station name, country, language, and genre | — | — | — |
 | Radio favorites and custom streams | Favorites and custom HTTPS audio or HLS URLs | — | — | — |
@@ -311,7 +325,7 @@ and historical Tubular, with additional source links.
 | Muted feeds and single-channel refresh | Pause regular updates; explicitly refresh one channel without unmuting it | — | — | — |
 | Retained subscription alerts | Optional profile-scoped alerts restored silently after restarts | — | — | — |
 | Channel activity | Weekly/monthly activity from retained local feed history | — | — | — |
-| Feed filter presentation | Collapse or temporarily disable choices; after 1.56.0 | — | — | — |
+| Feed filter presentation | Collapse or temporarily disable choices (since 1.57.0) | — | — | — |
 | New-upload notifications | Configurable by channel, with keyword and network controls | Yes | Channel notifications with interval/network controls | Inherited from NewPipe |
 | Local playlists and watch history | Yes, with profile separation and local search | Yes | Local playlists and history | Inherited from NewPipe |
 | Playlist organization | Categories, separators, bulk edits, smart rules and content/watch/Downloaded filters | Local playlists | Local playlists with sorting and multi-select | Inherited local playlists |
@@ -332,7 +346,7 @@ and historical Tubular, with additional source links.
 
 | Feature | WizeStream | [NewPipe][comparison-newpipe] | [PipePipe][comparison-pipepipe] | [BravePipe][comparison-bravepipe] |
 | --- | --- | --- | --- | --- |
-| Appearance and navigation | Material 3, third-party themes, and configurable home navigation; per-profile service visibility in development | List, grid, and card layouts | Configurable player UI and list sorting | — |
+| Appearance and navigation | Material 3, third-party themes, configurable home navigation, and per-profile service visibility | List, grid, and card layouts | Configurable player UI and list sorting | — |
 | Transcripts, notes, and Learning Mode | Searchable captions, timestamped notes, and study tools | — | — | — |
 | Release channels | GitHub releases, IzzyOnDroid, and separate nightly builds | [GitHub releases, F-Droid, and official F-Droid repository][comparison-newpipe] | [GitHub stable and beta releases][comparison-pipepipe-releases] and [F-Droid][comparison-pipepipe-fdroid] | [GitHub releases][comparison-bravepipe-releases] with standard, Conscrypt, and legacy APK variants |
 | In-app update flow | Manual and background checks, changelog preview, verified APK download and install handoff | [Update checks; browser download handoff][comparison-newpipe-updates] | [In-app update checks][comparison-pipepipe-auto] | Optional integrated APK updater |
@@ -362,7 +376,7 @@ and historical Tubular, with additional source links.
 
 ### Manage the service list
 
-**Development change after 1.56.0:** open **Settings → Content → Manage services**, or use the
+**Available since 1.57.0:** open **Settings → Content → Manage services**, or use the
 sliders button beside the service selector, to choose which built-in and installed plugin services
 appear when browsing. Choices are saved for each profile, with separate switches for YouTube and
 YouTube Music. Search the list or use **Show all** to restore its visible entries.
@@ -521,7 +535,7 @@ entry stays visible. Both entry points retain the existing parent-access check i
 - Playlists, cached channel lists, and favorites are stored locally per profile and remain after
   restarting the app. Reimport a local playlist with the same name to replace its cached list.
   Removing a profile removes its Live TV data.
-- **Development after 1.56.0:** channels appear in **History** after playback starts, with their
+- **Since 1.57.0:** channels appear in **History** after playback starts, with their
   name, group, logo, last-played time, and visit count. History is separate for each profile and
   respects disabled watch history and Incognito. Pausing, buffering, and repeated metadata updates
   do not create extra visits. Select a history entry to tune the channel live again; previous
@@ -688,7 +702,7 @@ entry stays visible. Both entry points retain the existing parent-access check i
   explicitly fetches one subscribed channel without changing its mute choice.
 - Inspect weekly or monthly channel activity from retained local feed history, with notices when
   that history is incomplete. Sort What’s New by **Most viewed first** using cached view counts.
-- After 1.56.0, collapse feed filter rows or temporarily disable quick filters without losing choices;
+- Since 1.57.0, collapse feed filter rows or temporarily disable quick filters without losing choices;
   presentation is remembered per profile/group while visibility defaults, blocks and Kids Mode remain.
 - Set a publication date cutoff in What’s New to narrow the feed. During refresh, new items arrive
   progressively and the completion banner appears once when new highlighted items are visible.
@@ -912,7 +926,7 @@ requiring a platform account or a WizeStream cloud account.
 Open **Settings > Device synchronization** on both devices. One device displays a one-time QR code
 and the other scans it. The pairing code expires after five minutes and can be used only once.
 
-**Available in the reviewed 1.56.0 release:** use **Copy pairing code**
+**Available since 1.56.0:** use **Copy pairing code**
 on the first device and **Enter pairing code** on the second. Keep the first device's pairing screen
 open and paste the complete code within five minutes. For Waydroid, copy the phone's code into
 Waydroid and start **Sync now** there. This avoids needing a camera; both devices still need a

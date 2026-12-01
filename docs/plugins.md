@@ -7,17 +7,18 @@ compiled code. JSON supplies metadata and configuration; website-specific extrac
 implemented in that code.
 
 Plugin support requires WizeStream **1.52.0 or newer** and is included in the reviewed
-[**1.56.0 release**](https://github.com/wizdom13/WizeStream/releases/tag/v1.56.0).
+[**1.57.0 release**](https://github.com/wizdom13/WizeStream/releases/tag/v1.57.0).
 This guide was checked against `pipe` at
-[`c58a0d94`](https://github.com/wizdom13/WizeStream/tree/c58a0d94e55dbdadb98cd2fb3070edc1bb4520ca)
-on 30 November 2026. External plugins require Android **7/API 24 or newer**; the app and
+[`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
+on 1 December 2026. This source snapshot reports version 1.57.1; the latest published release
+checked here is 1.57.0. External plugins require Android **7/API 24 or newer**; the app and
 built-in services remain available on Android **6/API 23**.
 
 Project/URL/local-file [source actions](#install-from-projects-urls-and-files) arrived in **1.53.0**;
-reviewed plugin updates and adult-visibility confirmation arrived in **1.55.0**. They are included
-in 1.56.0. The reviewed `pipe` snapshot additionally bridges legacy plugin token settings after
-that release. [Plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854)
-remain under review, outside both snapshots.
+reviewed plugin updates and adult-visibility confirmation arrived in **1.55.0**. Legacy plugin
+token-setting compatibility, per-profile service visibility and
+[plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854) are included
+in **1.57.0**.
 
 ## Install and manage plugins
 
@@ -29,7 +30,7 @@ remain under review, outside both snapshots.
 4. Choose an available plugin, confirm its repository, and install it.
 5. Restart WizeStream when prompted. The service becomes available through normal service selection.
 
-**Development change after 1.56.0:** use **Settings → Content → Manage services** or the sliders
+**Available since 1.57.0:** use **Settings → Content → Manage services** or the sliders
 button beside the service selector to show or hide installed plugin entries for the current profile.
 These visibility changes apply immediately and preserve saved content, playback, subscription
 refreshes and downloads. Installing, updating or removing plugin code still uses the restart flow
@@ -62,7 +63,8 @@ silently subscribe to a publisher because a saved playlist references its servic
 Catalog entries for services that WizeStream already provides display
 **already built into WizeStream** and cannot be installed as replacements.
 YouTube, SoundCloud, media.ccc.de, PeerTube, Bandcamp, BiliBili, NicoNico, BitChute, Rumble,
-Odysee, and Vimeo keep their existing built-in identities.
+Odysee, Vimeo, and Podcasts keep their existing built-in identities. Public RSS/Atom podcast
+support is included in the app and does not require a plugin.
 
 The **Installed** section provides settings, updates, and uninstall actions. **Refresh repositories**
 reloads available versions. Where multiple configured repositories list the same plugin and
@@ -132,6 +134,11 @@ Installation, updates, disabling, and uninstalling take effect after a process r
 Saved subscriptions, history, and playlists are preserved when a plugin is unavailable.
 Follow the missing-service message to restore its plugin; removing the package does not delete
 the service's saved content.
+
+If a plugin fails to load, open its installed-entry menu and choose **Startup error details**
+when available. The report identifies the plugin, host/API versions, Android version and a bounded
+failure summary. Its copy action lets you include those details in a support report without
+copying raw request headers or credentials.
 
 Plugin packages, repository URLs, publisher pins, and profile-specific plugin settings currently
 remain local to the device; full backups and Device Sync do not transfer those files. Reinstall
