@@ -11,6 +11,7 @@ import androidx.preference.PreferenceManager;
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.network.InvidiousInterceptor;
 import org.schabi.newpipe.network.ExtractorRedirectOptions;
+import org.schabi.newpipe.network.ExtractorResponsePolicy;
 import org.schabi.newpipe.network.ProxyConnectionRefresh;
 import org.schabi.newpipe.network.RequestCredentialScope;
 import org.schabi.newpipe.error.ReCaptchaActivity;
@@ -277,7 +278,7 @@ public final class DownloaderImpl extends Downloader {
         final okhttp3.Response response = ExtractorRedirectOptions.clientFor(request, requestClient)
                 .newCall(buildRequest(request)).execute();
         try {
-            checkResponseCode(response, request.url());
+            ExtractorResponsePolicy.checkResponseCode(response, request.url());
         } catch (final ReCaptchaException error) {
             response.close();
             throw error;
@@ -384,7 +385,7 @@ public final class DownloaderImpl extends Downloader {
     private static Response buildExtractorResponse(@NonNull final okhttp3.Response response,
                                                    @NonNull final String originalUrl)
             throws IOException, ReCaptchaException {
-        checkResponseCode(response, originalUrl);
+        ExtractorResponsePolicy.checkResponseCode(response, originalUrl);
 
         byte[] responseBodyBytes = new byte[0];
         String responseBodyToReturn = null;
@@ -403,14 +404,6 @@ public final class DownloaderImpl extends Downloader {
                 responseBodyToReturn,
                 responseBodyBytes,
                 latestUrl);
-    }
-
-    private static void checkResponseCode(@NonNull final okhttp3.Response response,
-                                           @NonNull final String originalUrl)
-            throws ReCaptchaException {
-        if (response.code() == 429) {
-            throw new ReCaptchaException("reCaptcha Challenge requested", originalUrl);
-        }
     }
 
     @NonNull
