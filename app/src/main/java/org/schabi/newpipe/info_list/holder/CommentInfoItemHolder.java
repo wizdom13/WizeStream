@@ -39,6 +39,8 @@ import org.schabi.newpipe.util.image.CoilHelper;
 import org.schabi.newpipe.util.image.ImageStrategy;
 import org.schabi.newpipe.util.text.TextEllipsizer;
 
+import io.reactivex.rxjava3.disposables.Disposable;
+
 public class CommentInfoItemHolder extends InfoItemHolder {
 
     private static final int COMMENT_DEFAULT_LINES = 2;
@@ -65,6 +67,8 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     private String translatedCommentText;
     private boolean showingTranslatedComment;
     private int translationGeneration;
+    private Disposable translationRequest = Disposable.disposed();
+    private boolean translationDetached = true;
 
     public CommentInfoItemHolder(final InfoItemBuilder infoItemBuilder,
                                  final ViewGroup parent) {
@@ -93,6 +97,27 @@ public class CommentInfoItemHolder extends InfoItemHolder {
                 denyLinkFocus();
             } else {
                 determineMovementMethod();
+            }
+        });
+        itemView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(final View view) {
+                if (translationDetached) {
+                    translationDetached = false;
+                    if (boundComment != null && translatedCommentText == null) {
+                        requestTranslationAvailability(boundComment);
+                    }
+                }
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(final View view) {
+                // A fragment's detached RecyclerView does not always recycle its holders.
+                translationDetached = true;
+                cancelTranslationRequest();
+                if (translatedCommentText == null) {
+                    resetTranslationButton();
+                }
             }
         });
     }
@@ -190,7 +215,7 @@ public class CommentInfoItemHolder extends InfoItemHolder {
 
     @Override
     public void recycle() {
-        translationGeneration++;
+        cancelTranslationRequest();
         boundComment = null;
         originalCommentText = null;
         translatedCommentText = null;
@@ -230,17 +255,19 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     }
 
     private void setupTranslation(@NonNull final CommentsInfoItem item) {
-        translationGeneration++;
+        cancelTranslationRequest();
         boundComment = item;
         originalCommentText = item.getCommentTextContent();
         translatedCommentText = null;
         showingTranslatedComment = false;
 
-        translateButton.setVisibility(View.GONE);
-        translateButton.setEnabled(false);
-        translateButton.setText(R.string.comment_translate);
-        translateButton.setOnClickListener(null);
+        resetTranslationButton();
+        if (!translationDetached) {
+            requestTranslationAvailability(item);
+        }
+    }
 
+    private void requestTranslationAvailability(@NonNull final CommentsInfoItem item) {
         if (!CommentTranslationProvider.isAvailableOnPlatform()
                 || originalCommentText == null
                 || originalCommentText.trim().isEmpty()) {
@@ -248,7 +275,7 @@ public class CommentInfoItemHolder extends InfoItemHolder {
         }
 
         final int generation = translationGeneration;
-        CommentTranslationProvider.checkAvailability(
+        translationRequest = CommentTranslationProvider.requestAvailability(
                 itemBuilder.getContext(),
                 originalCommentText,
                 available -> {
@@ -262,6 +289,19 @@ public class CommentInfoItemHolder extends InfoItemHolder {
                 });
     }
 
+    private void cancelTranslationRequest() {
+        translationGeneration++;
+        translationRequest.dispose();
+        translationRequest = Disposable.disposed();
+    }
+
+    private void resetTranslationButton() {
+        translateButton.setVisibility(View.GONE);
+        translateButton.setEnabled(false);
+        translateButton.setText(R.string.comment_translate);
+        translateButton.setOnClickListener(null);
+    }
+
     private void onTranslateClicked(@NonNull final CommentsInfoItem item) {
         if (translatedCommentText != null) {
             showingTranslatedComment = !showingTranslatedComment;
@@ -273,10 +313,11 @@ public class CommentInfoItemHolder extends InfoItemHolder {
             return;
         }
 
+        cancelTranslationRequest();
         translateButton.setEnabled(false);
         translateButton.setText(R.string.comment_translating);
         final int generation = translationGeneration;
-        CommentTranslationProvider.translate(
+        translationRequest = CommentTranslationProvider.requestTranslation(
                 itemBuilder.getContext(),
                 originalCommentText,
                 new CommentTranslationProvider.Callback() {
