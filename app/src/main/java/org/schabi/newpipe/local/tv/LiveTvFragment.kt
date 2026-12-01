@@ -78,6 +78,9 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.installMenu(this) {
+            org.schabi.newpipe.shortcuts.LauncherShortcutTarget.tvPage(requireContext())
+        }
         status = view.findViewById(R.id.tv_status)
         progress = view.findViewById(R.id.tv_progress)
         channels = TvChannelAdapter({ play(it) }, ::channelActions)
@@ -411,10 +414,18 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         val saved = channel.urls.any(library.favorites::contains)
         val options = mutableListOf(getString(if (saved) R.string.tv_remove_favorite else R.string.tv_save_favorite))
         if (channel.alternatives.isNotEmpty()) options.add(getString(R.string.tv_choose_stream))
+        val shortcutIndex = options.size
+        options.add(getString(R.string.launcher_shortcut_add))
         MaterialAlertDialogBuilder(requireContext()).setTitle(channel.name)
             .setItems(options.toTypedArray()) { _, which ->
                 if (ProfileManager.getActiveProfileId(requireContext()) != target) return@setItems
-                if (which == 1) {
+                if (which == shortcutIndex) {
+                    org.schabi.newpipe.shortcuts.LauncherShortcuts.request(
+                        this,
+                        org.schabi.newpipe.shortcuts.LauncherShortcutTarget.tv(channel),
+                        target
+                    )
+                } else if (which == 1) {
                     chooseStream(channel)
                 } else {
                     runWork {

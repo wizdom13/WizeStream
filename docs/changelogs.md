@@ -20,6 +20,11 @@ Release history is listed newest first. The number beside each release is its An
 - Keep Classic channel-group cards in one horizontally scrollable row, including New, Import, All, custom groups and Ungrouped, instead of wrapping above the subscriptions.
 - Preserve group actions and scroll position, with complete icons and space for two-line names at larger text sizes; retain the existing List and Floating layouts and their visible-row setting.
 
+### Launcher shortcuts
+
+- Add home-screen shortcuts from service, channel, playlist, Live TV, Live Radio and Learning pages, and from radio or TV station actions, using the launcher's normal confirmation.
+- Keep shortcut destinations with their creating profile, reuse normal content restrictions, and show a clear message when a profile, station or service is unavailable or the launcher does not support shortcuts.
+
 ### Extractor requests
 
 - Keep provider credentials on their original origin across redirects and honor requests that need the original redirect response, including BiliBili short links, while preserving Invidious destination checks.

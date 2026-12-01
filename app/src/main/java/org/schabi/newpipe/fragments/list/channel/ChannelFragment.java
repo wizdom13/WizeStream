@@ -176,6 +176,10 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             public void onCreateMenu(@NonNull final Menu menu,
                                      @NonNull final MenuInflater inflater) {
                 inflater.inflate(R.menu.menu_channel, menu);
+                org.schabi.newpipe.shortcuts.LauncherShortcuts.addMenu(
+                        ChannelFragment.this, menu,
+                        () -> org.schabi.newpipe.shortcuts.LauncherShortcutTarget
+                                .channel(serviceId, url, name));
 
                 final MenuItem searchItem = menu.findItem(R.id.menu_item_search_content);
                 ExpandableSearchViewHelper.configure(

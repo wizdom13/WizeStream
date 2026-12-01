@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_shortcut_add">Add to home screen</string>
+    <string name="launcher_shortcut_unsupported">Your launcher does not support adding this shortcut.</string>
+    <string name="launcher_shortcut_other_profile">This shortcut belongs to another profile. Switch profiles in WizeStream to use it.</string>
+    <string name="launcher_shortcut_unavailable">This shortcut is no longer available. Open its page in WizeStream to create it again.</string>
+    <string name="launcher_shortcut_failed">Could not request the shortcut. Please try again.</string>
+    <item name="launcher_shortcut_add" type="id" />
+</resources>
