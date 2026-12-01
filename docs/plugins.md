@@ -10,9 +10,11 @@ Plugin support requires WizeStream **1.52.0 or newer** and is included in the re
 [**1.57.0 release**](https://github.com/wizdom13/WizeStream/releases/tag/v1.57.0).
 This guide was checked against `pipe` at
 [`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
-on 1 December 2026. This source snapshot reports version 1.57.1; the latest published release
-checked here is 1.57.0. External plugins require Android **7/API 24 or newer**; the app and
-built-in services remain available on Android **6/API 23**.
+on 1 December 2026. That historical development snapshot reports version 1.57.1. The current
+source is being prepared as **1.58.0 (`1058000`)**; the latest published release remains
+**1.57.0**. See the [prepared release notes](changelogs.md#wizestream-1580-1058000) for the
+unreleased changes. External plugins require Android **7/API 24 or newer**; the app and built-in
+services remain available on Android **6/API 23**.
 
 Project/URL/local-file [source actions](#install-from-projects-urls-and-files) arrived in **1.53.0**;
 reviewed plugin updates and adult-visibility confirmation arrived in **1.55.0**. Legacy plugin

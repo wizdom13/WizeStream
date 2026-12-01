@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.58.0 (`1058000`)
+
 ### Adding to playlists
 
 - Finish accepted playlist additions and thumbnail updates after the picker closes, keeping the original profile and selected streams; report failures even after leaving the screen.
@@ -37,6 +39,7 @@ Release history is listed newest first. The number beside each release is its An
 ### Extractor requests
 
 - Keep provider credentials on their original origin across redirects and honor requests that need the original redirect response, including BiliBili short links, while preserving Invidious destination checks.
+- Pass HTTP 429 responses to Vimeo, Invidious and other providers' own error handling, while preserving genuine YouTube challenge handling.
 
 ### Playback reconnection
 
