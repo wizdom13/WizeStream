@@ -31,8 +31,11 @@ import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.subscription.SubscriptionExtractor
+import org.schabi.newpipe.fragments.list.videos.RelatedItemsInfo
+import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.playqueue.PlayQueueItem.SourceType
 
@@ -123,6 +126,117 @@ class RssServiceTest {
         assertTrue(video.videoOnlyStreams.isEmpty())
         assertTrue(DownloadSourcePolicy.hasDownload(video))
         assertEquals(18, video.ageLimit)
+    }
+
+    @Test
+    fun relatedEpisodesReuseOneFetchAndPreservePublisherOrderAndMetadata() {
+        response = Fixture(relatedFeed())
+        val episode = info("current-guid")
+        val related = episode.relatedItems.filterIsInstance<StreamInfoItem>()
+
+        assertTrue(episode.errors.toString(), episode.errors.isEmpty())
+        assertEquals(listOf("first-guid", "last-guid").map { RssLinks.episodeUrl(feedUrl, it) }, related.map { it.url })
+        assertEquals(listOf("First video", "Last audio"), related.map { it.name })
+        assertEquals(listOf(StreamType.VIDEO_STREAM, StreamType.AUDIO_STREAM), related.map { it.streamType })
+        assertTrue(related.all { it.serviceId == service.serviceId && it.uploaderName == "Independent show" && it.uploaderUrl == channelUrl })
+        assertEquals(65L, related.first().duration)
+        assertEquals("<p>Publisher description</p>", related.first().shortDescription)
+        assertEquals("2025-11-01T10:00Z", requireNotNull(related.first().uploadDate).offsetDateTime().toString())
+        assertEquals("https://images.example.org/video.jpg", related.first().thumbnailUrl)
+        assertEquals("https://images.example.org/show.jpg", related.last().thumbnailUrl)
+        assertEquals("https://images.example.org/show.jpg", related.first().uploaderAvatarUrl)
+        assertEquals(episode.relatedItems, RelatedItemsInfo(episode).relatedItems)
+        assertEquals(listOf(feedUrl), requests)
+        assertEquals(1, captures)
+        assertTrue(bodies.all { it.closed })
+    }
+
+    @Test
+    fun relatedAtomEpisodesKeepOpaqueIdsAndOriginalFeedIdentityAfterRedirect() {
+        val currentId = "tag:show.example,2026:current+/1"
+        val siblingId = "tag:show.example,2026:other+/2"
+        response = Fixture(
+            """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <title>Atom show</title><logo>../art/show.jpg</logo>
+              <entry><id>$currentId</id><title>Current</title><link rel="enclosure" href="../media/current.mp3" type="audio/mpeg"/></entry>
+              <entry><id>$siblingId</id><title>Sibling</title><link rel="enclosure" href="../media/sibling.mp3" type="audio/mpeg"/></entry>
+            </feed>
+            """.trimIndent(),
+            finalUrl = "https://cdn.example.org/shows/current/feed.xml"
+        )
+
+        val episode = info(currentId)
+        val sibling = episode.relatedItems.single() as StreamInfoItem
+        assertTrue(episode.errors.toString(), episode.errors.isEmpty())
+        assertEquals(RssLinks.episodeUrl(feedUrl, siblingId), sibling.url)
+        assertEquals(channelUrl, sibling.uploaderUrl)
+        assertEquals("https://cdn.example.org/shows/art/show.jpg", sibling.thumbnailUrl)
+        assertEquals("https://cdn.example.org/shows/media/sibling.mp3", (storage as MemoryStore).load(feedUrl, siblingId)!!.episode.enclosures.single().url)
+        assertEquals(listOf(feedUrl), requests)
+    }
+
+    @Test
+    fun currentEpisodeIsExcludedByIdentityWhenTitlesMatchAndEnclosureChanges() {
+        response = Fixture(relatedFeed().replace("First video", "Current episode"))
+        val first = info("current-guid")
+        response = Fixture(relatedFeed("https://media.example.org/replacement.mp3").replace("First video", "Current episode"))
+        val updated = info("current-guid")
+
+        assertEquals(first.url, updated.url)
+        assertEquals("https://media.example.org/replacement.mp3", updated.audioStreams.single().content)
+        assertEquals(first.relatedItems.map { it.url }, updated.relatedItems.map { it.url })
+        assertTrue(updated.relatedItems.none { it.url == updated.url })
+        assertEquals("Current episode", updated.relatedItems.first().name)
+        assertEquals(2, updated.relatedItems.size)
+    }
+
+    @Test
+    fun singleEpisodeFeedHasNoRelatedItemsOrAutoplayCandidate() {
+        response = Fixture(
+            """
+            <rss version="2.0"><channel><title>One episode</title>
+              <item><guid>only-guid</guid><title>Only episode</title><enclosure url="https://media.example.org/only.mp3" type="audio/mpeg"/></item>
+            </channel></rss>
+            """.trimIndent()
+        )
+        val episode = info("only-guid")
+
+        assertTrue(episode.errors.toString(), episode.errors.isEmpty())
+        assertTrue(episode.relatedItems.isEmpty())
+        assertNull(PlayerHelper.autoQueueOf(episode, listOf(PlayQueueItem(episode))))
+        assertEquals(listOf(feedUrl), requests)
+    }
+
+    @Test
+    fun removedEpisodeUsesSavedEnclosureAndFreshSiblingsButFeedFailureHasNoRelatedItems() {
+        val first = info("audio-guid")
+        response = Fixture(relatedFeed())
+        val removed = info("audio-guid")
+
+        assertEquals(first.audioStreams.single().content, removed.audioStreams.single().content)
+        assertEquals(listOf("first-guid", "current-guid", "last-guid").map { RssLinks.episodeUrl(feedUrl, it) }, removed.relatedItems.map { it.url })
+        response = Fixture("unavailable", status = 503)
+        val fallback = info("audio-guid")
+        assertEquals(first.audioStreams.single().content, fallback.audioStreams.single().content)
+        assertTrue(fallback.relatedItems.isEmpty())
+        assertEquals(3, requests.size)
+        assertTrue(bodies.all { it.closed })
+    }
+
+    @Test
+    fun podcastAutoplaySkipsCurrentAndQueuedEpisodesAndStopsWhenExhausted() {
+        response = Fixture(relatedFeed())
+        val episode = info("current-guid")
+        val siblings = episode.relatedItems.map { PlayQueueItem(it as StreamInfoItem) }
+        val queue = mutableListOf(PlayQueueItem(episode))
+
+        assertEquals(siblings.first().url, PlayerHelper.autoQueueOf(episode, queue)!!.item!!.url)
+        queue += siblings.first()
+        assertEquals(siblings.last().url, PlayerHelper.autoQueueOf(episode, queue)!!.item!!.url)
+        queue += siblings.last()
+        assertNull(PlayerHelper.autoQueueOf(episode, queue))
+        assertEquals(listOf(feedUrl), requests)
     }
 
     @Test
@@ -244,6 +358,19 @@ class RssServiceTest {
     }
 
     private fun info(id: String): StreamInfo = StreamInfo.getInfo(service, RssLinks.episodeUrl(feedUrl, id))
+
+    private fun relatedFeed(currentUrl: String = "https://media.example.org/current.mp3"): String = """
+        <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+          <title>Independent show</title><itunes:image href="https://images.example.org/show.jpg"/>
+          <item><guid>first-guid</guid><title>First video</title><itunes:duration>1:05</itunes:duration>
+            <description><![CDATA[<p>Publisher description</p>]]></description><pubDate>Sat, 01 Nov 2025 10:00:00 GMT</pubDate>
+            <itunes:image href="https://images.example.org/video.jpg"/><enclosure url="https://media.example.org/first.mp4" type="video/mp4"/></item>
+          <item><guid>current-guid</guid><title>Current episode</title><enclosure url="$currentUrl" type="audio/mpeg"/></item>
+          <item><guid>first-guid</guid><title>Duplicate video</title><enclosure url="https://media.example.org/duplicate.mp4" type="video/mp4"/></item>
+          <item><guid>last-guid</guid><title>Last audio</title><pubDate>Sun, 01 Nov 2026 10:00:00 GMT</pubDate>
+            <enclosure url="https://media.example.org/last.mp3" type="audio/mpeg"/></item>
+        </channel></rss>
+    """.trimIndent()
 
     private fun feed(audioUrl: String = "https://media.example.org/audio.mp3"): String = """
         <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
