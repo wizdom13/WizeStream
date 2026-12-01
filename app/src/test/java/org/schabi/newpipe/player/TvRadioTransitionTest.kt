@@ -78,18 +78,21 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSurfaceView
+import org.schabi.newpipe.App
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.error.ErrorPanelHelper
 import org.schabi.newpipe.fragments.detail.TabAdapter
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment
 import org.schabi.newpipe.player.helper.PlayerDataSource
+import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.ui.BackgroundPlayerUi
 import org.schabi.newpipe.player.ui.MainPlayerUi
 import org.schabi.newpipe.player.ui.PlayerUiList
+import org.schabi.newpipe.player.ui.PopupPlayerUi
 import org.schabi.newpipe.util.NavigationHelper
 
 /**
@@ -106,6 +109,7 @@ class TvRadioTransitionTest {
     private lateinit var service: PlayerService
     private lateinit var player: Player
     private lateinit var history: PlayerHistoryController
+    private lateinit var holder: PlayerHolder
     private lateinit var detail: VideoDetailFragment
     private lateinit var binding: FragmentVideoDetailBinding
     private lateinit var errors: ErrorPanelHelper
@@ -113,11 +117,14 @@ class TvRadioTransitionTest {
     private val resources = mutableListOf<AutoCloseable>()
     private val engines = mutableListOf<Engine>()
     private val stack = VideoDetailFragment::class.java.getDeclaredField("stack").apply { isAccessible = true }
+    private val appInstance = App::class.java.getDeclaredField("instance").apply { isAccessible = true }
     private var previousStack: Any? = null
+    private var previousApp: Any? = null
     private val channel = PlayQueueItem.liveTv("TV channel", "https://tv.example/live.m3u8", "News", "application/x-mpegURL", null)
 
     @Before
     fun setUp() {
+        previousApp = appInstance.get(null)
         previousStack = stack.get(null)
         stack.set(null, LinkedList<Any>())
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
@@ -133,6 +140,7 @@ class TvRadioTransitionTest {
         RxJavaPlugins.setIoSchedulerHandler { Schedulers.trampoline() }
 
         resources += mockConstruction(PlayerDataSource::class.java)
+        appInstance.set(null, mock(App::class.java))
         resources += mockConstruction(PlayerHistoryController::class.java) { controller, _ -> history = controller }
         // Stock Robolectric holders return null outputs. Supply an available Surface while
         // retaining their real callback registration and dispatch, without a custom View shadow.
@@ -155,6 +163,8 @@ class TvRadioTransitionTest {
         player = Player(service, mock(MediaLibrarySession::class.java), mock(Media3Player::class.java))
         field(player, "playerUis", PlayerUiList())
         field(service, "player", player)
+        holder = PlayerHolder::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        field(holder, "playerService", service)
 
         detail = spy(VideoDetailFragment.getInstance(channel.serviceId, channel.url, channel.title, null))
         doReturn(activity).`when`(detail).requireContext()
@@ -171,17 +181,18 @@ class TvRadioTransitionTest {
         field(detail, "bottomSheetState", BottomSheetBehavior.STATE_EXPANDED)
         field(detail, "player", player)
         field(detail, "playerService", service)
+        field(detail, "playerHolder", holder)
         errors = ErrorPanelHelper(detail, binding.root, Runnable { detail.reloadContent() })
         field(detail, "errorPanelHelper", errors)
         detail.setAutoPlay(false)
-        player.setFragmentListener(detail)
+        holder.setListener(detail)
     }
 
     @After
     fun tearDown() {
         try {
             if (::player.isInitialized) {
-                if (::detail.isInitialized) player.removeFragmentListener(detail)
+                if (::holder.isInitialized) holder.setListener(null)
                 player.destroy()
             }
             if (::detail.isInitialized && ::binding.isInitialized) detail.onDestroyView()
@@ -193,6 +204,7 @@ class TvRadioTransitionTest {
         } finally {
             resources.asReversed().forEach(AutoCloseable::close)
             stack.set(null, previousStack)
+            appInstance.set(null, previousApp)
             framework().clearInlineMocks()
         }
     }
@@ -202,6 +214,47 @@ class TvRadioTransitionTest {
         startAndMinimizeTv()
         assertRadioTransition(station("first"))
         assertRadioTransition(station("second"))
+    }
+
+    @Test
+    fun dismissedTvCanReconnectToDirectRadioWithoutOpeningAnotherDetailPage() {
+        startAndMinimizeTv()
+        val retiredPlayer = player
+        val retiredQueue = player.playQueue!!
+        invoke(detail, "cleanUp")
+        drain()
+        assertNull(service.player)
+        assertNull(fieldValue(detail, "player"))
+
+        // Neither stale metadata nor a retired player's connection may revive the closed item.
+        detail.onPlayerConnected(retiredPlayer, false)
+        detail.onQueueUpdate(retiredQueue)
+        detail.onMetadataUpdate(LocalMediaItemTag.of(channel), retiredQueue)
+        assertNull(fieldValue(detail, "player"))
+        assertNull(fieldValue(detail, "playQueue"))
+
+        // Android Auto may retain the service itself; the new playback engine still reconnects
+        // through the real PlayerHolder relay, before its queue has been installed.
+        player = Player(service, mock(MediaLibrarySession::class.java), mock(Media3Player::class.java))
+        field(player, "playerUis", PlayerUiList())
+        field(service, "player", player)
+        holder.setListener(detail)
+        assertSame(player, fieldValue(detail, "player"))
+        assertRadioTransition(station("after-dismissal"))
+        assertRadioTransition(station("after-replacement"))
+    }
+
+    @Test
+    fun replacingPopupPlaybackKeepsTheBoundDetailsMetadataAndControls() {
+        dispatch(channel, PlayerType.POPUP)
+        val popup = player.UIs().get(PopupPlayerUi::class.java).orElseThrow()
+        val replacement = PlayQueueItem.liveTv("Replacement TV", "https://tv.example/next.m3u8", "Music", "application/x-mpegURL", null)
+        dispatch(replacement, PlayerType.POPUP)
+        assertSame(popup, player.UIs().get(PopupPlayerUi::class.java).orElseThrow())
+        assertEquals(replacement.title, binding.overlayTitleTextView.text.toString())
+        assertEquals(replacement.title, binding.detailVideoTitleView.text.toString())
+        assertTrue(binding.directStreamDetails.directStreamPlayPause.isEnabled)
+        assertSame(player, fieldValue(detail, "player"))
     }
 
     @Test
@@ -484,5 +537,7 @@ class TvRadioTransitionTest {
         }
 
         private fun invoke(target: Any, name: String) = VideoDetailFragment::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(target)
+
+        private fun fieldValue(target: Any, name: String): Any? = VideoDetailFragment::class.java.getDeclaredField(name).apply { isAccessible = true }.get(target)
     }
 }
