@@ -10,7 +10,9 @@ import androidx.preference.PreferenceManager;
 
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.network.InvidiousInterceptor;
+import org.schabi.newpipe.network.ExtractorRedirectOptions;
 import org.schabi.newpipe.network.ProxyConnectionRefresh;
+import org.schabi.newpipe.network.RequestCredentialScope;
 import org.schabi.newpipe.error.ReCaptchaActivity;
 import org.schabi.newpipe.extractor.downloader.CancellableCall;
 import org.schabi.newpipe.extractor.downloader.Downloader;
@@ -83,6 +85,7 @@ public final class DownloaderImpl extends Downloader {
         this.client = ProxyConnectionRefresh.configure(builder)
                 .followRedirects(!InvidiousBackend.isEnabled())
                 .followSslRedirects(!InvidiousBackend.isEnabled())
+                .addInterceptor(new RequestCredentialScope())
                 .addInterceptor(new InvidiousInterceptor())
                 .addInterceptor(new YoutubeRequestTimingInterceptor())
                 .addInterceptor(BrotliInterceptor.INSTANCE)
@@ -99,7 +102,8 @@ public final class DownloaderImpl extends Downloader {
                 // Network interceptors run again for every redirect. Select stored cookies
                 // using the actual destination, without carrying them onto another host.
                 .addNetworkInterceptor(chain -> {
-                    final okhttp3.Request request = chain.request();
+                    final okhttp3.Request request = RequestCredentialScope.sanitize(
+                            chain.request(), chain.connection());
                     InvidiousBackend.checkRequest(request.url().uri());
                     final String cookies = getCookies(request.url().toString());
                     if (request.header("Cookie") != null || cookies.isEmpty()) {
@@ -213,7 +217,8 @@ public final class DownloaderImpl extends Downloader {
     public Response execute(@NonNull final Request request)
             throws IOException, ReCaptchaException {
         final okhttp3.Request okHttpRequest = buildRequest(request);
-        try (okhttp3.Response response = client.newCall(okHttpRequest).execute()) {
+        try (okhttp3.Response response = ExtractorRedirectOptions.clientFor(request, client)
+                .newCall(okHttpRequest).execute()) {
             return buildExtractorResponse(response, request.url());
         }
     }
@@ -263,7 +268,8 @@ public final class DownloaderImpl extends Downloader {
     private StreamingResponse executeStreaming(@NonNull final Request request,
                                                 @NonNull final OkHttpClient requestClient)
             throws IOException, ReCaptchaException {
-        final okhttp3.Response response = requestClient.newCall(buildRequest(request)).execute();
+        final okhttp3.Response response = ExtractorRedirectOptions.clientFor(request, requestClient)
+                .newCall(buildRequest(request)).execute();
         try {
             checkResponseCode(response, request.url());
         } catch (final ReCaptchaException error) {
@@ -282,7 +288,8 @@ public final class DownloaderImpl extends Downloader {
                                         final AsyncCallback input)
             throws IOException, ReCaptchaException {
         final AsyncCallback callback = PluginDownloaderAdapters.asyncCallback(input);
-        final Call call = client.newCall(buildRequest(request));
+        final Call call = ExtractorRedirectOptions.clientFor(request, client)
+                .newCall(buildRequest(request));
         final CancellableCall cancellableCall = new CancellableCall(call);
         call.enqueue(new Callback() {
             @Override
@@ -330,7 +337,7 @@ public final class DownloaderImpl extends Downloader {
             headerValueList.forEach(headerValue ->
                     requestBuilder.addHeader(headerName, headerValue));
         });
-        return requestBuilder.build();
+        return ExtractorRedirectOptions.prepare(requestBuilder.build(), request.followRedirects());
     }
 
     /**
