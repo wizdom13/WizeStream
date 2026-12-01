@@ -13,7 +13,7 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Function4
-import io.reactivex.rxjava3.functions.Function7
+import io.reactivex.rxjava3.functions.Function5
 import io.reactivex.rxjava3.processors.BehaviorProcessor
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.OffsetDateTime
@@ -28,6 +28,7 @@ import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ErrorResultE
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ProgressEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.SuccessResultEvent
 import org.schabi.newpipe.util.DEFAULT_THROTTLE_TIMEOUT
+import org.schabi.newpipe.util.StreamFilterSelection
 
 class FeedViewModel(
     private val application: Application,
@@ -120,20 +121,24 @@ class FeedViewModel(
         return true
     }
 
-    private val showPlayedItems = BehaviorProcessor.create<Boolean>()
-    private val showPlayedItemsFlowable = showPlayedItems
-        .startWithItem(initialShowPlayedItems)
-        .distinctUntilChanged()
+    private var quickFilterSelection = StreamFilterSelection.parse("")
+    private val visibility = BehaviorProcessor.createDefault(
+        FeedVisibilityQuery(initialShowPlayedItems, initialShowPartiallyPlayedItems, initialShowFutureItems)
+    )
 
-    private val showPartiallyPlayedItems = BehaviorProcessor.create<Boolean>()
-    private val showPartiallyPlayedItemsFlowable = showPartiallyPlayedItems
-        .startWithItem(initialShowPartiallyPlayedItems)
-        .distinctUntilChanged()
-
-    private val showFutureItems = BehaviorProcessor.create<Boolean>()
-    private val showFutureItemsFlowable = showFutureItems
-        .startWithItem(initialShowFutureItems)
-        .distinctUntilChanged()
+    fun updateVisibility(selection: StreamFilterSelection = quickFilterSelection) {
+        quickFilterSelection = selection
+        val next = FeedVisibilityQuery.resolve(
+            getShowPlayedItemsFromPreferences(),
+            getShowPartiallyPlayedItemsFromPreferences(),
+            getShowFutureItemsFromPreferences(),
+            selection
+        )
+        if (visibility.value != next) {
+            restartCachedPagination()
+            visibility.onNext(next)
+        }
+    }
 
     private val highlightBaselines = mutableMapOf<Pair<FeedScope, Long>, FeedHighlightBaseline>()
     private val refreshCompletions = mutableMapOf<Pair<FeedScope, Long>, FeedRefreshCompletions>()
@@ -160,21 +165,17 @@ class FeedViewModel(
             cachedFeedScope = scope
         },
         sortMode.distinctUntilChanged(),
-        showPlayedItemsFlowable,
-        showPartiallyPlayedItemsFlowable,
-        showFutureItemsFlowable,
+        visibility.distinctUntilChanged(),
         selectedGroup.distinctUntilChanged(),
         cachedFeedWindow.distinctUntilChanged(),
-        Function7 {
+        Function5 {
                 scope: FeedScope,
                 sort: FeedSortMode,
-                played: Boolean,
-                partial: Boolean,
-                future: Boolean,
+                visible: FeedVisibilityQuery,
                 group: Long,
                 window: FeedPagination.Window
             ->
-            FeedQuery(scope, sort, played, partial, future, group, window)
+            FeedQuery(scope, sort, visible.played, visible.partial, visible.upcoming, group, window)
         }
     )
         .switchMap { query ->
@@ -325,28 +326,28 @@ class FeedViewModel(
     }
 
     fun setSaveShowPlayedItems(showPlayedItems: Boolean) {
-        this.showPlayedItems.onNext(showPlayedItems)
         PreferenceManager.getDefaultSharedPreferences(application).edit {
             putBoolean(application.getString(R.string.feed_show_watched_items_key), showPlayedItems)
         }
+        updateVisibility()
     }
 
     fun getShowPlayedItemsFromPreferences() = getShowPlayedItemsFromPreferences(application)
 
     fun setSaveShowPartiallyPlayedItems(showPartiallyPlayedItems: Boolean) {
-        this.showPartiallyPlayedItems.onNext(showPartiallyPlayedItems)
         PreferenceManager.getDefaultSharedPreferences(application).edit {
             putBoolean(application.getString(R.string.feed_show_partially_watched_items_key), showPartiallyPlayedItems)
         }
+        updateVisibility()
     }
 
     fun getShowPartiallyPlayedItemsFromPreferences() = getShowPartiallyPlayedItemsFromPreferences(application)
 
     fun setSaveShowFutureItems(showFutureItems: Boolean) {
-        this.showFutureItems.onNext(showFutureItems)
         PreferenceManager.getDefaultSharedPreferences(application).edit {
             putBoolean(application.getString(R.string.feed_show_future_items_key), showFutureItems)
         }
+        updateVisibility()
     }
 
     fun getShowFutureItemsFromPreferences() = getShowFutureItemsFromPreferences(application)

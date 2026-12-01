@@ -8,7 +8,7 @@ import org.schabi.newpipe.util.ContentBlockingHelper
 import org.schabi.newpipe.util.StreamFilterSelection
 import org.schabi.newpipe.util.StreamListFilter
 
-/** Quick filters never skip the feed's date, membership, blocking or default-visibility policy. */
+/** Date, membership and blocking rules apply even when explicit chips override visibility defaults. */
 internal class FeedItemFilter(
     private val selection: StreamFilterSelection,
     private val visibleCategories: Set<StreamListFilter>,

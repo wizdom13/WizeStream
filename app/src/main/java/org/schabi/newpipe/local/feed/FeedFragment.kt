@@ -188,7 +188,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         )
 
         onSettingsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == getString(R.string.feed_floating_refresh_key)) {
+            if (key == getString(R.string.feed_floating_refresh_key) || key == getString(R.string.feed_pull_to_refresh_key)) {
                 updateRefreshControls()
             } else if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(requireContext(), key)) {
                 updateListViewModeOnResume = true
@@ -214,6 +214,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         val factory = FeedViewModel.getFactory(requireContext(), groupId)
         viewModel = ViewModelProvider(this, factory)[FeedViewModel::class.java]
+        viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         childFragmentManager.setFragmentResultListener(FeedVisibilityDialog.RESULT_KEY, viewLifecycleOwner) { _, _ ->
             restartFilteredPagination()
         }
@@ -331,6 +332,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             quickFilters = FeedQuickFilterState(PreferenceManager.getDefaultSharedPreferences(requireContext()), activeProfile, groupId)
             bindStreamFilters()
         }
+        viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         if (seenStore?.profileId != activeProfile) {
             stopTrackingSeenScroll()
             seenStore = FeedSeenStore(requireContext(), activeProfile)
@@ -426,6 +428,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             id
         )
         bindStreamFilters()
+        viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         viewModel.selectGroup(id)
     }
 
@@ -515,6 +518,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     private fun restartFilteredPagination() {
         if (!::viewModel.isInitialized) return
+        viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         stopTrackingSeenScroll()
         listState = null
         invalidateFilteredSnapshot()
@@ -911,16 +915,9 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     private fun updateRefreshControls() {
         val binding = _feedBinding ?: return
-        val floating = PreferenceManager.getDefaultSharedPreferences(requireContext())
-            .getBoolean(getString(R.string.feed_floating_refresh_key), false)
-        val refreshing = binding.refreshProgressContainer.isVisible
-        binding.feedFloatingRefresh.isVisible = floating
-        binding.swipeRefreshLayout.isEnabled = !floating
-        if (floating) binding.swipeRefreshLayout.isRefreshing = false
-        binding.refreshIcon.isVisible = !floating
-        binding.refreshRootView.isClickable = !floating && !refreshing
-        binding.refreshRootView.isFocusable = !floating
-        binding.cancelRefreshButton.isVisible = refreshing && !floating
+        val preferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val floating = preferences.getBoolean(getString(R.string.feed_floating_refresh_key), false)
+        FeedRefreshControls.update(binding, floating, preferences.getBoolean(getString(R.string.feed_pull_to_refresh_key), true))
         binding.itemsList.setPadding(
             binding.itemsList.paddingLeft,
             binding.itemsList.paddingTop,

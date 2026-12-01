@@ -122,9 +122,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private PlayQueueAdapter playQueueAdapter;
     private StreamSegmentAdapter segmentAdapter;
     private boolean isQueueVisible = false;
+    private PlayerChannelNavigation channelNavigation;
     private boolean areSegmentsVisible = false;
     @Nullable
     private ChapterNavigationControls chapterNavigation;
+    private ChapterPlaybackUpdater chapterPlaybackUpdater;
 
     // fullscreen player
     private ItemTouchHelper itemTouchHelper;
@@ -205,6 +207,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void initListeners() {
         super.initListeners();
+        if (channelNavigation != null) {
+            channelNavigation.close();
+        }
+        channelNavigation = new PlayerChannelNavigation(binding, player,
+                this::getParentActivity, () -> setFullscreen(false));
 
         if (tvCastControl != null) {
             tvCastControl.close();
@@ -325,6 +332,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void deinitListeners() {
         super.deinitListeners();
+        if (channelNavigation != null) {
+            channelNavigation.close();
+            channelNavigation = null;
+        }
 
         if (tvCastControl != null) {
             tvCastControl.close();
@@ -354,6 +365,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     @Override
     public void initPlayback() {
+        stopChapterUpdates();
         super.initPlayback();
 
         if (playQueueAdapter != null) {
@@ -383,6 +395,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     @Override
     public void destroy() {
+        stopChapterUpdates();
         if (chapterNavigation != null) {
             chapterNavigation.clear();
             chapterNavigation = null;
@@ -625,12 +638,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         super.onUpdateProgress(currentProgress, duration, bufferPercent);
         updateScreenDimming();
 
-        if (areSegmentsVisible) {
-            segmentAdapter.selectSegmentAt(getNearestStreamSegmentPosition(currentProgress));
-            if (chapterNavigation != null) {
-                chapterNavigation.update(currentChapterSegments(), currentProgress);
-            }
-        }
+        updateChapterSelection(currentProgress);
         if (isQueueVisible) {
             updateQueueTime(currentProgress);
         }
@@ -893,6 +901,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         updateLearningNoteButtonVisibility(info);
         showOrHideButtons();
         refreshChapterPanel(info.getStreamSegments());
+        if (channelNavigation != null) {
+            channelNavigation.update(info);
+        }
     }
 
     @Override
@@ -909,6 +920,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.learningNoteButton.setVisibility(View.GONE);
         showOrHideButtons();
         refreshChapterPanel(tag.getStreamSegments());
+        if (channelNavigation != null) {
+            channelNavigation.update(null);
+        }
     }
 
     private void refreshChapterPanel(final List<StreamSegment> chapters) {
@@ -927,6 +941,35 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         if (chapterNavigation != null) {
             chapterNavigation.update(chapters, position);
         }
+        startChapterUpdates();
+    }
+
+    private void startChapterUpdates() {
+        if (!player.exoPlayerIsNull()) {
+            if (chapterPlaybackUpdater == null) {
+                chapterPlaybackUpdater = new ChapterPlaybackUpdater(binding.itemsListPanel,
+                        this::updateChapterSelection);
+            }
+            chapterPlaybackUpdater.start(player.getExoPlayer(), currentChapterSegments());
+        }
+    }
+
+    private void stopChapterUpdates() {
+        if (chapterPlaybackUpdater != null) {
+            chapterPlaybackUpdater.stop();
+        }
+    }
+
+    private void updateChapterSelection(final long position) {
+        if (areSegmentsVisible) {
+            final int index = getNearestStreamSegmentPosition(position);
+            if (segmentAdapter.getCurrentIndex() != index) {
+                segmentAdapter.selectSegmentAt(index);
+            }
+            if (chapterNavigation != null) {
+                chapterNavigation.update(currentChapterSegments(), position);
+            }
+        }
     }
 
     @Override
@@ -936,6 +979,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     }
 
     private void onQueueClicked() {
+        stopChapterUpdates();
         if (chapterNavigation != null) {
             chapterNavigation.hide();
         }
@@ -1016,6 +1060,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                 player.getExoPlayer().getCurrentPosition());
         segmentAdapter.selectSegmentAt(adapterPosition);
         binding.itemsList.scrollToPosition(adapterPosition);
+        startChapterUpdates();
     }
 
     private void buildSegments() {
@@ -1037,6 +1082,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     }
 
     public void closeItemsList() {
+        stopChapterUpdates();
         if (chapterNavigation != null) {
             chapterNavigation.hide();
         }
