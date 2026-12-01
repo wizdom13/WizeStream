@@ -4,7 +4,6 @@ import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParserException;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
@@ -18,7 +17,6 @@ import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.extractor.services.bilibili.BilibiliWebSocketClient;
 import org.schabi.newpipe.extractor.services.bilibili.WatchDataCache;
-import org.schabi.newpipe.extractor.services.bilibili.utils;
 
 import javax.annotation.Nonnull;
 import java.io.IOException;
@@ -59,9 +57,9 @@ public class BilibiliBulletCommentsExtractor extends BulletCommentsExtractor {
             }
             return;
         }
-        cid = watchDataCache.getCid(getId());
-        result = Jsoup.parse(new String(utils.decompress(downloader.get(
-                QUERY_VIDEO_BULLET_COMMENTS_URL + cid).rawResponseBody())));
+        cid = BilibiliDanmakuMetadata.contentId(watchDataCache, getId(), getUrl(), downloader);
+        result = BilibiliDanmakuPayload.parse(downloader.get(
+                QUERY_VIDEO_BULLET_COMMENTS_URL + cid).rawResponseBody());
     }
 
     @Override
@@ -98,7 +96,7 @@ public class BilibiliBulletCommentsExtractor extends BulletCommentsExtractor {
             } else {
                 Elements elements = result.select("d");
                 for (final Element element : elements) {
-                    if (Integer.parseInt(element.attr("p").split(",")[5]) == 3) { // voting
+                    if (!BilibiliDanmakuPayload.isRenderable(element)) {
                         continue;
                     }
                     collector.commit(new BilibiliBulletCommentsInfoItemExtractor(element));
@@ -115,7 +113,9 @@ public class BilibiliBulletCommentsExtractor extends BulletCommentsExtractor {
 
     @Override
     public void disconnect() {
-        webSocketClient.disconnect();
+        if (webSocketClient != null) {
+            webSocketClient.disconnect();
+        }
     }
 
     @Override
