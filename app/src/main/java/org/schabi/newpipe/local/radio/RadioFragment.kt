@@ -225,14 +225,36 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         val target = profileId
         val saved = savedStations()
         val exists = saved.any { it.url == station.url }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(station.name)
-            .setItems(arrayOf(getString(if (exists) R.string.radio_remove_saved else R.string.radio_save_station))) { _, _ ->
+        val actions = mutableListOf<Pair<Int, () -> Unit>>(
+            (if (exists) R.string.radio_remove_saved else R.string.radio_save_station) to {
                 RadioStationStore(requireContext(), target).setFavorite(station, !exists)
             }
+        )
+        if (RadioStationGenres.values(station).isNotEmpty()) {
+            actions += R.string.radio_view_genres to {
+                if (canBrowseGenres(target)) {
+                    RadioStationGenres.show(requireContext(), station) { genre ->
+                        if (canBrowseGenres(target)) {
+                            // A genre selected from a saved station starts a fresh directory
+                            // search; a prior name/country/language must not hide its matches.
+                            applyFilters(RadioFilters(genre = genre))
+                            nameInput.setText("")
+                            nameInput.clearFocus()
+                            ViewCompat.getWindowInsetsController(nameInput)?.hide(WindowInsetsCompat.Type.ime())
+                        }
+                    }
+                }
+            }
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(station.name)
+            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, index -> actions[index].second() }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
+
+    private fun canBrowseGenres(target: String): Boolean = isAdded && view != null && profileId == target &&
+        ProfileManager.getActiveProfileId(requireContext()) == target
 
     private fun showFilters() {
         var draft = filters
