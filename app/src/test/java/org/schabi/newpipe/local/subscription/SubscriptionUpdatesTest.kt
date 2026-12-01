@@ -26,10 +26,12 @@ import org.robolectric.annotation.Config
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.local.subscription.SubscriptionViewModel.SubscriptionState
 import org.schabi.newpipe.local.subscription.item.ChannelItem
 import org.schabi.newpipe.local.subscription.item.SubscriptionSeparatorItem
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.util.ServiceHelper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -120,6 +122,7 @@ class SubscriptionUpdatesTest {
         val beta = channel("Beta", serviceId = 1)
         val foreign = channel("Foreign", "other-profile", serviceId = 3)
         observe()
+        model.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
         val saved = listOf(
             SubscriptionLayout.Entry("separator:music", "Music"),
             SubscriptionLayout.Entry(SubscriptionLayout.key(beta)),
@@ -150,6 +153,9 @@ class SubscriptionUpdatesTest {
         model.setServiceFilter(1)
         tick()
         model.setProfile("other-profile")
+        tick()
+        assertTrue(state().subscriptions.isEmpty())
+        ServiceHelper.setSelectedServiceId(context, 3)
         tick()
         assertEquals(listOf(foreign.uid), state().subscriptions.map { (it as ChannelItem).id })
         assertEquals(listOf(3), state().serviceIds)
@@ -224,6 +230,7 @@ class SubscriptionUpdatesTest {
         layout.save(saved)
         val order = SubscriptionOrderPreferences(context, profile)
         observe()
+        model.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
         order.set(SubscriptionOrderPreferences.Mode.ASCENDING)
         tick()
         assertEquals(listOf(alpha.uid, beta.uid, gamma.uid, zulu.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
@@ -265,6 +272,46 @@ class SubscriptionUpdatesTest {
         assertEquals(listOf(delta.uid, beta.uid, charlie.uid), state().subscriptions.filterIsInstance<ChannelItem>().map { it.id })
     }
 
+    @Test
+    fun defaultFollowsNavigationAndYoutubeModeWhileExplicitChoicesStayIndependent() {
+        val regular = channel("Regular")
+        val music = channel("Music", mode = SubscriptionEntity.YOUTUBE_MODE_MUSIC)
+        val shared = channel("Shared", mode = SubscriptionEntity.YOUTUBE_MODE_ALL)
+        val podcast = channel("Podcast", serviceId = ServiceList.Podcasts.serviceId)
+        channel("Private podcast", "other-profile", ServiceList.Podcasts.serviceId)
+        observe()
+        fun ids() = state().subscriptions.filterIsInstance<ChannelItem>().map { it.id }.toSet()
+        assertEquals(setOf(regular.uid, shared.uid), ids())
+
+        ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId)
+        tick()
+        assertEquals(setOf(podcast.uid), ids())
+        model.setFilterQuery("Regular")
+        tick()
+        assertTrue(ids().isEmpty())
+        model.setFilterQuery("")
+        model.setServiceFilter(SubscriptionServiceFilter.ALL_SERVICES)
+        tick()
+        assertEquals(setOf(regular.uid, music.uid, shared.uid, podcast.uid), ids())
+        ServiceHelper.setYoutubeMusicMode(context)
+        tick()
+        assertEquals(setOf(regular.uid, music.uid, shared.uid, podcast.uid), ids())
+
+        model.setServiceFilter(0)
+        tick()
+        assertEquals(setOf(regular.uid, music.uid, shared.uid), ids())
+        model.setServiceFilter(SubscriptionServiceFilter.FOLLOW_SELECTED)
+        tick()
+        assertEquals(setOf(music.uid, shared.uid), ids())
+        ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId)
+        tick()
+        assertEquals(setOf(podcast.uid), ids())
+        dao.deleteSubscriptionForProfile(profile, podcast.serviceId, podcast.url!!)
+        tick()
+        assertTrue("An empty selected service must never broaden to All", ids().isEmpty())
+        assertEquals(listOf(0), state().serviceIds)
+    }
+
     private fun observe() {
         model = SubscriptionViewModel(context)
         store.put("subscriptions", model)
@@ -279,10 +326,11 @@ class SubscriptionUpdatesTest {
 
     private fun state() = requireNotNull(model.stateLiveData.value) as SubscriptionState.LoadedState
 
-    private fun channel(name: String, profileId: String = profile, serviceId: Int = 0): SubscriptionEntity = SubscriptionEntity(
+    private fun channel(name: String, profileId: String = profile, serviceId: Int = 0, mode: Int = SubscriptionEntity.YOUTUBE_MODE_REGULAR): SubscriptionEntity = SubscriptionEntity(
         serviceId = serviceId,
         url = "https://example.com/$name",
         name = name,
-        profileId = profileId
+        profileId = profileId,
+        youtubeModeMask = mode
     ).apply { uid = dao.insert(this) }
 }

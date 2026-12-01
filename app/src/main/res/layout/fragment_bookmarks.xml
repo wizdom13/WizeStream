@@ -6,8 +6,23 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/playlist_service_filter"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/margin_normal"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:maxLines="2"
+        android:minHeight="48dp"
+        android:text="@string/library_service_selected"
+        app:icon="@drawable/ic_arrow_drop_down"
+        app:iconGravity="end" />
+
     <org.schabi.newpipe.views.CompactPlaylistControlsLayout
         android:id="@+id/playlist_category_controls"
+        android:layout_below="@id/playlist_service_filter"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"

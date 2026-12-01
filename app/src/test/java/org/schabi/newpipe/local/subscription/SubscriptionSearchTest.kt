@@ -23,4 +23,13 @@ class SubscriptionSearchTest {
         assertFalse(SubscriptionSearch.matches("handle", SubscriptionEntity(name = "Old channel")))
         assertFalse(SubscriptionSearch.matches("test", SubscriptionEntity()))
     }
+
+    @Test
+    fun feedAndChannelUrlsUseTheSameLiteralSearchAsNamesAndHandles() {
+        val podcast = SubscriptionEntity(name = "Unrelated title", url = "https://podcasts.example/RSS/UniqueFeed.xml")
+        assertTrue(SubscriptionSearch.matches("uniquefeed.xml", podcast))
+        assertTrue(SubscriptionSearch.matches("HTTPS://PODCASTS.EXAMPLE/RSS", podcast))
+        assertFalse(SubscriptionSearch.matches("missing.xml", podcast))
+        assertFalse(SubscriptionSearch.matches("%", podcast))
+    }
 }

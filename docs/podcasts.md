@@ -32,6 +32,22 @@ WizeStream's subscription groups.
 The destination profile is captured when the file action starts. The confirmation names that
 profile, and a deleted destination is rejected.
 
+## Library service filters
+
+Subscriptions and the playlist overview follow the service selected in the navigation drawer
+by default. Choose **All services** in their service filter to browse the complete current-profile
+library. An empty Podcasts library stays empty until a show is added; it does not switch to another
+provider automatically. Subscription search, counts, editing and bulk actions use the same scope.
+
+A local playlist appears under every provider it contains. **Mixed services** identifies playlists
+with several providers; opening or playing one retains its complete saved contents. Empty playlists
+remain available under **All services**. Reordering the overview is available in the unfiltered
+All services view so a visible subset cannot replace the order of hidden playlists.
+Playlist scope uses the saved provider identity; YouTube and YouTube Music share that identity.
+
+**What's New** also follows the selected service unless **Show feeds from all platforms** is enabled
+in Content settings. OPML import preserves podcast service identities and does not change this option.
+
 ## Episode identity and saved metadata
 
 An episode's identity combines its feed URL and the publisher's RSS GUID or Atom ID. A change to

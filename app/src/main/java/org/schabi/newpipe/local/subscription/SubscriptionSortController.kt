@@ -27,6 +27,7 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.databinding.FragmentSubscriptionBinding
 import org.schabi.newpipe.databinding.ItemSubscriptionSortBinding
 import org.schabi.newpipe.databinding.SubscriptionSortControlsBinding
+import org.schabi.newpipe.local.LibraryServiceScope
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.search.ContextualSearchHelper
 import org.schabi.newpipe.util.image.CoilHelper
@@ -45,15 +46,17 @@ internal class SubscriptionSortController(
     private val disposables = CompositeDisposable()
     private val model = SubscriptionSortModel()
     private var channels = emptyMap<String, SubscriptionEntity>()
-    private var scope = FeedScope(FeedScope.ALL_SERVICES, 0)
+    private var scope = FeedScope.from(context)
     private var query = ""
-    private var serviceFilterId = SubscriptionServiceFilter.ALL_SERVICES
+    private var serviceFilterId = SubscriptionServiceFilter.FOLLOW_SELECTED
     private var rows = emptyList<SubscriptionLayout.Entry>()
     private var pendingAnchor: SubscriptionScrollAnchor? = null
     private var pendingScrollState: Parcelable? = null
     private var loaded = false
     private var dragging = false
     private var dragChanged = false
+    private var actionDialog: AlertDialog? = null
+    private var actionGeneration = 0
     private val adapter = SortAdapter()
     private val headerAdapter = ControlsAdapter()
     internal val dragCallback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
@@ -116,6 +119,7 @@ internal class SubscriptionSortController(
     fun setEnabled(enabled: Boolean) {
         binding.subscriptionSortPanel.visibility = if (enabled) View.VISIBLE else View.GONE
         if (!enabled) {
+            dismissActions()
             disposables.clear()
             model.selected.clear()
             refresh()
@@ -128,13 +132,14 @@ internal class SubscriptionSortController(
         disposables.add(
             Flowable.combineLatest(
                 manager.getSubscriptionsForScope(FeedScope(FeedScope.ALL_SERVICES, 0)),
-                store.observe()
-            ) { entities, saved -> Pair(entities, saved) }
+                store.observe(),
+                FeedScope.changes(context)
+            ) { entities, saved, selectedScope -> Triple(entities, saved, selectedScope) }
                 .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
-                .subscribe({ (entities, _) ->
+                .subscribe({ (entities, _, selectedScope) ->
                     // Preference emissions may queue while the user performs another move.
                     // Read the current layout instead of replaying an older queued snapshot.
-                    update(entities, store.read(), FeedScope(FeedScope.ALL_SERVICES, 0))
+                    update(entities, store.read(), selectedScope)
                 }, {
                     loaded = false
                     refresh()
@@ -144,6 +149,7 @@ internal class SubscriptionSortController(
     }
 
     internal fun update(entities: List<SubscriptionEntity>, saved: List<SubscriptionLayout.Entry>, currentScope: FeedScope) {
+        if (scope != currentScope && serviceFilterId == SubscriptionServiceFilter.FOLLOW_SELECTED) dismissActions()
         val updatedChannels = entities.associateBy(SubscriptionLayout::key)
         val changed = model.replace(if (dragging) model.entries else saved, updatedChannels.keys.toList()) || channels != updatedChannels || scope != currentScope || !loaded
         channels = updatedChannels
@@ -184,11 +190,14 @@ internal class SubscriptionSortController(
     }
 
     fun setQuery(value: String) {
-        query = ContextualSearchHelper.normalizeQuery(value)
+        val normalized = ContextualSearchHelper.normalizeQuery(value)
+        if (query != normalized) dismissActions()
+        query = normalized
         refresh()
     }
 
     fun setServiceFilter(serviceId: Int) {
+        if (serviceFilterId != serviceId) dismissActions()
         serviceFilterId = serviceId
         refresh()
     }
@@ -215,6 +224,8 @@ internal class SubscriptionSortController(
     }
 
     fun close() {
+        dismissActions()
+        loaded = false
         disposables.dispose()
         touchHelper.attachToRecyclerView(null)
         binding.subscriptionSortList.adapter = null
@@ -222,10 +233,15 @@ internal class SubscriptionSortController(
     }
 
     private fun rebuildRows() {
+        val visibleScope = LibraryServiceScope.resolve(serviceFilterId, scope)
+        if (loaded && serviceFilterId == SubscriptionServiceFilter.FOLLOW_SELECTED) {
+            // Restoring or changing the browsing service must not keep invisible selections
+            // that could unsubscribe channels from the previous service in a bulk action.
+            model.selected.removeAll { channels[it]?.let(visibleScope::includes) != true }
+        }
         rows = model.entries.filter { entry ->
             entry.separator != null || channels[entry.key]?.let {
-                scope.includes(it) && SubscriptionServiceFilter.matches(serviceFilterId, it) &&
-                    (SubscriptionSearch.matches(query, it) || ContextualSearchHelper.matches(query, it.url))
+                visibleScope.includes(it) && SubscriptionSearch.matches(query, it)
             } == true
         }
     }
@@ -247,10 +263,14 @@ internal class SubscriptionSortController(
     }
 
     private fun showMoveDialog() {
+        if (!loaded || model.selected.isEmpty()) return
+        dismissActions()
+        val request = actionGeneration
         val separators = model.entries.filter { it.separator != null }
         val labels = listOf(context.getString(R.string.subscription_separator_add)) + separators.map { it.separator!! }
-        MaterialAlertDialogBuilder(context).setTitle(R.string.subscription_sort_move)
+        actionDialog = MaterialAlertDialogBuilder(context).setTitle(R.string.subscription_sort_move)
             .setItems(labels.toTypedArray()) { _, index ->
+                if (request != actionGeneration || !loaded) return@setItems
                 if (index == 0) {
                     editSeparator(null, moveSelection = true)
                 } else if (model.moveSelected(separators[index - 1].key)) {
@@ -262,6 +282,8 @@ internal class SubscriptionSortController(
 
     fun editSeparator(entry: SubscriptionLayout.Entry? = null, moveSelection: Boolean = false) {
         if (!loaded) return
+        dismissActions()
+        val request = actionGeneration
         val input = EditText(context).apply {
             hint = context.getString(R.string.subscription_separator_name)
             setSingleLine()
@@ -271,13 +293,15 @@ internal class SubscriptionSortController(
             .setView(input).setPositiveButton(R.string.save, null).setNegativeButton(R.string.cancel, null)
         if (entry != null) {
             builder.setNeutralButton(R.string.delete) { _, _ ->
+                if (request != actionGeneration || !loaded) return@setNeutralButton
                 model.removeSeparator(entry.key)
                 refresh()
                 persist()
             }
         }
-        val dialog = builder.show()
+        val dialog = builder.show().also { actionDialog = it }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (request != actionGeneration || !loaded) return@setOnClickListener
             val name = input.text.toString().trim()
             if (name.isEmpty()) {
                 input.error = context.getString(R.string.subscription_separator_name)
@@ -290,6 +314,12 @@ internal class SubscriptionSortController(
             persist()
             dialog.dismiss()
         }
+    }
+
+    private fun dismissActions() {
+        actionGeneration++
+        actionDialog?.dismiss()
+        actionDialog = null
     }
 
     /** Controls share the list's scrolling viewport, including when only one channel row fits. */
@@ -358,9 +388,13 @@ internal class SubscriptionSortController(
             }
             row.sortDrag.setOnClickListener {
                 val current = entry() ?: return@setOnClickListener
-                MaterialAlertDialogBuilder(context).setTitle(current.separator ?: channels[current.key]?.name)
+                dismissActions()
+                val request = actionGeneration
+                actionDialog = MaterialAlertDialogBuilder(context).setTitle(current.separator ?: channels[current.key]?.name)
                     .setItems(arrayOf(context.getString(R.string.subscription_sort_up), context.getString(R.string.subscription_sort_down))) { _, index ->
+                        if (request != actionGeneration || !loaded) return@setItems
                         val position = rows.indexOfFirst { it.key == current.key }
+                        if (position < 0) return@setItems
                         val target = rows.getOrNull(position + if (index == 0) -1 else 1)
                         if (target != null && model.move(current.key, target.key)) {
                             refresh()

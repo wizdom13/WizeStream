@@ -89,8 +89,9 @@ class LearningPlaylistIntegrationTest {
         managerField.set(null, null)
         manager = LearningContentManager.getInstance(context)
         profile = ProfileManager.getActiveProfileId(context)
-        val keys = listOf(context.getString(R.string.learning_mode_key), LearningMode.profilePreferenceKey(profile), context.getString(R.string.learning_playlist_navigation_key), context.getString(R.string.saved_tabs_key))
+        val keys = listOf(context.getString(R.string.learning_mode_key), LearningMode.profilePreferenceKey(profile), context.getString(R.string.learning_playlist_navigation_key), context.getString(R.string.saved_tabs_key), context.getString(R.string.current_service_key))
         savedPreferences = keys.associateWith { prefs.all[it] }
+        org.schabi.newpipe.util.ServiceHelper.setSelectedServiceId(context, 0)
         prefs.edit().putBoolean(keys[0], true).putBoolean(keys[1], true).putBoolean(keys[2], true).commit()
         LocalPlaylistManager(database, profile).createPlaylist("Local course", lessons.map(::StreamEntity)).blockingGet()
         playlistId = database.playlistDAO().getAllDirectForProfile(profile).single().uid

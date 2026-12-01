@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_services_mixed">Mixed services</string>
+    <string name="playlist_service_empty">No playlists for this service. Choose All services to see your full library, including empty playlists.</string>
+</resources>

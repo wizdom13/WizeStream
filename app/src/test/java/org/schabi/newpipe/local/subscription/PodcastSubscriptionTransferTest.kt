@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Looper
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
+import androidx.preference.PreferenceManager
 import androidx.room.Room
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -20,6 +21,7 @@ import androidx.work.WorkerParameters
 import androidx.work.impl.WorkManagerImpl
 import androidx.work.workDataOf
 import com.google.common.util.concurrent.Futures
+import io.reactivex.rxjava3.core.Flowable
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -43,16 +45,25 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.NewPipeDatabase
+import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.services.rss.RssFeedLoader
+import org.schabi.newpipe.extractor.services.rss.RssFeedParser
 import org.schabi.newpipe.extractor.services.rss.RssLinks
 import org.schabi.newpipe.extractor.services.rss.RssOpml
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.feed.FeedDatabaseManager
+import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.subscription.workers.ImportExportJsonHelper
 import org.schabi.newpipe.local.subscription.workers.SubscriptionExportWorker
 import org.schabi.newpipe.local.subscription.workers.SubscriptionImportInput
 import org.schabi.newpipe.local.subscription.workers.SubscriptionImportWorker
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.util.ServiceHelper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -124,6 +135,92 @@ class PodcastSubscriptionTransferTest {
         assertEquals("keep", preserved.notificationKeywords)
         assertTrue(preserved.feedMuted)
         assertTrue(SubscriptionManager(context, other.id).subscriptions().blockingFirst().isEmpty())
+    }
+
+    @Test
+    fun opmlImportKeepsServiceIdentityAndMixedGroupsFollowFeedScopeUnlessAllPlatformsIsEnabled() {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val serviceKey = context.getString(R.string.current_service_key)
+        val previousService = preferences.getString(serviceKey, null)
+        val previousAll = if (preferences.contains(FeedScope.ALL_PLATFORMS_KEY)) preferences.getBoolean(FeedScope.ALL_PLATFORMS_KEY, false) else null
+        preferences.edit().putBoolean(FeedScope.ALL_PLATFORMS_KEY, false).commit()
+        ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId)
+        val manager = SubscriptionManager(context, profileId)
+        val youtube = SubscriptionEntity(serviceId = ServiceList.YouTube.serviceId, url = "https://www.youtube.com/channel/kept", name = "YouTube fixture", feedMuted = false)
+        manager.insertSubscription(youtube)
+        val feedUrl = "https://shows.example/mixed-library.xml"
+        val input = opmlFile(
+            """<opml version="2.0"><body><outline text="Imported podcast" xmlUrl="$feedUrl"/>
+                <outline text="Duplicate podcast" xmlUrl="$feedUrl"/></body></opml>"""
+        )
+        val data = SubscriptionImportScheduling.request(input, profileId).workSpec.input
+        assertTrue(run(SubscriptionImportWorker(context, parameters(data))) is Result.Success)
+        assertTrue(run(SubscriptionImportWorker(context, parameters(data))) is Result.Success)
+        val stored = manager.subscriptions().blockingFirst()
+        assertEquals(2, stored.size)
+        assertEquals(youtube.uid, stored.single { it.serviceId == ServiceList.YouTube.serviceId }.uid)
+        val podcast = stored.single { it.serviceId == ServiceList.Podcasts.serviceId }
+        assertEquals(RssLinks.channelUrl(feedUrl), podcast.url)
+        val feed = RssFeedParser.parse(
+            """<rss version="2.0"><channel><title>Podcast fixture</title>
+                <item><guid>audio</guid><title>Audio episode</title><enclosure url="https://media.example/audio.mp3" type="audio/mpeg"/></item>
+                <item><guid>video</guid><title>Video episode</title><enclosure url="https://media.example/video.mp4" type="video/mp4"/></item>
+                </channel></rss>""".byteInputStream(),
+            feedUrl
+        )
+        val feedManager = FeedDatabaseManager(context, profileId)
+        val youtubeUpload = StreamInfoItem(0, "https://www.youtube.com/watch?v=fixture", "YouTube upload", StreamType.VIDEO_STREAM).apply {
+            uploaderName = youtube.name
+            uploaderUrl = youtube.url
+            viewCount = 9_999
+        }
+        feedManager.upsertAll(youtube.uid, listOf(youtubeUpload))
+        feedManager.upsertAll(podcast.uid, RssFeedLoader.items(ServiceList.Podcasts.serviceId, feed))
+        val groupId = database.feedGroupDAO().insert(FeedGroupEntity(0, "Mixed group", FeedGroupIcon.PODCASTS, profileId = profileId))
+        database.feedGroupDAO().updateSubscriptionsForGroupForProfile(profileId, groupId, listOf(youtube.uid, podcast.uid))
+        val observer = FeedScope.feedChanges(context).switchMap { scope ->
+            Flowable.combineLatest(
+                feedManager.observeStreams(FeedGroupEntity.GROUP_ALL_ID, true, true, true, scope),
+                feedManager.observeStreams(groupId, true, true, true, scope)
+            ) { all, group -> all.map { it.stream.title }.toSet() to group.map { it.stream.title }.toSet() }
+        }.test()
+        try {
+            val video = setOf("YouTube upload")
+            val episodes = setOf("Audio episode", "Video episode")
+            observer.awaitCount(1).assertValueAt(0, video to video)
+            ServiceHelper.setSelectedServiceId(context, ServiceList.Podcasts.serviceId)
+            shadowOf(Looper.getMainLooper()).idle()
+            observer.awaitCount(2).assertValueAt(1, episodes to episodes)
+            for (group in listOf(FeedGroupEntity.GROUP_ALL_ID, groupId)) {
+                val pages = (0..2).map { offset ->
+                    feedManager.getStreams(group, true, true, true, FeedScope.forFeeds(context), limit = 1, offset = offset, sortByViews = true)
+                        .timeout(5, TimeUnit.SECONDS).blockingGet().orEmpty()
+                }
+                // The foreign upload ranks first by views globally. Scope must be applied before
+                // LIMIT/OFFSET, so neither podcast page can be displaced by that YouTube row.
+                assertEquals(listOf(1, 1, 0), pages.map { it.size })
+                assertEquals(episodes, pages.flatten().map { it.stream.title }.toSet())
+                assertTrue(pages.flatten().all { it.stream.serviceId == ServiceList.Podcasts.serviceId })
+            }
+            preferences.edit().putBoolean(FeedScope.ALL_PLATFORMS_KEY, true).commit()
+            shadowOf(Looper.getMainLooper()).idle()
+            observer.awaitCount(3).assertValueAt(2, (video + episodes) to (video + episodes))
+            ServiceHelper.setSelectedServiceId(context, ServiceList.YouTube.serviceId)
+            shadowOf(Looper.getMainLooper()).idle()
+            observer.assertValueCount(3)
+            preferences.edit().putBoolean(FeedScope.ALL_PLATFORMS_KEY, false).commit()
+            shadowOf(Looper.getMainLooper()).idle()
+            observer.awaitCount(4).assertValueAt(3, video to video).assertNoErrors()
+            val storedGroupIds = database.feedGroupDAO().getSubscriptionIdsForProfile(profileId, groupId)
+                .timeout(5, TimeUnit.SECONDS).blockingFirst().toSet()
+            assertEquals(setOf(youtube.uid, podcast.uid), storedGroupIds)
+            assertEquals(2, manager.subscriptions().blockingFirst().size)
+        } finally {
+            observer.cancel()
+            val editor = preferences.edit().putString(serviceKey, previousService)
+            if (previousAll == null) editor.remove(FeedScope.ALL_PLATFORMS_KEY) else editor.putBoolean(FeedScope.ALL_PLATFORMS_KEY, previousAll)
+            editor.commit()
+        }
     }
 
     @Test
