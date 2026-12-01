@@ -9,6 +9,8 @@ Subscriptions are stored locally in WizeStream. Following a channel does not sub
 
 Subscriptions and feed groups are scoped to the active local profile. Grouping is useful within a profile; separate profiles also isolate library data such as history and playlists. See [profiles and synchronization](profiles-sync.html).
 
+**Since 1.57.0**, use **Add podcast** for an RSS/Atom feed or **Import from → Podcasts** for an OPML subscription list. Podcast shows use the same profile and grouping controls. The [podcast instructions](services-discovery.html#add-rss-podcasts) distinguish these released actions from later directory-search and related-episode development.
+
 The Subscriptions heading has a compact count, pencil edit action, search and separate expand/collapse control. Channel groups remember their Grid/List choice. Optional floating New group and Search buttons can be enabled in Appearance; they hide while editing or while the keyboard is open.
 
 Editing controls scroll with the channel list so the final row can remain above the mini-player, including in short landscape windows. Channel order and the visible channel anchor are preserved when switching between browsing and editing.
@@ -32,7 +34,7 @@ Content-type choices occupy the first filter row; watch status and the independe
 
 Use **Most viewed first** to order cached feed items by their available view counts. A service that omits counts or upload dates cannot provide the same sorting information as one that supplies them; undated subscribed-plugin items can still appear in the feed.
 
-**Merged after 1.56.0:** collapse or expand the filter rows without losing their choices, or temporarily turn quick filters off and restore them later. The presentation is remembered per profile and feed group. Visibility defaults, blocked-content rules and Kids Mode restrictions remain active. These controls require a build containing the later merged changes.
+**Available since 1.57.0:** collapse or expand the filter rows without losing their choices, or temporarily turn quick filters off and restore them later. The presentation is remembered per profile and feed group. Visibility defaults, blocked-content rules and Kids Mode restrictions remain active.
 
 Feeds are not unlimited historical archives. A refresh can improve freshness without guaranteeing that every older channel upload is collected.
 
