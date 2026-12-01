@@ -1,8 +1,9 @@
 <resources>
     <string name="live_chat_title">Live chat</string>
-    <string name="live_chat_waiting">Waiting for live messages…</string>
-    <string name="live_chat_unavailable">Live chat is unavailable or disconnected. Try again.</string>
-    <string name="live_chat_read_only">Read-only live chat · Latest 200 messages</string>
+    <string name="live_chat_waiting">Waiting for chat messages…</string>
+    <string name="live_chat_unavailable">Chat is not available for this video.</string>
+    <string name="live_chat_load_failed">Could not load chat messages. Try again.</string>
+    <string name="live_chat_read_only">Read-only chat · Latest 200 messages</string>
     <string name="live_chat_retry">Use live chat / Retry</string>
     <string name="live_chat_use_list">Use live chat</string>
     <string name="live_chat_recording_active">Recording chat</string>

@@ -30,6 +30,7 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowPopupMenu
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.bulletComments.BulletCommentsInfoItem
+import org.schabi.newpipe.player.LiveChatUnavailableException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -71,6 +72,7 @@ class LiveChatPanelStateTest {
 
         send(Result.failure(IllegalStateException("Offline fixture")))
         assertEquals(View.VISIBLE, retry().visibility)
+        assertEquals(context.getString(R.string.live_chat_load_failed), status().text)
         assertEquals(context.getString(R.string.retry), retry().text)
         retry().performClick()
         idle()
@@ -80,6 +82,17 @@ class LiveChatPanelStateTest {
         send(Result.success(listOf(message("second"))))
         assertEquals(2, fragment.requireView().findViewById<ListView>(R.id.liveChatMessages).count)
         assertEquals(View.GONE, retry().visibility)
+    }
+
+    @Test
+    fun knownUnavailableChatHasADifferentStatusFromARequestFailure() {
+        send(Result.failure(LiveChatUnavailableException()))
+        assertEquals(context.getString(R.string.live_chat_unavailable), status().text)
+        assertEquals(View.VISIBLE, retry().visibility)
+
+        send(Result.failure(java.io.IOException("Fixture connection failure")))
+        assertEquals(context.getString(R.string.live_chat_load_failed), status().text)
+        assertEquals(View.VISIBLE, retry().visibility)
     }
 
     @Test
