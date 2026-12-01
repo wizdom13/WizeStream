@@ -22,6 +22,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 
@@ -126,8 +127,10 @@ internal class RssFeedExtractor(service: StreamingService, handler: ListLinkHand
 internal class RssStreamExtractor(service: StreamingService, handler: LinkHandler) : StreamExtractor(service, handler) {
     private val target = RssLinks.episodeTarget(handler.url)
     private lateinit var snapshot: RssEpisodeSnapshot
+    private var relatedItems: List<StreamInfoItem> = emptyList()
 
     override fun onFetchPage(downloader: Downloader) {
+        relatedItems = emptyList()
         val store = RssEpisodeStorage.capture()
         val previous = RssFeedLoader.recall(store, target.feedUrl, target.episodeId)?.takeIf {
             it.feed.url == target.feedUrl && it.episode.id == target.episodeId
@@ -142,7 +145,10 @@ internal class RssStreamExtractor(service: StreamingService, handler: LinkHandle
         RssFeedLoader.remember(store, feed)
         snapshot = feed.episodes.firstOrNull { it.id == target.episodeId }?.let { RssEpisodeSnapshot(feed.metadata, it) }
             ?: previous ?: throw ContentNotAvailableException("This episode is no longer in the feed and has no saved enclosure")
+        relatedItems = RssFeedLoader.items(serviceId, feed.copy(episodes = feed.episodes.filterNot { it.id == target.episodeId }))
     }
+
+    override fun getRelatedItems(): StreamInfoItemsCollector = StreamInfoItemsCollector(serviceId).apply { addAll(relatedItems) }
 
     override fun getName(): String = snapshot.episode.title
 
