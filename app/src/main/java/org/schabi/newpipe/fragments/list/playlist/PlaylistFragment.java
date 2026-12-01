@@ -249,6 +249,9 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         }
         super.onCreateOptionsMenu(menu, inflater);
         inflater.inflate(R.menu.menu_playlist, menu);
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.addMenu(this, menu,
+                () -> org.schabi.newpipe.shortcuts.LauncherShortcutTarget
+                        .playlist(serviceId, url, name));
 
         final MenuItem searchItem = menu.findItem(R.id.menu_item_search_content);
         searchItem.setVisible(!useAsFrontPage);

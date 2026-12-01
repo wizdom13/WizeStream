@@ -60,6 +60,9 @@ class LearningDashboardFragment : BaseStateFragment<LearningDashboardSnapshot>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        org.schabi.newpipe.shortcuts.LauncherShortcuts.installMenu(this) {
+            org.schabi.newpipe.shortcuts.LauncherShortcutTarget.learning(requireContext())
+        }
         updateOverviewLayout()
     }
 
