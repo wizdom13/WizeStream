@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Player details
+
+- Fix overlapping headers when opening Details with background or popup playback already connected.
+
 ### Learning playlists
 
 - Keep playlists marked for Learning usable when an entry has no uploader name, preserving the entries and their saved order.
