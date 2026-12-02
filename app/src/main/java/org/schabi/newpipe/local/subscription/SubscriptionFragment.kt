@@ -95,6 +95,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     private var contextualSearchQuery = ""
     private var availableServiceIds: List<Int>? = null
     private var serviceFilterDialog: AlertDialog? = null
+    private var groupLayoutDialog: AlertDialog? = null
     private var sortingEnabled = false
     private var sortController: SubscriptionSortController? = null
     private var bulkUnsubscribeMenuItem: MenuItem? = null
@@ -206,6 +207,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         groupMembershipActions.close()
         serviceFilterDialog?.dismiss()
         serviceFilterDialog = null
+        groupLayoutDialog?.dismiss()
+        groupLayoutDialog = null
         availableServiceIds = null
         sortController?.close()
         sortController = null
@@ -470,9 +473,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         viewModel.setFilterQuery(contextualSearchQuery)
         viewModel.setServiceFilter(selectedServiceId)
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(this::handleResult) }
-        viewModel.feedGroupsLiveData.observe(viewLifecycleOwner) {
-            it?.let { (groups, listViewMode) ->
-                handleFeedGroups(groups, listViewMode)
+        viewModel.feedGroupStateLiveData.observe(viewLifecycleOwner) {
+            it?.let { (groups, listViewMode, layout) ->
+                handleFeedGroups(groups, listViewMode, layout)
             }
         }
 
@@ -626,17 +629,17 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                 carouselAdapter = carouselAdapter,
                 listViewMode = viewModel.getListViewMode(),
                 classicMode = !floatingActionsEnabled()
-            )
+            ).apply { groupLayout = viewModel.getGroupLayout() }
 
             feedGroupsSortMenuItem = GroupsHeader(
                 title = getString(R.string.feed_groups_header_title),
                 onSortClicked = ::openReorderDialog,
                 onSearchClicked = ::showGroupSearch,
-                onToggleListViewModeClicked = ::toggleListViewMode,
+                onToggleListViewModeClicked = ::showGroupLayout,
                 onToggleCollapsedClicked = ::toggleGroupsCollapsed,
                 listViewMode = viewModel.getListViewMode(),
                 collapsed = feedGroupsCollapsed
-            )
+            ).apply { groupLayout = feedGroupsCarousel.effectiveLayout }
 
             feedGroupsSection = Section(
                 feedGroupsSortMenuItem,
@@ -800,8 +803,23 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         )
     }
 
-    private fun toggleListViewMode() {
-        viewModel.setListViewMode(!viewModel.getListViewMode())
+    private fun showGroupLayout() {
+        val options = SubscriptionGroupLayout.entries
+        val selected = SubscriptionGroupLayout.resolve(viewModel.getGroupLayout(), viewModel.getListViewMode(), !floatingActionsEnabled())
+        val currentBinding = binding
+        groupLayoutDialog?.dismiss()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.subscription_group_layout_title)
+            .setSingleChoiceItems(options.map { getString(it.title) }.toTypedArray(), options.indexOf(selected)) { dialog, index ->
+                if (_binding === currentBinding) viewModel.setGroupLayout(options[index])
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create().also { dialog ->
+                groupLayoutDialog = dialog
+                dialog.setOnDismissListener { if (groupLayoutDialog === dialog) groupLayoutDialog = null }
+                dialog.show()
+            }
     }
 
     private fun toggleGroupsCollapsed() {
@@ -876,7 +894,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         }
     }
 
-    private fun handleFeedGroups(groups: List<Group>, listViewMode: Boolean) {
+    private fun handleFeedGroups(groups: List<Group>, listViewMode: Boolean, layout: SubscriptionGroupLayout?) {
         if (feedGroupsCarouselState != null) {
             feedGroupsCarousel.onRestoreInstanceState(feedGroupsCarouselState)
             feedGroupsCarouselState = null
@@ -890,11 +908,15 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                 return@post
             }
 
+            val savedLayoutState = if (feedGroupsCarousel.groupLayout != layout || feedGroupsCarousel.listViewMode != listViewMode) {
+                feedGroupsCarousel.onSaveInstanceState()
+            } else {
+                null
+            }
             feedGroupsCarousel.listViewMode = listViewMode
+            feedGroupsCarousel.groupLayout = layout
             feedGroupsSortMenuItem.showSortButton = groups.size > 1
             feedGroupsSortMenuItem.listViewMode = listViewMode
-            feedGroupsCarousel.notifyChanged(FeedGroupCarouselItem.PAYLOAD_UPDATE_LIST_VIEW_MODE)
-            feedGroupsSortMenuItem.notifyChanged(GroupsHeader.PAYLOAD_UPDATE_ICONS)
 
             // update items here to prevent flickering
             carouselAdapter.apply {
@@ -912,6 +934,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                 }
             }
             updateGroupShortcuts()
+            if (savedLayoutState != null) feedGroupsCarousel.onRestoreInstanceState(savedLayoutState)
+            feedGroupsCarousel.notifyChanged(FeedGroupCarouselItem.PAYLOAD_UPDATE_LIST_VIEW_MODE)
         }
     }
 
@@ -925,6 +949,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             feedGroupsCarousel.classicMode = classicMode
             feedGroupsCarousel.notifyChanged(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE)
         }
+        feedGroupsSortMenuItem.groupLayout = feedGroupsCarousel.effectiveLayout
+        feedGroupsSortMenuItem.notifyChanged(GroupsHeader.PAYLOAD_UPDATE_ICONS)
         if (carouselAdapter.itemCount == 0) return
         SubscriptionGroupShortcuts.update(
             carouselAdapter,

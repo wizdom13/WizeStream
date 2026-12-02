@@ -1,10 +1,12 @@
 package org.schabi.newpipe.local.subscription.item
 
 import android.view.View
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.isVisible
 import com.xwray.groupie.viewbinding.BindableItem
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.SubscriptionGroupsHeaderBinding
+import org.schabi.newpipe.local.subscription.SubscriptionGroupLayout
 
 class GroupsHeader(
     private val title: String,
@@ -16,6 +18,8 @@ class GroupsHeader(
     var listViewMode: Boolean = true,
     var collapsed: Boolean = false
 ) : BindableItem<SubscriptionGroupsHeaderBinding>() {
+    var groupLayout: SubscriptionGroupLayout? = null
+
     companion object {
         const val PAYLOAD_UPDATE_ICONS = 1
     }
@@ -47,9 +51,14 @@ class GroupsHeader(
     override fun initializeViewBinding(view: View) = SubscriptionGroupsHeaderBinding.bind(view)
 
     private fun updateIcons(viewBinding: SubscriptionGroupsHeaderBinding) {
+        val selectedLayout = groupLayout ?: if (listViewMode) SubscriptionGroupLayout.LIST else SubscriptionGroupLayout.GRID
         viewBinding.headerToggleViewMode.setImageResource(
-            if (listViewMode) R.drawable.ic_apps else R.drawable.ic_list
+            if (selectedLayout == SubscriptionGroupLayout.LIST) R.drawable.ic_list else R.drawable.ic_apps
         )
+        val context = viewBinding.root.context
+        val layoutDescription = context.getString(R.string.subscription_group_layout_description, context.getString(selectedLayout.title))
+        viewBinding.headerToggleViewMode.contentDescription = layoutDescription
+        TooltipCompat.setTooltipText(viewBinding.headerToggleViewMode, layoutDescription)
         viewBinding.headerSort.isVisible = showSortButton && !collapsed
         viewBinding.headerToggleViewMode.isVisible = !collapsed
         viewBinding.headerToggleCollapse.setImageResource(
