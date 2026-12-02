@@ -396,6 +396,8 @@ public final class VideoDetailFragment
 
         final Optional<MainPlayerUi> playerUi = player.UIs().get(MainPlayerUi.class);
         if (!player.videoPlayerSelected() && !playAfterConnect) {
+            // A bound background/popup player does not attach a main-player view to size Details.
+            updatePinnedPlayerLayout(DetailThumbnailLayout.initializeExternalPlayback(binding));
             return;
         }
 
