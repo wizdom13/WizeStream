@@ -16,6 +16,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Hide unavailable subscriber counts in podcast subscription rows and podcast pages, while retaining episode counts and subscription actions.
 
+### Live Radio playlists
+
+- Import saved radio stations from local M3U or PLS files with a preview, keeping existing station details and order, and export saved stations in either format.
+- Keep file operations with their selected profile and report unsupported entries without importing HLS segments as stations.
+
 ## WizeStream 1.58.0 (`1058000`)
 
 ### Adding to playlists
