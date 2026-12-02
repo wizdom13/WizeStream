@@ -35,6 +35,7 @@ import org.schabi.newpipe.util.ThemeHelper
 import org.schabi.newpipe.views.NewPipeEditText
 
 class RadioFragment : Fragment(R.layout.fragment_radio) {
+    private val playlistTransfer = RadioPlaylistTransfer(this, ::showSaved)
     private var filters = RadioFilters()
     private var savedOnly = false
     private var searchJob: Job? = null
@@ -56,6 +57,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        playlistTransfer.onCreate(savedInstanceState)
         val context = requireContext()
         profileId = ProfileManager.getActiveProfileId(context)
         filterPreferences = RadioFilterPreferences(context)
@@ -65,6 +67,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     override fun onViewCreated(view: View, state: Bundle?) {
         super.onViewCreated(view, state)
+        playlistTransfer.onViewCreated()
         org.schabi.newpipe.shortcuts.LauncherShortcuts.installMenu(this) {
             org.schabi.newpipe.shortcuts.LauncherShortcutTarget.radioPage(requireContext())
         }
@@ -112,6 +115,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     override fun onResume() {
         super.onResume()
+        playlistTransfer.onResume()
         ThemeHelper.setTitleToAppCompatActivity(activity, getString(R.string.live_radio))
         val active = ProfileManager.getActiveProfileId(requireContext())
         if (active != profileId) {
@@ -133,6 +137,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     }
 
     override fun onDestroyView() {
+        playlistTransfer.onDestroyView()
         preferences.unregisterOnSharedPreferenceChangeListener(savedListener)
         searchJob?.cancel()
         stationList.adapter = null
@@ -141,6 +146,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        playlistTransfer.onSaveInstanceState(outState)
         outState.putString("name", filters.name)
         outState.putString("nameDraft", if (::nameInput.isInitialized) nameInput.text.toString() else filters.name)
         outState.putBoolean("savedOnly", savedOnly)
@@ -208,9 +214,16 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         searchJob?.cancel()
         savedOnly = true
         savedButton.setText(R.string.radio_directory)
-        progress.isVisible = false
-        val saved = savedStations()
-        showStations(saved, if (saved.isEmpty()) R.string.radio_no_saved else R.string.radio_station_hint)
+        progress.isVisible = true
+        val context = requireContext()
+        val target = profileId
+        searchJob = viewLifecycleOwner.lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { RadioStationStore(context, target).read() }
+            if (profileId == target && ProfileManager.getActiveProfileId(context) == target) {
+                progress.isVisible = false
+                showStations(saved, if (saved.isEmpty()) R.string.radio_no_saved else R.string.radio_station_hint)
+            }
+        }
     }
 
     private fun showStations(items: List<RadioStation>, message: Int) {
