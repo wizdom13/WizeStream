@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Video adjustments
+
+- Retry playback once with adjustments disabled if the video effects processor cannot initialize.
+
 ## WizeStream 1.58.0 (`1058000`)
 
 ### Adding to playlists
