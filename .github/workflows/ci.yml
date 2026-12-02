@@ -366,7 +366,7 @@ jobs:
           -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
           -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PluginPackageCompatibilityTest
           -Pandroid.testInstrumentationRunnerArguments.requireNativePluginFixture=true
-          --stacktrace --max-workers=2
+          --stacktrace --info --max-workers=2
           '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
 
       - name: Test generic plugin packages against the minified host
