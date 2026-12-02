@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Learning playlists
+
+- Keep playlists marked for Learning usable when an entry has no uploader name, preserving the entries and their saved order.
+
 ### Video adjustments
 
 - Retry playback once with adjustments disabled if the video effects processor cannot initialize.
