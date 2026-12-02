@@ -15,6 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.info_list.holder.ChannelItemCounts
+import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.views.ChannelAppBarLayout
 
 @RunWith(AndroidJUnit4::class)
@@ -29,6 +32,44 @@ class ChannelHeaderLayoutTest {
             assertHeaderAtSize(context, 1080, 2400, showBanner = false)
             assertHeaderAtSize(context, 2400, 1080, showBanner = true)
             assertHeaderAtSize(context, 2400, 1080, showBanner = false)
+        }
+    }
+
+    @Test
+    fun podcastCountHidesWithoutRemovingActionsAndRebindingRestoresOtherServiceCounts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, R.style.LightTheme)
+            listOf(1080 to 2400, 2400 to 1080).forEach { (width, height) ->
+                val root = LayoutInflater.from(context)
+                    .inflate(R.layout.fragment_channel, FrameLayout(context), false)
+                val title = root.findViewById<TextView>(R.id.channel_title_view)
+                val subscribers = root.findViewById<TextView>(R.id.channel_subscriber_view)
+                val actions = root.findViewById<View>(R.id.channel_subscription_actions)
+                val subscribeButton = root.findViewById<View>(R.id.channel_subscribe_button)
+                val groupButton = root.findViewById<View>(R.id.channel_group_button)
+                title.text = "Independent podcast"
+                groupButton.visibility = View.VISIBLE
+
+                listOf(-1L, 0L, 12_345L).forEach { count ->
+                    ChannelItemCounts.bindSubscriberCount(subscribers, ServiceList.YouTube.serviceId, count)
+                    measureAndLayout(root, width, height)
+                    assertVisibleAndMeasured(subscribers)
+                    val expected = if (count < 0) {
+                        context.getString(R.string.subscribers_count_not_available)
+                    } else {
+                        Localization.shortSubscriberCount(context, count)
+                    }
+                    assertEquals(expected, subscribers.text.toString())
+
+                    ChannelItemCounts.bindSubscriberCount(subscribers, ServiceList.Podcasts.serviceId, count)
+                    measureAndLayout(root, width, height)
+                    assertEquals(View.GONE, subscribers.visibility)
+                    assertEquals("", subscribers.text.toString())
+                    listOf(title, actions, subscribeButton, groupButton).forEach(::assertVisibleAndMeasured)
+                    assertEquals("Independent podcast", title.text.toString())
+                }
+            }
         }
     }
 

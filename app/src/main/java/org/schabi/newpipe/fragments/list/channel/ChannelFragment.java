@@ -45,6 +45,7 @@ import org.schabi.newpipe.extractor.linkhandler.ChannelTabs;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.fragments.BaseStateFragment;
 import org.schabi.newpipe.fragments.detail.TabAdapter;
+import org.schabi.newpipe.info_list.holder.ChannelItemCounts;
 import org.schabi.newpipe.ktx.AnimationType;
 import org.schabi.newpipe.local.feed.FeedDatabaseManager;
 import org.schabi.newpipe.local.feed.notifications.NotificationHelper;
@@ -62,7 +63,6 @@ import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.ExtractorApiCompat;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.ExpandableSearchViewHelper;
-import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.StateSaver;
 import org.schabi.newpipe.util.TextTabLabelBinder;
@@ -1130,13 +1130,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
 
         binding.channelTitleView.setText(result.getName());
         binding.channelGroupButton.setVisibility(View.VISIBLE);
-        binding.channelSubscriberView.setVisibility(View.VISIBLE);
-        if (result.getSubscriberCount() >= 0) {
-            binding.channelSubscriberView.setText(Localization
-                    .shortSubscriberCount(activity, result.getSubscriberCount()));
-        } else {
-            binding.channelSubscriberView.setText(R.string.subscribers_count_not_available);
-        }
+        ChannelItemCounts.bindSubscriberCount(binding.channelSubscriberView,
+                result.getServiceId(), result.getSubscriberCount());
 
         if (!TextUtils.isEmpty(currentInfo.getParentChannelName())) {
             binding.subChannelTitleView.setText(String.format(
