@@ -500,7 +500,7 @@ public final class VideoDetailFragment
     public void onPause() {
         super.onPause();
         if (directStreamDetails != null) {
-            directStreamDetails.dismissInformation();
+            directStreamDetails.dismissDialogs();
         }
         if (radioNowPlayingDetails != null) {
             radioNowPlayingDetails.dismissSearch();
@@ -1037,6 +1037,12 @@ public final class VideoDetailFragment
             }
         }));
         binding.detailThumbnailRootLayout.setOnClickListener(v -> {
+            if (currentLocalItem != null && currentLocalItem.isRadio()) {
+                if (directStreamDetails != null) {
+                    directStreamDetails.showRadioVolume();
+                }
+                return;
+            }
             if (blockUpcomingPlayback()) {
                 return;
             }
@@ -1759,6 +1765,7 @@ public final class VideoDetailFragment
         if (binding == null) {
             return;
         }
+        RadioDetailPresentation.updateArtworkAction(binding, currentLocalItem);
         final boolean direct = currentLocalItem != null
                 && (currentLocalItem.isRadio() || currentLocalItem.isLiveTv());
         if (currentLocalItem == null || !currentLocalItem.isRadio()) {
@@ -4601,7 +4608,7 @@ public final class VideoDetailFragment
             if (newState == BottomSheetBehavior.STATE_EXPANDED) {
                 directStreamDetails.refresh();
             } else {
-                directStreamDetails.dismissInformation();
+                directStreamDetails.dismissDialogs();
             }
         }
         bottomSheetState = newState;

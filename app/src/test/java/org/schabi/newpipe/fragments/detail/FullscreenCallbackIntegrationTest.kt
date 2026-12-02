@@ -41,6 +41,7 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.schabi.newpipe.BaseFragment
+import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.databinding.PlayerBinding
 import org.schabi.newpipe.player.PlaybackPresentationMode
@@ -111,6 +112,7 @@ class FullscreenCallbackIntegrationTest {
         val resources = mock(Resources::class.java)
         `when`(resources.configuration).thenReturn(configuration)
         `when`(activity.resources).thenReturn(resources)
+        `when`(activity.getString(R.string.play)).thenReturn("Play")
         `when`(activity.requestedOrientation).thenAnswer { requestedOrientation }
         doAnswer {
             requestedOrientation = it.getArgument(0)
@@ -132,13 +134,15 @@ class FullscreenCallbackIntegrationTest {
         preferenceManager.`when`<SharedPreferences> { PreferenceManager.getDefaultSharedPreferences(activity) }.thenReturn(preferences)
 
         val root = mock(FrameLayout::class.java)
+        `when`(root.context).thenReturn(activity)
         doAnswer {
             it.getArgument<Runnable>(0).run()
             true
         }.`when`(root).post(any(Runnable::class.java))
         val binding = mock(FragmentVideoDetailBinding::class.java)
         `when`(binding.root).thenReturn(root)
-        listOf("overlayPlayPauseButton", "overlayVideo", "overlayThumbnail").forEach { mockField(FragmentVideoDetailBinding::class.java, binding, it) }
+        listOf("overlayPlayPauseButton", "overlayVideo", "overlayThumbnail", "detailThumbnailRootLayout")
+            .forEach { mockField(FragmentVideoDetailBinding::class.java, binding, it) }
         @Suppress("UNCHECKED_CAST")
         val sheet = mock(BottomSheetBehavior::class.java) as BottomSheetBehavior<FrameLayout>
         bottomSheet = sheet
