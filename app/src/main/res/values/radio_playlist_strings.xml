@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_playlist_import">Import stations</string>
+    <string name="radio_playlist_export">Export saved stations</string>
+    <string name="radio_playlist_working">Processing station playlist…</string>
+    <string name="radio_playlist_preview">Add these stations to %1$s? Existing saved stations keep their names and order.</string>
+    <string name="radio_playlist_counts">New stations: %1$d\nAlready saved: %2$d\nUnsupported entries skipped: %3$d</string>
+    <string name="radio_playlist_more">…and %1$d more</string>
+    <string name="radio_playlist_imported">Added: %1$d · Already saved: %2$d · Unsupported entries skipped: %3$d</string>
+    <string name="radio_playlist_exported">Saved stations exported: %1$d</string>
+    <string name="radio_playlist_export_empty">Save some stations before exporting a playlist.</string>
+    <string name="radio_playlist_file_error">Couldn’t read or write the playlist. Import an M3U or PLS file with HTTPS station URLs without credentials, and check that the selected file is accessible.</string>
+    <string name="radio_playlist_limit_error">The playlist is too large. Use a file up to 4 MB with at most 5,000 stations. Imports must also keep the saved list within 5,000 stations.</string>
+    <string name="radio_playlist_profile_changed">The profile changed or was removed. Open Live Radio in the intended profile and try again.</string>
+</resources>
