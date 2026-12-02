@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.59.0 (`1059000`)
+
 ### Player details
 
 - Fix overlapping headers when opening Details with background or popup playback already connected.
