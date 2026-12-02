@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -120,6 +121,7 @@ class SubscriptionGroupViewModeTest {
         RuntimeEnvironment.setQualifiers("normal-land")
         assertMode(true, newViewModel())
         assertFalse(preferences.contains(SubscriptionGroupViewPreferences.KEY))
+        assertFalse(preferences.contains(SubscriptionGroupViewPreferences.LAYOUT_KEY))
     }
 
     @Test
@@ -172,6 +174,92 @@ class SubscriptionGroupViewModeTest {
         study.setProfile(ProfileManager.DEFAULT_PROFILE_ID)
         assertMode(true, study)
         assertMode(true, newViewModel())
+    }
+
+    @Test
+    fun explicitLayoutsSurviveFreshViewModelsAndLeaveVideoAndActionPreferencesAlone() {
+        setVideoLayout("list")
+        val styleKey = context.getString(R.string.subscription_actions_style_key)
+        preferences.edit().putString(styleKey, "classic").commit()
+        val protectedKeys = setOf(styleKey, context.getString(R.string.list_view_mode_key), context.getString(R.string.list_view_mode_portrait_key), context.getString(R.string.list_view_mode_landscape_key))
+        val unchanged = preferences.all.filterKeys { it in protectedKeys }
+        for (layout in SubscriptionGroupLayout.entries) {
+            val first = newViewModel()
+            first.setGroupLayout(layout)
+            assertLayout(layout, first)
+            assertLayout(layout, newViewModel())
+            assertEquals(layout.preferenceValue, preferences.getString(SubscriptionGroupViewPreferences.LAYOUT_KEY, null))
+            assertEquals(unchanged, preferences.all.filterKeys { it in protectedKeys })
+        }
+    }
+
+    @Test
+    fun legacyChoicesAndUnknownNewValuesRetainTheirExistingResolution() {
+        for (listMode in listOf(true, false)) {
+            preferences.edit().putBoolean(SubscriptionGroupViewPreferences.KEY, listMode).commit()
+            for (newValue in listOf(null, "unknown")) {
+                preferences.edit().putString(SubscriptionGroupViewPreferences.LAYOUT_KEY, newValue).commit()
+                val viewModel = newViewModel()
+                assertMode(listMode, viewModel)
+                assertNull(viewModel.getGroupLayout())
+                assertEquals(
+                    if (listMode) SubscriptionGroupLayout.LIST else SubscriptionGroupLayout.HORIZONTAL,
+                    SubscriptionGroupLayout.resolve(viewModel.getGroupLayout(), viewModel.getListViewMode(), true)
+                )
+                assertEquals(
+                    if (listMode) SubscriptionGroupLayout.LIST else SubscriptionGroupLayout.GRID,
+                    SubscriptionGroupLayout.resolve(viewModel.getGroupLayout(), viewModel.getListViewMode(), false)
+                )
+                assertEquals(newValue, preferences.getString(SubscriptionGroupViewPreferences.LAYOUT_KEY, null))
+            }
+        }
+    }
+
+    @Test
+    fun switchingCardLayoutsPublishesTheSelectedLayoutAlongsideMatchingFilteredItems() {
+        val viewModel = newViewModel()
+        viewModel.setFilterQuery("Group")
+        for (layout in listOf(SubscriptionGroupLayout.HORIZONTAL, SubscriptionGroupLayout.GRID, SubscriptionGroupLayout.LIST, SubscriptionGroupLayout.GRID)) {
+            viewModel.setGroupLayout(layout)
+            assertLayout(layout, viewModel)
+            val state = requireNotNull(viewModel.feedGroupStateLiveData.value)
+            assertEquals(layout, state.layout)
+            assertEquals(layout == SubscriptionGroupLayout.LIST, state.listViewMode)
+            assertEquals(1, state.groups.size)
+        }
+    }
+
+    @Test
+    fun explicitLayoutIsSharedAcrossProfilesAndTheLegacySetterStillWorks() {
+        val studyProfile = requireNotNull(ProfileManager.createProfile(context, "Study"))
+        addGroup(studyProfile.id)
+        val viewModel = newViewModel()
+        viewModel.setGroupLayout(SubscriptionGroupLayout.GRID)
+        assertTrue(ProfileManager.setActiveProfile(context, studyProfile.id))
+        viewModel.setProfile(studyProfile.id)
+        assertLayout(SubscriptionGroupLayout.GRID, viewModel)
+        val recreated = newViewModel()
+        assertLayout(SubscriptionGroupLayout.GRID, recreated)
+        recreated.setGroupLayout(SubscriptionGroupLayout.HORIZONTAL)
+        assertTrue(ProfileManager.setActiveProfile(context, ProfileManager.DEFAULT_PROFILE_ID))
+        recreated.setProfile(ProfileManager.DEFAULT_PROFILE_ID)
+        assertLayout(SubscriptionGroupLayout.HORIZONTAL, recreated)
+        assertLayout(SubscriptionGroupLayout.HORIZONTAL, newViewModel())
+
+        val legacy = newViewModel()
+        legacy.setListViewMode(true)
+        assertMode(true, legacy)
+        assertNull(legacy.getGroupLayout())
+        assertFalse(preferences.contains(SubscriptionGroupViewPreferences.LAYOUT_KEY))
+    }
+
+    private fun assertLayout(layout: SubscriptionGroupLayout, viewModel: SubscriptionViewModel) {
+        assertMode(layout == SubscriptionGroupLayout.LIST, viewModel)
+        assertEquals(layout, viewModel.getGroupLayout())
+        assertEquals(layout, requireNotNull(viewModel.feedGroupStateLiveData.value).layout)
+        for (classic in listOf(true, false)) {
+            assertEquals(layout, SubscriptionGroupLayout.resolve(viewModel.getGroupLayout(), viewModel.getListViewMode(), classic))
+        }
     }
 
     private fun newViewModel(): SubscriptionViewModel {
