@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_volume_device">Device media volume</string>
+    <string name="radio_volume_player">WizeStream volume</string>
+    <string name="radio_volume_percent">%1$d%%</string>
+    <string name="radio_volume_unavailable">Play this station to adjust its volume.</string>
+    <string name="radio_volume_failed">The device could not change the media volume.</string>
+</resources>

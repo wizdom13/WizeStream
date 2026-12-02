@@ -49,6 +49,7 @@ class DirectStreamDetailsController(
     private var favoriteJob: Job? = null
     private var generation = 0
     private var informationDialog: AlertDialog? = null
+    private var radioVolumeDialog: RadioVolumeDialog? = null
 
     init {
         binding.directStreamPlayPause.setOnClickListener {
@@ -87,7 +88,7 @@ class DirectStreamDetailsController(
     fun bind(value: PlayQueueItem?, activePlayer: Player?) {
         val next = value?.takeIf { it.isRadio || it.isLiveTv }
         val changed = item !== next
-        if (changed || player !== activePlayer) dismissInformation()
+        if (changed || player !== activePlayer) dismissDialogs()
         player = activePlayer
         if (changed) {
             item = next
@@ -110,7 +111,7 @@ class DirectStreamDetailsController(
 
     fun setVisible(value: Boolean) {
         visible = value
-        if (!value) dismissInformation()
+        if (!value) dismissDialogs()
         render()
     }
 
@@ -119,8 +120,33 @@ class DirectStreamDetailsController(
         informationDialog = null
     }
 
-    fun close() {
+    fun dismissDialogs() {
         dismissInformation()
+        radioVolumeDialog?.close()
+        radioVolumeDialog = null
+    }
+
+    fun showRadioVolume() {
+        val station = item?.takeIf { it.isRadio && visible && inCurrentProfile() } ?: return
+        if (radioVolumeDialog?.isShowing == true) return
+        val active = activePlayer()
+        if (active == null) {
+            Toast.makeText(activity, R.string.radio_volume_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val profile = ProfileManager.getActiveProfileId(activity)
+        val dialog = RadioVolumeDialog(activity, active) {
+            visible && item === station && ProfileManager.getActiveProfileId(activity) == profile && activePlayer() === active
+        }
+        if (dialog.show()) {
+            radioVolumeDialog = dialog
+        } else {
+            Toast.makeText(activity, R.string.radio_volume_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun close() {
+        dismissDialogs()
         scope.cancel()
         item = null
         player = null
@@ -149,7 +175,7 @@ class DirectStreamDetailsController(
         binding.root.isVisible = current != null && visible
         if (current == null) return
         val active = activePlayer()
-        if (active == null) dismissInformation()
+        if (active == null) dismissDialogs()
         val allowed = inCurrentProfile()
         val queue = active?.playQueue
         binding.directStreamPrevious.setText(if (current.isRadio) R.string.direct_stream_previous_station else R.string.direct_stream_previous_channel)
