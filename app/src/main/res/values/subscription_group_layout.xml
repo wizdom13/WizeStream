@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="subscription_group_layout_title">Group layout</string>
+    <string name="subscription_group_layout_horizontal">Horizontal row</string>
+    <string name="subscription_group_layout_grid">Grid</string>
+    <string name="subscription_group_layout_list">List</string>
+    <string name="subscription_group_layout_description">Group layout: %1$s</string>
+</resources>

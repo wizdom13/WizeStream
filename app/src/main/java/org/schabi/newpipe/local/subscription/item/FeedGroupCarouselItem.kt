@@ -14,6 +14,7 @@ import org.schabi.newpipe.databinding.FeedGroupCardGridItemBinding
 import org.schabi.newpipe.databinding.FeedItemCarouselBinding
 import org.schabi.newpipe.local.subscription.SubscriptionGridColumns
 import org.schabi.newpipe.local.subscription.SubscriptionGridSpanPolicy
+import org.schabi.newpipe.local.subscription.SubscriptionGroupLayout
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.ThemeHelper.getGridSpanCount
 
@@ -30,6 +31,9 @@ class FeedGroupCarouselItem(
 
     private var carouselLayoutManager: LinearLayoutManager? = null
     private var listState: Parcelable? = null
+    var groupLayout: SubscriptionGroupLayout? = null
+    val effectiveLayout: SubscriptionGroupLayout
+        get() = SubscriptionGroupLayout.resolve(groupLayout, listViewMode, classicMode)
 
     override fun getLayout() = R.layout.feed_item_carousel
 
@@ -78,7 +82,8 @@ class FeedGroupCarouselItem(
 
     private fun updateViewMode(viewBinding: FeedItemCarouselBinding) {
         val context = viewBinding.root.context
-        val horizontal = classicMode && !listViewMode
+        val selectedLayout = effectiveLayout
+        val horizontal = selectedLayout == SubscriptionGroupLayout.HORIZONTAL
         val spanCount = SubscriptionGridSpanPolicy.resolve(
             SubscriptionGridColumns.get(context),
             getGridSpanCount(context, DeviceUtils.dpToPx(112, context))
@@ -86,14 +91,14 @@ class FeedGroupCarouselItem(
         val current = carouselLayoutManager
         val sameLayout = when {
             horizontal -> current is HorizontalGroupLayoutManager
-            listViewMode -> current != null && current !is GridLayoutManager && current.orientation == LinearLayoutManager.VERTICAL
+            selectedLayout == SubscriptionGroupLayout.LIST -> current != null && current !is GridLayoutManager && current.orientation == LinearLayoutManager.VERTICAL
             else -> current is GridLayoutManager && current.spanCount == spanCount
         }
         if (!sameLayout || viewBinding.recyclerView.layoutManager !== current) {
             val savedState = listState ?: current?.onSaveInstanceState()
             carouselLayoutManager = when {
                 horizontal -> HorizontalGroupLayoutManager(context)
-                listViewMode -> LinearLayoutManager(context)
+                selectedLayout == SubscriptionGroupLayout.LIST -> LinearLayoutManager(context)
                 else -> GridLayoutManager(context, spanCount)
             }
             viewBinding.recyclerView.layoutManager = carouselLayoutManager

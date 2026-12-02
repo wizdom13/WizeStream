@@ -11,9 +11,17 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.xwray.groupie.GroupAdapter
@@ -55,8 +63,8 @@ class SubscriptionFloatingActionsIntegrationTest {
     fun setUp() {
         val profile = ProfileManager.getActiveProfileId(context)
         collapseKey = SubscriptionGroupsCollapse.key(profile)
-        previous = preferences.all.filterKeys { it in listOf(styleKey, importKey, collapseKey, SubscriptionGroupViewPreferences.KEY) }
-        preferences.edit().remove(styleKey).remove(importKey).remove(SubscriptionGroupViewPreferences.KEY)
+        previous = preferences.all.filterKeys { it in listOf(styleKey, importKey, collapseKey, SubscriptionGroupViewPreferences.KEY, SubscriptionGroupViewPreferences.LAYOUT_KEY) }
+        preferences.edit().remove(styleKey).remove(importKey).remove(SubscriptionGroupViewPreferences.KEY).remove(SubscriptionGroupViewPreferences.LAYOUT_KEY)
             .putBoolean(collapseKey, false).commit()
         database = TestDatabase.createReplacingNewPipeDatabase()
         database.feedGroupDAO().insert(FeedGroupEntity(uid = 0, name = "Keep this group", icon = FeedGroupIcon.EDUCATION, profileId = profile))
@@ -65,7 +73,7 @@ class SubscriptionFloatingActionsIntegrationTest {
     @After
     fun tearDown() {
         val editor = preferences.edit().remove(styleKey).remove(importKey).remove(collapseKey)
-            .remove(SubscriptionGroupViewPreferences.KEY)
+            .remove(SubscriptionGroupViewPreferences.KEY).remove(SubscriptionGroupViewPreferences.LAYOUT_KEY)
         previous.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
@@ -169,6 +177,90 @@ class SubscriptionFloatingActionsIntegrationTest {
                 dialog.dismissNow()
             }
         }
+    }
+
+    @Test
+    fun groupLayoutDialogAppliesAndPersistsEveryLayoutIndependentlyOfActionStyle() {
+        preferences.edit().putString(styleKey, "classic").putBoolean(SubscriptionGroupViewPreferences.KEY, false).commit()
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.supportFragmentManager.beginTransaction().add(android.R.id.content, ActionsHostFragment(), HOST_TAG).commitNow()
+            }
+            val original = awaitRows(scenario, listMode = false, showCreate = true, showImport = true).filter(::isGroup).map(::groupId)
+            assertEquals(FeedGroupEntity.GROUP_ALL_ID, original.first())
+            assertEquals(FeedGroupEntity.GROUP_UNGROUPED_ID, original.last())
+            var selected = SubscriptionGroupLayout.HORIZONTAL
+            awaitGroupLayout(scenario, selected)
+            openGroupLayout(scenario)
+            onView(withText(selected.title)).inRoot(isDialog()).check(matches(isChecked()))
+            onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+            assertFalse(preferences.contains(SubscriptionGroupViewPreferences.LAYOUT_KEY))
+            for (style in listOf("classic", "floating")) {
+                scenario.onActivity { preferences.edit().putString(styleKey, style).commit() }
+                awaitRows(scenario, selected == SubscriptionGroupLayout.LIST, showCreate = style == "classic", showImport = true)
+                awaitGroupLayout(scenario, selected)
+                for (layout in listOf(SubscriptionGroupLayout.GRID, SubscriptionGroupLayout.HORIZONTAL, SubscriptionGroupLayout.LIST)) {
+                    openGroupLayout(scenario)
+                    onView(withText(selected.title)).inRoot(isDialog()).check(matches(isChecked()))
+                    onView(withText(layout.title)).inRoot(isDialog()).perform(click())
+                    val rows = awaitRows(scenario, layout == SubscriptionGroupLayout.LIST, showCreate = style == "classic", showImport = true)
+                    awaitGroupLayout(scenario, layout)
+                    assertEquals(original, rows.filter(::isGroup).map(::groupId))
+                    assertEquals(layout, SubscriptionGroupViewPreferences.getLayout(context))
+                    assertEquals(style, preferences.getString(styleKey, null))
+                    scenario.onActivity { activity ->
+                        val binding = FragmentSubscriptionBinding.bind(host(activity).subscriptions().requireView())
+                        val expected = activity.getString(R.string.subscription_group_layout_description, activity.getString(layout.title))
+                        assertEquals(expected, binding.itemsList.findViewById<View>(R.id.header_toggle_view_mode).contentDescription)
+                        assertTrue(binding.itemsList.findViewById<View>(R.id.header_search).isShown)
+                    }
+                    selected = layout
+                }
+            }
+            scenario.recreate()
+            awaitRows(scenario, listMode = true, showCreate = false, showImport = true)
+            awaitGroupLayout(scenario, SubscriptionGroupLayout.LIST)
+            openGroupLayout(scenario)
+            onView(withText(SubscriptionGroupLayout.LIST.title)).inRoot(isDialog()).check(matches(isChecked()))
+            onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+            assertEquals(SubscriptionGroupLayout.LIST, SubscriptionGroupViewPreferences.getLayout(context))
+            assertFalse(preferences.getBoolean(collapseKey, false))
+        }
+    }
+
+    private fun openGroupLayout(scenario: ActivityScenario<AboutActivity>) {
+        scenario.onActivity { activity ->
+            val button = host(activity).subscriptions().requireView().findViewById<View>(R.id.header_toggle_view_mode)
+            assertTrue(button.isShown)
+            assertTrue(button.performClick())
+        }
+    }
+
+    private fun awaitGroupLayout(scenario: ActivityScenario<AboutActivity>, layout: SubscriptionGroupLayout) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var ready = false
+            scenario.onActivity { activity ->
+                val manager = host(activity).subscriptions().view?.findViewById<RecyclerView>(R.id.recycler_view)?.layoutManager as? LinearLayoutManager
+                ready = when (layout) {
+                    SubscriptionGroupLayout.HORIZONTAL -> manager?.orientation == LinearLayoutManager.HORIZONTAL
+                    SubscriptionGroupLayout.GRID -> manager is GridLayoutManager
+                    SubscriptionGroupLayout.LIST -> manager != null && manager !is GridLayoutManager && manager.orientation == LinearLayoutManager.VERTICAL
+                }
+            }
+            if (ready) {
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                return
+            }
+            SystemClock.sleep(25)
+        }
+        throw AssertionError("Group layout did not become $layout")
+    }
+
+    private fun groupId(item: Item<*>): Long = when (item) {
+        is FeedGroupCardItem -> item.groupId
+        is FeedGroupCardGridItem -> item.groupId
+        else -> error("Expected a group")
     }
 
     private fun awaitEditorHeader(scenario: ActivityScenario<AboutActivity>) {

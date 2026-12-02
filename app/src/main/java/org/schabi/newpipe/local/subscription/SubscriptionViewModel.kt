@@ -33,15 +33,17 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private var feedGroupItemsDisposable = Disposable.empty()
     private var stateItemsDisposable = Disposable.empty()
 
-    // true -> list view, false -> grid view
-    private val listViewMode = BehaviorProcessor.createDefault(
-        SubscriptionGroupViewPreferences.getListViewMode(application)
-            ?: !shouldUseGridForSubscription(application)
+    private val groupViewMode = BehaviorProcessor.createDefault(
+        GroupViewMode(
+            SubscriptionGroupViewPreferences.getLayout(application),
+            SubscriptionGroupViewPreferences.getListViewMode(application)
+                ?: !shouldUseGridForSubscription(application)
+        )
     )
-    private val listViewModeFlowable = listViewMode.distinctUntilChanged()
 
     private val mutableStateLiveData = MutableLiveData<SubscriptionState>()
     private val mutableFeedGroupsLiveData = MutableLiveData<Pair<List<Group>, Boolean>>()
+    private val mutableFeedGroupStateLiveData = MutableLiveData<FeedGroupState>()
     private val filterQuery = BehaviorProcessor.createDefault("")
     private val serviceFilter = BehaviorProcessor.createDefault(SubscriptionServiceFilter.FOLLOW_SELECTED)
     private val serviceScope = Flowable.combineLatest(serviceFilter, FeedScope.changes(application)) { selection, selected ->
@@ -49,6 +51,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }.distinctUntilChanged()
     val stateLiveData: LiveData<SubscriptionState> = mutableStateLiveData
     val feedGroupsLiveData: LiveData<Pair<List<Group>, Boolean>> = mutableFeedGroupsLiveData
+    val feedGroupStateLiveData: LiveData<FeedGroupState> = mutableFeedGroupStateLiveData
 
     init {
         setProfile(ProfileManager.getActiveProfileId(application))
@@ -66,7 +69,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         // The ViewModel survives activity recreation when switching profiles. Drop its cached
         // rows before observing the new profile, including when that profile has no subscriptions.
         mutableStateLiveData.value = SubscriptionState.LoadedState(emptyList())
-        mutableFeedGroupsLiveData.value = Pair(emptyList(), getListViewMode())
+        publishFeedGroups(FeedGroupState(emptyList(), getListViewMode(), getGroupLayout()))
         feedGroupItemsDisposable = observeFeedGroups(profileId)
         stateItemsDisposable = observeSubscriptions(profileId)
     }
@@ -74,13 +77,13 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private fun observeFeedGroups(profileId: String): Disposable = Flowable
         .combineLatest(
             FeedDatabaseManager(getApplication(), profileId).groups(),
-            listViewModeFlowable,
+            groupViewMode.distinctUntilChanged(),
             filterQuery.distinctUntilChanged()
-        ) { groups, listView, query ->
-            Triple(groups, listView, query)
+        ) { groups, mode, query ->
+            Triple(groups, mode, query)
         }
         .throttleLatestDropOverflow(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
-        .map { (feedGroups, listViewMode, query) ->
+        .map { (feedGroups, mode, query) ->
             val filteredGroups = if (ContextualSearchHelper.isActive(query)) {
                 feedGroups.filter { group ->
                     ContextualSearchHelper.matches(query, group.name)
@@ -88,19 +91,26 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             } else {
                 feedGroups
             }
-            Pair(
+            FeedGroupState(
                 filteredGroups.map(
-                    if (listViewMode) ::FeedGroupCardItem else ::FeedGroupCardGridItem
+                    if (mode.listViewMode) ::FeedGroupCardItem else ::FeedGroupCardGridItem
                 ),
-                listViewMode
+                mode.listViewMode,
+                mode.layout
             )
         }
         .subscribeOn(Schedulers.io())
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe(
-            { mutableFeedGroupsLiveData.value = it },
+            ::publishFeedGroups,
             { mutableStateLiveData.value = SubscriptionState.ErrorState(it) }
         )
+
+    private fun publishFeedGroups(state: FeedGroupState) {
+        // Keep the existing groups/list API while publishing layout and items atomically to the UI.
+        mutableFeedGroupsLiveData.value = state.groups to state.listViewMode
+        mutableFeedGroupStateLiveData.value = state
+    }
 
     private fun observeSubscriptions(profileId: String): Disposable {
         val subscriptionManager = SubscriptionManager(getApplication(), profileId)
@@ -163,12 +173,19 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     fun setListViewMode(newListViewMode: Boolean) {
         SubscriptionGroupViewPreferences.setListViewMode(getApplication(), newListViewMode)
-        listViewMode.onNext(newListViewMode)
+        groupViewMode.onNext(GroupViewMode(null, newListViewMode))
     }
 
     fun getListViewMode(): Boolean {
-        return listViewMode.value ?: true
+        return groupViewMode.value?.listViewMode ?: true
     }
+
+    fun setGroupLayout(layout: SubscriptionGroupLayout) {
+        SubscriptionGroupViewPreferences.setLayout(getApplication(), layout)
+        groupViewMode.onNext(GroupViewMode(layout, layout == SubscriptionGroupLayout.LIST))
+    }
+
+    fun getGroupLayout(): SubscriptionGroupLayout? = groupViewMode.value?.layout
 
     fun setFilterQuery(query: String) {
         filterQuery.onNext(ContextualSearchHelper.normalizeQuery(query))
@@ -183,6 +200,12 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         val entries: List<SubscriptionLayout.Entry>,
         val serviceIds: List<Int>
     )
+
+    private data class GroupViewMode(val layout: SubscriptionGroupLayout?, val legacyListViewMode: Boolean) {
+        val listViewMode: Boolean get() = layout?.let { it == SubscriptionGroupLayout.LIST } ?: legacyListViewMode
+    }
+
+    data class FeedGroupState(val groups: List<Group>, val listViewMode: Boolean, val layout: SubscriptionGroupLayout?)
 
     sealed class SubscriptionState {
         data class LoadedState @JvmOverloads constructor(val subscriptions: List<Group>, val serviceIds: List<Int>? = null) : SubscriptionState()
