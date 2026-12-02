@@ -16,6 +16,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Retry playback once with adjustments disabled if the video effects processor cannot initialize.
 
+### Live Radio volume
+
+- Open volume controls from station artwork without restarting playback, using the device media volume or the existing independent player volume setting.
+
 ### Podcast subscriber counts
 
 - Hide unavailable subscriber counts in podcast subscription rows and podcast pages, while retaining episode counts and subscription actions.

@@ -44,6 +44,7 @@ class RadioDetailPresentationTest {
                 assertEquals(View.GONE, binding.detailControlsPopup.visibility)
                 assertEquals(View.GONE, binding.detailDurationView.visibility)
                 assertEquals(View.GONE, binding.detailThumbnailPlayButton.visibility)
+                assertEquals(activity.getString(R.string.volume), binding.detailThumbnailRootLayout.contentDescription)
             }
         }
     }
@@ -167,6 +168,7 @@ class RadioDetailPresentationTest {
                     assertEquals(View.GONE, binding.relatedItemsLayout!!.visibility)
                     val channel = PlayQueueItem.liveTv("Channel", "https://tv.example/live.m3u8", "News", "application/x-mpegURL", null)
                     LiveTvDetailPresentation.show(binding, channel)
+                    assertEquals(activity.getString(R.string.play), binding.detailThumbnailRootLayout.contentDescription)
                     controller.bind(channel, null)
                     assertEquals(View.VISIBLE, binding.directStreamDetails.directStreamTvModes.visibility)
                     assertEquals(View.GONE, binding.viewPager.visibility)
