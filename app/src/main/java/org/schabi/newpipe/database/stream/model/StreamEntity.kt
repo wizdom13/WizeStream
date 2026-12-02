@@ -99,7 +99,7 @@ data class StreamEntity(
     @Ignore
     constructor(item: StreamInfoItem) : this(
         serviceId = item.serviceId, url = item.url, title = item.name,
-        streamType = item.streamType, duration = item.duration, uploader = item.uploaderName,
+        streamType = item.streamType, duration = item.duration, uploader = item.uploaderName.orEmpty(),
         uploaderUrl = item.uploaderUrl,
         thumbnailUrl = ImageStrategy.imageListToDbUrl(ExtractorImageCompat.thumbnailImages(item)), viewCount = item.viewCount,
         textualUploadDate = item.textualUploadDate, uploadDate = item.uploadDate?.offsetDateTime(),
@@ -116,7 +116,7 @@ data class StreamEntity(
     @Ignore
     constructor(info: StreamInfo) : this(
         serviceId = info.serviceId, url = info.url, title = info.name,
-        streamType = info.streamType, duration = info.duration, uploader = info.uploaderName,
+        streamType = info.streamType, duration = info.duration, uploader = info.uploaderName.orEmpty(),
         uploaderUrl = info.uploaderUrl,
         thumbnailUrl = ImageStrategy.imageListToDbUrl(ExtractorImageCompat.thumbnailImages(info)), viewCount = info.viewCount,
         textualUploadDate = info.textualUploadDate, uploadDate = info.uploadDate?.offsetDateTime(),
