@@ -12,6 +12,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Retry playback once with adjustments disabled if the video effects processor cannot initialize.
 
+### Podcast subscriber counts
+
+- Hide unavailable subscriber counts in podcast subscription rows and podcast pages, while retaining episode counts and subscription actions.
+
 ## WizeStream 1.58.0 (`1058000`)
 
 ### Adding to playlists

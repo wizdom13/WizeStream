@@ -38,10 +38,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.local.subscription.item.ChannelItem
 import org.schabi.newpipe.settings.AppearanceSettingsFragment
 import org.schabi.newpipe.settings.SettingsActivity
+import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.OnClickGesture
 
 @RunWith(AndroidJUnit4::class)
@@ -207,6 +209,85 @@ class SubscriptionNameScrollingTest {
                 } finally {
                     SubscriptionNameScrolling.unbind(fixture.title)
                     host.removeView(fixture.row)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun podcastRowsHideSubscriberCountsAndRecyclingRestoresOtherServiceDetails() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = emptyHost(activity)
+                ChannelItem.ItemVersion.entries.forEach { version ->
+                    val fixture = fixture(host, version)
+                    val details = fixture.row.findViewById<TextView>(R.id.itemAdditionalDetails)
+                    val rowContext = fixture.row.context
+                    val podcastInfo = ChannelInfoItem(ServiceList.Podcasts.serviceId, "https://feeds.example.org/show.xml", "Independent podcast")
+                    var selected: ChannelInfoItem? = null
+                    var held: ChannelInfoItem? = null
+                    val podcast = ChannelItem(
+                        podcastInfo,
+                        2,
+                        version,
+                        object : OnClickGesture<ChannelInfoItem> {
+                            override fun selected(selectedItem: ChannelInfoItem) {
+                                selected = selectedItem
+                            }
+
+                            override fun held(selectedItem: ChannelInfoItem) {
+                                held = selectedItem
+                            }
+                        }
+                    )
+                    try {
+                        listOf(-1L, 0L, 12_345L).forEach { count ->
+                            fixture.info.subscriberCount = count
+                            fixture.info.streamCount = 3
+                            fixture.item.bind(fixture.holder, 0)
+                            fixture.layout()
+                            val subscribers = if (count < 0) {
+                                rowContext.getString(R.string.subscribers_count_not_available)
+                            } else {
+                                Localization.shortSubscriberCount(rowContext, count)
+                            }
+                            val expected = if (version == ChannelItem.ItemVersion.NORMAL) {
+                                Localization.concatenateStrings(subscribers, Localization.localizeStreamCount(rowContext, 3))
+                            } else {
+                                subscribers
+                            }
+                            assertEquals(View.VISIBLE, details.visibility)
+                            assertEquals(expected, details.text.toString())
+
+                            podcastInfo.subscriberCount = count
+                            podcast.bind(fixture.holder, 1)
+                            fixture.layout()
+                            assertEquals(View.GONE, details.visibility)
+                            assertEquals("", details.text.toString())
+                            assertEquals(podcastInfo.name, fixture.title.text.toString())
+                            assertTrue(fixture.row.performClick())
+                            assertTrue(fixture.row.performLongClick())
+                            assertSame(podcastInfo, selected)
+                            assertSame(podcastInfo, held)
+                        }
+
+                        podcastInfo.streamCount = 3
+                        podcast.bind(fixture.holder, 1)
+                        fixture.layout()
+                        if (version == ChannelItem.ItemVersion.NORMAL) {
+                            assertEquals(View.VISIBLE, details.visibility)
+                            assertEquals(
+                                rowContext.resources.getQuantityString(R.plurals.podcast_episodes, 3, Localization.localizeNumber(3)),
+                                details.text.toString()
+                            )
+                        } else {
+                            assertEquals(View.GONE, details.visibility)
+                            assertEquals("", details.text.toString())
+                        }
+                    } finally {
+                        podcast.unbind(fixture.holder)
+                        host.removeView(fixture.row)
+                    }
                 }
             }
         }
