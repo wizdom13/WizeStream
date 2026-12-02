@@ -8,6 +8,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Keep playlists marked for Learning usable when an entry has no uploader name, preserving the entries and their saved order.
 
+### Subscription group layouts
+
+- Choose Horizontal row, Grid or List from the Groups header, independently of Classic or Floating actions; keep the existing layout until a choice is made.
+
 ### Video adjustments
 
 - Retry playback once with adjustments disabled if the video effects processor cannot initialize.

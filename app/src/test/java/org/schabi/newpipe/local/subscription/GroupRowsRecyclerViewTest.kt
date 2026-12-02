@@ -456,6 +456,80 @@ class GroupRowsRecyclerViewTest {
     }
 
     @Test
+    fun explicitGroupLayoutsKeepTheirManagersAndScrollPositionsWhenActionStyleChanges() {
+        preferences.edit().putString(SubscriptionGroupRows.KEY, "2").commit()
+        SubscriptionGridColumns.set(activity.get(), 3)
+        for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
+            for (layout in SubscriptionGroupLayout.entries) {
+                replaceRecycler(activity.get(), direction)
+                val listMode = layout == SubscriptionGroupLayout.LIST
+                val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems(listMode)) }
+                val item = FeedGroupCarouselItem(adapter, listMode).apply { groupLayout = layout }
+                val binding = FeedItemCarouselBinding.bind(recycler)
+                item.bind(binding, 0)
+                measure(dp(360))
+                val manager = recycler.layoutManager as LinearLayoutManager
+                when (layout) {
+                    SubscriptionGroupLayout.HORIZONTAL -> {
+                        assertEquals(LinearLayoutManager.HORIZONTAL, manager.orientation)
+                        assertCompleteHorizontalCards()
+                        recycler.scrollBy(if (direction == View.LAYOUT_DIRECTION_RTL) -dp(400) else dp(400), 0)
+                    }
+
+                    SubscriptionGroupLayout.GRID -> {
+                        assertEquals(3, (manager as GridLayoutManager).spanCount)
+                        assertCompleteRows(2)
+                        recycler.scrollBy(0, dp(200))
+                    }
+
+                    SubscriptionGroupLayout.LIST -> {
+                        assertFalse(manager is GridLayoutManager)
+                        assertEquals(LinearLayoutManager.VERTICAL, manager.orientation)
+                        assertCompleteRows(2)
+                        recycler.scrollBy(0, dp(200))
+                    }
+                }
+                val anchor = manager.findFirstVisibleItemPosition()
+                assertTrue(anchor > 0)
+                for (classic in listOf(false, true)) {
+                    item.classicMode = classic
+                    item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_ACTIONS_STYLE))
+                    measure(dp(360))
+                    assertSame(manager, recycler.layoutManager)
+                    assertEquals(anchor, manager.findFirstVisibleItemPosition())
+                    assertEquals(layout == SubscriptionGroupLayout.HORIZONTAL, recycler.isHorizontalScrollBarEnabled)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun explicitLayoutChangesKeepThePreviouslyVisibleGroupInView() {
+        preferences.edit().putString(SubscriptionGroupRows.KEY, "2").commit()
+        SubscriptionGridColumns.set(activity.get(), 3)
+        val adapter = GroupAdapter<GroupieViewHolder<FeedItemCarouselBinding>>().apply { addAll(carouselItems()) }
+        val item = FeedGroupCarouselItem(adapter, false).apply { groupLayout = SubscriptionGroupLayout.HORIZONTAL }
+        val binding = FeedItemCarouselBinding.bind(recycler)
+        item.bind(binding, 0)
+        measure(dp(360))
+        recycler.scrollBy(dp(600), 0)
+        for (layout in listOf(SubscriptionGroupLayout.GRID, SubscriptionGroupLayout.LIST, SubscriptionGroupLayout.HORIZONTAL)) {
+            val previous = recycler.layoutManager as LinearLayoutManager
+            val anchor = previous.findFirstVisibleItemPosition()
+            assertTrue(anchor > 0)
+            val savedState = item.onSaveInstanceState()
+            item.groupLayout = layout
+            item.listViewMode = layout == SubscriptionGroupLayout.LIST
+            adapter.update(carouselItems(item.listViewMode))
+            item.onRestoreInstanceState(savedState)
+            item.bind(binding, 0, mutableListOf(FeedGroupCarouselItem.PAYLOAD_UPDATE_LIST_VIEW_MODE))
+            measure(dp(360))
+            val next = recycler.layoutManager as LinearLayoutManager
+            assertTrue("The previous group must remain visible after choosing $layout", anchor in next.findFirstVisibleItemPosition()..next.findLastVisibleItemPosition())
+        }
+    }
+
+    @Test
     fun malformedPreferencesFallBackToTheExistingUnlimitedLayout() {
         for (value in listOf("-1", "11", "invalid")) {
             preferences.edit().putString(SubscriptionGroupRows.KEY, value).commit()
