@@ -129,7 +129,8 @@ class VideoAdjustmentController(
             error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
         val videoDecoderFailure = error is ExoPlaybackException &&
             MimeTypes.isVideo(error.rendererFormat?.sampleMimeType) && decoderFailure
-        val processingFailure = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
+        val processingFailure = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
+            error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
         if (!pipelineActive || (!processingFailure && !videoDecoderFailure)) {
             return false
         }

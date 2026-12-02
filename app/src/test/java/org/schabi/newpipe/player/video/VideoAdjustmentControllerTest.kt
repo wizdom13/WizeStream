@@ -148,6 +148,56 @@ class VideoAdjustmentControllerTest {
     }
 
     @Test
+    fun processorInitializationFailureRetriesOnceWithoutEffectsAndPersistsDisabledState() {
+        controller.attach(engine)
+        val enabledState = VideoAdjustmentState(
+            enabled = true,
+            brightness = 25,
+            contrast = -10,
+            saturation = 150,
+            remember = true
+        )
+        controller.update(enabledState)
+        val effectsEngine = engine
+        val error = TestPlaybackException(PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED)
+
+        assertTrue(controller.recover(error))
+        assertFalse(controller.pipelineActive)
+        assertFalse(controller.effectsPipelinePrepared)
+        assertTrue(controller.failed)
+        assertEquals(enabledState.copy(enabled = false), controller.state)
+        assertEquals(controller.state, saved.last())
+        assertTrue(effectsEngine !== engine)
+        assertEquals(2, restarts)
+        assertEquals(1, failures)
+        verify(engine, never()).setVideoEffects(anyList())
+
+        val savesAfterRecovery = saved.size
+        assertFalse(controller.recover(error))
+        assertEquals(2, restarts)
+        assertEquals(1, failures)
+        assertEquals(savesAfterRecovery, saved.size)
+    }
+
+    @Test
+    fun processorInitializationFailureWithoutActiveEffectsRemainsWithTheNormalRecoveryHandler() {
+        controller.attach(engine)
+        val disabledState = VideoAdjustmentState(brightness = 20, remember = true)
+        controller.update(disabledState)
+        val savesBeforeError = saved.size
+        val error = TestPlaybackException(PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED)
+
+        assertFalse(controller.recover(error))
+        assertEquals(disabledState, controller.state)
+        assertFalse(controller.pipelineActive)
+        assertFalse(controller.failed)
+        assertEquals(0, restarts)
+        assertEquals(0, failures)
+        assertEquals(savesBeforeError, saved.size)
+        verify(engine, never()).setVideoEffects(anyList())
+    }
+
+    @Test
     fun synchronousInstallationFailureFallsBackWithoutReenteringInitialization() {
         val failingEngine = mock(ExoPlayer::class.java)
         doThrow(IllegalStateException("GL unavailable")).`when`(failingEngine).setVideoEffects(anyList())
