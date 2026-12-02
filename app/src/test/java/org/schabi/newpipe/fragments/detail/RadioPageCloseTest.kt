@@ -21,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,6 +32,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.spy
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -38,6 +40,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
+import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
@@ -151,9 +154,28 @@ class RadioPageCloseTest {
 
     @Test
     fun hiddenArtworkActionCannotCloseTheSheetAfterAnItemTransition() {
+        RadioDetailPresentation.updateArtworkAction(binding, station)
+        assertEquals(activity.getString(R.string.volume), binding.detailThumbnailRootLayout.contentDescription)
         fragment.setInitialData(0, "https://video.example/next", "Next video", null)
+        assertEquals(activity.getString(R.string.play), binding.detailThumbnailRootLayout.contentDescription)
         assertEquals(View.GONE, binding.detailRadioCloseButton.visibility)
         binding.detailRadioCloseButton.performClick()
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
+        verify(holder, never()).stopService()
+    }
+
+    @Test
+    fun radioArtworkOpensVolumeWithoutInvokingPlaybackRecoveryOrChangingTheQueue() {
+        val controls = mock(DirectStreamDetailsController::class.java)
+        val player = mock(Player::class.java)
+        field(fragment, "currentLocalItem", station)
+        field(fragment, "directStreamDetails", controls)
+        field(fragment, "player", player)
+        val currentQueue = fragment.playQueue
+        assertTrue(binding.detailThumbnailRootLayout.performClick())
+        verify(controls).showRadioVolume()
+        verifyNoInteractions(player)
+        assertSame(currentQueue, fragment.playQueue)
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
         verify(holder, never()).stopService()
     }

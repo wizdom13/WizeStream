@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,10 +30,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.DirectStreamDetailsBinding
 import org.schabi.newpipe.player.PlaybackPresentationMode
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.helper.AudioReactor
 import org.schabi.newpipe.player.info.PlaybackInformation
 import org.schabi.newpipe.player.playqueue.DirectStreamDescriptor
 import org.schabi.newpipe.player.playqueue.DirectStreamFavorites
@@ -230,6 +233,94 @@ class DirectStreamDetailsControllerTest {
         }
     }
 
+    @Test
+    fun radioVolumeKeepsPausedQueueAndClosesOnItemPlayerVisibilityOrProfileChanges() {
+        val owner = ProfileManager.getActiveProfileId(activity)
+        val station = radio("Paused").apply {
+            directStreamDescriptor = DirectStreamDescriptor(owner, DirectStreamDescriptor.Source.CUSTOM)
+        }
+        val queue = LocalMediaPlayQueue(listOf(station, radio("Next")), 0)
+        val player = volumePlayer(station, queue)
+        `when`(player.playWhenReady).thenReturn(false)
+        controller.bind(station, player)
+        controller.showRadioVolume()
+        val dialog = ShadowDialog.getLatestDialog()
+        assertTrue(dialog.isShowing)
+        assertSame(queue, player.playQueue)
+        assertEquals(0, queue.index)
+        verify(player, never()).playPause()
+        verify(player, never()).setRecovery()
+        assertTrue(actions.isEmpty())
+
+        controller.bind(radio("Different"), player)
+        assertFalse(dialog.isShowing)
+        controller.bind(station, player)
+        controller.showRadioVolume()
+        val replaced = ShadowDialog.getLatestDialog()
+        controller.bind(station, volumePlayer(station, queue))
+        assertFalse(replaced.isShowing)
+        controller.showRadioVolume()
+        val hidden = ShadowDialog.getLatestDialog()
+        controller.setVisible(false)
+        assertFalse(hidden.isShowing)
+        controller.setVisible(true)
+        controller.showRadioVolume()
+        val oldProfile = ShadowDialog.getLatestDialog()
+        val other = requireNotNull(ProfileManager.createProfile(activity, "Other"))
+        try {
+            assertTrue(ProfileManager.setActiveProfile(activity, other.id))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            assertFalse(oldProfile.isShowing)
+        } finally {
+            assertTrue(ProfileManager.setActiveProfile(activity, owner))
+            queue.dispose()
+        }
+    }
+
+    @Test
+    fun inactiveOrMismatchedRadioVolumeNeverStartsPlaybackOrControlsAnotherProfile() {
+        val owner = ProfileManager.getActiveProfileId(activity)
+        val station = radio("Selected").apply {
+            directStreamDescriptor = DirectStreamDescriptor(owner, DirectStreamDescriptor.Source.CUSTOM)
+        }
+        controller.bind(station, null)
+        controller.showRadioVolume()
+        assertEquals(activity.getString(R.string.radio_volume_unavailable), ShadowToast.getTextOfLatestToast())
+        assertTrue(actions.isEmpty())
+
+        val other = requireNotNull(ProfileManager.createProfile(activity, "Other"))
+        val oldStation = radio("Selected").apply {
+            directStreamDescriptor = DirectStreamDescriptor(other.id, DirectStreamDescriptor.Source.CUSTOM)
+        }
+        val player = volumePlayer(oldStation)
+        controller.bind(station, player)
+        controller.showRadioVolume()
+        assertEquals(activity.getString(R.string.radio_volume_unavailable), ShadowToast.getTextOfLatestToast())
+        assertTrue(actions.isEmpty())
+        verify(player, never()).playPause()
+        verify(player, never()).setRecovery()
+    }
+
+    @Test
+    fun volumeDialogKeepsTheOpeningProfileEvenForLegacyStationsWithoutADescriptor() {
+        val owner = ProfileManager.getActiveProfileId(activity)
+        val station = radio("Legacy")
+        val player = volumePlayer(station)
+        controller.bind(station, player)
+        controller.showRadioVolume()
+        val dialog = ShadowDialog.getLatestDialog()
+        assertTrue(dialog.isShowing)
+        val other = requireNotNull(ProfileManager.createProfile(activity, "Other"))
+        try {
+            assertTrue(ProfileManager.setActiveProfile(activity, other.id))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            assertFalse(dialog.isShowing)
+            assertTrue(actions.isEmpty())
+        } finally {
+            assertTrue(ProfileManager.setActiveProfile(activity, owner))
+        }
+    }
+
     private fun radio(name: String) = PlayQueueItem.radioStation(name, "https://radio.example/${name.replace(' ', '_')}", "Country · Language", false, null)
 
     private fun tv(source: DirectStreamDescriptor.Source, name: String) = PlayQueueItem.liveTv(
@@ -246,6 +337,13 @@ class DirectStreamDetailsControllerTest {
         `when`(it.exoPlayerIsNull()).thenReturn(false)
         `when`(it.currentItem).thenReturn(item)
         `when`(it.playQueue).thenReturn(queue)
+    }
+
+    private fun volumePlayer(item: PlayQueueItem, queue: LocalMediaPlayQueue = LocalMediaPlayQueue(listOf(item), 0)): Player = activePlayer(item, queue).also {
+        val reactor = mock(AudioReactor::class.java)
+        `when`(reactor.maxVolume).thenReturn(10)
+        `when`(reactor.volume).thenReturn(4)
+        `when`(it.audioReactor).thenReturn(reactor)
     }
 
     private fun await(condition: () -> Boolean) {

@@ -13,6 +13,13 @@ import org.schabi.newpipe.util.image.CoilHelper
 /** Keep the station header while replacing extractor-only details with direct-stream controls. */
 internal object RadioDetailPresentation {
     @JvmStatic
+    fun updateArtworkAction(binding: FragmentVideoDetailBinding, item: PlayQueueItem?) {
+        binding.detailThumbnailRootLayout.contentDescription = binding.root.context.getString(
+            if (item?.isRadio == true) R.string.volume else R.string.play
+        )
+    }
+
+    @JvmStatic
     fun bindClose(binding: FragmentVideoDetailBinding, dismiss: Runnable) {
         binding.overlayCloseButton.setOnClickListener { dismiss.run() }
         binding.detailRadioCloseButton.setOnClickListener {
@@ -65,7 +72,7 @@ internal object RadioDetailPresentation {
         ).forEach { it.visibility = View.GONE }
         binding.detailUploaderRootLayout.isClickable = false
         binding.detailThumbnailImageView.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        binding.detailThumbnailRootLayout.contentDescription = binding.root.context.getString(R.string.play)
+        updateArtworkAction(binding, station)
         CoilHelper.loadRadioLogo(binding.detailThumbnailImageView, station.localThumbnailUrl)
     }
 }

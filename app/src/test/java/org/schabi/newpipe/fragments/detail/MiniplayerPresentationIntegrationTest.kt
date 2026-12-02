@@ -51,6 +51,8 @@ class MiniplayerPresentationIntegrationTest {
 
         init {
             if (attached) original.addView(surface)
+            `when`(binding.root).thenReturn(FrameLayout(context))
+            field(binding, "detailThumbnailRootLayout", FrameLayout(context))
             field(binding, "overlayVideo", host)
             field(binding, "overlayThumbnail", thumbnail)
             field(binding, "overlayLayout", RelativeLayout(context))
