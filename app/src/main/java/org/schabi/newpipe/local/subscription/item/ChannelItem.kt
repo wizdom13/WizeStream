@@ -1,12 +1,14 @@
 package org.schabi.newpipe.local.subscription.item
 
 import android.content.Context
+import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
 import com.xwray.groupie.GroupieViewHolder
 import com.xwray.groupie.Item
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.info_list.holder.ChannelItemCounts
 import org.schabi.newpipe.local.subscription.SubscriptionFeedMuteBadge
 import org.schabi.newpipe.local.subscription.SubscriptionNameScrolling
 import org.schabi.newpipe.util.Localization
@@ -42,7 +44,9 @@ class ChannelItem(
         itemTitleView.text = infoItem.name
         SubscriptionFeedMuteBadge.bind(itemTitleView, feedMuted)
         SubscriptionNameScrolling.bind(itemTitleView)
-        itemAdditionalDetails.text = getDetailLine(viewHolder.root.context)
+        val detailLine = getDetailLine(viewHolder.root.context)
+        itemAdditionalDetails.text = detailLine
+        itemAdditionalDetails.visibility = if (detailLine == null) View.GONE else View.VISIBLE
         if (itemVersion == ItemVersion.NORMAL) {
             itemChannelDescriptionView.text = infoItem.description
         }
@@ -64,18 +68,12 @@ class ChannelItem(
         super.unbind(viewHolder)
     }
 
-    private fun getDetailLine(context: Context): String {
-        var details = if (infoItem.subscriberCount >= 0) {
-            Localization.shortSubscriberCount(context, infoItem.subscriberCount)
-        } else {
-            context.getString(R.string.subscribers_count_not_available)
-        }
-
+    private fun getDetailLine(context: Context): String? {
+        val subscribers = ChannelItemCounts.subscriberCount(context, infoItem.serviceId, infoItem.subscriberCount)
         if (itemVersion == ItemVersion.NORMAL && infoItem.streamCount >= 0) {
-            val formattedVideoAmount = Localization.localizeStreamCount(context, infoItem.streamCount)
-            details = Localization.concatenateStrings(details, formattedVideoAmount)
+            return Localization.concatenateStrings(subscribers, ChannelItemCounts.streamCount(context, infoItem))
         }
-        return details
+        return subscribers
     }
 
     override fun getSpanSize(spanCount: Int, position: Int): Int {
