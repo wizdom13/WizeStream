@@ -7,6 +7,18 @@ package org.schabi.newpipe.local.media
 import java.util.concurrent.Executor
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/** Use a removable queue for serial player reads, even when a provider ignores interruption. */
+internal fun newLocalMediaPlayerExecutor(): ThreadPoolExecutor = ThreadPoolExecutor(
+    1,
+    1,
+    0L,
+    TimeUnit.MILLISECONDS,
+    LinkedBlockingQueue()
+)
 
 /** Keeps a player request cancellable until delivery and retries one concurrent cache refresh. */
 internal fun <T> loadLocalMediaWithRefresh(
@@ -33,6 +45,7 @@ private class LocalMediaPlayerLoad<T>(
                 if (!isDone) {
                     val requestedGeneration = generation()
                     val result = read(requestedGeneration)
+                    if (isDone) return@FutureTask Unit
                     post(
                         Runnable {
                             synchronized(lock) {
@@ -65,14 +78,26 @@ private class LocalMediaPlayerLoad<T>(
         }
         try {
             executor.execute(task)
+            // Cancellation may have won between publishing the task and enqueuing it.
+            if (task.isCancelled) removeQueued(task)
         } catch (error: Throwable) {
             setException(error)
         }
     }
 
+    private fun removeQueued(task: FutureTask<Unit>) {
+        (executor as? ThreadPoolExecutor)?.remove(task)
+    }
+
     override fun cancel(mayInterruptIfRunning: Boolean): Boolean = synchronized(lock) {
         super.cancel(mayInterruptIfRunning).also { cancelled ->
-            if (cancelled) worker?.cancel(mayInterruptIfRunning)
+            if (cancelled) {
+                worker?.let { task ->
+                    task.cancel(mayInterruptIfRunning)
+                    removeQueued(task)
+                }
+                worker = null
+            }
         }
     }
 }
