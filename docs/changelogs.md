@@ -16,6 +16,12 @@ Release history is listed newest first. The number beside each release is its An
 
 - Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.
 
+### History transfer
+
+- Filter watch and search history by event date and service, with watch source types and exact saved categories, including an explicit choice for entries without a category.
+- Review new, duplicate, conflicting and excluded entries before importing into the selected profile; keep existing data or skip conflicting entries, and review again if history changes before confirmation.
+- Preserve categories in version 2 JSON archives while accepting version 1 files, and avoid importing the same watch events again after device sync combines history rows.
+
 ### Audio download artwork
 
 - Convert supported WebP thumbnails to PNG at their original dimensions for MP3/M4A artwork, within bounded image and request limits, while preserving existing JPEG/PNG bytes and successful audio downloads when optional artwork fails.

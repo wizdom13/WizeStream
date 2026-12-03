@@ -6,6 +6,15 @@
         android:selectable="false"
         android:summary="@string/history_portability_summary"
         app:iconSpaceReserved="false" />
+    <PreferenceCategory
+        android:key="history_transfer_filters"
+        android:title="@string/history_transfer_filters"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:selectable="false"
+            android:summary="@string/history_transfer_filters_help"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
     <Preference
         android:key="history_export_json"
         android:title="@string/history_export_json"
@@ -18,6 +27,11 @@
         android:key="history_import_json"
         android:title="@string/history_import_json"
         app:iconSpaceReserved="false" />
+    <Preference
+        android:key="history_transfer_cancel"
+        android:title="@string/cancel"
+        app:iconSpaceReserved="false"
+        app:isPreferenceVisible="false" />
     <Preference
         android:key="history_transfer_status"
         android:selectable="false"

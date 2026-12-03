@@ -12,7 +12,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 @Serializable
 internal data class HistoryArchive(
     val format: String = "wizestream-history",
-    val version: Int = 1,
+    val version: Int = 2,
     val watches: List<ArchivedWatch> = emptyList(),
     val searches: List<ArchivedSearch> = emptyList()
 )
@@ -29,7 +29,8 @@ internal data class ArchivedWatch(
     val repeatCount: Long,
     val thumbnailUrl: String? = null,
     val sourceType: String = "REMOTE",
-    val mimeType: String? = null
+    val mimeType: String? = null,
+    val contentCategory: String? = null
 )
 
 @Serializable
@@ -37,6 +38,7 @@ internal data class ArchivedSearch(val serviceId: Int, val query: String, val ti
 
 internal object HistoryArchiveCodec {
     const val MAX_BYTES = 32 * 1024 * 1024
+    const val MAX_ENTRIES = 100_000
     private val json = Json { encodeDefaults = true }
 
     fun encode(archive: HistoryArchive): String {
@@ -65,9 +67,10 @@ internal object HistoryArchiveCodec {
     }
 
     fun validate(archive: HistoryArchive) {
-        require(archive.format == "wizestream-history" && archive.version == 1) { "Unsupported history format" }
-        require(archive.watches.size + archive.searches.size <= 100_000) { "Too many history entries" }
+        require(archive.format == "wizestream-history" && archive.version in 1..2) { "Unsupported history format" }
+        require(archive.watches.size + archive.searches.size <= MAX_ENTRIES) { "Too many history entries" }
         archive.watches.forEach {
+            require(it.contentCategory == null || (archive.version == 2 && it.contentCategory in HistoryTransferFilter.CATEGORIES)) { "Unsupported history category" }
             require(it.url.isNotBlank() && it.url.length <= 8192 && it.title.length <= 20_000 && it.uploader.length <= 20_000)
             require(it.duration >= -1 && it.timestamp in 0..253402300799999)
             // Manually marked watched items deliberately have zero actual playback views.
@@ -93,7 +96,7 @@ internal object HistoryArchiveCodec {
     }
 
     fun csv(archive: HistoryArchive): String = buildString {
-        append("kind,service_id,url,title_or_query,timestamp_utc,repeat_count\r\n")
+        append("kind,service_id,url,title_or_query,timestamp_utc,repeat_count,source_type,content_category\r\n")
         fun row(values: List<String>) {
             append(
                 values.joinToString(",") { value ->
@@ -103,7 +106,7 @@ internal object HistoryArchiveCodec {
                 }
             ).append("\r\n")
         }
-        archive.watches.forEach { row(listOf("watch", it.serviceId.toString(), it.url, it.title, Instant.ofEpochMilli(it.timestamp).toString(), it.repeatCount.toString())) }
-        archive.searches.forEach { row(listOf("search", it.serviceId.toString(), "", it.query, Instant.ofEpochMilli(it.timestamp).toString(), "")) }
+        archive.watches.forEach { row(listOf("watch", it.serviceId.toString(), it.url, it.title, Instant.ofEpochMilli(it.timestamp).toString(), it.repeatCount.toString(), it.sourceType, it.contentCategory.orEmpty())) }
+        archive.searches.forEach { row(listOf("search", it.serviceId.toString(), "", it.query, Instant.ofEpochMilli(it.timestamp).toString(), "", "", "")) }
     }
 }
