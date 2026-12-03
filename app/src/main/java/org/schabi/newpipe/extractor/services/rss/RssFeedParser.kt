@@ -38,7 +38,6 @@ object RssFeedParser {
             author = author(channel, atom)
         )
         val entries = channel.children.filter { it.name == (if (atom) "entry" else "item") && it.namespace == namespace }
-        if (entries.size > RssLimits.EPISODES) throw ParsingException("Podcast feed contains more than ${RssLimits.EPISODES} episodes")
         val explicitFeed = explicit(channel)
         val episodes = linkedMapOf<String, RssEpisode>()
         entries.forEach { entry ->
@@ -68,6 +67,9 @@ object RssFeedParser {
                 )
                 // Repeated GUIDs are one episode; retain the publisher's first position.
                 episodes.putIfAbsent(id, episode)
+                if (episodes.size > RssLimits.EPISODES) {
+                    throw ParsingException("Podcast feed contains more than ${RssLimits.EPISODES} unique playable episodes")
+                }
             }
         }
         return RssFeed(metadata, episodes.values.toList())

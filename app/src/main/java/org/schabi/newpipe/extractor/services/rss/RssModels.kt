@@ -6,7 +6,8 @@ import java.util.concurrent.CancellationException
 
 object RssLimits {
     const val DOCUMENT_BYTES = 5 * 1024 * 1024
-    const val EPISODES = 1000
+    const val EPISODES = 5000
+    const val BROWSE_PAGE_SIZE = 250
     const val ENCLOSURES = 16
     const val TITLE_LENGTH = 2048
     const val DESCRIPTION_LENGTH = 16 * 1024
