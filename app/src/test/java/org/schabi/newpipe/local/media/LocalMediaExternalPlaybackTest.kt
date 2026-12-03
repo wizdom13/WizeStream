@@ -78,6 +78,16 @@ class LocalMediaExternalPlaybackTest {
     }
 
     @Test
+    fun explicitExternalActionWorksWithoutChangingDefaults() {
+        val audio = item(video = false)
+        assertFalse(LocalMediaExternalPlayback.playIfEnabled(context, audio))
+        assertTrue(LocalMediaExternalPlayback.playExplicit(context, audio))
+        assertEquals("audio/mpeg", launchedView().type)
+        assertFalse(LocalMediaExternalPlayback.playIfEnabled(context, audio))
+        assertNull(shadowOf(context).nextStartedActivity)
+    }
+
+    @Test
     fun contentUriHasAnExactReadGrantAndKeepsItsMetadata() {
         enable(video = true)
         assertTrue(LocalMediaExternalPlayback.playIfEnabled(context, item()))
