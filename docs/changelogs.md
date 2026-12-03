@@ -31,6 +31,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.
 
+### Downloaded captions
+
+- Recognize caption and video filenames with automatic duplicate-name suffixes while requiring the same non-empty original source URL.
+
 ### History transfer
 
 - Filter watch and search history by event date and service, with watch source types and exact saved categories, including an explicit choice for entries without a category.
