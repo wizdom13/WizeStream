@@ -89,7 +89,7 @@ class HistoryArchiveTest {
 
     @Test
     fun rejectsUnrelatedFilesFutureVersionsAndInvalidRecords() {
-        listOf("{}", "{\"format\":\"wizestream-history\",\"version\":2}").forEach { text ->
+        listOf("{}", "{\"format\":\"wizestream-history\",\"version\":3}").forEach { text ->
             assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.decode(text.byteInputStream()) }
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -102,6 +102,40 @@ class HistoryArchiveTest {
         val csv = HistoryArchiveCodec.csv(HistoryArchive(searches = listOf(ArchivedSearch(0, "=SUM(1,2)\n\"quoted\"", 0))))
         assertTrue(csv.contains("\"'=SUM(1,2)\n\"\"quoted\"\"\""))
         assertTrue(csv.contains("1970-01-01T00:00:00Z"))
+    }
+
+    @Test
+    fun versionTwoPreservesExactCategoriesAndVersionOneReadsAsUnknown() {
+        val legacy = """{"format":"wizestream-history","version":1,"watches":[{"serviceId":0,"url":"https://example.com/course","title":"Music course","streamType":"VIDEO_STREAM","duration":120,"uploader":"Teacher","timestamp":1,"repeatCount":0}]}"""
+        val decoded = HistoryArchiveCodec.decode(legacy.byteInputStream())
+        assertEquals(1, decoded.version)
+        assertEquals(null, decoded.watches.single().contentCategory)
+        val current = HistoryArchive(watches = decoded.watches.map { it.copy(contentCategory = "COURSES") })
+        assertEquals(2, current.version)
+        assertEquals(current, HistoryArchiveCodec.decode(HistoryArchiveCodec.encode(current).byteInputStream()))
+        assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.encode(current.copy(version = 1)) }
+        assertThrows(IllegalArgumentException::class.java) {
+            HistoryArchiveCodec.encode(current.copy(watches = current.watches.map { it.copy(contentCategory = "music") }))
+        }
+    }
+
+    @Test
+    fun entryAndInputSizeLimitsStillApplyBeforeImport() {
+        assertThrows(IllegalArgumentException::class.java) {
+            HistoryArchiveCodec.validate(HistoryArchive(searches = List(HistoryArchiveCodec.MAX_ENTRIES + 1) { ArchivedSearch(0, "query", 1) }))
+        }
+        val oversized = object : java.io.InputStream() {
+            private var remaining = HistoryArchiveCodec.MAX_BYTES + 1
+            override fun read(): Int = if (remaining-- > 0) ' '.code else -1
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0) return -1
+                val count = minOf(length, remaining)
+                buffer.fill(' '.code.toByte(), offset, offset + count)
+                remaining -= count
+                return count
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { HistoryArchiveCodec.decode(oversized) }
     }
 
     private fun liveTvChannel() = ArchivedWatch(

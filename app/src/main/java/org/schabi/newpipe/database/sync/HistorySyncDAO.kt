@@ -95,6 +95,9 @@ abstract class HistorySyncDAO {
     @Query("SELECT * FROM history_sync_records WHERE category = :category AND profile_id = :profileId")
     abstract fun getRecordsForProfile(category: String, profileId: String): List<HistorySyncRecordEntity>
 
+    @Query("SELECT * FROM history_sync_records WHERE category = :category AND profile_id = :profileId AND record_id > :afterRecordId ORDER BY record_id LIMIT :limit")
+    abstract fun getRecordsForProfilePage(category: String, profileId: String, afterRecordId: String, limit: Int): List<HistorySyncRecordEntity>
+
     @Query(
         """
         SELECT * FROM history_sync_records
