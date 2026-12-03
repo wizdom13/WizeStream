@@ -2009,6 +2009,9 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="selective_settings_title">Import, export or reset individual settings</string>
     <string name="selective_settings_summary">Choose specific settings; excludes account tokens, device keys and other private data</string>
     <string name="selective_settings_choose">Select settings</string>
+    <string name="selective_settings_select_all">Select all</string>
+    <string name="selective_settings_invert">Invert selection</string>
+    <string name="selective_settings_selection_count">Selected: %1$d of %2$d</string>
     <string name="selective_settings_export">Export selected</string>
     <string name="selective_settings_import">Import selected</string>
     <string name="selective_settings_reset">Reset selected</string>

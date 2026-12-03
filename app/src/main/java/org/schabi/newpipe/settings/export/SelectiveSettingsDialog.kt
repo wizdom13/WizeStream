@@ -7,6 +7,9 @@ package org.schabi.newpipe.settings.export
 import android.app.Dialog
 import android.content.DialogInterface
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -20,6 +23,9 @@ import org.schabi.newpipe.sync.PortableSettingId
 /** Opt-in, per-setting import/export/reset. No passwords, cookies or pairing keys appear. */
 class SelectiveSettingsDialog : DialogFragment() {
     private val selection = linkedSetOf<PortableSettingId>()
+    private var options = emptyList<PortableSettingId>()
+    private var checked = booleanArrayOf()
+    private var selectionCount: TextView? = null
     private val exportFile = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -120,13 +126,20 @@ class SelectiveSettingsDialog : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val options = SelectiveSettingsTransfer.allowedIds(requireContext())
+        options = SelectiveSettingsTransfer.allowedIds(requireContext())
+        selection.retainAll(options.toSet())
         val labels = options.map(::settingLabel).toTypedArray()
-        val checked = options.map { it in selection }.toBooleanArray()
+        checked = options.map { it in selection }.toBooleanArray()
+        val title = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_selective_settings_title, null)
+        selectionCount = title.findViewById(R.id.selective_settings_selection_count)
+        updateSelectionCount()
+        title.findViewById<View>(R.id.selective_settings_select_all).setOnClickListener { updateSelection(invert = false) }
+        title.findViewById<View>(R.id.selective_settings_invert).setOnClickListener { updateSelection(invert = true) }
         return MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.selective_settings_choose)
+            .setCustomTitle(title)
             .setMultiChoiceItems(labels, checked) { _, index, enabled ->
                 if (enabled) selection.add(options[index]) else selection.remove(options[index])
+                updateSelectionCount()
             }
             .setPositiveButton(R.string.selective_settings_export, null)
             .setNeutralButton(R.string.selective_settings_import, null)
@@ -139,7 +152,7 @@ class SelectiveSettingsDialog : DialogFragment() {
         val dialog = requireDialog() as AlertDialog
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             if (requireSelection()) {
-                exportFile.launch("WizeStream-SelectedSettings.json")
+                exportFile.launch(SelectiveSettingsTransfer.suggestedFileName())
             }
         }
         dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
@@ -174,6 +187,26 @@ class SelectiveSettingsDialog : DialogFragment() {
                 }
                 .show()
         }
+    }
+
+    override fun onDestroyView() {
+        selectionCount = null
+        super.onDestroyView()
+    }
+
+    private fun updateSelection(invert: Boolean) {
+        val list = (requireDialog() as AlertDialog).listView
+        options.forEachIndexed { index, id ->
+            val enabled = !invert || id !in selection
+            if (enabled) selection.add(id) else selection.remove(id)
+            checked[index] = enabled
+            list.setItemChecked(index, enabled)
+        }
+        updateSelectionCount()
+    }
+
+    private fun updateSelectionCount() {
+        selectionCount?.text = getString(R.string.selective_settings_selection_count, selection.size, options.size)
     }
 
     private fun settingLabel(id: PortableSettingId): String = id.name.split('_').joinToString(" ") { part ->
