@@ -8,6 +8,7 @@ Website source and its build instructions live in [web/](../web/README.md).
 
 - [Frequently asked questions](faq.md)
 - [Android Auto](android-auto.md)
+- [Notification playback and seeking](notification-playback.md)
 - [Device synchronization](device-synchronization.md)
 - [Learning Mode](learning-mode.md)
 - [Nightly builds](nightly-builds.md)
