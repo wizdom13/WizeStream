@@ -525,13 +525,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     private void updateListenModeUi(@NonNull final PlaybackPresentationMode mode) {
         final boolean listening = mode == PlaybackPresentationMode.LISTEN_VISUALIZER;
-        binding.listenModeButton.setActivated(listening);
+        binding.listenModeButton.setListening(listening);
         org.schabi.newpipe.themes.ThemePlayerView.updatePresentation(binding, listening);
         if (listening) {
             binding.endScreen.setVisibility(View.GONE);
         }
-        binding.listenModeButton.setContentDescription(context.getString(listening
-                ? R.string.exit_listen_mode : R.string.enter_listen_mode));
     }
 
     @Override

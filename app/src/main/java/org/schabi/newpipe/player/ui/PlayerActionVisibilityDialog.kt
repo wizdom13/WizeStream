@@ -6,6 +6,11 @@ package org.schabi.newpipe.player.ui
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.CheckedTextView
+import android.widget.ListView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.preference.Preference
@@ -32,13 +37,7 @@ object PlayerActionVisibilityDialog {
         ViewCompat.setAccessibilityHeading(title.visiblePlayerActionsTitle, true)
         val dialog = builder
             .setCustomTitle(title.root)
-            .setMultiChoiceItems(
-                actions.map { context.getString(it.title) }.toTypedArray(),
-                actions.map { it.key !in hidden }.toBooleanArray()
-            ) { _, index, checked ->
-                val key = actions[index].key
-                if (checked) hidden.remove(key) else hidden.add(key)
-            }
+            .setAdapter(ActionAdapter(builder.context, actions), null)
             .setPositiveButton(R.string.save) { _, _ -> PlayerActionVisibility.save(context, hidden) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
@@ -48,6 +47,35 @@ object PlayerActionVisibilityDialog {
             dialog.dismiss()
         }
         dialog.show()
+        dialog.listView.apply {
+            choiceMode = ListView.CHOICE_MODE_MULTIPLE
+            actions.forEachIndexed { index, action -> setItemChecked(index, action.key !in hidden) }
+            setOnItemClickListener { _, _, index, _ ->
+                val key = actions[index].key
+                if (isItemChecked(index)) hidden.remove(key) else hidden.add(key)
+            }
+        }
         return dialog
+    }
+
+    private class ActionAdapter(
+        private val context: Context,
+        private val actions: List<PlayerActionVisibility.Action>
+    ) : BaseAdapter() {
+        override fun getCount(): Int = actions.size
+
+        override fun getItem(position: Int): PlayerActionVisibility.Action = actions[position]
+
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = convertView as? CheckedTextView ?: LayoutInflater.from(context)
+                .inflate(R.layout.player_action_choice_item, parent, false) as CheckedTextView
+            val action = getItem(position)
+            row.text = context.getString(action.title)
+            // A compound icon is decorative; the checkable label remains one accessible row.
+            row.setCompoundDrawablesRelativeWithIntrinsicBounds(PlayerActionIcons.drawable(context, action.key), null, null, null)
+            return row
+        }
     }
 }

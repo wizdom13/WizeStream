@@ -712,7 +712,7 @@
                                 android:visibility="gone"
                                 app:tint="@color/white" />
 
-                            <androidx.appcompat.widget.AppCompatImageButton
+                            <org.schabi.newpipe.player.ui.ListenModeButton
                                 android:id="@+id/listenModeButton"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
