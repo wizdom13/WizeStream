@@ -7,10 +7,11 @@ package org.schabi.newpipe.player.ui
 import android.content.Context
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatImageButton
+import org.schabi.newpipe.R
 import org.schabi.newpipe.views.NewPipeTextView
 
 /** The original control keeps its ID, listeners, layout parameters and availability updates. */
-class PlayerActionImageButton @JvmOverloads constructor(
+open class PlayerActionImageButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = androidx.appcompat.R.attr.imageButtonStyle
@@ -23,6 +24,10 @@ class PlayerActionImageButton @JvmOverloads constructor(
         actionVisibility?.setVisibility(visibility) ?: super.setVisibility(visibility)
     }
 
+    protected fun setVisibilityRequired(required: Boolean) {
+        actionVisibility?.setRequired(required)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         actionVisibility?.attach()
@@ -31,6 +36,19 @@ class PlayerActionImageButton @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         actionVisibility?.detach()
         super.onDetachedFromWindow()
+    }
+}
+
+/** Hiding Listen only removes its entry action; an active session keeps its way back to video. */
+class ListenModeButton @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = androidx.appcompat.R.attr.imageButtonStyle
+) : PlayerActionImageButton(context, attrs, defStyleAttr) {
+    fun setListening(listening: Boolean) {
+        isActivated = listening
+        contentDescription = context.getString(if (listening) R.string.exit_listen_mode else R.string.enter_listen_mode)
+        setVisibilityRequired(listening)
     }
 }
 

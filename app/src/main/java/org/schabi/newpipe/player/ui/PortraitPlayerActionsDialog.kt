@@ -1,10 +1,19 @@
 package org.schabi.newpipe.player.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -15,17 +24,20 @@ import org.schabi.newpipe.R
 object PortraitPlayerActionsDialog {
     @JvmStatic
     fun show(context: Context) {
+        val builder = MaterialAlertDialogBuilder(context)
+        val themed = builder.context
         val order = PortraitPlayerActions.keys(context).toMutableList()
-        val adapter = ActionAdapter(context, order)
-        val preview = PortraitActionPreview(context, order)
+        val preview = PortraitActionPreview(themed, order)
+        val adapter = ActionAdapter(themed, order, preview::update)
         val scale = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * scale + 0.5f).toInt()
-        val hint = TextView(context).apply {
+        val hint = TextView(themed).apply {
             setText(R.string.portrait_player_actions_drag_hint)
             setPadding(dp(16), dp(12), dp(16), dp(8))
         }
-        val list = RecyclerView(context).apply {
-            layoutManager = LinearLayoutManager(context)
+        val list = RecyclerView(themed).apply {
+            id = R.id.player_action_order_list
+            layoutManager = LinearLayoutManager(themed)
             this.adapter = adapter
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -41,27 +53,21 @@ object PortraitPlayerActionsDialog {
                 source: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder
             ): Boolean {
-                val from = source.bindingAdapterPosition
-                val to = target.bindingAdapterPosition
-                if (from !in order.indices || to !in order.indices) return false
-                val moved = order.removeAt(from)
-                order.add(to, moved)
-                adapter.notifyItemMoved(from, to)
-                preview.update(order)
-                return true
+                return adapter.move(source.bindingAdapterPosition, target.bindingAdapterPosition)
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
         })
         drag.attachToRecyclerView(list)
+        adapter.startDrag = drag::startDrag
 
-        val content = LinearLayout(context).apply {
+        val content = LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
             addView(preview.view)
             addView(hint)
             addView(list)
         }
-        MaterialAlertDialogBuilder(context)
+        builder
             .setTitle(R.string.portrait_player_actions_title)
             .setView(content)
             .setPositiveButton(R.string.portrait_player_actions_save) { _, _ ->
@@ -74,34 +80,67 @@ object PortraitPlayerActionsDialog {
             .show()
     }
 
-    private class ActionAdapter(
+    internal class ActionAdapter(
         private val context: Context,
-        private val keys: List<String>
+        private val keys: MutableList<String>,
+        private val onMoved: (List<String>) -> Unit
     ) : RecyclerView.Adapter<ActionAdapter.Holder>() {
+        var startDrag: (RecyclerView.ViewHolder) -> Unit = {}
+
+        @SuppressLint("ClickableViewAccessibility") // Each row also exposes accessible move actions.
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val dp = parent.resources.displayMetrics.density
-            val row = TextView(context).apply {
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
-                setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
-                isFocusable = true
-                isLongClickable = true
-                layoutParams = RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
+            val holder = Holder(LayoutInflater.from(context).inflate(R.layout.player_action_order_item, parent, false))
+            holder.handle.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    startDrag(holder)
+                    true
+                } else {
+                    false
+                }
             }
-            return Holder(row)
+            ViewCompat.setAccessibilityDelegate(
+                holder.itemView,
+                object : AccessibilityDelegateCompat() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        val position = holder.bindingAdapterPosition
+                        if (position > 0) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.player_action_move_up, context.getString(R.string.player_action_move_up)))
+                        if (position in 0 until keys.lastIndex) info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.player_action_move_down, context.getString(R.string.player_action_move_down)))
+                    }
+
+                    override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean = when (action) {
+                        R.id.player_action_move_up -> move(holder.bindingAdapterPosition, holder.bindingAdapterPosition - 1)
+                        R.id.player_action_move_down -> move(holder.bindingAdapterPosition, holder.bindingAdapterPosition + 1)
+                        else -> super.performAccessibilityAction(host, action, args)
+                    }
+                }
+            )
+            return holder
         }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
-            val label = PortraitPlayerActions.label(context, keys[position])
-            holder.label.text = "☰  $label"
-            holder.label.contentDescription = "$label. ${context.getString(R.string.portrait_player_actions_drag_hint)}"
+            val key = keys[position]
+            val label = PortraitPlayerActions.label(context, key)
+            holder.label.text = label
+            holder.icon.setImageResource(PlayerActionIcons.drawableId(key))
+            holder.itemView.contentDescription = label
         }
 
         override fun getItemCount(): Int = keys.size
 
-        class Holder(val label: TextView) : RecyclerView.ViewHolder(label)
+        fun move(from: Int, to: Int): Boolean {
+            if (from !in keys.indices || to !in keys.indices || from == to) return false
+            keys.add(to, keys.removeAt(from))
+            notifyItemMoved(from, to)
+            onMoved(keys)
+            return true
+        }
+
+        class Holder(row: View) : RecyclerView.ViewHolder(row) {
+            val icon: ImageView = row.findViewById(R.id.player_action_icon)
+            val label: TextView = row.findViewById(R.id.player_action_label)
+            val handle: View = row.findViewById(R.id.player_action_drag_handle)
+        }
     }
 }
 
