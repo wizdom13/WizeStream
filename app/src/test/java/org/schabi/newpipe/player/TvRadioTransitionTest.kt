@@ -45,7 +45,6 @@ import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.Schedulers
-import java.util.LinkedList
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +81,7 @@ import org.schabi.newpipe.App
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.error.ErrorPanelHelper
+import org.schabi.newpipe.fragments.detail.DetailNavigationHistory
 import org.schabi.newpipe.fragments.detail.TabAdapter
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment
 import org.schabi.newpipe.player.helper.PlayerDataSource
@@ -126,7 +126,7 @@ class TvRadioTransitionTest {
     fun setUp() {
         previousApp = appInstance.get(null)
         previousStack = stack.get(null)
-        stack.set(null, LinkedList<Any>())
+        stack.set(null, DetailNavigationHistory())
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
         activity = activityController.get().apply { setTheme(R.style.DarkTheme) }
         activityController.setup().visible()

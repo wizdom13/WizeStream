@@ -15,7 +15,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import java.time.Duration
-import java.util.LinkedList
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,7 +65,7 @@ class RadioPageCloseTest {
     @Before
     fun setUp() {
         previousStack = stackField.get(null)
-        stackField.set(null, LinkedList<StackItem>())
+        stackField.set(null, DetailNavigationHistory())
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
         activity = activityController.get().apply { setTheme(R.style.DarkTheme) }
         activityController.setup().visible()
@@ -118,6 +117,8 @@ class RadioPageCloseTest {
 
     @Test
     fun artworkCloseStopsPlaybackAndRemovesThePageWithoutLeavingAMiniPlayer() {
+        val navigation = stackField.get(null) as DetailNavigationHistory
+        navigation.push(StackItem(station.serviceId, station.url, station.title, queue), queue)
         assertEquals(View.VISIBLE, binding.detailRadioCloseButton.visibility)
         assertTrue(binding.detailRadioCloseButton.performClick())
         settle()
@@ -126,6 +127,7 @@ class RadioPageCloseTest {
         assertEquals(View.GONE, binding.detailRadioCloseButton.visibility)
         assertNull(fragment.playQueue)
         assertNull(fragment.currentLocalItem)
+        assertTrue("Explicit player close releases its navigation history", navigation.isEmpty())
         verify(holder).stopService()
 
         // Closing before service metadata arrives must not resurrect the dismissed station.

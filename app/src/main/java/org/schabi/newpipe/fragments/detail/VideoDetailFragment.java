@@ -162,8 +162,6 @@ import org.schabi.newpipe.util.external_communication.ShareUtils;
 import org.schabi.newpipe.util.image.CoilHelper;
 import org.schabi.newpipe.util.image.ExtractorImageCompat;
 
-import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -417,6 +415,7 @@ public final class VideoDetailFragment
     @Override
     public void onPlayerDisconnected() {
         player = null;
+        stack.trim(null);
         updateDirectStreamDetails();
         updateMinimizedVideo();
         updatePinnedPlayerLayout();
@@ -492,7 +491,10 @@ public final class VideoDetailFragment
                              final Bundle savedInstanceState) {
         binding = FragmentVideoDetailBinding.inflate(inflater, container, false);
         playQueueObserver = new DetailPlayQueueObserver(getViewLifecycleOwner(),
-                this::updateOverlayPlayQueueButtonVisibility);
+                () -> {
+                    stack.trim(player == null ? null : player.getPlayQueue());
+                    updateOverlayPlayQueueButtonVisibility();
+                });
         playQueueObserver.bind(player == null ? null : player.getPlayQueue());
         applyRelatedSidebarWidth();
         return binding.getRoot();
@@ -940,7 +942,7 @@ public final class VideoDetailFragment
         if (activity.isFinishing()) {
             playQueue = null;
             currentInfo = null;
-            stack = new LinkedList<>();
+            stack.clear();
         }
     }
 
@@ -1397,7 +1399,7 @@ public final class VideoDetailFragment
      * Stack that contains the "navigation history".<br>
      * The peek is the current video.
      */
-    private static LinkedList<StackItem> stack = new LinkedList<>();
+    private static DetailNavigationHistory stack = new DetailNavigationHistory();
 
     @Override
     public boolean onKeyDown(final int keyCode) {
@@ -1435,7 +1437,7 @@ public final class VideoDetailFragment
         }
 
         // Remove top
-        stack.pop();
+        stack.pop(player == null ? null : player.getPlayQueue());
         // Get stack item from the new top
         setupFromHistoryItem(Objects.requireNonNull(stack.peek()));
 
@@ -1568,9 +1570,8 @@ public final class VideoDetailFragment
         setInitialData(newServiceId, newUrl, newTitle, newQueue);
         if (currentLocalItem != null) {
             prepareAndHandleLocalMedia(currentLocalItem, true);
-            if (stack.isEmpty() || !stack.peek().getPlayQueue().equalStreams(playQueue)) {
-                stack.push(new StackItem(newServiceId, newUrl, newTitle, playQueue));
-            }
+            stack.push(new StackItem(newServiceId, newUrl, newTitle, playQueue),
+                    player == null ? null : player.getPlayQueue());
             if (isAutoplayEnabled() || forceFullscreen) {
                 openVideoPlayerAutoFullscreen();
             }
@@ -1892,10 +1893,8 @@ public final class VideoDetailFragment
                             if (playQueue == null) {
                                 playQueue = TimestampedPlayQueue.create(result, url);
                             }
-                            if (stack.isEmpty() || !stack.peek().getPlayQueue()
-                                    .equalStreams(playQueue)) {
-                                stack.push(new StackItem(serviceId, url, title, playQueue));
-                            }
+                            stack.push(new StackItem(serviceId, url, title, playQueue),
+                                    player == null ? null : player.getPlayQueue());
                         }
 
                         if (!result.isUpcoming() && (isAutoplayEnabled() || forceFullscreen
@@ -3418,33 +3417,25 @@ public final class VideoDetailFragment
         }
 
         updateDirectStreamDetails();
+        stack.trim(queue);
         if (radio) {
             updateOverlayPlayQueueButtonVisibility();
             return;
         }
 
-        // This should be the only place where we push data to stack.
-        // It will allow to have live instance of PlayQueue with actual information about
-        // deleted/added items inside Channel/Playlist queue and makes possible to have
-        // a history of played items
+        // Keep recent queue navigation, including edits made while playback is elsewhere.
         @Nullable final StackItem stackPeek = stack.peek();
         if (stackPeek != null && !stackPeek.getPlayQueue().equalStreams(queue)) {
             @Nullable final PlayQueueItem playQueueItem = queue.getItem();
             if (playQueueItem != null) {
                 stack.push(new StackItem(playQueueItem.getServiceId(), playQueueItem.getUrl(),
-                        playQueueItem.getTitle(), queue));
+                        playQueueItem.getTitle(), queue), queue);
                 return;
             } // else continue below
         }
 
-        @Nullable final StackItem stackWithQueue = findQueueInStack(queue);
-        if (stackWithQueue != null) {
-            // On every MainPlayer service's destroy() playQueue gets disposed and
-            // no longer able to track progress. That's why we update our cached disposed
-            // queue with the new one that is active and have the same history.
-            // Without that the cached playQueue will have an old recovery position
-            stackWithQueue.setPlayQueue(queue);
-        }
+        // Service recreation replaces the matching disposed queue and its recovery position.
+        stack.replaceQueue(queue, queue);
     }
 
     @Override
@@ -4057,16 +4048,7 @@ public final class VideoDetailFragment
 
     @Nullable
     private StackItem findQueueInStack(final PlayQueue queue) {
-        StackItem item = null;
-        final Iterator<StackItem> iterator = stack.descendingIterator();
-        while (iterator.hasNext()) {
-            final StackItem next = iterator.next();
-            if (next.getPlayQueue().equalStreams(queue)) {
-                item = next;
-                break;
-            }
-        }
-        return item;
+        return stack.findQueue(queue);
     }
 
     private void replaceQueueIfUserConfirms(final Runnable onAllow) {
