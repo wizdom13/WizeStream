@@ -27,6 +27,10 @@ Release history is listed newest first. The number beside each release is its An
 - Convert supported WebP thumbnails to PNG at their original dimensions for MP3/M4A artwork, within bounded image and request limits, while preserving existing JPEG/PNG bytes and successful audio downloads when optional artwork fails.
 - Identify unsupported image formats in artwork diagnostics without exposing response headers, media URLs, titles or paths.
 
+### Playback performance diagnostics
+
+- Add an opt-in, 30-second inline playback capture in Debug settings, correlating UI responsiveness with buffering and decoder counters without recording media URLs, titles or comment text.
+
 ### Live Radio and Live TV backups
 
 - Include saved radio stations and TV libraries in manual and scheduled full backups, preserving profiles, order, metadata, stream alternatives and favorites.

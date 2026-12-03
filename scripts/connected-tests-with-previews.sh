@@ -14,6 +14,11 @@ collect_previews() {
         timeout 10s adb pull "$history_traces" \
             "$ROOT_DIR/app/build/reports/androidTests/connected/history-navigation" || true
     fi
+    local playback_traces=/sdcard/Download/wizestream-playback-diagnostics
+    if timeout 5s adb shell test -d "$playback_traces"; then
+        timeout 10s adb pull "$playback_traces" \
+            "$ROOT_DIR/app/build/reports/androidTests/connected/inline-playback" || true
+    fi
     kill "$LOGCAT_PID" 2>/dev/null || true
 }
 
