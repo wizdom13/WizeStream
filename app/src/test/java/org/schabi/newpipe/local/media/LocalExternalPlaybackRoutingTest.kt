@@ -190,6 +190,35 @@ class LocalExternalPlaybackRoutingTest {
     }
 
     @Test
+    fun explicitLocalAndDownloadedAudioPopupStayInternalWithExternalAudioEnabled() {
+        preferences(audio = true, video = true)
+        mockStatic(PermissionHelper::class.java).use { permissions ->
+            permissions.`when`<Boolean> { PermissionHelper.isPopupEnabledElseAsk(context) }.thenReturn(true)
+            NavigationHelper.playOnPopupPlayer(context, queue(video = false), true)
+            val local = shadowOf(context).nextStartedService
+            assertEquals(PlayerService::class.java.name, local.component!!.className)
+            assertEquals(PlayerType.POPUP, local.getSerializableExtra(org.schabi.newpipe.player.Player.PLAYER_TYPE))
+
+            val storage = mock(StoredFileHelper::class.java)
+            `when`(storage.uri).thenReturn(Uri.parse(uri))
+            val mission = FinishedMission().apply {
+                this.storage = storage
+                kind = 'a'
+                title = "Downloaded audio"
+                mimeType = "audio/mpeg"
+            }
+            DownloadPlayback.playPopup(context, mission)
+            val downloaded = shadowOf(context).nextStartedService
+            assertEquals(PlayerService::class.java.name, downloaded.component!!.className)
+            assertEquals(PlayerType.POPUP, downloaded.getSerializableExtra(org.schabi.newpipe.player.Player.PLAYER_TYPE))
+            mission.kind = 's'
+            DownloadPlayback.playPopup(context, mission)
+            assertNull(shadowOf(context).nextStartedService)
+            assertNull(shadowOf(context).nextStartedActivity)
+        }
+    }
+
+    @Test
     fun programmaticLocalDetailPlaybackDoesNotEnterTheOnlineExternalDialog() {
         preferences(audio = true, video = true)
         val (fragment, holder) = detail()

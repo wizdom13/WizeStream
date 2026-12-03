@@ -22,6 +22,10 @@
         android:title="@string/enqueue" />
 
     <item
+        android:id="@+id/open_download_popup"
+        android:title="@string/open_in_popup_mode" />
+
+    <item
         android:id="@+id/open_download_externally"
         android:title="@string/open_with" />
 
