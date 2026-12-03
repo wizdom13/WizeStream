@@ -72,6 +72,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Keep notification seeking available when a timeline becomes seekable after the system connects, without changing configured action buttons.
 
+### Offline SponsorBlock
+
+- Load saved offline SponsorBlock segments off the player callback thread and discard results from replaced items or released playback engines.
+
 ### TV casting
 
 - Show connecting and loading states accurately and report when a receiver fails to connect or start playback, while keeping playback on the phone until the TV confirms it has started.
