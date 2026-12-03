@@ -21,6 +21,7 @@ public class DebugSettingsFragment extends BasePreferenceFragment {
         addPreferencesFromResourceRegistry();
         RenderingDiagnosticsSettings.bind(this);
         InlinePlaybackDiagnosticsSettings.bind(this);
+        ProcessPerformanceDiagnosticsSettings.bind(this);
 
         final Preference allowHeapDumpingPreference =
                 requirePreference(R.string.allow_heap_dumping_key);
