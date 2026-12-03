@@ -1210,7 +1210,7 @@ class HistorySyncRecorder private constructor(context: Context) {
     }
 }
 
-private object HistoryRecordCodec {
+internal object HistoryRecordCodec {
     private val json = Json {
         encodeDefaults = true
         explicitNulls = false
