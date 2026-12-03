@@ -69,4 +69,37 @@ class DownloadCaptionGroupingTest {
         assertTrue(DownloadCaptionGrouping.associated(video, rejected).isEmpty())
         assertEquals(0, DownloadCaptionGrouping.captionCounts(listOf(video) + rejected)["video"])
     }
+
+    @Test
+    fun acceptsOnlyGeneratedCollisionSuffixesWithMatchingSource() {
+        val video = mission("source", "My Video(1).mp4", 'v', "video")
+        val original = mission("source", "My Video-en.srt", 's', "original")
+        val duplicate = mission("source", "My Video-pt-BR(2).vtt", 's', "duplicate")
+        val companion = mission("source", "My Video(1).zh-Hant(999).ttml", 's', "companion")
+        val rejected = listOf(
+            mission("different", "My Video-en(1).srt", 's', "other-source"),
+            mission("source", "My Video extra-en(1).srt", 's', "other-title"),
+            mission("source", "My Video-en(0).srt", 's', "zero"),
+            mission("source", "My Video-en(1000).srt", 's', "outside-range"),
+            mission("source", "My Video-en(01).srt", 's', "leading-zero"),
+            mission("source", "My Video-en(other).srt", 's', "not-generated")
+        )
+        val all = listOf(video, original, duplicate, companion) + rejected
+        assertEquals(
+            listOf(original to "en", duplicate to "pt-BR", companion to "zh-Hant"),
+            DownloadCaptionGrouping.associated(video, all)
+        )
+        assertEquals(3, DownloadCaptionGrouping.captionCounts(all)["video"])
+    }
+
+    @Test
+    fun acceptsDuplicateCaptionForOriginalVideoButNotUnknownSources() {
+        val video = mission("source", "My Video.mp4", 'v', "video")
+        val caption = mission("source", "My Video-en(1).srt", 's', "caption")
+        assertEquals(listOf(caption to "en"), DownloadCaptionGrouping.associated(video, listOf(caption)))
+
+        val unknown = mission("", "My Video.mp4", 'v', "unknown")
+        val unknownCaption = mission("", "My Video-en(1).srt", 's', "unknown-caption")
+        assertTrue(DownloadCaptionGrouping.associated(unknown, listOf(unknownCaption)).isEmpty())
+    }
 }
