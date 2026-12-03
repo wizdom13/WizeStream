@@ -21,6 +21,7 @@ import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.transcript.TranscriptDialog
 import org.schabi.newpipe.util.Localization
 import us.shandian.giga.get.FinishedMission
@@ -43,6 +44,7 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
         super.onViewCreated(view, savedInstanceState)
         val inflater = LayoutInflater.from(requireContext())
         val appContext = requireContext().applicationContext
+        val profileId = ProfileManager.getActiveProfileId(appContext)
         viewLifecycleOwner.lifecycleScope.launch {
             val (metadata, download, offline) = withContext(Dispatchers.IO) {
                 val download = DownloadPlayback.find(appContext, item.url)
@@ -50,6 +52,7 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             }
             populateMetadata(inflater, metadata)
             download?.let(::showDownloadMetadata)
+            LocalMediaChapterLinks.add(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline, profileId)
             TranscriptDialog.addLocalButton(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline)
         }
     }
