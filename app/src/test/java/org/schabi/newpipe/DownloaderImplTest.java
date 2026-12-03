@@ -15,11 +15,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Test;
-import org.mockito.ArgumentCaptor;
 import org.schabi.newpipe.error.ReCaptchaActivity;
 import org.schabi.newpipe.extractor.downloader.CancellableCall;
 import org.schabi.newpipe.extractor.downloader.Downloader;
@@ -29,6 +27,7 @@ import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -189,12 +188,25 @@ public class DownloaderImplTest {
 
     private String interceptedCookie(final DownloaderImpl downloader, final Request request)
             throws IOException {
+        try (okhttp3.Response response = interceptNetworkHop(
+                downloader.getClient().networkInterceptors(), 0, request)) {
+            return response.request().header("Cookie");
+        }
+    }
+
+    private okhttp3.Response interceptNetworkHop(final List<Interceptor> interceptors,
+                                                 final int index, final Request request)
+            throws IOException {
+        if (index == interceptors.size()) {
+            return new okhttp3.Response.Builder().request(request)
+                    .protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                    .body(ResponseBody.create("", (okhttp3.MediaType) null)).build();
+        }
         final Interceptor.Chain chain = mock(Interceptor.Chain.class);
         when(chain.request()).thenReturn(request);
-        downloader.getClient().networkInterceptors().get(0).intercept(chain);
-        final ArgumentCaptor<Request> captured = ArgumentCaptor.forClass(Request.class);
-        verify(chain).proceed(captured.capture());
-        return captured.getValue().header("Cookie");
+        when(chain.proceed(any(Request.class))).thenAnswer(invocation ->
+                interceptNetworkHop(interceptors, index + 1, invocation.getArgument(0)));
+        return interceptors.get(index).intercept(chain);
     }
 
     @Test

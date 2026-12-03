@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package org.schabi.newpipe.player.datasource
+
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.CookieJar
+import okhttp3.OkHttpClient
+import org.schabi.newpipe.DownloaderImpl
+import org.schabi.newpipe.network.ProxyConnectionGeneration
+import org.schabi.newpipe.network.VpnNetworkPolicy
+import org.schabi.newpipe.network.VpnRequestInterceptor
+
+/** Generic media keeps GET/range/ICY semantics while sharing the current VPN and proxy route. */
+object ManagedMediaHttp {
+    private val fallback by lazy { OkHttpClient.Builder().build() }
+    private var origin: OkHttpClient? = null
+    private var media: OkHttpClient? = null
+    private val calls = Call.Factory { request -> currentClient().newCall(request) }
+
+    @JvmStatic
+    fun factory(): OkHttpDataSource.Factory = factory(calls)
+
+    internal fun factory(calls: Call.Factory): OkHttpDataSource.Factory = OkHttpDataSource.Factory(calls).setUserAgent(DownloaderImpl.USER_AGENT)
+
+    @Synchronized
+    private fun currentClient(): OkHttpClient {
+        val current = DownloaderImpl.getInstance()?.client ?: VpnNetworkPolicy.client(fallback)
+        if (current !== origin) {
+            origin = current
+            media = mediaClient(current)
+        }
+        return requireNotNull(media)
+    }
+
+    internal fun mediaClient(current: OkHttpClient): OkHttpClient = current.newBuilder().apply {
+        // Media URLs receive only their explicit headers, never an extractor account's cookies.
+        interceptors().removeAll { it !is ProxyConnectionGeneration && it !is VpnRequestInterceptor }
+        networkInterceptors().removeAll { it !is VpnRequestInterceptor }
+        cookieJar(CookieJar.NO_COOKIES)
+        connectTimeout(DefaultHttpDataSource.DEFAULT_CONNECT_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+        readTimeout(DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+        callTimeout(0, TimeUnit.MILLISECONDS)
+        followRedirects(true)
+        followSslRedirects(false)
+    }.build()
+}

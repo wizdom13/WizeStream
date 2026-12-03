@@ -1,7 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:title="@string/proxy_settings_title">
+    android:title="@string/network_settings_title">
+
+    <PreferenceCategory
+        android:layout="@layout/settings_category_header_layout"
+        android:title="@string/require_vpn_title"
+        app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="@string/require_vpn_key"
+            android:defaultValue="false"
+            android:title="@string/require_vpn_title"
+            android:summary="@string/require_vpn_summary"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+        <Preference
+            android:selectable="false"
+            android:summary="@string/require_vpn_limits"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:title="@string/require_vpn_android_settings"
+            app:iconSpaceReserved="false">
+            <intent android:action="android.settings.VPN_SETTINGS" />
+        </Preference>
+    </PreferenceCategory>
 
     <PreferenceCategory
         android:layout="@layout/settings_category_header_layout"

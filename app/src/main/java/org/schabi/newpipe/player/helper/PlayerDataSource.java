@@ -18,7 +18,6 @@ import androidx.media3.exoplayer.smoothstreaming.DefaultSsChunkSource;
 import androidx.media3.exoplayer.smoothstreaming.SsMediaSource;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.TransferListener;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
@@ -26,7 +25,6 @@ import androidx.media3.datasource.cache.CacheKeyFactory;
 import androidx.media3.datasource.cache.SimpleCache;
 
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
-import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.extractor.services.bilibili.BilibiliService;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeAdaptiveDashManifestCreator;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeOtfDashManifestCreator;
@@ -111,7 +109,7 @@ public class PlayerDataSource {
         // make sure the static cache was created: needed by CacheFactories below
         instantiateCacheIfNeeded(context);
 
-        // generic data source factories use DefaultHttpDataSource.Factory
+        // Generic HTTP sources share the current VPN and proxy route through ManagedMediaHttp.
         cachelessDataSourceFactory = new DefaultDataSource.Factory(context,
                 getGenericHttpDataSourceFactory())
                 .setTransferListener(transferListener);
@@ -338,7 +336,7 @@ public class PlayerDataSource {
                     .setRangeParameterEnabled(false)
                     .setRnParameterEnabled(false);
         }
-        return new DefaultHttpDataSource.Factory().setUserAgent(DownloaderImpl.USER_AGENT);
+        return org.schabi.newpipe.player.datasource.ManagedMediaHttp.factory();
     }
 
     private static YoutubeHttpDataSource.Factory getYoutubeHttpDataSourceFactory(

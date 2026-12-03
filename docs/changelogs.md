@@ -74,6 +74,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Recover sustained live buffering in the popup player with the same bounded retries as the main player, preserving Full live rewind instead of silently switching sources.
 
+### VPN requirement
+
+- Add an optional Require VPN for internet setting, with network-bound requests, paused online playback/downloads on VPN loss, and continued local playback.
+- Retire active connections across VPN changes and document HTTP proxy, CAPTCHA browser, local device sync, and Android system-enforcement limits.
+
 ### Playback notifications
 
 - Keep notification seeking available when a timeline becomes seekable after the system connects, without changing configured action buttons.

@@ -20,10 +20,11 @@ internal data class RadioFilters(
 
 internal object RadioDirectory {
     private val mirrors = listOf("https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info")
-    private val client = OkHttpClient.Builder()
+    private val baseClient = OkHttpClient.Builder()
         .callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(false)
         .build()
+    private val client get() = org.schabi.newpipe.network.VpnNetworkPolicy.client(baseClient)
 
     fun search(filters: RadioFilters): List<RadioStation> = query({ mirror -> searchUrl(mirror, filters) }, ::parse)
 
