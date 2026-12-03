@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package org.schabi.newpipe.local.feed
+
+import android.app.Application
+import androidx.room.Room
+import com.grack.nanojson.JsonObject
+import com.grack.nanojson.JsonParser
+import io.reactivex.rxjava3.plugins.RxJavaPlugins
+import io.reactivex.rxjava3.schedulers.Schedulers
+import java.time.OffsetDateTime
+import java.util.Locale
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.schabi.newpipe.NewPipeDatabase
+import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.localization.TimeAgoPatternsManager
+import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeLockupStreamInfoItemExtractor
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
+import org.schabi.newpipe.util.UpcomingStreamCountdown
+
+/** Captured provider metadata passes through extraction, real Room storage and the list label. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, qualifiers = "en-rGB")
+class ScheduledStreamFeedTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val field = NewPipeDatabase::class.java.getDeclaredField("databaseInstance").apply { isAccessible = true }
+    private var previous: Any? = null
+    private lateinit var database: AppDatabase
+    private lateinit var manager: FeedDatabaseManager
+    private var subscription = 0L
+
+    @Before
+    fun setUp() {
+        RxJavaPlugins.setIoSchedulerHandler { Schedulers.trampoline() }
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
+        previous = field.get(null)
+        field.set(null, database)
+        manager = FeedDatabaseManager(context, SubscriptionEntity.DEFAULT_PROFILE_ID)
+        subscription = database.subscriptionDAO().insert(SubscriptionEntity(serviceId = 0, url = "https://example.com/channel", name = "Channel"))
+    }
+
+    @After
+    fun tearDown() {
+        field.set(null, previous)
+        database.close()
+        RxJavaPlugins.reset()
+    }
+
+    @Test
+    fun extractedPremiereRetainsPreciseDateAndCountdownAfterFeedStorage() {
+        val item = extract("abcdefghijk", "Premieres 14/08/2025, 13:00")
+        save(item)
+        val restored = visible(true).single().stream.toStreamInfoItem()
+        assertEquals(true, restored.upcomingStatus)
+        assertEquals(OffsetDateTime.parse("2025-08-14T13:00:00Z"), restored.uploadDate!!.offsetDateTime())
+        assertEquals(false, restored.uploadDate!!.isApproximation)
+        assertEquals(
+            "starts in 1 hour",
+            UpcomingStreamCountdown.label(context, restored, OffsetDateTime.parse("2025-08-14T12:00:00Z").toInstant().toEpochMilli())?.lowercase(Locale.ROOT)
+        )
+        assertNull(UpcomingStreamCountdown.label(context, restored, OffsetDateTime.parse("2025-08-14T14:00:00Z").toInstant().toEpochMilli()))
+    }
+
+    @Test
+    fun bothDatedAndUnknownScheduledItemsRemainInTheFeedUntilUpcomingVisibilityIsDisabled() {
+        val dated = extract("abcdefghijk", "Premieres 14/08/2025, 13:00")
+        val undated = extract("lmnopqrstuv", "Scheduled")
+        save(dated, undated)
+        val shown = visible(true).associateBy { it.stream.url }
+        assertEquals(setOf(dated.url, undated.url), shown.keys)
+        assertNotNull(shown.getValue(dated.url).stream.uploadDate)
+        assertNull(shown.getValue(undated.url).stream.uploadDate)
+        assertEquals(true, shown.getValue(undated.url).stream.upcomingStatus)
+        assertEquals(emptyList<Any>(), visible(false))
+    }
+
+    private fun save(vararg items: StreamInfoItem) = database.runInTransaction {
+        manager.upsertAll(subscription, items.toList(), oldestAllowedDate = OffsetDateTime.parse("2025-08-13T00:00:00Z"))
+    }
+
+    private fun visible(upcoming: Boolean) = manager.getStreams(
+        FeedGroupEntity.GROUP_ALL_ID,
+        true,
+        true,
+        upcoming,
+        FeedScope(0, SubscriptionEntity.YOUTUBE_MODE_REGULAR)
+    ).blockingGet()!!
+
+    private fun extract(id: String, schedule: String): StreamInfoItem {
+        val card: JsonObject = javaClass.getResourceAsStream("/youtube/scheduled-streams/lockup-premiere.json")!!.use {
+            JsonParser.`object`().from(it)
+        }
+        card["contentId"] = id
+        card.getObject("metadata").getObject("lockupMetadataViewModel").getObject("metadata")
+            .getObject("contentMetadataViewModel").getArray("metadataRows").getObject(1)
+            .getArray("metadataParts").getObject(1).getObject("text")["content"] = schedule
+        val parser = TimeAgoPatternsManager.getTimeAgoParserFor(Localization("en", "GB"))
+        return StreamInfoItemsCollector(0).apply { commit(YoutubeLockupStreamInfoItemExtractor(card, parser)) }.items.single()
+    }
+}

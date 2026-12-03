@@ -446,6 +446,15 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
     @Nullable
     @Override
     public String getTextualUploadDate() throws ParsingException {
+        final YoutubeScheduledTime.Scheduled scheduled = YoutubeScheduledTime.read(
+                videoInfo, getStreamType(),
+                timeAgoParser == null ? null : timeAgoParser.getLocalization());
+        if (scheduled != null) {
+            return scheduled.getText();
+        }
+        if (videoInfo.has("contentImage") && Boolean.TRUE.equals(getUpcomingStatus())) {
+            return null;
+        }
         if (getStreamType().equals(StreamType.LIVE_STREAM)) {
             return null;
         }
@@ -542,6 +551,15 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
     @Nullable
     @Override
     public DateWrapper getUploadDate() throws ParsingException {
+        final YoutubeScheduledTime.Scheduled scheduled = YoutubeScheduledTime.read(
+                videoInfo, getStreamType(),
+                timeAgoParser == null ? null : timeAgoParser.getLocalization());
+        if (scheduled != null) {
+            return scheduled.getDate();
+        }
+        if (videoInfo.has("contentImage") && Boolean.TRUE.equals(getUpcomingStatus())) {
+            return null;
+        }
         if (getStreamType().equals(StreamType.LIVE_STREAM)) {
             return null;
         }
