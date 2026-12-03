@@ -30,6 +30,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Recover sustained live buffering in the popup player with the same bounded retries as the main player, preserving Full live rewind instead of silently switching sources.
 
+### TV casting
+
+- Show connecting and loading states accurately and report when a receiver fails to connect or start playback, while keeping playback on the phone until the TV confirms it has started.
+
 ## WizeStream 1.59.0 (`1059000`)
 
 ### Player details
