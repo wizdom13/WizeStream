@@ -12,6 +12,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Restore known video dimensions when the main player attaches so Auto fullscreen can match portrait videos without waiting for another decoder-size callback; keep dimensions tied to their current video.
 
+### Fullscreen playback
+
+- Keep fullscreen video inside the current window after tablet rotation or resizing, preserving picture-in-picture sizing and intentional zoom.
+
 ### Details navigation history
 
 - Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.
