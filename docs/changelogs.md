@@ -8,6 +8,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Clear the destination profile's old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.
 
+### Fullscreen orientation
+
+- Restore known video dimensions when the main player attaches so Auto fullscreen can match portrait videos without waiting for another decoder-size callback; keep dimensions tied to their current video.
+
 ### Details navigation history
 
 - Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.

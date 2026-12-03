@@ -26,6 +26,11 @@ internal class PlayerMedia3ListenerController(
     private val sleepTimerController: SleepTimerPlaybackController
 ) {
     private var refreshVideoGeometry = false
+    private val videoSizeState = PlaybackVideoSizeState()
+
+    fun videoSizeForCurrentItem(metadataStreamKey: String): VideoSize? = videoSizeState.forCurrentItem(player.getExoPlayer()?.currentMediaItem, player.currentItem, metadataStreamKey)
+
+    fun clearVideoSize() = videoSizeState.clear()
 
     fun onAudioSessionIdChanged(audioSessionId: Int) {
         audioController.onAudioSessionChanged(audioSessionId)
@@ -33,6 +38,7 @@ internal class PlayerMedia3ListenerController(
 
     fun onEvents(media3Player: Media3Player) {
         if (player.getExoPlayer() === media3Player) {
+            videoSizeState.onMediaItemChanged(media3Player.currentMediaItem)
             audioController.onMediaItemTransition(media3Player.currentMediaItem)
         }
         metadataController.onEvents(media3Player)
@@ -174,6 +180,7 @@ internal class PlayerMedia3ListenerController(
     }
 
     fun onVideoSizeChanged(videoSize: VideoSize) {
+        videoSizeState.onVideoSizeChanged(player.getExoPlayer()?.currentMediaItem, videoSize)
         if (Player.DEBUG) {
             Log.d(
                 Player.TAG,
