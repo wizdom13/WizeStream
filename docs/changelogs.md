@@ -26,6 +26,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Select all settings or invert the current selection, see the selected count, and use dated filenames when exporting selected settings.
 
+### Live playback
+
+- Recover sustained live buffering in the popup player with the same bounded retries as the main player, preserving Full live rewind instead of silently switching sources.
+
 ## WizeStream 1.59.0 (`1059000`)
 
 ### Player details
