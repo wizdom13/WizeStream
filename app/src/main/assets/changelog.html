@@ -144,6 +144,10 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <ul>
 <li>Restore known video dimensions when the main player attaches so Auto fullscreen can match portrait videos without waiting for another decoder-size callback; keep dimensions tied to their current video.</li>
 </ul>
+<h3>Fullscreen playback</h3>
+<ul>
+<li>Keep fullscreen video inside the current window after tablet rotation or resizing, preserving picture-in-picture sizing and intentional zoom.</li>
+</ul>
 <h3>Details navigation history</h3>
 <ul>
 <li>Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.</li>
