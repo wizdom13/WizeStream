@@ -51,6 +51,7 @@ class FeedLoadManager @JvmOverloads constructor(
 
     private val subscriptionManager = SubscriptionManager(context, profileId)
     private val feedDatabaseManager = FeedDatabaseManager(context, profileId)
+    private val fetchOptions = FeedFetchOptions.read(context)
 
     private val notificationUpdater = PublishProcessor.create<String>()
     private val currentProgress = AtomicInteger(-1)
@@ -250,7 +251,8 @@ class FeedLoadManager @JvmOverloads constructor(
         subscriptionEntity: SubscriptionEntity,
         useFeedExtractor: Boolean
     ): FeedLoadRequest {
-        if (!useFeedExtractor) {
+        if (!useFeedExtractor || fetchOptions.custom) {
+            // RSS cannot certify selected-tab coverage, upcoming status, or a replacement window.
             return FeedLoadRequest(subscriptionEntity)
         }
 
@@ -351,6 +353,14 @@ class FeedLoadManager @JvmOverloads constructor(
             // selected. Completion still advances this batch's progress when it is skipped.
             val current = subscriptionManager.getSubscriptionById(subscriptionEntity.uid)
             if (current == null || !canRefreshSubscription(current, manualRequest)) return Notification.createOnComplete()
+            val ticket = FeedRefreshTicket.begin(profileId, subscriptionEntity.uid)
+            val updateMode = manualRequest?.youtubeModeMask
+                ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
+                ?: subscriptionEntity.youtubeModeMask
+            val before = if (fetchOptions.custom) FeedCacheSnapshot.capture(feedDatabaseManager.database(), profileId, subscriptionEntity.uid, updateMode) else null
+            val policy = fetchOptions.policy()
+            var complete = false
+            var fetchedTabs = emptySet<String>()
             // check for and load new streams
             // either by using the dedicated feed method or by getting the channel info
             var originalInfo: Info? = null
@@ -380,22 +390,21 @@ class FeedLoadManager @JvmOverloads constructor(
                 errors.addAll(channelInfo.errors)
                 originalInfo = channelInfo
 
-                streams = FeedChannelTabLoader.load(
+                val loaded = FeedChannelTabLoader.loadResult(
                     tabs = channelInfo.tabs.filter { tab ->
-                        ChannelTabHelper.fetchFeedChannelTab(context, defaultSharedPreferences, tab)
+                        if (fetchOptions.custom) ChannelTabHelper.getTabName(tab) in fetchOptions.tabs else ChannelTabHelper.fetchFeedChannelTab(context, defaultSharedPreferences, tab)
                     },
                     fetchFirst = { getChannelTab(subscriptionEntity.serviceId, it, true).blockingGet() },
                     fetchMore = { tab, page -> getMoreChannelTabItems(subscriptionEntity.serviceId, tab, page).blockingGet() },
                     isCancelled = cancelSignal::get,
-                    oldestAllowedDate = FeedDatabaseManager.oldestAllowedDate(context),
+                    oldestAllowedDate = policy.retentionCutoff ?: FeedDatabaseManager.oldestAllowedDate(context),
                     errors = errors,
-                    maximumContinuationPages = FeedExtractionPlanner.continuationLimit(
-                        defaultSharedPreferences.getBoolean(
-                            context.getString(R.string.feed_extended_history_key),
-                            false
-                        )
-                    )
-                ).filterIsInstance<StreamInfoItem>()
+                    maximumContinuationPages = FeedExtractionPlanner.continuationLimit(fetchOptions.extendedHistory),
+                    policy = policy
+                )
+                streams = loaded.items.filterIsInstance<StreamInfoItem>()
+                complete = loaded.complete
+                fetchedTabs = loaded.tabs
             }
 
             FeedItemDateResolver.applyApproximateDates(
@@ -409,7 +418,21 @@ class FeedLoadManager @JvmOverloads constructor(
                     originalInfo!!,
                     streams!!,
                     errors
-                )
+                ).also { update ->
+                    if (fetchOptions.custom) {
+                        update.fetchContext = FeedRefreshContext(
+                            options = fetchOptions,
+                            policy = policy,
+                            complete = complete && errors.isEmpty(),
+                            tabs = fetchedTabs,
+                            before = before,
+                            ticket = ticket,
+                            subscriptionService = subscriptionEntity.serviceId,
+                            subscriptionUrl = subscriptionEntity.url,
+                            modeMask = updateMode
+                        )
+                    }
+                }
             )
         } catch (e: Throwable) {
             val request = "${subscriptionEntity.serviceId}:${subscriptionEntity.url}"
@@ -433,7 +456,15 @@ class FeedLoadManager @JvmOverloads constructor(
     private fun postProcessFeed(cleanUp: Boolean) = Completable.fromRunnable {
         postEvent(FeedEventManager.Event.ProgressEvent(R.string.feed_processing_message))
         // A one-channel refresh must not expire other channels' cached feed memberships.
-        if (cleanUp) feedDatabaseManager.removeOrphansOrOlderStreams()
+        if (cleanUp) {
+            if (fetchOptions.custom) {
+                // Custom policies prune only a completed subscription/mode scope in its write
+                // transaction. An incomplete refresh must not age unrelated cached memberships.
+                feedDatabaseManager.database().streamDAO().deleteOrphans()
+            } else {
+                feedDatabaseManager.removeOrphansOrOlderStreams()
+            }
+        }
 
         postEvent(FeedEventManager.Event.SuccessResultEvent(feedResultsHolder.itemsErrors))
     }.doOnSubscribe {
@@ -448,7 +479,7 @@ class FeedLoadManager @JvmOverloads constructor(
         subscription: SubscriptionEntity,
         manualRequest: ChannelFeedRefreshRequest?
     ): Boolean {
-        if (manualRequest == null) return !subscription.feedMuted
+        if (manualRequest == null) return !cancelSignal.get() && !subscription.feedMuted
         return !cancelSignal.get() && manualRequest.profileId == profileId && manualRequest.matches(subscription) &&
             SavedServicePolicy.canRefresh(
                 subscription.serviceId,
@@ -482,76 +513,122 @@ class FeedLoadManager @JvmOverloads constructor(
     ) : Function<Notification<FeedUpdateInfo>, Notification<FeedUpdateInfo>> {
 
         override fun apply(notification: Notification<FeedUpdateInfo>): Notification<FeedUpdateInfo> {
+            if (cancelSignal.get()) return Notification.createOnComplete()
+            // Release bounded pre-fetch snapshots after this write, including retained worker results.
+            val refresh = notification.value?.fetchContext
+            notification.value?.fetchContext = null
             var archiveItems: List<StreamInfoItem>? = null
             var notificationCommitted: (() -> Unit)? = null
             var discarded = false
-            feedDatabaseManager.database().runInTransaction {
-                when {
-                    notification.isOnNext -> {
-                        val info = notification.value!!
-                        // A user can unsubscribe or mute while this channel is still fetching.
-                        // Reread under the write transaction so its result cannot undo that choice.
-                        val subscription = subscriptionManager.getSubscriptionById(info.uid)
-                        if (subscription == null || !canRefreshSubscription(subscription, manualRequest)) {
-                            info.newStreams = emptyList()
-                            discarded = true
-                            return@runInTransaction
-                        }
-                        val updateModeMask = manualRequest?.youtubeModeMask
-                            ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
-                            ?: info.youtubeModeMask
-
-                        notification.value!!.newStreams = filterNewStreams(info.streams)
-                        if (manualRequest == null) {
-                            notificationCommitted = notificationRecorder?.invoke(feedDatabaseManager.database(), info, subscription)
-                        }
-
-                        feedDatabaseManager.upsertAll(
-                            info.uid,
-                            info.streams,
-                            updateModeMask,
-                            uploaderAvatarUrl = info.avatarUrl,
-                            isComplete = info.errors.isEmpty()
-                        )
-                        subscriptionManager.updateFromInfo(info)
-                        archiveItems = info.streams
-
-                        if (info.errors.isNotEmpty()) {
-                            feedResultsHolder.addErrors(
-                                info.errors.map {
-                                    FeedLoadService.RequestException(
-                                        info.uid,
-                                        "${info.serviceId}:${info.url}",
-                                        it
-                                    )
-                                }
-                            )
-                            feedDatabaseManager.markAsOutdated(info.uid, updateModeMask)
-                        }
-                    }
-
-                    notification.isOnError -> {
-                        val error = notification.error
-                        if (error is FeedLoadService.RequestException) {
-                            val subscription =
-                                subscriptionManager.getSubscriptionById(
-                                    error.subscriptionId
-                                )
+            try {
+                feedDatabaseManager.database().runInTransaction {
+                    when {
+                        notification.isOnNext -> {
+                            val info = notification.value!!
+                            // A user can unsubscribe or mute while this channel is still fetching.
+                            // Reread under the write transaction so its result cannot undo that choice.
+                            val subscription = subscriptionManager.getSubscriptionById(info.uid)
                             if (subscription == null || !canRefreshSubscription(subscription, manualRequest)) {
+                                info.newStreams = emptyList()
                                 discarded = true
                                 return@runInTransaction
                             }
                             val updateModeMask = manualRequest?.youtubeModeMask
                                 ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
-                                ?: subscription.youtubeModeMask
-                            feedDatabaseManager.markAsOutdated(
-                                error.subscriptionId,
-                                updateModeMask
+                                ?: info.youtubeModeMask
+
+                            if (refresh != null && (
+                                    subscription.serviceId != refresh.subscriptionService || subscription.url != refresh.subscriptionUrl ||
+                                        subscription.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID && subscription.youtubeModeMask and updateModeMask != updateModeMask
+                                    )
+                            ) {
+                                discarded = true
+                                return@runInTransaction
+                            }
+                            val replacement = if (refresh != null && info.errors.isEmpty() &&
+                                !cancelSignal.get() && ProfileManager.getActiveProfileId(context) == profileId &&
+                                ProfileManager.getProfile(context, profileId) != null && refresh.options == FeedFetchOptions.read(context)
+                            ) {
+                                FeedCacheReplacement.plan(
+                                    database = feedDatabaseManager.database(),
+                                    profile = profileId,
+                                    subscription = info.uid,
+                                    mode = updateModeMask,
+                                    refresh = refresh,
+                                    selected = info.streams,
+                                    retention = refresh.policy.retentionCutoff ?: FeedDatabaseManager.oldestAllowedDate(context)
+                                )
+                            } else {
+                                emptyList()
+                            }
+
+                            notification.value!!.newStreams = filterNewStreams(info.streams)
+                            if (manualRequest == null) {
+                                notificationCommitted = notificationRecorder?.invoke(feedDatabaseManager.database(), info, subscription)
+                            }
+
+                            feedDatabaseManager.upsertAll(
+                                info.uid,
+                                info.streams,
+                                updateModeMask,
+                                oldestAllowedDate = refresh?.policy?.retentionCutoff ?: FeedDatabaseManager.oldestAllowedDate(context),
+                                uploaderAvatarUrl = info.avatarUrl,
+                                // Custom policy writes replace only the scoped plan below. Partial,
+                                // capped or excluded tabs cannot remove old live memberships.
+                                isComplete = !fetchOptions.custom && refresh == null && info.errors.isEmpty()
                             )
+                            if (replacement.isNotEmpty()) {
+                                FeedCacheReplacement.apply(feedDatabaseManager.database(), profileId, info.uid, updateModeMask, replacement)
+                            }
+                            subscriptionManager.updateFromInfo(info)
+                            if (refresh != null && (
+                                    cancelSignal.get() || ProfileManager.getActiveProfileId(context) != profileId || ProfileManager.getProfile(context, profileId) == null ||
+                                        replacement.isNotEmpty() && (refresh.options != FeedFetchOptions.read(context) || !refresh.ticket.isCurrent())
+                                    )
+                            ) {
+                                throw FeedRefreshDiscarded()
+                            }
+                            archiveItems = info.streams
+
+                            if (info.errors.isNotEmpty()) {
+                                feedResultsHolder.addErrors(
+                                    info.errors.map {
+                                        FeedLoadService.RequestException(
+                                            info.uid,
+                                            "${info.serviceId}:${info.url}",
+                                            it
+                                        )
+                                    }
+                                )
+                                feedDatabaseManager.markAsOutdated(info.uid, updateModeMask)
+                            }
                         }
-                        feedResultsHolder.addError(error!!)
+
+                        notification.isOnError -> {
+                            val error = notification.error
+                            if (error is FeedLoadService.RequestException) {
+                                val subscription =
+                                    subscriptionManager.getSubscriptionById(
+                                        error.subscriptionId
+                                    )
+                                if (subscription == null || !canRefreshSubscription(subscription, manualRequest)) {
+                                    discarded = true
+                                    return@runInTransaction
+                                }
+                                val updateModeMask = manualRequest?.youtubeModeMask
+                                    ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
+                                    ?: subscription.youtubeModeMask
+                                feedDatabaseManager.markAsOutdated(
+                                    error.subscriptionId,
+                                    updateModeMask
+                                )
+                            }
+                            feedResultsHolder.addError(error!!)
+                        }
                     }
                 }
+            } catch (_: FeedRefreshDiscarded) {
+                return Notification.createOnComplete()
             }
             notificationCommitted?.invoke()
             // Archive only after the Room write succeeds, without retaining it in the feed UI.
@@ -596,6 +673,8 @@ class FeedLoadManager @JvmOverloads constructor(
         private val DELAY_BETWEEN_BATCHES_MILLIS = (500L..1500L)
     }
 }
+
+private class FeedRefreshDiscarded : RuntimeException()
 
 private data class FeedLoadRequest(
     val subscriptionEntity: SubscriptionEntity,

@@ -406,6 +406,31 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <ListPreference
+            android:key="feed_fetch_window"
+            android:title="@string/feed_fetch_window_title"
+            android:summary="@string/feed_fetch_window_summary"
+            android:entries="@array/feed_fetch_window_entries"
+            android:entryValues="@array/feed_fetch_window_values"
+            android:defaultValue="existing"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:key="feed_keep_older_items"
+            android:title="@string/feed_keep_older_title"
+            android:summary="@string/feed_keep_older_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <Preference
+            android:title="@string/feed_fetch_policy_help_title"
+            android:summary="@string/feed_fetch_policy_help"
+            android:selectable="false"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
     </PreferenceCategory>
     <SwitchPreferenceCompat
         android:key="@string/playlist_swipe_remove_key"
