@@ -41,7 +41,6 @@ import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
-import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -334,6 +333,8 @@ public final class VideoDetailFragment
     private TabAdapter pageAdapter;
     private View activityToolbarLayout;
     private View.OnLayoutChangeListener toolbarLayoutChangeListener;
+    @Nullable
+    private FullscreenViewportSynchronizer fullscreenViewportSynchronizer;
     private int activityStatusBarInset;
     private int detailNavigationBaseBottomMargin;
     private int appBarBaseStartMargin;
@@ -948,6 +949,10 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        if (fullscreenViewportSynchronizer != null) {
+            fullscreenViewportSynchronizer.close();
+            fullscreenViewportSynchronizer = null;
+        }
         if (playQueueObserver != null) {
             playQueueObserver.close();
             playQueueObserver = null;
@@ -1290,8 +1295,12 @@ public final class VideoDetailFragment
         viewPagerBaseBottomMargin = viewPagerParams.bottomMargin;
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             updateDetailNavigationBottomInset();
+            if (fullscreenViewportSynchronizer != null) {
+                fullscreenViewportSynchronizer.refresh();
+            }
             return windowInsets;
         });
+        bindFullscreenViewport();
         ViewCompat.requestApplyInsets(binding.getRoot());
         activityToolbarLayout = requireActivity().findViewById(R.id.toolbar_layout);
         activityStatusBarInset = Math.max(activityToolbarLayout.getPaddingTop(), 0);
@@ -2543,18 +2552,23 @@ public final class VideoDetailFragment
             new ViewTreeObserver.OnPreDrawListener() {
                 @Override
                 public boolean onPreDraw() {
-                    final DisplayMetrics metrics = getResources().getDisplayMetrics();
-
                     if (getView() != null) {
-                        final int height = (DeviceUtils.isInMultiWindow(activity)
-                                ? requireView()
-                                : activity.getWindow().getDecorView()).getHeight();
-                        setHeightThumbnail(height, metrics);
-                        getView().getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+                        setHeightThumbnail();
                     }
                     return false;
                 }
             };
+
+    void bindFullscreenViewport() {
+        if (fullscreenViewportSynchronizer != null) {
+            fullscreenViewportSynchronizer.close();
+        }
+        fullscreenViewportSynchronizer = new FullscreenViewportSynchronizer(
+                getViewLifecycleOwner(),
+                binding.detailMainContent,
+                () -> !nativePipPrepared && isFullscreen() && player.videoPlayerSelected(),
+                height -> setHeightThumbnail(height, getResources().getDisplayMetrics()));
+    }
 
     /**
      * Method which controls the size of thumbnail and the size of main player inside
@@ -2569,9 +2583,13 @@ public final class VideoDetailFragment
         requireView().getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
 
         if (isFullscreen()) {
-            final int height = (DeviceUtils.isInMultiWindow(activity)
-                    ? requireView()
-                    : activity.getWindow().getDecorView()).getHeight();
+            // The decor may still have the previous orientation's nonzero height. The bounded
+            // detail viewport wins once measured; its listener follows the final window resize.
+            final int viewportHeight = nativePipPrepared ? 0
+                    : FullscreenViewportSynchronizer.measuredHeight(binding.detailMainContent);
+            final int height = viewportHeight > 0 ? viewportHeight
+                    : (DeviceUtils.isInMultiWindow(activity)
+                            ? requireView() : activity.getWindow().getDecorView()).getHeight();
             // Height is zero when the view is not yet displayed like after orientation change
             if (height != 0) {
                 setHeightThumbnail(height, metrics);
@@ -2591,10 +2609,15 @@ public final class VideoDetailFragment
         // the pre-PiP thumbnail height: it centers the surface outside the small visible window.
         final int newHeight = nativePipPrepared && binding.getRoot().getHeight() > 0
                 ? binding.getRoot().getHeight() : requestedHeight;
-        binding.detailThumbnailImageView.setLayoutParams(
-                new FrameLayout.LayoutParams(
-                        RelativeLayout.LayoutParams.MATCH_PARENT, newHeight));
-        binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        final ViewGroup.LayoutParams thumbnailParams =
+                binding.detailThumbnailImageView.getLayoutParams();
+        if (thumbnailParams.height != newHeight) {
+            thumbnailParams.height = newHeight;
+            binding.detailThumbnailImageView.setLayoutParams(thumbnailParams);
+        }
+        if (binding.detailThumbnailImageView.getMinimumHeight() != newHeight) {
+            binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        }
         updatePinnedPlayerLayout(newHeight);
         if (isPlayerAvailable()) {
             final int maxHeight = (int) (metrics.heightPixels * MAX_PLAYER_HEIGHT);
