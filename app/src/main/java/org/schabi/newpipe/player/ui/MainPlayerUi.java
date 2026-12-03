@@ -178,6 +178,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         super.setupAfterIntent();
 
         initVideoPlayer();
+        updateVideoContentIdentityFromCurrentItem();
+        restoreKnownVideoSize();
         directlyOpenFullscreenIfNeeded();
         // A reused UI must retry attachment after the intent installs the new queue, so an
         // explicit startup fullscreen request cannot be consumed by the previous video.
@@ -361,6 +363,13 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         context.getContentResolver().unregisterContentObserver(settingsContentObserver);
 
         binding.getRoot().removeOnLayoutChangeListener(this);
+    }
+
+    @Override
+    public void initPlayer() {
+        super.initPlayer();
+        updateVideoContentIdentityFromCurrentItem();
+        restoreKnownVideoSize();
     }
 
     @Override
@@ -897,6 +906,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
         updateAmbientMode();
         updateVideoContentIdentity(info.getServiceId(), info.getUrl());
+        restoreKnownVideoSize();
         binding.openInBrowser.setVisibility(View.VISIBLE);
         showHideKodiButton();
         if (tvCastControl != null) {
@@ -919,6 +929,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
         updateAmbientMode();
         updateVideoContentIdentity(tag.getServiceId(), tag.getStreamUrl());
+        restoreKnownVideoSize();
         binding.openInBrowser.setVisibility(View.GONE);
         binding.playWithKodi.setVisibility(View.GONE);
         if (tvCastControl != null) {
@@ -1488,6 +1499,26 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         final PlayQueueItem currentItem = player.getCurrentItem();
         if (currentItem != null) {
             updateVideoContentIdentity(currentItem.getServiceId(), currentItem.getUrl());
+        }
+    }
+
+    private void restoreKnownVideoSize() {
+        if (videoOrientationStreamKey == null) {
+            return;
+        }
+        final VideoSize size = player.knownVideoSizeForCurrentItem(videoOrientationStreamKey);
+        if (size == null) {
+            return;
+        }
+        final FullscreenOrientationPolicy.VideoContentOrientation previous =
+                videoContentOrientation;
+        onVideoSizeChanged(size);
+        if (previous == videoContentOrientation && !DeviceUtils.isTv(context)
+                && !DeviceUtils.isTablet(context)) {
+            // initPlayer can run before this UI is added to PlayerUiList. Reconcile a pending
+            // request again after metadata/intent attachment makes the UI discoverable.
+            player.getFragmentListener().ifPresent(
+                    listener -> listener.onVideoContentOrientationChanged());
         }
     }
 
