@@ -20,7 +20,19 @@ internal object DownloadPlayback {
 
     @JvmStatic
     fun play(context: Context, mission: FinishedMission) {
-        val storage = mission.storage ?: return
+        val queue = localQueue(mission) ?: return
+        NavigationHelper.playOnMainPlayer(context, queue, false)
+    }
+
+    @JvmStatic
+    fun playPopup(context: Context, mission: FinishedMission) {
+        val queue = localQueue(mission) ?: return
+        NavigationHelper.playOnPopupPlayer(context, queue, true)
+    }
+
+    private fun localQueue(mission: FinishedMission): LocalMediaPlayQueue? {
+        if (!canPlay(mission)) return null
+        val storage = mission.storage ?: return null
         val uri = storage.uri.toString()
         val item = PlayQueueItem.localMedia(
             mission.title?.takeIf { it.isNotBlank() } ?: storage.name.orEmpty(),
@@ -34,7 +46,7 @@ internal object DownloadPlayback {
             mission.kind == 'v',
             mission.thumbnailUrl
         )
-        NavigationHelper.playOnMainPlayer(context, LocalMediaPlayQueue(listOf(item), 0), false)
+        return LocalMediaPlayQueue(listOf(item), 0)
     }
 
     @WorkerThread
