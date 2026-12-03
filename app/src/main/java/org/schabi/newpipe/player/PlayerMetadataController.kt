@@ -32,14 +32,31 @@ internal class PlayerMetadataController(
     private val playbackParametersController: PlaybackParametersController,
     private val sponsorBlockController: SponsorBlockPlaybackController,
     private val thumbnailController: PlayerThumbnailController,
-    private val localMetadataController: PlayerLocalMetadataController
+    private val localMetadataController: PlayerLocalMetadataController,
+    private val offlineRequest: OfflineSponsorBlockRequest = OfflineSponsorBlockRequest.create(context)
 ) {
     var currentMetadata: MediaItemTag? = null
         private set
 
+    private var offlineEngine: Media3Player? = null
+    private var offlineTag: LocalMediaItemTag? = null
+
     fun onEvents(media3Player: Media3Player) {
-        MediaItemTag.from(media3Player.currentMediaItem).ifPresent { tag ->
-            if (tag === currentMetadata) return@ifPresent
+        if (player.getExoPlayer() !== media3Player) return
+        val metadata = MediaItemTag.from(media3Player.currentMediaItem)
+        if (!metadata.isPresent) {
+            cancelOfflineSponsorBlock()
+            return
+        }
+        metadata.ifPresent { tag ->
+            if (tag === currentMetadata) {
+                // A rebuilt engine can reuse the same tag, but must own a new request.
+                if (tag is LocalMediaItemTag && tag.item.isLocalMedia) {
+                    loadOfflineSponsorBlock(media3Player, tag)
+                }
+                return@ifPresent
+            }
+            cancelOfflineSponsorBlock()
             val previousInfo = currentMetadata?.maybeStreamInfo?.orElse(null)
             val previousAudioTrack = currentMetadata?.maybeAudioTrack?.orElse(null)
             currentMetadata = tag
@@ -94,6 +111,7 @@ internal class PlayerMetadataController(
                     player.notifyMetadataUpdateToListeners()
                     player.UIs().call { ui -> ui.onMetadataChanged(player.presentationMetadata ?: tag) }
                 } else {
+                    loadOfflineSponsorBlock(media3Player, tag)
                     updateMetadataForLocalMedia(tag.item)
                 }
             }
@@ -101,7 +119,34 @@ internal class PlayerMetadataController(
     }
 
     fun clear() {
+        cancelOfflineSponsorBlock()
         currentMetadata = null
+    }
+
+    private fun loadOfflineSponsorBlock(engine: Media3Player, tag: LocalMediaItemTag) {
+        if (offlineEngine === engine && offlineTag === tag) return
+        cancelOfflineSponsorBlock()
+        // Retire the previous item's markers before scheduling any provider access.
+        sponsorBlockController.updateSegments(emptyList())
+        offlineEngine = engine
+        offlineTag = tag
+        offlineRequest.load(
+            tag.item.url,
+            {
+                player.getExoPlayer() === engine &&
+                    currentMetadata === tag &&
+                    MediaItemTag.from(engine.currentMediaItem).orElse(null) === tag
+            },
+            sponsorBlockController::updateSegments
+        )
+    }
+
+    fun cancelOfflineSponsorBlock() {
+        val hadOfflineItem = offlineEngine != null
+        offlineEngine = null
+        offlineTag = null
+        offlineRequest.cancel()
+        if (hadOfflineItem) sponsorBlockController.updateSegments(emptyList())
     }
 
     fun currentStreamInfo(): Optional<StreamInfo> = Optional.ofNullable(currentMetadata)
@@ -118,6 +163,7 @@ internal class PlayerMetadataController(
 
         player.liveQualityController.onItemLoaded()
         localMetadataController.cancel()
+        cancelOfflineSponsorBlock()
         playbackParametersController.applySpeedProfile(info)
         sponsorBlockController.updateSegments(info)
         maybeAutoQueueNextStream(info)
@@ -136,9 +182,6 @@ internal class PlayerMetadataController(
         item: org.schabi.newpipe.player.playqueue.PlayQueueItem
     ) {
         player.liveQualityController.onItemLoaded()
-        sponsorBlockController.updateSegments(
-            org.schabi.newpipe.download.OfflineSponsorBlockStore.load(context, item.url)
-        )
         thumbnailController.loadLocal(item)
         localMetadataController.load(item)
         historyController.registerViewed(item)
