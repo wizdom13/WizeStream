@@ -366,6 +366,7 @@ class Player(
 
     fun clearExoPlayerForLifecycle() {
         streamController.onPlayerReleasing()
+        media3ListenerController.clearVideoSize()
         media3Player = null
     }
 
@@ -784,6 +785,8 @@ class Player(
     fun setCaptionPreference(language: String?) = captionController.setPreference(language)
 
     override fun onVideoSizeChanged(videoSize: VideoSize) = media3ListenerController.onVideoSizeChanged(videoSize)
+
+    fun knownVideoSizeForCurrentItem(metadataStreamKey: String): VideoSize? = media3ListenerController.videoSizeForCurrentItem(metadataStreamKey)
 
     fun setFragmentListener(listener: PlayerServiceEventListener) = eventDispatcher.setFragmentListener(listener)
 
