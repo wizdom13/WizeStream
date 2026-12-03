@@ -31,6 +31,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Add an opt-in, 30-second inline playback capture in Debug settings, correlating UI responsiveness with buffering and decoder counters without recording media URLs, titles or comment text.
 
+### Saved radio stations
+
+- Rename saved custom Live Radio stations and edit or clear their HTTPS logo URLs while preserving their identity, metadata and saved position.
+- Move saved radio stations up or down, or browse them alphabetically without changing their manual order; station actions are now available from each row.
+
 ### Live Radio and Live TV backups
 
 - Include saved radio stations and TV libraries in manual and scheduled full backups, preserving profiles, order, metadata, stream alternatives and favorites.

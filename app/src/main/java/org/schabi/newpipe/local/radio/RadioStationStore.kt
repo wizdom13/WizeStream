@@ -28,8 +28,51 @@ internal class RadioStationStore(context: Context, private val profileId: String
     fun setFavorite(station: RadioStation, favorite: Boolean): Boolean = synchronized(lock) {
         if (ProfileManager.getActiveProfileId(app) != profileId || ProfileManager.getProfile(app, profileId) == null) return false
         val current = read()
-        val next = current.filterNot { it.url == station.url }.let { if (favorite) it + station else it }
+        // A playback queue or directory result may predate a saved rename/reorder.
+        if (current.any { it.url == station.url } == favorite) return true
+        val next = if (favorite) current + station else current.filterNot { it.url == station.url }
         preferences.edit { putString(profileId, JSONArray().apply { next.forEach { put(it.json()) } }.toString()) }
+        true
+    }
+
+    /** Apply only edited fields to the latest record, keeping its identity and current position. Run off the UI thread. */
+    fun editMetadata(url: String, change: RadioStationMetadataChange): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile()) return false
+        val current = read()
+        val index = current.indexOfFirst { it.url == url }
+        val station = current.getOrNull(index)?.takeIf { it.canEditSavedMetadata } ?: return false
+        val name = change.name?.trim()?.also { require(it.isNotEmpty()) { "Missing station name" } } ?: station.name
+        val logo = if (change.logo == null) {
+            station.logoUrl
+        } else {
+            change.logo.url?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                requireNotNull(secureRadioUrl(it)) { "Unsupported station logo URL" }
+            }
+        }
+        val updated = station.copy(name = name, logoUrl = logo)
+        if (updated == station) return true
+        writeOwned(current.toMutableList().apply { set(index, updated) })
+    }
+
+    /** Move relative to the latest manual order, never to stale adapter positions or station copies. */
+    fun move(url: String, direction: RadioStationMove): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile()) return false
+        val current = read()
+        val index = current.indexOfFirst { it.url == url }
+        if (index < 0) return false
+        val destination = index + direction.offset
+        if (destination !in current.indices) return true
+        writeOwned(current.toMutableList().apply { add(destination, removeAt(index)) })
+    }
+
+    fun sortOrder(): RadioSavedSortOrder = RadioSavedSortOrder.entries.firstOrNull {
+        it.name == preferences.getString("$profileId.sortOrder", null)
+    } ?: RadioSavedSortOrder.MANUAL
+
+    /** Presentation only: the profile's station array remains in manual order. */
+    fun setSortOrder(order: RadioSavedSortOrder): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile()) return false
+        preferences.edit { putString("$profileId.sortOrder", order.name) }
         true
     }
 
@@ -47,14 +90,7 @@ internal class RadioStationStore(context: Context, private val profileId: String
         if (added.isNotEmpty() && current.size + added.size > RadioPlaylistFiles.MAX_STATIONS) throw TvPlaylistLimitException()
         if (!ownsActiveProfile()) return null
         if (added.isNotEmpty()) {
-            val json = JSONArray().apply { (current + added).forEach { put(it.json()) } }.toString()
-            if (!ownsActiveProfile()) return null
-            val previous = preferences.getString(profileId, null)
-            if (!preferences.edit().putString(profileId, json).commit()) {
-                // SharedPreferences updates memory before reporting a failed disk write.
-                preferences.edit { if (previous == null) remove(profileId) else putString(profileId, previous) }
-                throw IOException("Could not save stations")
-            }
+            if (!writeOwned(current + added)) return null
         }
         RadioStationImportResult(added.size, stations.size - added.size)
     }
@@ -62,7 +98,24 @@ internal class RadioStationStore(context: Context, private val profileId: String
     private fun ownsActiveProfile(): Boolean = ProfileManager.getActiveProfileId(app) == profileId &&
         ProfileManager.getProfile(app, profileId) != null
 
-    fun delete(): Unit = synchronized(lock) { preferences.edit { remove(profileId) } }
+    private fun writeOwned(stations: List<RadioStation>): Boolean {
+        val json = JSONArray().apply { stations.forEach { put(it.json()) } }.toString()
+        if (!ownsActiveProfile()) return false
+        val previous = preferences.getString(profileId, null)
+        if (!preferences.edit().putString(profileId, json).commit()) {
+            // SharedPreferences updates memory before reporting a failed disk write.
+            preferences.edit { if (previous == null) remove(profileId) else putString(profileId, previous) }
+            throw IOException("Could not save stations")
+        }
+        return true
+    }
+
+    fun delete(): Unit = synchronized(lock) {
+        preferences.edit {
+            remove(profileId)
+            remove("$profileId.sortOrder")
+        }
+    }
 
     /** Full restore owns the profile selection; it also restores inactive profiles. */
     internal fun hasStoredLibrary(): Boolean = synchronized(lock) { preferences.contains(profileId) }
