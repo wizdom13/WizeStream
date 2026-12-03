@@ -64,6 +64,21 @@ internal class RadioStationStore(context: Context, private val profileId: String
 
     fun delete(): Unit = synchronized(lock) { preferences.edit { remove(profileId) } }
 
+    /** Full restore owns the profile selection; it also restores inactive profiles. */
+    internal fun hasStoredLibrary(): Boolean = synchronized(lock) { preferences.contains(profileId) }
+
+    internal fun backupJson(): String? = synchronized(lock) { preferences.getString(profileId, null) }
+
+    internal fun replaceFromBackup(stations: List<RadioStation>?): Unit = synchronized(lock) {
+        val previous = preferences.getString(profileId, null)
+        val editor = preferences.edit()
+        if (stations == null) editor.remove(profileId) else editor.putString(profileId, JSONArray().apply { stations.forEach { put(it.json()) } }.toString())
+        if (!editor.commit()) {
+            preferences.edit { if (previous == null) remove(profileId) else putString(profileId, previous) }
+            throw IOException("Could not restore saved radio stations")
+        }
+    }
+
     companion object {
         const val PREFERENCES = "live_radio_stations"
         private val lock = Any()

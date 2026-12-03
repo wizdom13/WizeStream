@@ -30,6 +30,9 @@ import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.Migrations
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.radio.RadioStation
+import org.schabi.newpipe.local.radio.RadioStationStore
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.recommendations.LocalRecommendations
 import org.schabi.newpipe.settings.export.BackupFileLocator
 import org.schabi.newpipe.settings.export.ImportExportManager
@@ -75,6 +78,8 @@ class ManualDatabaseBackupTest {
         PreferenceManager.getDefaultSharedPreferences(context).edit().putString("backup-test", "settings kept").commit()
         context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
             .edit().putString("backup-model", "recommendations kept").commit()
+        val profile = ProfileManager.getActiveProfileId(context)
+        assertTrue(RadioStationStore(context, profile).setFavorite(RadioStation("Backup radio", "https://radio.example/saved"), true))
         val before = temporarySnapshots()
         val output = File.createTempFile("backup-output-test-", ".zip", context.cacheDir)
         val extracted = File.createTempFile("backup-restored-test-", ".db", context.cacheDir)
@@ -99,6 +104,18 @@ class ManualDatabaseBackupTest {
                 assertEquals("settings kept", preferences.getString("backup-test"))
                 val recommendations = zip.getInputStream(zip.getEntry(BackupFileLocator.FILE_NAME_LOCAL_RECOMMENDATIONS)).use { JsonParser.`object`().from(it) }
                 assertEquals("recommendations kept", recommendations.getString("backup-model"))
+                val radio = zip.getInputStream(zip.getEntry(BackupFileLocator.FILE_NAME_RADIO_LIBRARIES)).bufferedReader().useLines { lines ->
+                    lines.map { JsonParser.`object`().from(it) }.single { it.getString("profileId") == profile }
+                }
+                assertEquals(1, radio.getInt("version"))
+                val stations = radio.getArray("library")
+                assertEquals(1, stations.size)
+                assertEquals("Backup radio", stations.getObject(0).getString("name"))
+                assertEquals("https://radio.example/saved", stations.getObject(0).getString("url"))
+                assertTrue(zip.getEntry(BackupFileLocator.FILE_NAME_TV_LIBRARIES) != null)
+                val manifest = zip.getInputStream(zip.getEntry(BackupFileLocator.FILE_NAME_MANIFEST)).use { JsonParser.`object`().from(it) }
+                assertTrue(manifest.getBoolean("includesRadioLibraries"))
+                assertTrue(manifest.getBoolean("includesTvLibraries"))
             }
             SQLiteDatabase.openDatabase(extracted.path, null, SQLiteDatabase.OPEN_READONLY).use { restored ->
                 assertEquals(Migrations.DB_VER_CURRENT, restored.version)
