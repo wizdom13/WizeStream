@@ -13,6 +13,7 @@ import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
 import org.schabi.newpipe.database.stream.StreamWithState
+import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 
@@ -301,6 +302,45 @@ abstract class FeedDAO {
 
     @Query("SELECT * FROM feed WHERE subscription_id = :subscriptionId")
     abstract fun getMemberships(subscriptionId: Long): List<FeedEntity>
+
+    @Query(
+        """
+        SELECT f.* FROM feed f INNER JOIN subscriptions sub ON sub.uid = f.subscription_id
+        WHERE sub.profile_id = :profileId AND f.subscription_id = :subscriptionId
+          AND (f.youtube_mode_mask & :modeMask) <> 0
+        ORDER BY f.stream_id, f.youtube_mode_mask LIMIT :limit
+    """
+    )
+    abstract fun getRefreshMemberships(profileId: String, subscriptionId: Long, modeMask: Int, limit: Int): List<FeedEntity>
+
+    @Query(
+        """
+        SELECT lu.* FROM feed_last_updated lu INNER JOIN subscriptions sub ON sub.uid = lu.subscription_id
+        WHERE sub.profile_id = :profileId AND lu.subscription_id = :subscriptionId
+          AND (lu.youtube_mode_mask & :modeMask) <> 0 ORDER BY lu.youtube_mode_mask
+    """
+    )
+    abstract fun getRefreshUpdates(profileId: String, subscriptionId: Long, modeMask: Int): List<FeedLastUpdatedEntity>
+
+    @Query(
+        """
+        SELECT DISTINCT s.* FROM streams s INNER JOIN feed f ON f.stream_id = s.uid
+        INNER JOIN subscriptions sub ON sub.uid = f.subscription_id
+        WHERE sub.profile_id = :profileId AND f.subscription_id = :subscriptionId
+          AND (f.youtube_mode_mask & :modeMask) <> 0 ORDER BY s.uid LIMIT :limit
+    """
+    )
+    abstract fun getRefreshStreams(profileId: String, subscriptionId: Long, modeMask: Int, limit: Int): List<StreamEntity>
+
+    @Query(
+        """
+        DELETE FROM feed WHERE subscription_id = :subscriptionId
+          AND subscription_id IN (SELECT uid FROM subscriptions WHERE profile_id = :profileId)
+          AND (youtube_mode_mask & :modeMask) <> 0
+          AND (youtube_mode_mask & :modeMask) = youtube_mode_mask AND stream_id IN (:streamIds)
+    """
+    )
+    abstract fun unlinkRefreshStreams(profileId: String, subscriptionId: Long, modeMask: Int, streamIds: List<Long>): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract fun insert(feedEntity: FeedEntity)
