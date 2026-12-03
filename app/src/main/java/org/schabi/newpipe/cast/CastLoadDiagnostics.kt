@@ -34,16 +34,22 @@ internal class CastLoadDiagnostics(
     @Synchronized
     fun beginLoad() = reported.clear()
 
-    fun connectionFailed(error: Throwable) = failure(Stage.CONNECT, kind(error), R.string.cast_connection_report_failed)
-    fun loadFailed(error: Throwable) = failure(Stage.LOAD, kind(error), R.string.cast_playback_failed)
-    fun playbackFailed() = failure(Stage.PLAYBACK, "RECEIVER_PLAYBACK_ERROR", R.string.cast_playback_failed)
-    fun commandFailed(error: ReceiverError) = failure(Stage.COMMAND, error.name, R.string.cast_receiver_command_failed)
+    fun connectionFailed(error: Throwable, state: CastSession.State? = null) = failure(Stage.CONNECT, kind(error), state, R.string.cast_connection_report_failed)
+    fun loadFailed(error: Throwable, state: CastSession.State? = null) = failure(Stage.LOAD, kind(error), state, R.string.cast_playback_failed)
+    fun playbackFailed(state: CastSession.State? = null) = failure(Stage.PLAYBACK, "RECEIVER_PLAYBACK_ERROR", state, R.string.cast_playback_failed)
+    fun commandFailed(error: ReceiverError, state: CastSession.State? = null) = failure(Stage.COMMAND, error.name, state, R.string.cast_receiver_command_failed)
+    fun commandFailed(error: Throwable, state: CastSession.State? = null) = failure(Stage.COMMAND, kind(error), state, R.string.cast_receiver_command_failed)
 
-    private fun failure(stage: Stage, kind: String, @StringRes message: Int) {
+    fun startupTimedOut(stage: CastSession.StartupStage, state: CastSession.State) = when (stage) {
+        CastSession.StartupStage.CONNECT -> failure(Stage.CONNECT, "TIMEOUT", state, R.string.cast_connection_timed_out)
+        CastSession.StartupStage.LOAD -> failure(Stage.LOAD, "TIMEOUT", state, R.string.cast_playback_timed_out)
+    }
+
+    private fun failure(stage: Stage, kind: String, state: CastSession.State?, @StringRes message: Int) {
         synchronized(this) {
             if (reported.size >= MAX_REPORTS_PER_ATTEMPT || !reported.add(stage to kind)) return
         }
-        val diagnostic = "protocol=${protocol.name} source=$source mime=$mime stage=$stage failure=$kind"
+        val diagnostic = "protocol=${protocol.name} source=$source mime=$mime stage=$stage failure=$kind state=${state?.name ?: "UNKNOWN"}"
         report(
             ErrorInfo(
                 arrayOf("Casting diagnostic: $diagnostic"),
