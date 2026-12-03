@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#unreleased">Unreleased</a></li>
 <li><a href="#release-1059000">WizeStream 1.59.0 (2026-12-02)</a></li>
 <li><a href="#release-1058000">WizeStream 1.58.0 (2026-12-02)</a></li>
 <li><a href="#release-1057000">WizeStream 1.57.0 (2026-11-30)</a></li>
@@ -132,6 +133,15 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="unreleased">
+<h2>Unreleased</h2>
+<div class="release-notes">
+<h3>Profile replacement</h3>
+<ul>
+<li>Clear the destination profile&#x27;s old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.</li>
+</ul>
+</div>
+</section>
 <section id="release-1059000" data-version="1.59.0" data-version-code="1059000">
 <h2>WizeStream 1.59.0 (<time datetime="2026-12-02">2026-12-02</time>)</h2>
 <div class="release-notes">
