@@ -7,13 +7,11 @@ package org.schabi.newpipe.player
 
 import android.content.Context
 import androidx.media3.common.MimeTypes
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.io.IOException
-import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -120,7 +118,7 @@ internal class PlayerStreamController(
         if (item.isLiveTv) return org.schabi.newpipe.local.tv.LiveTvPlaybackSource.create(item)
         if (item.isRadio) {
             secureRadioUrl(item.url) ?: return null
-            val http = DefaultHttpDataSource.Factory().setUserAgent(DownloaderImpl.USER_AGENT)
+            val http = org.schabi.newpipe.player.datasource.ManagedMediaHttp.factory()
                 .setDefaultRequestProperties(mapOf("Icy-MetaData" to "1"))
             val https = ResolvingDataSource.Factory(http) { request ->
                 if (secureRadioUrl(request.uri.toString()) == null) {

@@ -747,8 +747,10 @@ object PluginManager {
     internal fun downloadClient() = DownloaderImpl.getInstance().client.newBuilder().apply {
         // Catalog/package requests never receive a logged-in service's cookies or interceptors.
         // Retain the host's connection guard so later redirects cannot reuse a retired pool.
-        interceptors().removeAll { it !is org.schabi.newpipe.network.ProxyConnectionGeneration }
-        networkInterceptors().clear()
+        interceptors().removeAll {
+            it !is org.schabi.newpipe.network.ProxyConnectionGeneration && it !is org.schabi.newpipe.network.VpnRequestInterceptor
+        }
+        networkInterceptors().removeAll { it !is org.schabi.newpipe.network.VpnRequestInterceptor }
         cookieJar(CookieJar.NO_COOKIES)
         followRedirects(false)
         followSslRedirects(false)

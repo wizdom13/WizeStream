@@ -13,7 +13,8 @@ import okhttp3.Request
 import okhttp3.Response
 
 internal object TvPlaylistLoader {
-    private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).followRedirects(false).build()
+    private val baseClient = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).followRedirects(false).build()
+    private val client get() = org.schabi.newpipe.network.VpnNetworkPolicy.client(baseClient)
 
     fun read(input: InputStream, limits: TvPlaylistLimits = TvPlaylistLimits.IMPORT): String {
         val output = java.io.ByteArrayOutputStream()

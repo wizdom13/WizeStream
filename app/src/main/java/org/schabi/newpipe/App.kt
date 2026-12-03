@@ -113,6 +113,8 @@ open class App :
         // Initialize settings first because other initializations can use its values
         org.schabi.newpipe.learning.LearningDifficulty.migrate(this)
         NewPipeSettings.initSettings(this)
+        org.schabi.newpipe.network.VpnNetworkPolicy.install(this)
+        org.schabi.newpipe.network.VpnWebSocketPolicy.install()
         if (!safeModeActive) {
             org.schabi.newpipe.support.CommunityReviews.initialize(this)
             org.schabi.newpipe.player.recovery.QueueRecovery.initialize(this)

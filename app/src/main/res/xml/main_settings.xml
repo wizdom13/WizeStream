@@ -63,8 +63,8 @@
     <PreferenceScreen
         android:fragment="org.schabi.newpipe.settings.ProxySettingsFragment"
         android:icon="@drawable/ic_public"
-        android:summary="@string/proxy_settings_summary"
-        android:title="@string/proxy_settings_title"
+        android:summary="@string/network_settings_summary"
+        android:title="@string/network_settings_title"
         app:iconSpaceReserved="false" />
 
     <PreferenceScreen
