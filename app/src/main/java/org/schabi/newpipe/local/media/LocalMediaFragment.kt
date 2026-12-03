@@ -864,9 +864,7 @@ class LocalMediaFragment : Fragment() {
             R.string.copy_video_title,
             R.string.local_media_ignore_item
         )
-        if (item.isVideo) {
-            actions.add(2, R.string.open_in_popup_mode)
-        }
+        actions.add(2, R.string.open_in_popup_mode)
         if (!IncognitoMode.isEnabled(context)) {
             actions += R.string.mark_as_watched
             actions += R.string.mark_as_unwatched
