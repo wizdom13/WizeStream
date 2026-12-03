@@ -17,7 +17,6 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.Locale
-import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import org.schabi.newpipe.download.DownloadPlayback
 import org.schabi.newpipe.download.OfflinePlaybackMetadata
@@ -33,7 +32,7 @@ data class LocalMediaEmbeddedMetadata(
 
 /** Resolves original embedded metadata with bounded retention and file-change checks. */
 object LocalMediaMetadataLoader {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = newLocalMediaPlayerExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cache = LocalMediaMetadataCache()
 

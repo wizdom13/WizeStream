@@ -6,6 +6,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -140,6 +141,48 @@ class LocalMediaPlayerLoadTest {
             assertTrue(interrupted.await(5, TimeUnit.SECONDS))
             assertTrue(request.isCancelled)
         } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun cancelledQueuedRequestsAreRemovedAndCancelledReadsDoNotPostResults() {
+        val executor = newLocalMediaPlayerExecutor()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val idle = CountDownLatch(1)
+        val posts = AtomicInteger()
+        try {
+            val active = loadLocalMediaWithRefresh(
+                executor,
+                { posts.incrementAndGet() },
+                { 0L },
+                {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    "artwork"
+                },
+                { error("Cancelled result delivered") }
+            )
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            repeat(2_000) {
+                val queued = loadLocalMediaWithRefresh(
+                    executor,
+                    { posts.incrementAndGet() },
+                    { 0L },
+                    { error("Cancelled queued request was read") },
+                    { error("Unexpected delivery") }
+                )
+                assertTrue(queued.cancel(true))
+            }
+            assertEquals(0, executor.queue.size)
+            // Model a provider which cannot be interrupted while reading.
+            assertTrue(active.cancel(false))
+            release.countDown()
+            executor.execute { idle.countDown() }
+            assertTrue(idle.await(5, TimeUnit.SECONDS))
+            assertEquals(0, posts.get())
+        } finally {
+            release.countDown()
             executor.shutdownNow()
         }
     }
