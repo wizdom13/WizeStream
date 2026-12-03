@@ -2,11 +2,17 @@
 package org.schabi.newpipe.download.artwork
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.Proxy
 import java.net.SocketTimeoutException
+import java.nio.ByteBuffer
 import java.util.Base64
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -42,6 +48,8 @@ class DownloadArtworkDiagnosticsTest {
     private val previousInvidious = InvidiousBackend.isEnabled()
     private val previousInstance = runCatching { InvidiousBackend.getInstance() }.getOrDefault("")
     private lateinit var downloader: DownloaderImpl
+    private val responses = mutableMapOf<String, Pair<ByteArray, String?>>()
+    private val requestedPaths = mutableListOf<String>()
 
     @Before
     fun configureTransport() {
@@ -50,15 +58,16 @@ class DownloadArtworkDiagnosticsTest {
         downloader = DownloaderImpl.init(
             OkHttpClient.Builder().proxy(Proxy.NO_PROXY).addInterceptor { chain ->
                 val path = chain.request().url.encodedPath
+                requestedPaths += path
                 if (path == "/timeout") throw SocketTimeoutException("Private URL: ${chain.request().url}")
-                val body = when (path) {
+                val body = responses[path]?.first ?: when (path) {
                     "/valid" -> fixture("cover.jpg")
                     "/malformed" -> byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 1)
                     else -> "unsupported image".toByteArray()
                 }
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(if (path == "/missing") 404 else 200).message("Fixture")
-                    .body(body.toResponseBody()).build()
+                    .body(body.toResponseBody(responses[path]?.second?.toMediaTypeOrNull())).build()
             }
         )
     }
@@ -75,6 +84,7 @@ class DownloadArtworkDiagnosticsTest {
 
     @Test
     fun failedCandidatesExplainTheirReasonAndPreserveTheValidFallbackBytes() {
+        responses["/unsupported"] = "private response body".toByteArray() to "image/private-secret; token=secret"
         val request = DownloadArtworkRequest("mp3", arrayListOf("missing", "timeout", "unsupported", "malformed", "valid").mapTo(arrayListOf()) { url(it) })
         val selected = DownloadArtworkImages.fetch(request) { false }
 
@@ -83,10 +93,107 @@ class DownloadArtworkDiagnosticsTest {
         assertNull(request.activeCall)
         assertTrue(logs().contains("thumbnail_http_error (HTTP 404)"))
         assertTrue(logs().contains("thumbnail_fetch_failed [SocketTimeoutException]"))
-        assertTrue(logs().contains("thumbnail_format_unsupported"))
+        assertTrue(logs().contains("thumbnail_format_unsupported (detected=unknown, response=other-image)"))
         assertTrue(logs().contains("thumbnail_invalid_or_exceeds_pixel_limit"))
         assertFalse(logs().contains("no_valid_thumbnail"))
         assertPrivateDetailsAbsent()
+    }
+
+    @Test
+    fun compatibleArtworkRetainsOriginalEncodingDespiteMisleadingResponseTypes() {
+        for (name in listOf("cover.jpg", "cover.png")) {
+            val bytes = fixture(name)
+            responses["/compatible"] = bytes to "image/webp"
+            val request = DownloadArtworkRequest("m4a", arrayListOf(url("compatible")))
+
+            val selected = DownloadArtworkImages.fetch(request) { false }
+
+            assertArrayEquals(bytes, selected!!.bytes)
+            assertEquals(if (name.endsWith("jpg")) "image/jpeg" else "image/png", selected.mimeType)
+        }
+        assertTrue(logs().isEmpty())
+    }
+
+    @Test
+    fun webpArtworkIsConvertedWithoutChangingItsPixelsOrResolutionAndBestCandidateWins() {
+        val webp = webp(1800, 900)
+        responses["/webp"] = webp to "application/octet-stream"
+        val request = DownloadArtworkRequest("mp3", arrayListOf(url("valid"), url("webp")))
+
+        val selected = DownloadArtworkImages.fetch(request) { false }
+
+        assertEquals("image/png", selected!!.mimeType)
+        assertEquals(1800 to 900, DownloadArtworkImages.dimensions(selected))
+        assertSamePixels(webp, selected.bytes)
+        assertEquals(listOf("/valid", "/webp"), requestedPaths)
+        assertTrue(logs().isEmpty())
+    }
+
+    @Test
+    fun convertedWebpIsEmbeddedInRealMp3AndM4aDownloadsWithoutChangingTheAudio() {
+        val webp = webp(32, 24)
+        responses["/webp"] = webp to "image/webp"
+        for (format in listOf("mp3", "m4a")) {
+            val original = fixture("tone.$format")
+            val output = temporary.newFile("webp.$format").apply { writeBytes(original) }
+            val mission = mission(output).apply {
+                artworkRequest = DownloadArtworkRequest(format, arrayListOf(url("webp")))
+            }
+
+            AudioArtworkFinalizer.finish(mission)
+
+            assertTrue(mission.isFinished)
+            assertTrue(mission.artworkRequest.completed)
+            val result = output.readBytes()
+            val cover = AudioArtworkTags.readCover(
+                object : AudioArtworkTags.Source {
+                    override val length: Long get() = result.size.toLong()
+                    override fun read(position: Long, size: Int): ByteArray = result.copyOfRange(position.toInt(), position.toInt() + size)
+                },
+                format
+            )!!
+            assertEquals("image/png", cover.mimeType)
+            assertEquals(32 to 24, DownloadArtworkImages.dimensions(cover))
+            assertSamePixels(webp, cover.bytes)
+            if (format == "mp3") {
+                fun id3End(bytes: ByteArray) = 10 + (6..9).fold(0) { value, index -> (value shl 7) or (bytes[index].toInt() and 127) }
+                assertArrayEquals(original.copyOfRange(id3End(original), original.size), result.copyOfRange(id3End(result), result.size))
+            } else {
+                var offset = 0
+                while (String(original, offset + 4, 4) != "mdat") offset += ByteBuffer.wrap(original, offset, 4).int
+                val end = offset + ByteBuffer.wrap(original, offset, 4).int
+                assertArrayEquals(original.copyOfRange(offset, end), result.copyOfRange(offset, end))
+            }
+        }
+        assertPrivateDetailsAbsent()
+    }
+
+    @Test
+    fun oversizedAndNonImageCandidatesExplainTheirSafeCategoriesAndUseTheFallback() {
+        responses["/large-webp"] = webp(2001, 2000) to "image/webp; filename=private"
+        responses["/html"] = "<html>private request failed: secret</html>".toByteArray() to "text/html; charset=utf-8"
+        responses["/large-body"] = ByteArray(AudioArtwork.MAX_BYTES + 1) to "image/webp"
+        val request = DownloadArtworkRequest("mp3", arrayListOf("large-webp", "html", "large-body", "valid").mapTo(arrayListOf()) { url(it) })
+
+        val selected = DownloadArtworkImages.fetch(request) { false }
+
+        assertArrayEquals(fixture("cover.jpg"), selected!!.bytes)
+        assertTrue(logs().contains("thumbnail_conversion_exceeds_pixel_limit (detected=webp, response=webp)"))
+        assertTrue(logs().contains("thumbnail_format_unsupported (detected=unknown, response=html)"))
+        assertTrue(logs().contains("thumbnail_exceeds_byte_limit"))
+        assertFalse(logs().contains("no_valid_thumbnail"))
+        assertPrivateDetailsAbsent()
+    }
+
+    @Test
+    fun cancelledArtworkDoesNotStartANetworkRequestOrPublishAFailure() {
+        val request = DownloadArtworkRequest("mp3", arrayListOf(url("valid")))
+
+        assertNull(DownloadArtworkImages.fetch(request) { true })
+
+        assertTrue(requestedPaths.isEmpty())
+        assertNull(request.activeCall)
+        assertTrue(logs().isEmpty())
     }
 
     @Test
@@ -102,6 +209,25 @@ class DownloadArtworkDiagnosticsTest {
         assertTrue(mission.isFinished)
         assertTrue(mission.artworkRequest.completed)
         assertArrayEquals(original, output.readBytes())
+        assertTrue(logs().contains("no_valid_thumbnail"))
+        assertPrivateDetailsAbsent()
+    }
+
+    @Test
+    fun rejectedImageContentStillFinishesAnM4aDownloadWithoutChangingItsBytes() {
+        responses["/html"] = "<html>private authentication response: secret</html>".toByteArray() to "text/html"
+        val original = fixture("tone.m4a")
+        val output = temporary.newFile("private-title.m4a").apply { writeBytes(original) }
+        val mission = mission(output).apply {
+            artworkRequest = DownloadArtworkRequest("m4a", arrayListOf(url("html")))
+        }
+
+        AudioArtworkFinalizer.finish(mission)
+
+        assertTrue(mission.isFinished)
+        assertTrue(mission.artworkRequest.completed)
+        assertArrayEquals(original, output.readBytes())
+        assertTrue(logs().contains("thumbnail_format_unsupported (detected=unknown, response=html)"))
         assertTrue(logs().contains("no_valid_thumbnail"))
         assertPrivateDetailsAbsent()
     }
@@ -139,6 +265,35 @@ class DownloadArtworkDiagnosticsTest {
     private fun fixture(name: String): ByteArray = Base64.getMimeDecoder().decode(
         checkNotNull(javaClass.getResourceAsStream("/audio-artwork/$name.base64")).use { it.readBytes() }
     )
+
+    @Suppress("DEPRECATION")
+    private fun webp(width: Int, height: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(Color.argb(128, 32, 128, 224))
+            bitmap.setPixel(0, 0, Color.RED)
+            return ByteArrayOutputStream().use {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.WEBP, 100, it))
+                it.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun assertSamePixels(source: ByteArray, converted: ByteArray) {
+        val original = BitmapFactory.decodeByteArray(source, 0, source.size)
+        val restored = BitmapFactory.decodeByteArray(converted, 0, converted.size)
+        try {
+            assertEquals(original.width, restored.width)
+            assertEquals(original.height, restored.height)
+            assertEquals(original.hasAlpha(), restored.hasAlpha())
+            assertTrue(original.sameAs(restored))
+        } finally {
+            original.recycle()
+            restored.recycle()
+        }
+    }
 
     private fun logs() = ShadowLog.getLogsForTag(DownloadArtworkDiagnostics.TAG).joinToString("\n") { it.msg }
 

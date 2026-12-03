@@ -7,7 +7,7 @@ import java.io.Serializable
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 
-/** Original encoded image, never a thumbnail-sized bitmap or an upscaled/cropped replacement. */
+/** Tag-compatible cover at its original dimensions; existing JPEG/PNG encodings are preserved. */
 data class AudioArtwork(val bytes: ByteArray, val mimeType: String) : Serializable {
     init {
         require(bytes.isNotEmpty() && bytes.size <= MAX_BYTES)
