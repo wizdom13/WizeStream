@@ -200,8 +200,14 @@ internal class PlayerLifecycleController(
         setRecovery(queue.index, position)
     }
 
+    internal fun disposePlayQueueManager() {
+        val manager = playQueueManager
+        playQueueManager = null
+        manager?.dispose()
+    }
+
     fun reloadPlayQueueManager() {
-        playQueueManager?.dispose()
+        disposePlayQueueManager()
         playQueueManager = player.playQueue?.let {
             MediaSourceManager(player, it) { org.schabi.newpipe.player.helper.PlaybackBufferSettings.preparationWindow(context) }
         }
@@ -299,24 +305,23 @@ internal class PlayerLifecycleController(
         player.UIs().call(PlayerUi::destroyPlayer)
         audioController.releaseAudioSession()
         try {
-            if (exoPlayer != null) {
-                exoPlayer.stop()
-                exoPlayer.release()
+            try {
+                disposePlayQueueManager()
+            } finally {
+                releasePlaybackEngine(exoPlayer, player::disposeAudioReactorForLifecycle)
             }
         } finally {
             player.clearExoPlayerForLifecycle()
-            org.schabi.newpipe.player.widget.PlaybackWidget.update(context, null)
             if (trackSelector != null) {
                 player.clearTrackSelectorForLifecycle(trackSelector)
             }
             if (loadController != null) {
                 player.clearLoadControllerForLifecycle(loadController)
             }
+            if (player.isProgressLoopRunning) player.stopProgressLoop()
+            if (!preserveQueue) player.playQueue?.dispose()
+            org.schabi.newpipe.player.widget.PlaybackWidget.update(context, null)
         }
-        if (player.isProgressLoopRunning) player.stopProgressLoop()
-        if (!preserveQueue) player.playQueue?.dispose()
-        player.audioReactor?.dispose()
-        playQueueManager?.dispose()
     }
 
     private fun cancelPendingAudioTrackRecoveryRestart() {
