@@ -4,13 +4,15 @@
  */
 package org.schabi.newpipe.local.media.chapters
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
+import java.util.Locale
 import java.util.concurrent.CancellationException
 
-/** Reads leading ID3v2.3/2.4 CHAP/CTOC tags and MP4 moov/udta/chpl tables. */
+/** Reads bounded embedded chapter metadata without decoding media payload. */
 internal object EmbeddedChapterParser {
     const val MAX_CHAPTERS = 512
     const val MAX_TITLE_CODE_POINTS = 512
@@ -25,6 +27,8 @@ internal object EmbeddedChapterParser {
         val chapters = when {
             header.ascii(0, 3) == "ID3" -> readId3(input, header)
             header.ascii(4, 4) == "ftyp" -> readMp4(input)
+            header.ascii(0, 4) == "fLaC" -> readFlac(input)
+            header.ascii(0, 4) == "OggS" -> readOgg(input)
             else -> emptyList()
         }
         checkChapterCancellation(cancelled)
@@ -233,6 +237,186 @@ internal object EmbeddedChapterParser {
         }
     }
 
+    /** Xiph CHAPTERnnn and CHAPTERnnnNAME tags; never decode embedded cover art. */
+    private fun readCommentChapters(data: ByteArray, offset: Int, vorbis: Boolean = false): List<EmbeddedChapter> {
+        val cursor = Cursor(data)
+        cursor.skip(offset)
+        cursor.skip(cursor.le32().takeIf { it <= MAX_PAYLOAD_BYTES }?.toInt() ?: invalid())
+        val count = cursor.le32()
+        if (count > MAX_STRUCTURES) invalid()
+        val times = linkedMapOf<Int, Long>()
+        val titles = mutableMapOf<Int, String>()
+        val keyPattern = Regex("CHAPTER([0-9]{3})(NAME)?", RegexOption.IGNORE_CASE)
+        val timePattern = Regex("([0-9]{1,6}):([0-5][0-9]):([0-5][0-9])(?:\\.([0-9]{1,9}))?")
+        repeat(count.toInt()) {
+            val size = cursor.le32()
+            if (size > MAX_PAYLOAD_BYTES) invalid()
+            val bytes = cursor.bytes(size.toInt())
+            val equals = bytes.indexOf('='.code.toByte())
+            if (equals !in 1..14 || bytes.size - equals - 1 > 4096) return@repeat
+            val match = keyPattern.matchEntire(bytes.ascii(0, equals).uppercase(Locale.ROOT)) ?: return@repeat
+            val id = match.groupValues[1].toInt()
+            val value = decode(bytes.copyOfRange(equals + 1, bytes.size), Charsets.UTF_8)
+            if (match.groupValues[2].isNotEmpty()) {
+                val previous = titles.putIfAbsent(id, value)
+                if (previous != null && previous != value) invalid()
+            } else {
+                val time = timePattern.matchEntire(value) ?: return@repeat
+                val (h, m, s, fraction) = time.destructured
+                val millis = h.toLong() * 3_600_000 + m.toLong() * 60_000 + s.toLong() * 1000 +
+                    fraction.take(3).padEnd(3, '0').toLong()
+                val previous = times.putIfAbsent(id, millis)
+                if (previous != null && previous != millis) invalid()
+            }
+        }
+        if (vorbis && cursor.u8() and 1 == 0) invalid()
+        if (times.size > MAX_CHAPTERS) invalid()
+        return times.map { (id, start) -> EmbeddedChapter(start, titles[id].orEmpty()) }
+    }
+
+    private fun readFlac(input: Budget): List<EmbeddedChapter> {
+        var offset = 4L
+        var sampleRate = 0
+        var comments = emptyList<EmbeddedChapter>()
+        var cueSheet = emptyList<EmbeddedChapter>()
+        var first = true
+        var last: Boolean
+        do {
+            input.structure()
+            val block = input.bytes(offset, 4)
+            last = block.u8(0) and 128 != 0
+            val type = block.u8(0) and 127
+            val size = (block.u8(1) shl 16) or (block.u8(2) shl 8) or block.u8(3)
+            val start = offset + 4
+            input.requireRange(start, size.toLong())
+            if (first && (type != 0 || size != 34)) invalid()
+            when (type) {
+                0 -> {
+                    if (!first || size != 34) invalid()
+                    val info = input.bytes(start, size)
+                    sampleRate = (info.u8(10) shl 12) or (info.u8(11) shl 4) or (info.u8(12) shr 4)
+                    if (sampleRate !in 1..655350) invalid()
+                }
+
+                4 -> if (size <= MAX_PAYLOAD_BYTES) {
+                    comments = readCommentChapters(input.bytes(start, size), 0)
+                }
+
+                5 -> if (size <= MAX_PAYLOAD_BYTES) {
+                    cueSheet = readFlacCueSheet(input.bytes(start, size), sampleRate)
+                }
+            }
+            first = false
+            offset = start + size
+        } while (!last)
+        return comments.ifEmpty { cueSheet }
+    }
+
+    private fun readFlacCueSheet(data: ByteArray, sampleRate: Int): List<EmbeddedChapter> {
+        if (sampleRate <= 0) invalid()
+        val cursor = Cursor(data)
+        cursor.skip(128 + 8)
+        val cd = cursor.u8() and 128 != 0
+        cursor.skip(258)
+        val count = cursor.u8()
+        if (count == 0) invalid()
+        val leadOut = if (cd) 170 else 255
+        val chapters = mutableListOf<EmbeddedChapter>()
+        val trackNumbers = mutableSetOf<Int>()
+        var previousOffset = -1L
+        repeat(count) { trackIndex ->
+            val trackOffset = cursor.u64()
+            val number = cursor.u8()
+            cursor.skip(12)
+            val audio = cursor.u8() and 128 == 0
+            cursor.skip(13)
+            val indices = cursor.u8()
+            if (trackOffset < previousOffset || number == 0 || !trackNumbers.add(number)) invalid()
+            previousOffset = trackOffset
+            if (trackIndex == count - 1) {
+                if (number != leadOut || indices != 0) invalid()
+            } else {
+                if (number == leadOut || indices == 0 || cd && number !in 1..99) invalid()
+                var previousIndex = -1
+                var previousIndexOffset = -1L
+                repeat(indices) {
+                    val indexOffset = cursor.u64()
+                    val index = cursor.u8()
+                    cursor.skip(3)
+                    if (indexOffset < previousIndexOffset || index <= previousIndex || indexOffset > Long.MAX_VALUE - trackOffset) invalid()
+                    previousIndex = index
+                    previousIndexOffset = indexOffset
+                    if (index == 1 && audio) {
+                        val samples = trackOffset + indexOffset
+                        val seconds = samples / sampleRate
+                        if (seconds > Long.MAX_VALUE / 1000 - 1) invalid()
+                        val millis = seconds * 1000 + samples % sampleRate * 1000 / sampleRate
+                        chapters += EmbeddedChapter(millis, "")
+                    }
+                }
+            }
+        }
+        if (cursor.position != data.size) invalid()
+        return chapters
+    }
+
+    /** Read only the first logical Vorbis/Opus stream's identification and comment packets. */
+    private fun readOgg(input: Budget): List<EmbeddedChapter> {
+        var offset = 0L
+        var serial: Long? = null
+        var previousSequence: Long? = null
+        var codec = ""
+        var packets = 0
+        val packet = ByteArrayOutputStream()
+        while (packets < 2) {
+            input.structure()
+            val header = input.bytes(offset, 27)
+            if (header.ascii(0, 4) != "OggS" || header.u8(4) != 0) invalid()
+            val flags = header.u8(5)
+            val currentSerial = header.le32(14)
+            val sequence = header.le32(18)
+            val previous = previousSequence
+            if (flags and 0xf8 != 0 || (flags and 1 != 0) != (packet.size() > 0)) invalid()
+            if (serial == null) {
+                if (flags and 2 == 0 || sequence != 0L) invalid()
+                serial = currentSerial
+            } else if (currentSerial != serial || previous == null || sequence != ((previous + 1) and 0xffff_ffffL) || flags and 2 != 0) {
+                invalid()
+            }
+            previousSequence = sequence
+            val lacing = input.bytes(offset + 27, header.u8(26))
+            val bodySize = lacing.sumOf { it.toInt() and 255 }
+            val body = input.bytes(offset + 27 + lacing.size, bodySize)
+            var position = 0
+            for (lace in lacing) {
+                val size = lace.toInt() and 255
+                if (packet.size() > MAX_PAYLOAD_BYTES - size) invalid()
+                packet.write(body, position, size)
+                position += size
+                if (size < 255) {
+                    val bytes = packet.toByteArray()
+                    packet.reset()
+                    if (packets++ == 0) {
+                        codec = when {
+                            bytes.size >= 19 && bytes.ascii(0, 8) == "OpusHead" -> "opus"
+                            bytes.size >= 30 && bytes.u8(0) == 1 && bytes.ascii(1, 6) == "vorbis" -> "vorbis"
+                            else -> return emptyList()
+                        }
+                    } else {
+                        return when {
+                            codec == "opus" && bytes.size >= 8 && bytes.ascii(0, 8) == "OpusTags" -> readCommentChapters(bytes, 8)
+                            codec == "vorbis" && bytes.size >= 7 && bytes.u8(0) == 3 && bytes.ascii(1, 6) == "vorbis" -> readCommentChapters(bytes, 7, true)
+                            else -> emptyList()
+                        }
+                    }
+                }
+            }
+            offset += 27 + lacing.size + bodySize
+            if (flags and 4 != 0) return emptyList()
+        }
+        return emptyList()
+    }
+
     private fun normalize(chapters: List<EmbeddedChapter>, durationMs: Long): List<EmbeddedChapter> = chapters.asSequence()
         .filter { it.startMillis >= 0 && (durationMs <= 0 || it.startMillis < durationMs) }
         .sortedBy { it.startMillis }
@@ -277,6 +461,7 @@ internal object EmbeddedChapterParser {
             private set
         fun u8(): Int = bytes(1)[0].toInt() and 255
         fun u32(): Long = bytes(4).u32(0)
+        fun le32(): Long = bytes(4).le32(0)
         fun u64(): Long = bytes(8).positiveU64(0)
         fun skip(count: Int) {
             bytes(count)
@@ -294,6 +479,7 @@ internal object EmbeddedChapterParser {
     }
 
     private fun ByteArray.u8(offset: Int): Int = this[offset].toInt() and 255
+    private fun ByteArray.le32(offset: Int): Long = u8(offset).toLong() or (u8(offset + 1).toLong() shl 8) or (u8(offset + 2).toLong() shl 16) or (u8(offset + 3).toLong() shl 24)
     private fun ByteArray.u32(offset: Int): Long = (u8(offset).toLong() shl 24) or (u8(offset + 1).toLong() shl 16) or (u8(offset + 2).toLong() shl 8) or u8(offset + 3).toLong()
     private fun ByteArray.positiveU64(offset: Int): Long {
         if (u8(offset) and 0x80 != 0) invalid()
