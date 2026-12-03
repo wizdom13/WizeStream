@@ -18,7 +18,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import io.reactivex.rxjava3.core.Flowable
 import java.util.IdentityHashMap
-import java.util.LinkedList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +58,7 @@ class DetailPlayQueueObserverTest {
     @Before
     fun setUp() {
         previousStack = stackField.get(null)
-        stackField.set(null, LinkedList<StackItem>())
+        stackField.set(null, DetailNavigationHistory())
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
         activity = activityController.get()
         activity.setTheme(R.style.DarkTheme)

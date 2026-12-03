@@ -21,7 +21,6 @@ import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import coil3.target.ViewTarget
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import java.util.LinkedList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +83,7 @@ class MiniPlayerArtworkTest {
     fun setUp() {
         // Navigation history is static; keep other fragment fixtures out of this metadata path.
         previousStack = stackField.get(null)
-        stackField.set(null, LinkedList<StackItem>())
+        stackField.set(null, DetailNavigationHistory())
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
         activity = activityController.get()
         activity.setTheme(R.style.DarkTheme)
