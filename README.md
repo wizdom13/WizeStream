@@ -129,6 +129,10 @@ The source review on **3 December 2026** covers that same commit, with Android v
 **1059000**. See the [numbered release notes](docs/changelogs.md#wizestream-1590-1059000)
 and [release availability page](https://wizestream.org/releases.html) for version-specific details.
 
+The current source is being prepared as **WizeStream 1.60.0 (`1060000`)**, with
+[numbered release notes](docs/changelogs.md#wizestream-1600-1060000) dated 3 December 2026.
+**1.59.0 remains the latest published release.**
+
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
 radio song information, TV quality selection and Material 3 dialogs. The sections below describe them.
@@ -149,6 +153,12 @@ cancellation of stale comment translation work.
 controls from station artwork, and M3U/PLS import and export for saved radio stations. The notes
 also cover Details header spacing, Learning playlists with missing uploader names, unavailable
 podcast subscriber counts, and recovery when video adjustments cannot initialize.
+
+**Prepared for 1.60.0 (unreleased):** configurable What’s New refresh limits, optional VPN
+requirements, downloaded-media likes, larger podcast feeds, saved radio station editing and
+ordering, player action customization, and full radio/TV backups. Further fixes improve
+fullscreen sizing, downloaded captions and artwork, notification seeking, live buffering,
+Cast startup, and retained playback resources.
 
 ---
 

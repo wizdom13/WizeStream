@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.60.0 (`1060000`)
+
 ### Feed refresh
 
 - Limit What’s New refreshes by calendar days or latest unique items per subscription, independently of channel browsing and selected feed tabs.
