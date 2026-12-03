@@ -27,7 +27,7 @@ class LikedVideosStore(
                 Flowable.just(false)
             } else {
                 database.playlistStreamDAO().observeQuickAddStreams(profileId, id)
-                    .map { streams -> streams.any { it.serviceId == serviceId && it.url == url } }
+                    .map { streams -> streams.any { sameIdentity(it.serviceId, it.url, serviceId, url) } }
             }
         }
         .distinctUntilChanged()
@@ -35,16 +35,23 @@ class LikedVideosStore(
     fun getOrCreatePlaylist(): Long = database.runInTransaction<Long> { getOrCreate().uid }
 
     /** Idempotent writes and playlist creation share the Room transaction lock across rapid taps. */
-    fun setLiked(stream: StreamEntity, liked: Boolean): Boolean = database.runInTransaction<Boolean> {
+    fun setLiked(stream: StreamEntity, liked: Boolean): Boolean = change(stream, liked).liked
+
+    internal data class Change(val liked: Boolean, val changed: Boolean)
+
+    internal fun change(input: StreamEntity, liked: Boolean): Change = database.runInTransaction<Change> {
+        val stream = input.copy(url = LocalLikeSource.canonicalUrl(input.serviceId, input.url) ?: input.url)
         val playlists = database.playlistDAO()
         val playlist = playlists.getPlaylistDirectForProfile(profileId, targetId())
-            ?: if (liked) getOrCreate() else return@runInTransaction false
+            ?: if (liked) getOrCreate() else return@runInTransaction Change(false, false)
         val joins = database.playlistStreamDAO()
         val entries = joins.getQuickAddEntries(playlist.uid)
         val existing = database.streamDAO().getStreamDirect(stream.serviceId, stream.url)
-        val matches = entries.filter { it.streamUid == existing?.uid }
+        val matchingIds = joins.getOrderedStreamsDirect(playlist.uid)
+            .filter { sameIdentity(it.serviceId, it.url, stream.serviceId, stream.url) }.mapTo(hashSetOf()) { it.uid }
+        val matches = entries.filter { it.streamUid in matchingIds }
         if (liked) {
-            if (matches.isNotEmpty()) return@runInTransaction true
+            if (matches.isNotEmpty()) return@runInTransaction Change(true, false)
             val streamId = existing?.uid ?: database.streamDAO().upsert(stream.copy(uid = 0))
             joins.insert(PlaylistStreamEntity(playlist.uid, streamId, (entries.maxOfOrNull { it.index } ?: -1) + 1))
             if (!playlist.isThumbnailPermanent && playlist.thumbnailStreamId == PlaylistEntity.DEFAULT_THUMBNAIL_ID) {
@@ -58,7 +65,7 @@ class LikedVideosStore(
                 playlists.updateForProfile(profileId, playlist)
             }
         }
-        liked
+        Change(liked, liked || matches.isNotEmpty())
     }
 
     private fun targetId(): Long = (preferences.all[preferenceKey(profileId)] as? Number)?.toLong()?.takeIf { it > 0 } ?: -1L
@@ -84,5 +91,10 @@ class LikedVideosStore(
 
     companion object {
         fun preferenceKey(profileId: String): String = "liked_videos_playlist_$profileId"
+
+        private fun sameIdentity(firstService: Int, firstUrl: String, secondService: Int, secondUrl: String): Boolean = firstService == secondService && (
+            firstUrl == secondUrl ||
+                LocalLikeSource.canonicalUrl(firstService, firstUrl)?.let { it == LocalLikeSource.canonicalUrl(secondService, secondUrl) } == true
+            )
     }
 }

@@ -27,7 +27,7 @@ import us.shandian.giga.get.FinishedMission
 import us.shandian.giga.get.sqlite.FinishedMissionStore
 
 /** Download-time public media metadata, independent of History and never exported through Sync. */
-data class OfflineDownloadMetadata(
+data class OfflineDownloadMetadata @JvmOverloads constructor(
     val service: Int,
     val source: String,
     val title: String,
@@ -35,7 +35,8 @@ data class OfflineDownloadMetadata(
     val durationMillis: Long,
     val kind: Char,
     val partial: Boolean,
-    val chapters: List<OfflineChapter>
+    val chapters: List<OfflineChapter>,
+    val uploaderUrl: String? = null
 ) : Serializable {
     @JvmField var saved = false
     companion object {
@@ -50,7 +51,9 @@ data class ResolvedOfflineMedia(
     val sourceInfo: StreamInfo?,
     val durationMillis: Long = 0,
     val captionIdentities: Map<String, String> = emptyMap(),
-    val staleDownload: Boolean = false
+    val staleDownload: Boolean = false,
+    /** True only when a download-time record matches the accessible file's current signature. */
+    val verifiedDownload: Boolean = false
 )
 
 internal data class OfflineFileIdentity(val key: String, val length: Long, val modified: Long, val sample: String) {
@@ -80,7 +83,7 @@ object OfflinePlaybackMetadata {
                 savedDuration = normalized.sumOf { it.endMs - it.startMs }
             }
         }
-        return OfflineDownloadMetadata(info.serviceId, source.take(8192), info.name.orEmpty().take(4096), info.uploaderName.orEmpty().take(4096), savedDuration, kind, partial, if (kind == 's') emptyList() else chapters)
+        return OfflineDownloadMetadata(info.serviceId, source.take(8192), info.name.orEmpty().take(4096), info.uploaderName.orEmpty().take(4096), savedDuration, kind, partial, if (kind == 's') emptyList() else chapters, info.uploaderUrl?.take(8192))
     }
 
     /** Called on the downloader's worker before the finished mission is published. */
@@ -133,6 +136,7 @@ object OfflinePlaybackMetadata {
         val json = JSONObject().put("version", 1).put("signature", file.signature).put("uri", uri)
             .put("filename", filename.take(4096)).put("service", metadata.service).put("source", metadata.source)
             .put("title", metadata.title).put("uploader", metadata.uploader).put("duration", metadata.durationMillis)
+            .put("uploaderUrl", metadata.uploaderUrl)
             .put("kind", metadata.kind.toString()).put("partial", metadata.partial).put("chapters", chapterJson)
         val bytes = json.toString().toByteArray()
         require(bytes.size <= MAX_RECORD_BYTES)
@@ -252,6 +256,7 @@ object OfflinePlaybackMetadata {
             StreamInfo(service, source, source, title).apply {
                 streamType = if (kind == 'a') StreamType.AUDIO_STREAM else StreamType.VIDEO_STREAM
                 uploaderName = saved?.optString("uploader") ?: mission?.uploader.orEmpty()
+                uploaderUrl = saved?.optString("uploaderUrl").orEmpty()
                 this.duration = duration / 1000
                 streamSegments = chapters
                 subtitles = captions
@@ -259,7 +264,15 @@ object OfflinePlaybackMetadata {
         } else {
             null
         }
-        return ResolvedOfflineMedia(file.signature, chapters, captions, info, duration, captionIdentities)
+        return ResolvedOfflineMedia(
+            file.signature,
+            chapters,
+            captions,
+            info,
+            duration,
+            captionIdentities,
+            verifiedDownload = saved != null && kind in listOf('a', 'v')
+        )
     }
 
     private fun loadFinishedMissions(context: Context): List<FinishedMission> {

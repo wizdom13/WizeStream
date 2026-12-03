@@ -145,6 +145,12 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <ul>
 <li>Clear the destination profile&#x27;s old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.</li>
 </ul>
+<h3>Downloaded media likes</h3>
+<ul>
+<li>Like verified audio and video downloads using their original source, sharing one saved like with the online item and keeping it after the file is deleted.</li>
+<li>Unlike saved entries directly from Liked videos without loading a provider page, retaining each new like&#x27;s original recommendation signal for a single, accurate reversal.</li>
+<li>Let eligible downloaded playback contribute through existing private recommendation settings, without extra initial signals from repeated metadata or decoder resumes.</li>
+</ul>
 <h3>Fullscreen orientation</h3>
 <ul>
 <li>Restore known video dimensions when the main player attaches so Auto fullscreen can match portrait videos without waiting for another decoder-size callback; keep dimensions tied to their current video.</li>
