@@ -45,6 +45,11 @@ Release history is listed newest first. The number beside each release is its An
 - Include saved radio stations and TV libraries in manual and scheduled full backups, preserving profiles, order, metadata, stream alternatives and favorites.
 - Validate and stage libraries before restore, keep rollback copies until import succeeds, and preserve existing libraries when importing older backups without these entries.
 
+### Player action customization
+
+- Hide the Listen action in player settings while keeping Return to video available during Listen mode, including after reconnecting the player.
+- Identify actions by their icons and names in visibility and portrait-order settings, with separate checkboxes and drag handles, accessible move actions, and support for larger text and right-to-left layouts.
+
 ### Settings transfer
 
 - Select all settings or invert the current selection, see the selected count, and use dated filenames when exporting selected settings.

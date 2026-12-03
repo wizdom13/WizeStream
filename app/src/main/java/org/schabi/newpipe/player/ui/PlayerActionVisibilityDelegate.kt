@@ -16,12 +16,18 @@ internal class PlayerActionVisibilityDelegate(
 ) {
     private val preferences = PreferenceManager.getDefaultSharedPreferences(view.context)
     private var requestedVisibility = view.visibility
+    private var required = false
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == PlayerActionVisibility.preferenceKey(view.context)) refresh()
     }
 
     fun setVisibility(visibility: Int) {
         requestedVisibility = visibility
+        refresh()
+    }
+
+    fun setRequired(required: Boolean) {
+        this.required = required
         refresh()
     }
 
@@ -38,7 +44,8 @@ internal class PlayerActionVisibilityDelegate(
         val visibility = PlayerActionVisibility.visibility(
             requestedVisibility,
             PlayerActionVisibility.actionForView(view.id)?.key,
-            PlayerActionVisibility.hidden(view.context)
+            PlayerActionVisibility.hidden(view.context),
+            required
         )
         if (visibility != View.VISIBLE && view.hasFocus()) {
             view.clearFocus()
