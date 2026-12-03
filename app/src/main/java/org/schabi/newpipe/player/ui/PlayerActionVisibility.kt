@@ -36,7 +36,8 @@ object PlayerActionVisibility {
         Action("equalizer", R.string.equalizer, R.id.equalizerButton),
         Action("boost", R.string.volume_boost, R.id.volumeBoostButton),
         Action("adjust", R.string.video_adjustments, R.id.videoAdjustmentsButton),
-        Action("lock", R.string.player_touch_lock, R.id.touchLockButton)
+        Action("lock", R.string.player_touch_lock, R.id.touchLockButton),
+        Action("listen", R.string.enter_listen_mode, R.id.listenModeButton)
     )
     private val keys = actions.mapTo(mutableSetOf(), Action::key)
 
@@ -44,7 +45,7 @@ object PlayerActionVisibility {
 
     internal fun actionForView(@IdRes id: Int): Action? = actions.firstOrNull { id in it.views }
 
-    internal fun visibility(requested: Int, key: String?, hidden: Set<String>): Int = if (key != null && key in keys && key in hidden) View.GONE else requested
+    internal fun visibility(requested: Int, key: String?, hidden: Set<String>, required: Boolean = false): Int = if (!required && key != null && key in keys && key in hidden) View.GONE else requested
 
     internal fun preferenceKey(context: Context): String = context.getString(R.string.visible_player_actions_key)
 

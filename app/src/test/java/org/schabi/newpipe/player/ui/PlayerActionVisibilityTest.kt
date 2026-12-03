@@ -39,6 +39,17 @@ class PlayerActionVisibilityTest {
     }
 
     @Test
+    fun listenCanHideItsEntryWhileItsRequiredReturnKeepsOwnerAvailability() {
+        assertEquals(setOf("listen"), PlayerActionVisibility.normalize(setOf("listen")))
+        assertEquals("listen", PlayerActionVisibility.actionForView(R.id.listenModeButton)?.key)
+        assertEquals(View.VISIBLE, PlayerActionVisibility.visibility(View.VISIBLE, "listen", emptySet()))
+        assertEquals(View.GONE, PlayerActionVisibility.visibility(View.VISIBLE, "listen", setOf("listen")))
+        for (requested in listOf(View.VISIBLE, View.INVISIBLE, View.GONE)) {
+            assertEquals(requested, PlayerActionVisibility.visibility(requested, "listen", setOf("listen"), required = true))
+        }
+    }
+
+    @Test
     fun transportAndWaysToExitOrUnlockCannotBeHidden() {
         for (id in listOf(
             R.id.playPauseButton,
@@ -49,7 +60,6 @@ class PlayerActionVisibilityTest {
             R.id.screenRotationButton,
             R.id.fullScreenButton,
             R.id.touchUnlockButton,
-            R.id.listenModeButton,
             R.id.moreOptionsButton
         )) {
             assertNull(PlayerActionVisibility.actionForView(id))

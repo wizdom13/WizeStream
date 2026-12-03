@@ -12,6 +12,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
@@ -24,7 +26,9 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.hamcrest.Matchers.equalTo
+import java.util.Locale
+import org.hamcrest.Description
+import org.hamcrest.TypeSafeMatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,6 +140,68 @@ class PlayerActionVisibilityViewsTest {
     }
 
     @Test
+    fun listenEntryCanBeHiddenWhileTheActiveReturnStillWorks() = withPlayer { binding ->
+        val button = binding.listenModeButton
+        assertEquals(View.VISIBLE, button.visibility)
+        PlayerActionVisibility.save(context, setOf("listen"))
+        assertEquals(View.GONE, button.visibility)
+        button.setListening(true)
+        assertEquals(View.VISIBLE, button.visibility)
+        assertTrue(button.isActivated)
+        assertEquals(context.getString(R.string.exit_listen_mode), button.contentDescription)
+
+        // A live settings change must not remove the active mode's exit action.
+        PlayerActionVisibility.save(context, emptySet())
+        PlayerActionVisibility.save(context, setOf("listen"))
+        assertEquals(View.VISIBLE, button.visibility)
+        var returnsToVideo = 0
+        button.setOnClickListener {
+            returnsToVideo++
+            button.setListening(false)
+        }
+        assertTrue(button.performClick())
+        assertEquals(1, returnsToVideo)
+        assertEquals(View.GONE, button.visibility)
+        assertFalse(button.isActivated)
+        assertEquals(context.getString(R.string.enter_listen_mode), button.contentDescription)
+        PlayerActionVisibility.save(context, emptySet())
+        assertEquals(View.VISIBLE, button.visibility)
+    }
+
+    @Test
+    fun savedHiddenListenStateRestoresItsReturnOnFreshBindingAndReattachment() {
+        PlayerActionVisibility.save(context, setOf("listen"))
+        withPlayer { binding ->
+            val button = binding.listenModeButton
+            assertEquals(View.GONE, button.visibility)
+            // MainPlayerUi supplies the retained presentation when a new UI is initialized.
+            button.setListening(true)
+            val row = button.parent as LinearLayout
+            val index = row.indexOfChild(button)
+            val params = button.layoutParams
+            row.removeView(button)
+            PlayerActionVisibility.save(context, emptySet())
+            PlayerActionVisibility.save(context, setOf("listen"))
+            row.addView(button, index, params)
+            assertEquals(View.VISIBLE, button.visibility)
+            assertEquals(context.getString(R.string.exit_listen_mode), button.contentDescription)
+
+            button.visibility = View.GONE
+            PlayerActionVisibility.save(context, emptySet())
+            assertEquals("The mode exception must not override owner availability", View.GONE, button.visibility)
+            button.visibility = View.VISIBLE
+            PlayerActionVisibility.save(context, setOf("listen"))
+            button.setListening(false)
+            assertEquals(View.GONE, button.visibility)
+            row.removeView(button)
+            PlayerActionVisibility.save(context, emptySet())
+            assertEquals("Detached controls must release their preference listener", View.GONE, button.visibility)
+            row.addView(button, index, params)
+            assertEquals(View.VISIBLE, button.visibility)
+        }
+    }
+
+    @Test
     fun portraitOrderFullscreenReparentingAndPopupAvailabilityKeepTheMask() {
         for (orientation in listOf(Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE)) {
             withPlayer(orientation) { binding ->
@@ -227,17 +293,19 @@ class PlayerActionVisibilityViewsTest {
         val order = preferences.getString(orderKey, null)
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             showNarrowChooser(scenario)
-            onData(equalTo(context.getString(R.string.device_cast_title))).inRoot(isDialog()).perform(click())
+            onData(actionWithKey("cast")).inRoot(isDialog()).perform(click())
+            onData(actionWithKey("listen")).inRoot(isDialog()).perform(click())
             assertEquals(emptySet<String>(), PlayerActionVisibility.hidden(context))
             onView(withId(android.R.id.button2)).inRoot(isDialog())
                 .check(matches(isCompletelyDisplayed())).perform(click())
             assertEquals(emptySet<String>(), PlayerActionVisibility.hidden(context))
 
             showNarrowChooser(scenario)
-            onData(equalTo(context.getString(R.string.device_cast_title))).inRoot(isDialog()).perform(click())
+            onData(actionWithKey("cast")).inRoot(isDialog()).perform(click())
+            onData(actionWithKey("listen")).inRoot(isDialog()).perform(click())
             onView(withId(android.R.id.button1)).inRoot(isDialog())
                 .check(matches(isCompletelyDisplayed())).perform(click())
-            assertEquals(setOf("cast"), PlayerActionVisibility.hidden(context))
+            assertEquals(setOf("cast", "listen"), PlayerActionVisibility.hidden(context))
             assertEquals(order, preferences.getString(orderKey, null))
 
             showNarrowChooser(scenario)
@@ -245,6 +313,61 @@ class PlayerActionVisibilityViewsTest {
                 .check(matches(isCompletelyDisplayed())).perform(click())
             assertEquals(emptySet<String>(), PlayerActionVisibility.hidden(context))
             assertEquals(order, preferences.getString(orderKey, null))
+        }
+    }
+
+    @Test
+    fun largeRtlOrderRowsKeepSeparateIconsLabelsAndAccessibleReordering() {
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val themed = ContextThemeWrapper(activity, R.style.DarkTheme).apply {
+                    applyOverrideConfiguration(
+                        Configuration(activity.resources.configuration).apply {
+                            fontScale = 1.8f
+                            setLayoutDirection(Locale("ar"))
+                        }
+                    )
+                }
+                val keys = mutableListOf("listen", "cast_tv", "cast")
+                var preview: List<String> = emptyList()
+                val adapter = PortraitPlayerActionsDialog.ActionAdapter(themed, keys) { preview = it.toList() }
+                val list = RecyclerView(themed).apply {
+                    layoutManager = LinearLayoutManager(themed)
+                    this.adapter = adapter
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    itemAnimator = null
+                }
+                activity.setContentView(list)
+                measure(list, 320, 640)
+                val holder = list.findViewHolderForAdapterPosition(0) as PortraitPlayerActionsDialog.ActionAdapter.Holder
+                assertEquals(themed.getString(R.string.enter_listen_mode), holder.label.text.toString())
+                assertEquals(View.LAYOUT_DIRECTION_RTL, holder.itemView.layoutDirection)
+                assertTrue(holder.label.width > 0)
+                assertTrue(holder.label.layout.lineCount > 1)
+                assertTrue(holder.icon.left >= holder.label.right)
+                assertTrue(holder.handle.right <= holder.label.left)
+                assertTrue(holder.handle.width >= (48 * themed.resources.displayMetrics.density).toInt())
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, holder.icon.importantForAccessibility)
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, holder.handle.importantForAccessibility)
+                assertEquals(holder.label.text.toString(), holder.itemView.contentDescription)
+                val accessibility = holder.itemView.createAccessibilityNodeInfo()
+                assertTrue(accessibility.actionList.any { it.id == R.id.player_action_move_down })
+                assertFalse(accessibility.actionList.any { it.id == R.id.player_action_move_up })
+                assertTrue(holder.itemView.performAccessibilityAction(R.id.player_action_move_down, null))
+                measure(list, 320, 640)
+                assertEquals(listOf("cast_tv", "listen", "cast"), preview)
+                val moved = list.findViewHolderForAdapterPosition(1) as PortraitPlayerActionsDialog.ActionAdapter.Holder
+                assertEquals(themed.getString(R.string.enter_listen_mode), moved.label.text.toString())
+                assertTrue(moved.itemView.createAccessibilityNodeInfo().actionList.any { it.id == R.id.player_action_move_up })
+            }
+        }
+    }
+
+    private fun actionWithKey(key: String) = object : TypeSafeMatcher<PlayerActionVisibility.Action>() {
+        override fun matchesSafely(item: PlayerActionVisibility.Action): Boolean = item.key == key
+
+        override fun describeTo(description: Description) {
+            description.appendText("player action ").appendValue(key)
         }
     }
 
