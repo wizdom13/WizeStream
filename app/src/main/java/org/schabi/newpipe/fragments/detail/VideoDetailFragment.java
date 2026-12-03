@@ -1646,7 +1646,7 @@ public final class VideoDetailFragment
         }
         isLoading.set(false);
         currentInfo = null;
-        binding.detailLocalLikes.bind(null);
+        org.schabi.newpipe.local.playlist.LocalDownloadLikes.bind(binding, item);
         currentLocalItem = item;
         serviceId = item.getServiceId();
         url = item.getUrl();

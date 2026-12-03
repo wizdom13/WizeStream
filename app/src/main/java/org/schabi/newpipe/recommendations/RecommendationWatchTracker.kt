@@ -31,11 +31,21 @@ class RecommendationWatchTracker(private val context: Context) {
         local.registerOnSharedPreferenceChangeListener(listener)
     }
     fun start(value: StreamInfo) {
+        resume(value, ProfileManager.getActiveProfileId(context))
+        profile?.let { RecommendationWorkDispatcher.watched(context, value, 0, it) }
+    }
+
+    internal fun startCaptured(value: StreamInfo, profileId: String, token: RecommendationWorkDispatcher.LearningToken?) {
+        resume(value, profileId)
+        RecommendationWorkDispatcher.watched(context, value, 0, token)
+    }
+
+    /** A decoder rebuild/resume keeps the same playback's initial signal. */
+    internal fun resume(value: StreamInfo, profileId: String) {
         info = value
-        profile = ProfileManager.getActiveProfileId(context)
+        profile = profileId
         lastSample = null
         elapsedMillis = 0
-        profile?.let { RecommendationWorkDispatcher.watched(context, value, 0, it) }
     }
     fun update(playing: Boolean) {
         val value = info ?: return

@@ -13,19 +13,25 @@ import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import org.schabi.newpipe.R
+import org.schabi.newpipe.download.DownloadedStreamInfo
 import org.schabi.newpipe.learning.LearningSessionTracker
 import org.schabi.newpipe.local.history.HistoryRecordManager
 import org.schabi.newpipe.local.history.LiveResumeRepository
+import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.recommendations.DownloadedWatchSession
 import org.schabi.newpipe.recommendations.RecommendationWatchTracker
 import org.schabi.newpipe.util.StreamTypeUtil
 
 /** Owns playback history persistence and active learning-session accounting. */
 internal class PlayerHistoryController(private val player: Player) {
     private val recommendations = RecommendationWatchTracker(player.context)
+    private val downloadedRecommendations = DownloadedWatchSession(player.context, recommendations, { item ->
+        player.currentItem === item && player.playQueue?.item === item
+    })
     private val learningSessions = LearningSessionTracker(player.context)
     private val updates = CompositeDisposable()
     private val radioHistory = RadioSongHistoryController(player.context, updates)
@@ -76,15 +82,20 @@ internal class PlayerHistoryController(private val player: Player) {
         if (item?.isLocalMedia == true) {
             registerViewed(item)
         } else {
-            player.currentStreamInfo.ifPresent { info ->
-                recommendations.start(info)
-                updates.add(records().onViewed(info, item).onErrorComplete().subscribe())
+            val info = player.currentStreamInfo.orElse(null)
+            val source = (info as? DownloadedStreamInfo)?.let(LocalLikeSource::from)
+            if (source != null && item != null) {
+                downloadedRecommendations.start(item, source)
+            } else {
+                downloadedRecommendations.clear()
+                if (info != null) recommendations.start(info)
             }
+            if (info != null) updates.add(records().onViewed(info, item).onErrorComplete().subscribe())
         }
     }
 
     fun registerViewed(item: PlayQueueItem) {
-        recommendations.stop()
+        if (item.isLocalMedia) downloadedRecommendations.start(item) else downloadedRecommendations.clear()
         updates.add(records().onViewed(item).onErrorComplete().subscribe())
     }
 
@@ -136,11 +147,12 @@ internal class PlayerHistoryController(private val player: Player) {
     }
 
     fun stopLearningSession() {
-        recommendations.stop()
+        downloadedRecommendations.suspend()
         learningSessions.stop()
     }
 
     fun clear() {
+        downloadedRecommendations.clear()
         recommendations.close()
         learningSessions.close()
         liveTvHistory.clear()

@@ -16,6 +16,7 @@ Website source and its build instructions live in [web/](../web/README.md).
 - [Service plugins: installation, compatibility and native API 2.0](plugins.md)
 - [Plugin catalogs and individual service descriptions](https://wizestream.org/plugins.html)
 - [Completed HLS video downloads](hls-downloads.md)
+- [Downloaded media likes and local recommendations](downloaded-likes.md)
 - [Per-channel playback mute](channel-playback-mute.md)
 - [Launcher icons and TV banners](launcher-icons.md)
 

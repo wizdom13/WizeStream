@@ -1,6 +1,7 @@
 package org.schabi.newpipe.recommendations
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -54,7 +55,9 @@ object LocalRecommendations {
     @JvmStatic
     fun configurationToken(context: Context): String {
         val prefix = "${profile(context)}:"
-        return prefix + prefs(context).all.filterKeys { it.startsWith(prefix) && it != prefix + "model" }.hashCode() + IncognitoMode.isEnabled(context)
+        return prefix + prefs(context).all.filterKeys {
+            it.startsWith(prefix) && it != prefix + "model" && !ExplicitLikeSignals.isStorageKey(prefix, it)
+        }.hashCode() + IncognitoMode.isEnabled(context)
     }
 
     /** Queued events use their captured profile's settings, not a later active profile. */
@@ -78,9 +81,11 @@ object LocalRecommendations {
     @JvmStatic
     @Synchronized
     fun reset(context: Context) {
-        prefs(context).edit().remove(key(context, "model")).remove(key(context, "excluded"))
+        val preferences = prefs(context)
+        preferences.edit().remove(key(context, "model")).remove(key(context, "excluded"))
             .remove(key(context, "topics")).remove(key(context, "ignored_interests"))
-            .putLong(key(context, "generation"), System.nanoTime()).apply()
+            .putLong(key(context, "generation"), System.nanoTime())
+            .also { ExplicitLikeSignals.reset(preferences, it, profile(context)) }.apply()
     }
 
     internal fun ignoredInterests(context: Context, profileId: String): Set<String> {
@@ -208,18 +213,17 @@ object LocalRecommendations {
         if (profileId != profile(context) || !learns(context, profileId)) return
         val model = read(context, profileId)
         val streamId = "${info.serviceId}:${info.url}"
-        val changed = if (liked) model.liked.add(streamId) else model.liked.remove(streamId)
-        if (!changed) return
-        val direction = if (liked) 1.0 else -1.0
-        addLikeTerms(model, info.serviceId, "${info.name} ${info.uploaderName}", direction * 4.0)
-        addLikeChannel(
-            model,
-            info.serviceId,
-            info.uploaderUrl,
-            info.uploaderName,
-            direction * 3.0
-        )
-        write(context, model, profileId)
+        val change = ExplicitLikeSignals.update(
+            prefs(context), profileId, info, liked, model.ignoredInterests,
+            model.likeWeights, model.likeChannels, model.channelLabels, model.liked
+        ) ?: return
+        if (liked) model.liked.add(streamId) else model.liked.remove(streamId)
+        model.likeWeights.clear()
+        model.likeWeights.putAll(change.weights)
+        model.likeChannels.clear()
+        model.likeChannels.putAll(change.channels)
+        model.channelLabels.putAll(change.labels)
+        write(context, model, profileId, change.persist)
     }
 
     /** Returns a fresh list; extractor/cache results are never reordered in place. */
@@ -461,22 +465,7 @@ object LocalRecommendations {
         if (!name.isNullOrBlank()) model.channelLabels[key] = name.take(200)
     }
 
-    private fun addLikeTerms(model: Model, service: Int, text: String, amount: Double) {
-        tokens(text).filterNot { it in model.ignoredInterests }.forEach { token ->
-            val key = "$service:$token"
-            val value = ((model.likeWeights[key] ?: 0.0) + amount).coerceAtLeast(0.0)
-            if (value == 0.0) model.likeWeights.remove(key) else model.likeWeights[key] = value
-        }
-    }
-
-    private fun addLikeChannel(model: Model, service: Int, url: String?, name: String?, amount: Double) {
-        val key = channelId(service, url, name) ?: return
-        val value = ((model.likeChannels[key] ?: 0.0) + amount).coerceAtLeast(0.0)
-        if (value == 0.0) model.likeChannels.remove(key) else model.likeChannels[key] = value
-        if (!name.isNullOrBlank()) model.channelLabels[key] = name.take(200)
-    }
-
-    private fun channelId(service: Int, url: String?, name: String?): String? {
+    internal fun channelId(service: Int, url: String?, name: String?): String? {
         val value = url?.takeIf { it.isNotBlank() } ?: name?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
         return value?.let { "$service:${it.take(2048)}" }
     }
@@ -612,7 +601,12 @@ object LocalRecommendations {
         Model(ignoredInterests = ignoredInterests(context, profileId))
     }
 
-    private fun write(context: Context, model: Model, profileId: String = profile(context)) {
+    private fun write(
+        context: Context,
+        model: Model,
+        profileId: String = profile(context),
+        extra: (SharedPreferences.Editor) -> Unit = {}
+    ) {
         val candidates = JSONArray(model.candidates.values.toList().takeLast(MAX_CANDIDATES).map { it.json() })
         val weights = model.weights.entries.sortedByDescending { it.value }.take(MAX_TERMS).associate { it.key to it.value }
         val channels = model.channels.entries.sortedByDescending { it.value }.take(MAX_CHANNELS).associate { it.key to it.value }
@@ -628,6 +622,6 @@ object LocalRecommendations {
                 .put("channelLabels", JSONObject(labels))
                 .put("liked", JSONArray(model.liked.toList().takeLast(MAX_CANDIDATES)))
                 .put("watched", JSONArray(model.watched.toList().takeLast(MAX_CANDIDATES))).toString()
-        ).apply()
+        ).also(extra).apply()
     }
 }
