@@ -332,14 +332,23 @@ class LocalLikesViewTest {
     }
 
     @Test
-    fun audioOnlyItemsDoNotExposeVideoLikeControls() {
+    fun audioItemsExposeTheSameLocalLikeAndUnlikeAction() {
+        lateinit var controls: LocalLikesView
+        lateinit var like: MaterialButton
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val controls = LocalLikesView(activity)
+                controls = LocalLikesView(activity)
+                like = controls.getChildAt(0) as MaterialButton
                 activity.setContentView(controls)
                 controls.bind(StreamInfo(0, "test", "https://example.com/audio", "Audio").apply { streamType = StreamType.AUDIO_STREAM })
-                assertEquals(View.GONE, controls.visibility)
+                assertEquals(View.VISIBLE, controls.visibility)
             }
+            await(scenario) { like.isEnabled }
+            scenario.onActivity { like.performClick() }
+            await(scenario, timeoutMillis = 12_000) { like.isEnabled && like.isChecked }
+            assertTrue(LikedVideosStore(database, preferences, profileId, "Liked videos").observeLiked(0, "https://example.com/audio").blockingFirst())
+            scenario.onActivity { like.performClick() }
+            await(scenario, timeoutMillis = 12_000) { like.isEnabled && !like.isChecked }
         }
     }
 

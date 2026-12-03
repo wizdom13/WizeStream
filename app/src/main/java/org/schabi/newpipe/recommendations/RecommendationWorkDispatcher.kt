@@ -32,6 +32,17 @@ object RecommendationWorkDispatcher {
     private val pending = linkedMapOf<String, PendingObservations>()
     private var flushScheduled = false
 
+    internal data class LearningToken(val profileId: String, val generation: Long)
+
+    /** Capture before asynchronous file/database work so a later reset cannot admit an old tap. */
+    internal fun captureLearningToken(context: Context, profileId: String): LearningToken? = synchronized(LocalRecommendations) {
+        if (ProfileManager.getActiveProfileId(context) != profileId || !LocalRecommendations.enabled(context) || LocalRecommendations.setting(context, "paused")) {
+            null
+        } else {
+            LearningToken(profileId, generation(context, profileId))
+        }
+    }
+
     private data class PendingObservations(
         val context: Context,
         val profileId: String,
@@ -77,7 +88,15 @@ object RecommendationWorkDispatcher {
 
     @JvmStatic
     fun liked(context: Context, info: StreamInfo, liked: Boolean, profileId: String) {
-        dispatch(context, profileId) { LocalRecommendations.liked(it, info, liked, profileId) }
+        liked(context, info, liked, captureLearningToken(context, profileId))
+    }
+
+    internal fun liked(context: Context, info: StreamInfo, liked: Boolean, token: LearningToken?) {
+        dispatch(context, token) { LocalRecommendations.liked(it, info, liked, requireNotNull(token).profileId) }
+    }
+
+    internal fun watched(context: Context, info: StreamInfo, seconds: Long, token: LearningToken?) {
+        dispatch(context, token) { LocalRecommendations.watched(it, info, seconds, requireNotNull(token).profileId) }
     }
 
     @JvmStatic
@@ -104,6 +123,12 @@ object RecommendationWorkDispatcher {
         if (IncognitoMode.isEnabled(app) || ProfileManager.getActiveProfileId(app) != profileId) return
         val generation = generation(app, profileId)
         worker.execute { safeRun(app, profileId, generation, action) }
+    }
+
+    private fun dispatch(context: Context, token: LearningToken?, action: (Context) -> Unit) {
+        if (token == null) return
+        val app = context.applicationContext
+        worker.execute { safeRun(app, token.profileId, token.generation, action) }
     }
 
     private fun safeRun(context: Context, profileId: String, generation: Long, action: (Context) -> Unit) {
