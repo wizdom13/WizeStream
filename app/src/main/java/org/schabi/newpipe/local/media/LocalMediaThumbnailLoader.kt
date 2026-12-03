@@ -20,7 +20,6 @@ import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import coil3.util.CoilUtils
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -51,7 +50,7 @@ object LocalMediaThumbnailLoader {
             ThreadPoolExecutor.DiscardOldestPolicy()
         )
     }
-    private val playerExecutor = Executors.newSingleThreadExecutor()
+    private val playerExecutor = newLocalMediaPlayerExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cacheLock = Any()
     private val cacheGeneration = AtomicLong()
