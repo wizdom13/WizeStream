@@ -389,6 +389,10 @@ public class DownloadMission extends Mission {
     }
 
     synchronized void notifyError(Exception err) {
+        if (us.shandian.giga.service.VpnDownloadPolicy.isPolicyInterruption(err)) {
+            notifyError(ERROR_UNKNOWN_EXCEPTION, err);
+            return;
+        }
         Log.e(TAG, "notifyError()", err);
 
         if (err instanceof FileNotFoundException) {
@@ -410,6 +414,12 @@ public class DownloadMission extends Mission {
 
     public synchronized void notifyError(int code, Exception err) {
         if (deleted) {
+            return;
+        }
+        if (us.shandian.giga.service.VpnDownloadPolicy.pauseForInterruption(this, err)) {
+            if (us.shandian.giga.service.VpnDownloadPolicy.retryWithCurrentRoute(err)) {
+                notify(DownloadManagerService.MESSAGE_NETWORK_POLICY_PAUSED);
+            }
             return;
         }
         Log.e(TAG, "notifyError() code = " + code, err);

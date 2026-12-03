@@ -34,7 +34,7 @@ object YtFifoUtils {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // yt-fifo resolves the stream with yt-dlp before answering, which can take several seconds.
-    private val client: OkHttpClient by lazy {
+    private val baseClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
@@ -44,6 +44,7 @@ object YtFifoUtils {
             .retryOnConnectionFailure(false)
             .build()
     }
+    private val client get() = org.schabi.newpipe.network.VpnNetworkPolicy.client(baseClient)
 
     /** Reject invalid settings immediately instead of silently hiding the handoff actions. */
     @JvmStatic

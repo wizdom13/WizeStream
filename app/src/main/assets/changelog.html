@@ -200,6 +200,11 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <ul>
 <li>Recover sustained live buffering in the popup player with the same bounded retries as the main player, preserving Full live rewind instead of silently switching sources.</li>
 </ul>
+<h3>VPN requirement</h3>
+<ul>
+<li>Add an optional Require VPN for internet setting, with network-bound requests, paused online playback/downloads on VPN loss, and continued local playback.</li>
+<li>Retire active connections across VPN changes and document HTTP proxy, CAPTCHA browser, local device sync, and Android system-enforcement limits.</li>
+</ul>
 <h3>Playback notifications</h3>
 <ul>
 <li>Keep notification seeking available when a timeline becomes seekable after the system connects, without changing configured action buttons.</li>

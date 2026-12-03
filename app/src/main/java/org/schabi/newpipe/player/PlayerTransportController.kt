@@ -13,6 +13,10 @@ internal class PlayerTransportController(
     private val sleepTimerController: SleepTimerPlaybackController
 ) {
     fun play() {
+        if (player.isPlaybackBlockedByVpn()) {
+            android.widget.Toast.makeText(player.context, org.schabi.newpipe.R.string.require_vpn_unavailable, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         if (Player.DEBUG) {
             Log.d(Player.TAG, "play() called")
         }
@@ -47,13 +51,9 @@ internal class PlayerTransportController(
         if (Player.DEBUG) {
             Log.d(Player.TAG, "pause() called")
         }
-        val audioReactor = player.audioReactor ?: return
-        if (player.exoPlayerIsNull()) {
-            return
-        }
-
-        audioReactor.abandonAudioFocus()
-        player.exoPlayer.pause()
+        val engine = player.getExoPlayer() ?: return
+        player.audioReactor?.abandonAudioFocus()
+        engine.pause()
         player.saveStreamProgressState()
     }
 

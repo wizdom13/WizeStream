@@ -182,6 +182,9 @@ class ErrorInfo private constructor(
             action: UserAction?,
             serviceId: Int?
         ): ErrorMessage {
+            findVpnFailure(throwable)?.let { error ->
+                return ErrorMessage(R.string.require_vpn_request_blocked, error.message.orEmpty())
+            }
             findInvidiousApiFailure(throwable)?.let { error ->
                 val resource = when (error.status) {
                     401, 403 -> R.string.invidious_api_access_denied
@@ -334,6 +337,7 @@ class ErrorInfo private constructor(
         }
 
         fun isReportable(throwable: Throwable?): Boolean {
+            if (findVpnFailure(throwable) != null) return false
             if (findInvidiousApiFailure(throwable) != null) return false
             if (ServiceRestrictionMessages.kind(throwable) ==
                 ServiceRestrictionMessages.Kind.RATE_LIMIT
@@ -413,6 +417,16 @@ class ErrorInfo private constructor(
             var current = throwable
             while (current != null && visited.add(current)) {
                 if (current is InvidiousApiException) return current
+                current = current.cause
+            }
+            return null
+        }
+
+        private fun findVpnFailure(throwable: Throwable?): org.schabi.newpipe.network.VpnRequiredException? {
+            val visited = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+            var current = throwable
+            while (current != null && visited.add(current)) {
+                if (current is org.schabi.newpipe.network.VpnRequiredException) return current
                 current = current.cause
             }
             return null

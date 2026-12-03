@@ -66,6 +66,7 @@ public class ReCaptchaActivity extends AppCompatActivity {
     }
 
     private ActivityRecaptchaBinding recaptchaBinding;
+    private org.schabi.newpipe.network.VpnCaptchaPolicy vpnCaptchaPolicy;
     private String foundCookies = "";
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -113,7 +114,17 @@ public class ReCaptchaActivity extends AppCompatActivity {
         recaptchaBinding.reCaptchaWebView.clearHistory();
         CookieManager.getInstance().removeAllCookies(null);
 
-        recaptchaBinding.reCaptchaWebView.loadUrl(url);
+        vpnCaptchaPolicy = new org.schabi.newpipe.network.VpnCaptchaPolicy(
+                recaptchaBinding.reCaptchaWebView);
+        vpnCaptchaPolicy.load(url);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (vpnCaptchaPolicy != null) {
+            vpnCaptchaPolicy.close();
+        }
+        super.onDestroy();
     }
 
     @Override

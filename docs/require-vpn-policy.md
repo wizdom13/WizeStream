@@ -1,0 +1,33 @@
+# Require VPN for internet
+
+Related issue: [#1949](https://github.com/wizdom13/WizeStream/issues/1949).
+
+Settings → Network → **Require VPN for internet** is an optional device-wide setting, off by default. It requires the active network assigned to WizeStream to have Android's VPN transport and internet capability. A VPN visible elsewhere on the device does not authorize requests when WizeStream is excluded from that VPN.
+
+Local and downloaded media, local post-processing, cached artwork, and local library operations remain available. Online playback pauses when the VPN becomes unavailable. Network downloads pause while retaining their queue intent; existing download-window and metered-network rules still govern resumption. The existing local device-sync protocol remains a separate LAN operation.
+
+## Managed requests
+
+The shared extractor/downloader, Coil artwork, plugin catalog/package downloads, radio directory, TV playlist loader, and yt-fifo HTTP handoff obtain a client for the current network-policy generation. Generic Media3 playback, radio, and TV use a managed OkHttp data source that preserves GET, range, and ICY headers without extractor account cookies. The specialized YouTube data source, regular downloads, and HLS downloads use the policy through `AppProxySelector.openConnection`.
+
+The built-in Bilibili live-comment and NicoNico live-setup WebSockets also use that policy. Their DNS and raw sockets use the selected VPN; secure WebSockets layer TLS over the bound socket and validate the original hostname before their WebSocket handshake. Policy changes close sockets even during connection setup and suppress automatic reconnect from a retired generation. Ordinary reconnects create a new managed connection.
+
+When required, new managed HTTP connections use the selected VPN's socket factory and DNS, or its URL connection factory. HTTPS URL connections retain the standard `HttpsURLConnection` interface, their configured per-connection TLS settings, and guarded access to session metadata; global TLS defaults remain unchanged. Changing the requirement, losing the VPN, or replacing it retires that generation. Delayed calls cannot start on a retired client; in-flight calls and response bodies are cancelled, URL connections are invalidated and disconnected, and pools from a required-VPN generation are not reused by another generation. Requests and redirects recheck the current policy. Active reads check the generation without making a connectivity-service call for every buffer.
+
+Android documents that a network-bound socket factory and the sockets it creates cease to work when that network disconnects. This is the reason to bind requests, rather than relying only on a one-time VPN-presence check. See [Network](https://developer.android.com/reference/android/net/Network) and [reading the app's network state](https://developer.android.com/develop/connectivity/network-ops/reading-network-state).
+
+Ordinary proxy behavior remains unchanged while the requirement is off. Proxy setting changes still allow accepted requests to finish while retiring their old route. HTTP proxies can be used with the VPN requirement. SOCKS is rejected while the requirement is on because the HTTP client creates SOCKS sockets outside the selected socket factory.
+
+## Browser and platform limits
+
+The embedded CAPTCHA browser uses WebView's separate network stack. It is unavailable while Require VPN is on: the app blocks network loads and shows an explanation instead of opening the remote challenge. Enabling the requirement unloads an already open challenge. Service-worker network loads are blocked through the supported AndroidX WebKit feature because workers can outlive the view. Local changelog and licence pages remain available. See [WebSettings](https://developer.android.com/reference/android/webkit/WebSettings) and [service-worker settings](https://developer.android.com/reference/androidx/webkit/ServiceWorkerWebSettingsCompat).
+
+This option is an application policy for the built-in managed clients, not an operating-system firewall. It cannot inspect the VPN provider's routes, prove how a split tunnel forwards traffic, control a receiving TV or another app, or constrain arbitrary networking implemented independently by external plugin code. For system enforcement, configure **Always-on VPN** and **Block connections without VPN** in Android's VPN settings and ensure WizeStream is included. Android documents the differences between [always-on VPN, per-app filtering, and bypass](https://developer.android.com/develop/connectivity/vpn).
+
+## Validation
+
+The focused regression suite exercises real local HTTP and WebSocket exchanges and controlled Android network objects. It covers requests rejected before DNS, stale and derived clients, binding DNS and sockets to the selected network object, cancellation after response headers have returned, URL connection configuration/body invalidation, SOCKS rejection, and use of the app's active VPN only. Real Media3 HTTP data-source tests check GET/range/ICY behavior and extractor-cookie isolation. Existing proxy-generation regressions check accepted-request behavior when proxy settings change.
+
+Player regressions exercise startup before the audio-focus owner exists and both the wrapper and prepared child timeline of a real `LoadedMediaSource`, preserving downloaded copies while stopping online fallbacks. Download regressions cover manual Resume, policy interruption before the observer, replacement-route queue rechecks, scheduled/metered rules, local post-processing, and suppression of an unsupported-SOCKS retry loop. WebSocket regressions cover DNS/connect/TLS interruption, teardown during socket creation, secure layering and hostname rejection before application data, and the built-in reconnect hooks. JVM TLS fixtures inject a verifier to check ordering and rejection; real Android certificate verification remains a device check.
+
+These tests do not create a real VPN tunnel. Device validation should include Android 6 and a current Android release, a VPN that includes WizeStream, a per-app exclusion, a VPN replacement, and a Wi-Fi/mobile handoff. During online video/audio/radio playback, a download, a feed refresh, and artwork loading, disconnect the VPN and confirm that managed traffic stops and no automatic retry uses the ordinary network. Confirm that local media, inline-caption/local post-processing, and device sync still work. Repeat with an HTTP proxy, then verify that SOCKS and the embedded CAPTCHA browser show their restrictions. Android's system blocking option should be tested independently of this app setting.

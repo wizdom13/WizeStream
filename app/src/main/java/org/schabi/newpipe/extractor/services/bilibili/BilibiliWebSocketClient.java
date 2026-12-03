@@ -6,6 +6,7 @@ import com.grack.nanojson.JsonParserException;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
+import org.schabi.newpipe.extractor.downloader.WebSocketNetworkPolicy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -33,10 +34,12 @@ public class BilibiliWebSocketClient {
 
     public class WrappedWebSocketClient extends WebSocketClient {
         private ScheduledExecutorService executor;
+        private final WebSocketNetworkPolicy.Connection networkPolicy;
 
         public WrappedWebSocketClient() throws URISyntaxException {
             super(new URI("wss://broadcastlv.chat.bilibili.com/sub"), BilibiliService.getWebSocketHeaders());
             this.setConnectionLostTimeout(0);
+            networkPolicy = WebSocketNetworkPolicy.attach(this);
         }
         public byte[] encode(String data, int op) throws IOException {
             byte[] dataByte = data.getBytes(StandardCharsets.UTF_8);
@@ -123,8 +126,11 @@ public class BilibiliWebSocketClient {
 
         @Override
         public void onClose(int code, String reason, boolean remote) {
+            final boolean current = networkPolicy != null && networkPolicy.isCurrent();
+            if (networkPolicy != null) networkPolicy.close();
+            stopTimer();
             System.out.println(code);
-            if(code != -1 && !shouldStop.get()){
+            if(code != -1 && !shouldStop.get() && current){
                 try {
                     wrappedReconnect();
                 } catch (URISyntaxException e) {

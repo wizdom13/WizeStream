@@ -280,6 +280,8 @@ public class DownloadManager {
 
     public void resumeMission(DownloadMission mission) {
         if (!mission.running && !mission.enqueued) mission.setEnqueued(true);
+        if (!VpnDownloadPolicy.canStart(mission,
+                org.schabi.newpipe.network.VpnNetworkPolicy.isBlocked())) return;
         if (!org.schabi.newpipe.download.schedule.DownloadWindow.allowed(appContext)) {
             mission.setEnqueued(true);
             return;
@@ -544,13 +546,14 @@ public class DownloadManager {
     }
 
     private boolean canDownloadInCurrentNetwork() {
+        if (org.schabi.newpipe.network.VpnNetworkPolicy.isBlocked()) return false;
         if (!org.schabi.newpipe.download.schedule.DownloadWindow.allowed(appContext)) return false;
         if (mLastNetworkStatus == NetworkState.Unavailable) return false;
         return !(mPrefMeteredDownloads && mLastNetworkStatus == NetworkState.MeteredOperating);
     }
 
     private boolean canDownloadInCurrentNetwork(final DownloadMission mission) {
-        if (!mission.requiresNetwork()) {
+        if (!VpnDownloadPolicy.requiresNetwork(mission)) {
             return org.schabi.newpipe.download.schedule.DownloadWindow.allowed(appContext);
         }
         return canDownloadInCurrentNetwork() && !(mission.requiresUnmeteredNetwork

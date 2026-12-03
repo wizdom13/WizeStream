@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_settings_title">Network</string>
+    <string name="network_settings_summary">VPN requirement and HTTP or SOCKS5 proxy</string>
+    <string name="require_vpn_key" translatable="false">require_vpn_for_internet</string>
+    <string name="require_vpn_title">Require VPN for internet</string>
+    <string name="require_vpn_summary">Use the VPN assigned to WizeStream for internet requests and pause online playback and downloads if it disconnects. Local and downloaded media remain available.</string>
+    <string name="require_vpn_unavailable">Connect a VPN that includes WizeStream, or turn off Require VPN in Network settings.</string>
+    <string name="require_vpn_request_blocked">Internet request stopped: %1$s</string>
+    <string name="require_vpn_limits">This app setting cannot verify the VPN provider’s routes or control a TV receiver’s internet. For system enforcement, enable Always-on VPN and Block connections without VPN in Android settings. Local device sync remains available. SOCKS proxies and the embedded CAPTCHA browser are unavailable while this setting is on.</string>
+    <string name="require_vpn_captcha">The embedded CAPTCHA browser is unavailable while Require VPN is on because its connections cannot use the app’s managed VPN route. Turn the option off temporarily to complete this step. Android’s Always-on VPN and Block connections without VPN provide system enforcement.</string>
+    <string name="require_vpn_android_settings">Android VPN settings</string>
+</resources>

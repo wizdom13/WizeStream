@@ -228,6 +228,9 @@ class Player(
         streamItemDisposable
     )
     private val networkDiagnostics = PlaybackNetworkDiagnostics(appContext)
+    private val vpnObserver = org.schabi.newpipe.network.VpnNetworkPolicy.observe {
+        pauseForMissingVpn()
+    }
     private val errorController = PlayerErrorController(this, eventDispatcher, videoResolver, networkDiagnostics)
     private val media3ListenerController = PlayerMedia3ListenerController(
         this,
@@ -401,6 +404,7 @@ class Player(
     }
 
     fun destroy() {
+        vpnObserver.close()
         networkDiagnostics.close()
         queueRecovery.close()
         radioNowPlayingController.close()
@@ -474,11 +478,22 @@ class Player(
         get() = stateController.isPrepared
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady && pauseForMissingVpn()) return
         stateController.onPlayWhenReadyChanged(playWhenReady, reason)
         errorController.onPlayWhenReadyChanged(playWhenReady)
     }
 
+    private fun pauseForMissingVpn(): Boolean {
+        if (!isPlaybackBlockedByVpn()) return false
+        if (media3Player?.playWhenReady == true) pause()
+        return true
+    }
+
+    internal fun isPlaybackBlockedByVpn(): Boolean = org.schabi.newpipe.network.VpnNetworkPolicy.isBlocked() &&
+        VpnPlaybackPolicy.requiresNetwork(media3Player?.currentMediaItem)
+
     override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Media3Player.STATE_READY) pauseForMissingVpn()
         radioNowPlayingController.onPlaybackStateChanged(playbackState)
         stateController.onPlaybackStateChanged(playbackState)
         errorController.onPlaybackStateChanged(playbackState)
@@ -610,11 +625,13 @@ class Player(
     override fun onMetadata(metadata: androidx.media3.common.Metadata) = historyController.onRadioMetadata(metadata)
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        pauseForMissingVpn()
         audioController.onMediaItemTransition(mediaItem)
         radioNowPlayingController.synchronize()
     }
 
     override fun onEvents(player: Media3Player, events: Media3Player.Events) {
+        if (player === media3Player) pauseForMissingVpn()
         radioNowPlayingController.synchronize()
         media3ListenerController.onEvents(player)
         historyController.onPlaybackEvents()

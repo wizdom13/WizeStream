@@ -6,6 +6,7 @@ import com.grack.nanojson.JsonParserException;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
+import org.schabi.newpipe.extractor.downloader.WebSocketNetworkPolicy;
 import org.schabi.newpipe.extractor.services.bilibili.BilibiliWebSocketClient;
 
 import java.net.URI;
@@ -30,9 +31,11 @@ public class NicoWebSocketClient  {
     public class WrappedWebSocketClient extends WebSocketClient {
         public int type;
         private boolean shouldSkip = false;
+        private final WebSocketNetworkPolicy.Connection networkPolicy;
 
     public WrappedWebSocketClient() {
             super(serverUri, httpHeaders);
+            networkPolicy = WebSocketNetworkPolicy.attach(this);
         }
 
         @Override
@@ -74,7 +77,9 @@ public class NicoWebSocketClient  {
 
         @Override
         public void onClose(int code, String reason, boolean remote) {
-            if(type != 0 && code != -1){
+            final boolean current = networkPolicy != null && networkPolicy.isCurrent();
+            if (networkPolicy != null) networkPolicy.close();
+            if(type != 0 && code != -1 && current){
                 try {
                     wrappedReconnect();
                 } catch (URISyntaxException e) {
