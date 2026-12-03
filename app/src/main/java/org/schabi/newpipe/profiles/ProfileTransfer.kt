@@ -9,6 +9,7 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.UUID
 import org.schabi.newpipe.NewPipeDatabase
+import org.schabi.newpipe.local.history.LiveResumeRepository
 import org.schabi.newpipe.sync.HistorySyncCategory
 import org.schabi.newpipe.sync.HistorySyncRecorder
 import org.schabi.newpipe.sync.RoomHistorySyncStore
@@ -50,6 +51,9 @@ object ProfileTransfer {
                     recorder.recordWatchAllDeleteForProfile(destination)
                     recorder.recordProgressAllDeleteForProfile(destination)
                     recorder.recordSearchAllDeleteForProfile(destination)
+                    // Live checkpoints stay on this device; replacement clears old destination progress.
+                    LiveResumeRepository.invalidate(destination)
+                    database.liveResumeDAO().deleteAllForProfile(destination)
                     tables.reversed().forEach { db.delete(it, "profile_id = ?", arrayOf(destination)) }
                 }
                 val subscriptions = copyRows(db, "subscriptions", source, destination, listOf("service_id", "url"))
