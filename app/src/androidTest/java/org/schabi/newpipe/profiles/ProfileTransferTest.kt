@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.stream.model.LiveResumeEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -79,6 +80,29 @@ class ProfileTransferTest {
         ProfileTransfer.copy(context, source, target, true).blockingGet()
         assertEquals(3L, database.streamHistoryDAO().getLatestEntryForProfile(target, id)!!.repeatCount)
         assertEquals(3L, database.streamHistoryDAO().getLatestEntryForProfile(source, id)!!.repeatCount)
+    }
+
+    @Test
+    fun replacementClearsOnlyDestinationDeviceLocalLiveCheckpoints() {
+        val shared = database.streamDAO().insert(
+            StreamEntity(serviceId = 0, url = "https://example.com/live", title = "Live", streamType = StreamType.LIVE_STREAM, duration = -1, uploader = "Channel")
+        )
+        val targetOnly = database.streamDAO().insert(
+            StreamEntity(serviceId = 0, url = "https://example.com/target-live", title = "Target live", streamType = StreamType.LIVE_STREAM, duration = -1, uploader = "Channel")
+        )
+        val sourcePoint = LiveResumeEntity(source, shared, 1_800_000_000_000, 1_800_000_530_000, 1_800_000_600_000)
+        val targetPoint = sourcePoint.copy(profileId = target, positionTimeMs = 1_800_000_540_000)
+        database.liveResumeDAO().upsert(sourcePoint)
+        database.liveResumeDAO().upsert(targetPoint)
+        database.liveResumeDAO().upsert(targetPoint.copy(streamId = targetOnly))
+
+        assertTrue(ProfileTransfer.copy(context, source, target, false).blockingGet())
+        assertEquals(targetPoint, database.liveResumeDAO().get(target, shared))
+        assertTrue(ProfileTransfer.copy(context, source, target, true).blockingGet())
+
+        assertNull(database.liveResumeDAO().get(target, shared))
+        assertNull(database.liveResumeDAO().get(target, targetOnly))
+        assertEquals(sourcePoint, database.liveResumeDAO().get(source, shared))
     }
 
     @Test
