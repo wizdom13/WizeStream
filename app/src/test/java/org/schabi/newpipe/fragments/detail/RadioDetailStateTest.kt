@@ -35,7 +35,6 @@ import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.Duration
-import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,7 +111,7 @@ class RadioDetailStateTest {
     @Before
     fun setUp() {
         previousStack = stackField.get(null)
-        stackField.set(null, LinkedList<StackItem>())
+        stackField.set(null, DetailNavigationHistory())
         assertTrue(PlayerHolder.getInstance().player.isEmpty)
         activityController = Robolectric.buildActivity(AppCompatActivity::class.java)
         activity = activityController.get()
@@ -213,8 +212,8 @@ class RadioDetailStateTest {
             fragment.selectAndLoadVideo(station.serviceId, station.url, station.title, null)
             extractor.verifyNoInteractions()
         }
-        val stack = stackField.get(null) as LinkedList<*>
-        val selected = stack.peek() as StackItem
+        val stack = stackField.get(null) as DetailNavigationHistory
+        val selected = checkNotNull(stack.peek())
         assertTrue(selected.playQueue.item!!.isRadio)
         assertEquals(station.url, selected.playQueue.item!!.url)
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.state)
