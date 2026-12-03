@@ -10,6 +10,7 @@ Website source and its build instructions live in [web/](../web/README.md).
 - [Android Auto](android-auto.md)
 - [Notification playback and seeking](notification-playback.md)
 - [Device synchronization](device-synchronization.md)
+- [What’s New fetch limits and cached items](feed-fetch-policy.md)
 - [Learning Mode](learning-mode.md)
 - [Nightly builds](nightly-builds.md)
 - [Service plugins: installation, compatibility and native API 2.0](plugins.md)
