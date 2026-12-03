@@ -1271,6 +1271,12 @@ public final class VideoDetailFragment
         applyTitleDisplayPolicy(false);
         org.schabi.newpipe.views.DetailTextRendering.apply(binding.detailContentRootLayout);
         org.schabi.newpipe.views.DetailRenderingDiagnostics.observe(this, rootView);
+        org.schabi.newpipe.player.diagnostics.InlinePlaybackDiagnostics.observe(
+                this, rootView, () -> player,
+                () -> binding != null && pageAdapter != null && pageAdapter.getCount() > 0
+                        && binding.viewPager.isShown()
+                        && COMMENTS_TAB_TAG.equals(
+                                pageAdapter.getItemTitle(binding.viewPager.getCurrentItem())));
 
         detailNavigation = rootView.findViewById(R.id.detail_navigation);
         detailNavigationBaseBottomMargin = ((ViewGroup.MarginLayoutParams)
