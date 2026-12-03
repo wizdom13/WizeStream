@@ -16,4 +16,39 @@ object DownloadArtworkDiagnostics {
         }
         Log.w(TAG, details)
     }
+
+    /** Only fixed categories are logged; response headers can contain arbitrary private text. */
+    fun reportImage(reason: String, detectedMime: String?, responseMime: String?, error: Throwable? = null) {
+        report("$reason (detected=${mimeCategory(detectedMime)}, response=${mimeCategory(responseMime)})", error)
+    }
+
+    private fun mimeCategory(value: String?): String = when (val mime = value?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)) {
+        null, "" -> "unknown"
+
+        "image/jpeg", "image/jpg" -> "jpeg"
+
+        "image/png" -> "png"
+
+        "image/webp" -> "webp"
+
+        "image/gif" -> "gif"
+
+        "image/avif" -> "avif"
+
+        "image/heif", "image/heic" -> "heif"
+
+        "image/bmp", "image/x-ms-bmp" -> "bmp"
+
+        "text/html", "application/xhtml+xml" -> "html"
+
+        "application/json" -> "json"
+
+        "application/octet-stream" -> "binary"
+
+        else -> when {
+            mime.startsWith("image/") -> "other-image"
+            mime.startsWith("text/") -> "text"
+            else -> "other"
+        }
+    }
 }

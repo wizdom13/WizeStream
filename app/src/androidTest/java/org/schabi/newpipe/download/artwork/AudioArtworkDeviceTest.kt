@@ -2,6 +2,8 @@
 package org.schabi.newpipe.download.artwork
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.MediaExtractor
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -9,6 +11,7 @@ import android.util.Base64
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertArrayEquals
@@ -25,7 +28,8 @@ import us.shandian.giga.io.FileStream
 class AudioArtworkDeviceTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    @Test fun platformReaderFindsOriginalCoverAndUnchangedAudioMetadataInBothFormats() {
+    @Test
+    fun platformReaderFindsOriginalCoverAndUnchangedAudioMetadataInBothFormats() {
         withDirectory { directory ->
             for (format in listOf("mp3", "m4a")) {
                 val input = File(directory, "source.$format").apply { writeBytes(fixture("tone.$format")) }
@@ -54,7 +58,42 @@ class AudioArtworkDeviceTest {
         }
     }
 
-    @Test fun finalStageWorksThroughDirectAndContentUrisWithoutAnOnlineArtworkRequest() {
+    @Suppress("DEPRECATION")
+    @Test
+    fun platformReaderFindsConvertedWebpArtworkInBothAudioFormats() {
+        val bitmap = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+        val webp = try {
+            bitmap.eraseColor(Color.argb(128, 32, 128, 224))
+            ByteArrayOutputStream().use {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.WEBP, 100, it))
+                it.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val converted = DownloadArtworkImageDecoder.decode(webp, "image/webp") { false }!!
+        assertEquals("image/png", converted.mimeType)
+        assertEquals(32 to 24, DownloadArtworkImages.dimensions(converted))
+        withDirectory { directory ->
+            for (format in listOf("mp3", "m4a")) {
+                val input = File(directory, "source.$format").apply { writeBytes(fixture("tone.$format")) }
+                val output = File(directory, "converted.$format")
+                assertTrue(AudioArtworkTags.embed(input, output, format, converted))
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(output.path)
+                    assertArrayEquals(converted.bytes, retriever.embeddedPicture)
+                    assertEquals("Artwork fixture", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertTrue(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() > 0)
+                } finally {
+                    retriever.release()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun finalStageWorksThroughDirectAndContentUrisWithoutAnOnlineArtworkRequest() {
         withDirectory { directory ->
             for ((index, format) in listOf("mp3", "m4a").withIndex()) {
                 val output = File(directory, "finished.$format").apply { writeBytes(fixture("tone.$format")) }
@@ -77,7 +116,8 @@ class AudioArtworkDeviceTest {
         }
     }
 
-    @Test fun failedDestinationWriteRestoresAudioAndInterruptedJournalRecoversOnRetry() {
+    @Test
+    fun failedDestinationWriteRestoresAudioAndInterruptedJournalRecoversOnRetry() {
         withDirectory { directory ->
             val bytes = fixture("tone.mp3")
             val output = File(directory, "rollback.mp3").apply { writeBytes(bytes) }
@@ -114,7 +154,8 @@ class AudioArtworkDeviceTest {
         }
     }
 
-    @Test fun coverCapturedBeforeConversionSurvivesAChangeOfAudioContainer() {
+    @Test
+    fun coverCapturedBeforeConversionSurvivesAChangeOfAudioContainer() {
         withDirectory { directory ->
             val original = File(directory, "source.m4a").apply { writeBytes(fixture("tone.m4a")) }
             val converted = File(directory, "converted.mp3")
@@ -137,7 +178,8 @@ class AudioArtworkDeviceTest {
         }
     }
 
-    @Test fun cancellingAfterTheFinalWriteDeletesOrRestoresTheFileWithoutRecreatingIt() {
+    @Test
+    fun cancellingAfterTheFinalWriteDeletesOrRestoresTheFileWithoutRecreatingIt() {
         withDirectory { directory ->
             for (alsoDeleteFile in listOf(true, false)) {
                 val bytes = fixture("tone.mp3")
@@ -176,7 +218,8 @@ class AudioArtworkDeviceTest {
         }
     }
 
-    @Test fun artworkSelectionUsesActualResolutionAndKeepsOriginalBytesAfterFailures() {
+    @Test
+    fun artworkSelectionUsesActualResolutionAndKeepsOriginalBytesAfterFailures() {
         val small = AudioArtwork(fixture("cover.png"), "image/png")
         val large = AudioArtwork(fixture("cover.jpg"), "image/jpeg")
         val loaded = mutableListOf<String>()
