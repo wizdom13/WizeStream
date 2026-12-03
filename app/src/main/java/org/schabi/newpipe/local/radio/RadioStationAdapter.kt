@@ -26,6 +26,8 @@ internal class RadioStationAdapter(
         holder.details.text = station.details
         holder.details.isVisible = station.details.isNotBlank()
         CoilHelper.loadRadioLogo(holder.logo, station.logoUrl)
+        holder.actions.contentDescription = holder.itemView.context.getString(R.string.radio_station_actions, station.name)
+        holder.actions.setOnClickListener { showActions(station) }
         holder.itemView.setOnClickListener { play(station) }
         holder.itemView.setOnLongClickListener {
             showActions(station)
@@ -37,6 +39,7 @@ internal class RadioStationAdapter(
         val logo: ImageView = view.findViewById(R.id.radio_station_logo)
         val title: TextView = view.findViewById(R.id.radio_station_title)
         val details: TextView = view.findViewById(R.id.radio_station_details)
+        val actions: View = view.findViewById(R.id.radio_station_actions)
     }
 
     private object StationDiff : DiffUtil.ItemCallback<RadioStation>() {
