@@ -371,6 +371,51 @@ class RssServiceTest {
         assertTrue(requests.isEmpty())
     }
 
+    @Test
+    fun largeFeedsBrowseAcrossPagesWithoutTruncatingSubscriptionExtraction() {
+        val entries = (0..1000).joinToString("") {
+            "<item><guid>$it</guid><title>Episode $it</title><enclosure url='$it.mp3' type='audio/mpeg'/></item>"
+        }
+        response = Fixture("<rss version='2.0'><channel><title>Show</title>$entries</channel></rss>")
+        val expected = (0..1000).map { RssLinks.episodeUrl(feedUrl, it.toString()) }
+        val channel = ChannelInfo.getInfo(service, channelUrl)
+        assertEquals(RssLimits.BROWSE_PAGE_SIZE, channel.relatedItems.size)
+        val channelUrls = channel.relatedItems.map { it.url }.toMutableList()
+        var next = channel.nextPage
+        while (next != null) {
+            val page = ChannelInfo.getMoreItems(service, channelUrl, next)
+            channelUrls += page.items.map { it.url }
+            next = page.nextPage
+        }
+        assertEquals(expected, channelUrls)
+        val tab = ChannelTabInfo.getInfo(service, channel.tabs.single())
+        val tabUrls = tab.relatedItems.map { it.url }.toMutableList()
+        next = tab.nextPage
+        while (next != null) {
+            val page = ChannelTabInfo.getMoreItems(service, channel.tabs.single(), next)
+            tabUrls += page.items.map { it.url }
+            next = page.nextPage
+        }
+        assertEquals(expected, tabUrls)
+        val feed = FeedInfo.getInfo(service, channelUrl)
+        assertEquals(expected, feed.relatedItems.map { it.url })
+        assertNull(feed.nextPage)
+        assertEquals(1001, (storage as MemoryStore).snapshots.size)
+        assertTrue(bodies.all { it.closed })
+    }
+
+    @Test
+    fun continuationRejectsForeignFeedAndMissingAnchor() {
+        val extractor = service.getChannelExtractor(channelUrl)
+        assertThrows(ParsingException::class.java) {
+            extractor.getPage(org.schabi.newpipe.extractor.Page("https://other.example.org/feed", "audio-guid"))
+        }
+        assertTrue(requests.isEmpty())
+        assertThrows(ParsingException::class.java) {
+            extractor.getPage(org.schabi.newpipe.extractor.Page(feedUrl, "removed-guid"))
+        }
+    }
+
     private fun info(id: String): StreamInfo = StreamInfo.getInfo(service, RssLinks.episodeUrl(feedUrl, id))
 
     private fun relatedFeed(currentUrl: String = "https://media.example.org/current.mp3"): String = """
