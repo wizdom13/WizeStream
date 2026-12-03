@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_station_actions">Actions for %1$s</string>
+    <string name="radio_station_actions_label">Station actions</string>
+    <string name="radio_edit_station">Edit saved station</string>
+    <string name="radio_station_logo_url">HTTPS logo URL (optional)</string>
+    <string name="radio_station_logo_help">Leave empty to use the station icon.</string>
+    <string name="radio_station_logo_invalid">Enter a valid HTTPS logo URL without credentials, or leave it empty.</string>
+    <string name="radio_saved_order">Saved station order</string>
+    <string name="radio_saved_order_manual">Manual order</string>
+    <string name="radio_saved_order_name">Name (A–Z)</string>
+    <string name="radio_station_move_up">Move up</string>
+    <string name="radio_station_move_down">Move down</string>
+    <string name="radio_saved_station_hint">Tap to listen. Open station actions to edit or move a saved station.</string>
+    <string name="radio_saved_sorted_hint">Showing A–Z. Choose Manual order from the menu to move stations.</string>
+    <string name="radio_saved_change_unavailable">The saved station or its profile is no longer available.</string>
+    <string name="radio_saved_change_failed">Couldn’t save the change. Please try again.</string>
+</resources>
