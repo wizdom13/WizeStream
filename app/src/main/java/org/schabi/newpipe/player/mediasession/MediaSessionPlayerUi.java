@@ -276,7 +276,9 @@ public class MediaSessionPlayerUi extends PlayerUi
         mediaSession.setAvailableCommands(
                 notificationController,
                 sessionCommands.build(),
-                mediaSession.getPlayer().getAvailableCommands());
+                // Permissions must survive a source becoming seekable after this update.
+                // Media3 intersects these grants with the player's current available commands.
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS);
         mediaSession.setMediaButtonPreferences(notificationController, buttons);
     }
 
