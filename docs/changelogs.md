@@ -8,6 +8,10 @@ Release history is listed newest first. The number beside each release is its An
 
 - Clear the destination profile's old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.
 
+### Details navigation history
+
+- Bound retained Details navigation to recent entries and inactive queue items while preserving complete current and playing queues, Back navigation, and service reconnection.
+
 ## WizeStream 1.59.0 (`1059000`)
 
 ### Player details
