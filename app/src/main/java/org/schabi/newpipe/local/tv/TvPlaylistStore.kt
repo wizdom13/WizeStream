@@ -54,14 +54,7 @@ internal class TvPlaylistStore(context: Context, private val profile: String) {
     }
 
     fun write(library: TvLibrary): Unit = synchronized(lock) {
-        if (library.playlists.size > MAX_PLAYLISTS || library.playlists.sumOf { it.streamCount } > MAX_LIBRARY_STREAMS ||
-            library.favorites.size > MAX_LIBRARY_STREAMS || library.playlists.any { it.streamCount > streamLimit(it.id, it.address) }
-        ) {
-            throw TvPlaylistLimitException()
-        }
-        val data = JSONObject().put("playlists", JSONArray().apply { library.playlists.forEach { put(it.json()) } })
-            .put("favorites", JSONArray(library.favorites.toList())).toString().toByteArray(Charsets.UTF_8)
-        if (data.size > MAX_LIBRARY_BYTES) throw TvPlaylistLimitException()
+        val data = encodeBackup(library)
         file.baseFile.parentFile?.mkdirs()
         val output = file.startWrite()
         try {
@@ -72,6 +65,19 @@ internal class TvPlaylistStore(context: Context, private val profile: String) {
             file.failWrite(output)
             throw error
         }
+    }
+
+    /** Validate staged backups against the same limits as ordinary library writes. */
+    internal fun encodeBackup(library: TvLibrary): ByteArray {
+        if (library.playlists.size > MAX_PLAYLISTS || library.playlists.sumOf { it.streamCount } > MAX_LIBRARY_STREAMS ||
+            library.favorites.size > MAX_LIBRARY_STREAMS || library.playlists.any { it.streamCount > streamLimit(it.id, it.address) }
+        ) {
+            throw TvPlaylistLimitException()
+        }
+        val data = JSONObject().put("playlists", JSONArray().apply { library.playlists.forEach { put(it.json()) } })
+            .put("favorites", JSONArray(library.favorites.toList())).toString().toByteArray(Charsets.UTF_8)
+        if (data.size > MAX_LIBRARY_BYTES) throw TvPlaylistLimitException()
+        return data
     }
 
     fun update(transform: (TvLibrary) -> TvLibrary): TvLibrary = synchronized(lock) {
@@ -85,6 +91,8 @@ internal class TvPlaylistStore(context: Context, private val profile: String) {
         file.delete()
         updates.tryEmit(profile)
     }
+
+    internal fun hasStoredLibrary(): Boolean = synchronized(lock) { file.baseFile.exists() }
 
     private fun streamLimit(id: String, address: String?): Int = if (TvDirectory.selection(context, id, address) != null) {
         TvPlaylistLimits.DIRECTORY.maxStreams
