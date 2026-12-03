@@ -123,7 +123,7 @@ class ProfileSyncEngineTest {
     )
 }
 
-private class TestProfileSyncStore(
+internal class TestProfileSyncStore(
     val profiles: MutableList<SyncedProfile>
 ) : ProfileSyncStore {
     var applied = false
