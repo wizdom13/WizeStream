@@ -1377,6 +1377,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             final Context context = getContext();
             final InfoItemDialog.Builder dialogBuilder =
                     new InfoItemDialog.Builder(getActivity(), context, this, infoItem);
+            LocalLikeActions.addUnlikeEntry(dialogBuilder, this, playlistProfileId,
+                    playlistId, item.getStreamEntity(), disposables);
 
             // add entries in the middle
             dialogBuilder.addAllEntries(

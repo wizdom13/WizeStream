@@ -13,6 +13,12 @@ Release history is listed newest first. The number beside each release is its An
 
 - Clear the destination profile's old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.
 
+### Downloaded media likes
+
+- Like verified audio and video downloads using their original source, sharing one saved like with the online item and keeping it after the file is deleted.
+- Unlike saved entries directly from Liked videos without loading a provider page, retaining each new like's original recommendation signal for a single, accurate reversal.
+- Let eligible downloaded playback contribute through existing private recommendation settings, without extra initial signals from repeated metadata or decoder resumes.
+
 ### Fullscreen orientation
 
 - Restore known video dimensions when the main player attaches so Auto fullscreen can match portrait videos without waiting for another decoder-size callback; keep dimensions tied to their current video.

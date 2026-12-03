@@ -21,16 +21,14 @@ import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
-import io.reactivex.rxjava3.core.Single
+import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
-import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
-import org.schabi.newpipe.recommendations.RecommendationWorkDispatcher
 
 /** A single local-only like action; never alters the service's public like count. */
 class LocalLikesView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
@@ -46,6 +44,9 @@ class LocalLikesView @JvmOverloads constructor(context: Context, attrs: Attribut
     private var touchHost: ViewGroup? = null
     private var touchBounds: Rect? = null
     private var info: StreamInfo? = null
+    private var localItem: PlayQueueItem? = null
+    private var localPanel: View? = null
+    private var source: LocalLikeSource? = null
     private var generation = 0
     private var profileId = ""
     private var liked = false
@@ -97,7 +98,16 @@ class LocalLikesView @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     fun bind(streamInfo: StreamInfo?) {
+        localItem = null
+        localPanel = null
         info = streamInfo
+        refresh()
+    }
+
+    fun bindLocal(item: PlayQueueItem, panel: View?) {
+        info = null
+        localItem = item
+        localPanel = panel
         refresh()
     }
 
@@ -163,32 +173,55 @@ class LocalLikesView @JvmOverloads constructor(context: Context, attrs: Attribut
         liked = false
         loaded = false
         busy = false
-        val stream = info
-        val eligible = preferences.getBoolean(controlsPreferenceKey, true) &&
-            stream?.streamType in setOf(
-                StreamType.VIDEO_STREAM,
-                StreamType.LIVE_STREAM,
-                StreamType.POST_LIVE_STREAM
+        source = null
+        profileId = ""
+        showSource(false)
+        render()
+        if (!preferences.getBoolean(controlsPreferenceKey, true)) return
+        val item = localItem
+        if (item != null) {
+            if (!isAttachedToWindow) return
+            profileId = ProfileManager.getActiveProfileId(context)
+            tasks.add(
+                Maybe.fromCallable { LocalLikeSource.downloaded(context.applicationContext, item) }
+                    .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
+                    .subscribe({ resolved ->
+                        if (!active(token)) return@subscribe
+                        source = resolved
+                        showSource(true)
+                        observeLikedState(token, resolved)
+                    }, {
+                        if (active(token)) showSource(false)
+                    })
             )
-        visibility = if (eligible) VISIBLE else GONE
-        if (eligible) {
+            return
+        }
+        val resolved = info?.let(LocalLikeSource::from) ?: return
+        source = resolved
+        showSource(true)
+        if (isAttachedToWindow) {
+            profileId = ProfileManager.getActiveProfileId(context)
+            observeLikedState(token, resolved)
+        }
+    }
+
+    private fun showSource(visible: Boolean) {
+        visibility = if (visible) VISIBLE else GONE
+        localPanel?.visibility = visibility
+        if (visible) {
             post { updateTouchDelegate() }
         } else {
             clearTouchDelegate()
         }
-        render()
-        if (!eligible || stream == null || !isAttachedToWindow) return
-        profileId = ProfileManager.getActiveProfileId(context)
-        observeLikedState(token, stream)
     }
 
     /**
      * Observe only the state for the current video/profile. Cancel the old observation before a
      * local write: queued Room emissions from before the write must never replace its result.
      */
-    private fun observeLikedState(token: Int, stream: StreamInfo) {
+    private fun observeLikedState(token: Int, source: LocalLikeSource) {
         tasks.add(
-            store().observeLiked(stream.serviceId, stream.url)
+            store().observeLiked(source.stream.serviceId, source.stream.url)
                 .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
                 .subscribe({ saved ->
                     if (!active(token) || busy) return@subscribe
@@ -207,23 +240,20 @@ class LocalLikesView @JvmOverloads constructor(context: Context, attrs: Attribut
         ProfileManager.getActiveProfileId(context) == profileId
 
     private fun save() {
-        val stream = info ?: return
+        val stream = source ?: return
         if (!loaded || busy || !active(generation)) return
         val token = generation
         val desired = !liked
-        val target = store()
-        val entity = StreamEntity(stream)
         // Prevent already-queued snapshots from racing with the completed write on the UI thread.
         tasks.clear()
         busy = true
         render()
         tasks.add(
-            Single.fromCallable { target.setLiked(entity, desired) }
-                .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
+            LocalLikeActions.setLiked(context, profileId, stream, desired)
+                .observeOn(AndroidSchedulers.mainThread())
                 .subscribe({ saved ->
                     if (!active(token)) return@subscribe
                     liked = saved
-                    RecommendationWorkDispatcher.liked(context, stream, saved, profileId)
                     busy = false
                     loaded = true
                     render()
@@ -243,7 +273,12 @@ class LocalLikesView @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     private fun render() {
-        like.isChecked = liked
+        // MaterialButton ignores checked changes while disabled. Apply the saved state before
+        // restoring the loading/busy state, including after binding or reattaching a liked item.
+        if (like.isChecked != liked) {
+            like.isEnabled = true
+            like.isChecked = liked
+        }
         like.setIconResource(
             if (liked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline
         )
