@@ -688,6 +688,119 @@ class Libp2pSyncNodeTest {
         }
     }
 
+    @Test
+    fun `diagnostics and profile exchange precede subscriptions after receiver restart`() {
+        val tabletState = InMemorySyncStateRepository()
+        val phoneState = InMemorySyncStateRepository()
+        val tabletVersion = SyncAppVersion("1.59.0", 1059000L)
+        val phoneVersion = SyncAppVersion("1.59.0", 1059000L)
+        val defaultId = org.schabi.newpipe.profiles.ProfileManager.DEFAULT_PROFILE_ID
+        val workId = "11111111-1111-1111-1111-111111111111"
+        val studyId = "22222222-2222-2222-2222-222222222222"
+        fun profile(id: String, name: String) = SyncedProfile(
+            id = id,
+            name = name,
+            description = "",
+            iconKey = org.schabi.newpipe.profiles.ProfileIcon.PERSON.key,
+            createdAtEpochMillis = 10,
+            updatedAtEpochMillis = 20
+        )
+        val tabletProfiles = TestProfileSyncStore(
+            mutableListOf(profile(defaultId, ""), profile(studyId, "Study"))
+        )
+        val phoneProfiles = TestProfileSyncStore(
+            mutableListOf(profile(defaultId, ""), profile(workId, "Work"))
+        )
+        val tabletSubscriptions = TestSubscriptionSyncStore(
+            tabletState.loadOrCreateIdentity().peerId.toBase58()
+        )
+        val phoneSubscriptions = TestSubscriptionSyncStore(
+            phoneState.loadOrCreateIdentity().peerId.toBase58()
+        )
+        val tabletDiagnostics = LinkedBlockingQueue<SyncPeerDiagnostics>()
+        val phoneDiagnostics = LinkedBlockingQueue<SyncPeerDiagnostics>()
+        val firstPort = ServerSocket(0).use { it.localPort }
+        var secondPort = ServerSocket(0).use { it.localPort }
+        while (secondPort == firstPort) {
+            secondPort = ServerSocket(0).use { it.localPort }
+        }
+        fun tabletNode(port: Int) = Libp2pSyncNode(
+            stateRepository = tabletState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Test tablet",
+            advertisedAddressProvider = ::loopbackAddresses,
+            profileSyncEngine = ProfileSyncEngine(tabletProfiles),
+            subscriptionSyncEngine = SubscriptionSyncEngine(tabletSubscriptions),
+            listenAddress = "/ip4/127.0.0.1/tcp/$port",
+            localAppVersion = tabletVersion,
+            onDiagnosticsReceived = { _, diagnostic -> tabletDiagnostics.add(diagnostic) }
+        )
+        var tablet = tabletNode(firstPort)
+        val phone = Libp2pSyncNode(
+            stateRepository = phoneState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Test phone",
+            advertisedAddressProvider = ::loopbackAddresses,
+            profileSyncEngine = ProfileSyncEngine(phoneProfiles),
+            subscriptionSyncEngine = SubscriptionSyncEngine(phoneSubscriptions),
+            listenAddress = TEST_LISTEN_ADDRESS,
+            localAppVersion = phoneVersion,
+            onDiagnosticsReceived = { _, diagnostic -> phoneDiagnostics.add(diagnostic) }
+        )
+        tabletSubscriptions.add(0, TABLET_SUBSCRIPTION_URL)
+        phoneSubscriptions.add(0, PHONE_SUBSCRIPTION_URL)
+
+        fun exchange(
+            sender: Libp2pSyncNode,
+            peer: TrustedPeer,
+            receiverDiagnostics: LinkedBlockingQueue<SyncPeerDiagnostics>,
+            expectedVersion: SyncAppVersion
+        ) {
+            val attempt = java.util.UUID.randomUUID().toString()
+            val diagnostic = sender.exchangeDiagnostics(peer, attempt)
+            assertEquals(attempt, diagnostic.attemptId)
+            assertEquals(expectedVersion, diagnostic.remoteAppVersion)
+            assertEquals(attempt, receiverDiagnostics.poll(5, TimeUnit.SECONDS)?.attemptId)
+        }
+
+        try {
+            tablet.start()
+            phone.start()
+            val trustedTablet = phone.pair(tablet.createPairingCode())
+            exchange(phone, trustedTablet, tabletDiagnostics, tabletVersion)
+            assertEquals(1, phone.syncProfiles(trustedTablet).addedProfiles)
+            phone.syncSubscriptions(trustedTablet)
+            val trustedPhone = tabletState.getTrustedPeers().single()
+            exchange(tablet, trustedPhone, phoneDiagnostics, phoneVersion)
+            tablet.syncProfiles(trustedPhone)
+            tablet.syncSubscriptions(trustedPhone)
+
+            tablet.stop()
+            tablet = tabletNode(secondPort)
+            tablet.start()
+            val recovery = DeviceSyncTransportRecovery.run(
+                peer = trustedTablet,
+                refreshPeer = { peer -> peer.copy(addresses = tablet.advertisedAddresses()) }
+            ) { peer -> phone.syncProfiles(peer) }
+            assertTrue(recovery.result.isSuccess)
+            exchange(phone, recovery.peer, tabletDiagnostics, tabletVersion)
+            phone.syncSubscriptions(recovery.peer)
+            assertEquals(
+                setOf(defaultId, workId, studyId),
+                phoneProfiles.snapshot().mapTo(mutableSetOf()) { it.id }
+            )
+            assertEquals(phoneProfiles.snapshot().toSet(), tabletProfiles.snapshot().toSet())
+            assertEquals(
+                setOf(TABLET_SUBSCRIPTION_URL, PHONE_SUBSCRIPTION_URL),
+                phoneSubscriptions.subscriptionUrls
+            )
+            assertEquals(phoneSubscriptions.subscriptionUrls, tabletSubscriptions.subscriptionUrls)
+        } finally {
+            phone.stop()
+            tablet.stop()
+        }
+    }
+
     private fun loopbackAddresses(host: Host): List<String> {
         return host.listenAddresses().map { address ->
             address.toString().replace("/ip4/0.0.0.0/", "/ip4/127.0.0.1/")
