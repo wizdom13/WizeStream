@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="local_media_play_internal">Play in WizeStream</string>
+    <string name="local_media_tap_queue_key" translatable="false">local_media_tap_queue</string>
+    <string name="local_media_tap_queue_title">When selecting a media file</string>
+    <string name="local_media_tap_queue_single">Play selected item only</string>
+    <string name="local_media_tap_queue_following">Play selected item and following items</string>
+    <string name="local_media_tap_queue_all">Queue the entire displayed list</string>
+    <string-array name="local_media_tap_queue_labels">
+        <item>@string/local_media_tap_queue_single</item>
+        <item>@string/local_media_tap_queue_following</item>
+        <item>@string/local_media_tap_queue_all</item>
+    </string-array>
+    <string-array name="local_media_tap_queue_values" translatable="false">
+        <item>single</item>
+        <item>following</item>
+        <item>all</item>
+    </string-array>
+</resources>

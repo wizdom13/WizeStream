@@ -763,9 +763,23 @@ class LocalMediaFragment : Fragment() {
     }
 
     private fun play(item: LocalMediaItem) {
-        val index = shownItems.indexOf(item).coerceAtLeast(0)
-        val queue = LocalMediaPlayQueue(shownItems.map(LocalMediaItem::toPlayQueueItem), index)
+        val mode = LocalMediaTapQueueMode.read(requireContext())
+        val queue = mode.queue(item, shownItems)
         NavigationHelper.playOnMainPlayer(requireActivity() as AppCompatActivity, queue)
+    }
+
+    private fun openSelectedInternally(queue: LocalMediaPlayQueue) {
+        val activity = requireActivity() as AppCompatActivity
+        val selected = queue.item ?: return
+        NavigationHelper.openVideoDetailFragment(
+            activity,
+            activity.supportFragmentManager,
+            selected.serviceId,
+            selected.url,
+            selected.title,
+            queue,
+            false
+        )
     }
 
     private fun playActiveGroup(shuffle: Boolean) {
@@ -856,12 +870,13 @@ class LocalMediaFragment : Fragment() {
         val learning = LearningContentManager.getInstance(context)
         val markedAsLearning = learning.isStreamSourceMarked(queueItem.serviceId, queueItem.url)
         val actions = mutableListOf(
-            R.string.play,
+            R.string.local_media_play_internal,
             R.string.local_media_play_background,
             R.string.enqueue,
             R.string.local_media_enqueue_next,
             R.string.add_to_playlist,
             R.string.copy_video_title,
+            R.string.open_with,
             R.string.local_media_ignore_item
         )
         actions.add(2, R.string.open_in_popup_mode)
@@ -881,7 +896,9 @@ class LocalMediaFragment : Fragment() {
             .setItems(actions.map(::getString).toTypedArray()) { _, which ->
                 val queue = LocalMediaPlayQueue(listOf(queueItem), 0)
                 when (actions[which]) {
-                    R.string.play -> play(item)
+                    R.string.local_media_play_internal -> openSelectedInternally(queue)
+
+                    R.string.open_with -> LocalMediaExternalPlayback.playExplicit(context, queueItem)
 
                     R.string.open_in_popup_mode -> NavigationHelper.playOnPopupPlayer(context, queue, true)
 

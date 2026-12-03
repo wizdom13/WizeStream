@@ -3,6 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/local_media">
 
+    <ListPreference
+        android:defaultValue="single"
+        android:key="@string/local_media_tap_queue_key"
+        android:title="@string/local_media_tap_queue_title"
+        android:entries="@array/local_media_tap_queue_labels"
+        android:entryValues="@array/local_media_tap_queue_values"
+        app:useSimpleSummaryProvider="true"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
     <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="@string/local_media_group_all_by_folder_key"
