@@ -150,13 +150,12 @@ public final class AppProxySelector extends ProxySelector {
         }
         final AppProxySelector current = instance;
         if (current == null) {
-            return (HttpURLConnection) url.openConnection();
+            return VpnNetworkPolicy.openConnection(url, null);
         }
         try {
             final List<Proxy> proxies = current.select(url.toURI());
             final Proxy proxy = proxies.isEmpty() ? Proxy.NO_PROXY : proxies.get(0);
-            return LegacyTlsCompat.configure(current.context,
-                    (HttpURLConnection) url.openConnection(proxy));
+            return VpnNetworkPolicy.openConnection(url, proxy);
         } catch (final URISyntaxException e) {
             throw new IOException("Invalid URL for proxy selection", e);
         }

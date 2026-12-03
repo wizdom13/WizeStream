@@ -71,6 +71,7 @@ public class DownloadManagerService extends Service {
     public static final int MESSAGE_FINISHED = 2;
     public static final int MESSAGE_ERROR = 3;
     public static final int MESSAGE_DELETED = 4;
+    public static final int MESSAGE_NETWORK_POLICY_PAUSED = 5;
 
     private static final int FOREGROUND_NOTIFICATION_ID = 1000;
     private static final int DOWNLOADS_NOTIFICATION_ID = 1001;
@@ -93,6 +94,7 @@ public class DownloadManagerService extends Service {
 
     private DownloadManagerBinder mBinder;
     private DownloadWindowMonitor downloadWindowMonitor;
+    private VpnDownloadMonitor vpnDownloadMonitor;
     private DownloadManager mManager;
     private Notification mNotification;
     private Handler mHandler;
@@ -149,6 +151,7 @@ public class DownloadManagerService extends Service {
         mPrefs = PreferenceManager.getDefaultSharedPreferences(this);
 
         mManager = new DownloadManager(this, mHandler, loadMainVideoStorage(), loadMainAudioStorage());
+        vpnDownloadMonitor = new VpnDownloadMonitor(mManager);
 
         Intent openDownloadListIntent = new Intent(this, DownloadActivity.class)
                 .setAction(Intent.ACTION_MAIN);
@@ -229,6 +232,7 @@ public class DownloadManagerService extends Service {
 
     @Override
     public void onDestroy() {
+        if (vpnDownloadMonitor != null) vpnDownloadMonitor.close();
         if (downloadWindowMonitor != null) downloadWindowMonitor.close();
         super.onDestroy();
 
@@ -290,6 +294,12 @@ public class DownloadManagerService extends Service {
                 break;
             case MESSAGE_PAUSED:
                 updateForegroundState(mManager.getRunningMissionsCount() > 0);
+                break;
+            case MESSAGE_NETWORK_POLICY_PAUSED:
+                // A route replacement can be observed before its old worker finishes pausing.
+                // Recheck after that pause without notifying the user of a failed download.
+                handleConnectivityState(false);
+                updateForegroundState(mManager.runMissions());
                 break;
         }
 

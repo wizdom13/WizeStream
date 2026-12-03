@@ -122,10 +122,11 @@ public final class DownloaderImpl extends Downloader {
 
     @NonNull
     public OkHttpClient getClient() {
-        return client;
+        return org.schabi.newpipe.network.VpnNetworkPolicy.client(client);
     }
 
     public synchronized void refreshProxyConnections() {
+        org.schabi.newpipe.network.VpnNetworkPolicy.retireClient(client);
         client = ProxyConnectionRefresh.replace(client);
     }
 
@@ -218,7 +219,7 @@ public final class DownloaderImpl extends Downloader {
     public Response execute(@NonNull final Request request)
             throws IOException, ReCaptchaException {
         final okhttp3.Request okHttpRequest = buildRequest(request);
-        try (okhttp3.Response response = ExtractorRedirectOptions.clientFor(request, client)
+        try (okhttp3.Response response = ExtractorRedirectOptions.clientFor(request, getClient())
                 .newCall(okHttpRequest).execute()) {
             return buildExtractorResponse(response, request.url());
         }
@@ -230,7 +231,7 @@ public final class DownloaderImpl extends Downloader {
                                            @Nullable final Localization localization)
             throws IOException, ReCaptchaException {
         return executeStreaming(Request.newBuilder().get(url).headers(headers)
-                .localization(localization).build(), client);
+                .localization(localization).build(), getClient());
     }
 
     @Override
@@ -247,7 +248,7 @@ public final class DownloaderImpl extends Downloader {
     public StreamingResponse getStreaming(@NonNull final Request request, final long timeoutMs)
             throws IOException, ReCaptchaException {
         final long boundedTimeoutMs = Math.max(1, timeoutMs);
-        final OkHttpClient requestClient = client.newBuilder()
+        final OkHttpClient requestClient = getClient().newBuilder()
                 .callTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
                 .connectTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(boundedTimeoutMs, TimeUnit.MILLISECONDS)
@@ -262,7 +263,7 @@ public final class DownloaderImpl extends Downloader {
                                             @Nullable final Localization localization)
             throws IOException, ReCaptchaException {
         return executeStreaming(Request.newBuilder().post(url, dataToSend).headers(headers)
-                .localization(localization).build(), client);
+                .localization(localization).build(), getClient());
     }
 
     /**
@@ -295,7 +296,7 @@ public final class DownloaderImpl extends Downloader {
                                         final AsyncCallback input)
             throws IOException, ReCaptchaException {
         final AsyncCallback callback = PluginDownloaderAdapters.asyncCallback(input);
-        final Call call = ExtractorRedirectOptions.clientFor(request, client)
+        final Call call = ExtractorRedirectOptions.clientFor(request, getClient())
                 .newCall(buildRequest(request));
         final CancellableCall cancellableCall = new CancellableCall(call);
         call.enqueue(new Callback() {
