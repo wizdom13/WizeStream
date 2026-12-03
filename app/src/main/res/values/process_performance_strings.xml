@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="process_performance_start_key" translatable="false">process_performance_start</string>
+    <string name="process_performance_stop_key" translatable="false">process_performance_stop</string>
+    <string name="process_performance_report_key" translatable="false">process_performance_report</string>
+    <string name="process_performance_start">Record memory and performance</string>
+    <string name="process_performance_stop">Stop performance recording</string>
+    <string name="process_performance_report">Memory and performance report</string>
+    <string name="process_performance_30">30 minutes</string>
+    <string name="process_performance_60">60 minutes</string>
+    <string name="process_performance_started">Recording started locally. Use the app normally, then stop and copy the report.</string>
+    <string name="process_performance_running">A performance recording is already running.</string>
+    <string name="process_performance_stopped">Recording stopped. Open the report to copy it.</string>
+    <string name="process_performance_inactive">No active recording or report for this action.</string>
+</resources>

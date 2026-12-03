@@ -91,4 +91,21 @@
         android:summary="@string/inline_diagnostics_report_summary"
         app:singleLineTitle="false"
         app:iconSpaceReserved="false" />
+    <Preference
+        android:key="@string/process_performance_start_key"
+        android:title="@string/process_performance_start"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="@string/process_performance_stop_key"
+        android:title="@string/process_performance_stop"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="@string/process_performance_report_key"
+        android:title="@string/process_performance_report"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
 </PreferenceScreen>
