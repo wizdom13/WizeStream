@@ -10,6 +10,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
 /**
  * A helper class that is meant to be used by services that need to parse upload dates in the
  * format '2 days ago' or similar.
@@ -17,6 +19,8 @@ import java.util.regex.Pattern;
 public class TimeAgoParser {
     private final PatternsHolder patternsHolder;
     private final OffsetDateTime now;
+    @Nullable
+    private final Localization localization;
 
     /**
      * Creates a helper to parse upload dates in the format '2 days ago'.
@@ -28,8 +32,20 @@ public class TimeAgoParser {
      *                       language word separator.
      */
     public TimeAgoParser(final PatternsHolder patternsHolder) {
+        this(patternsHolder, null);
+    }
+
+    public TimeAgoParser(final PatternsHolder patternsHolder,
+                         @Nullable final Localization localization) {
         this.patternsHolder = patternsHolder;
+        this.localization = localization;
         now = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** Request locale used to disambiguate provider-supplied absolute dates. */
+    @Nullable
+    public Localization getLocalization() {
+        return localization;
     }
 
     /**

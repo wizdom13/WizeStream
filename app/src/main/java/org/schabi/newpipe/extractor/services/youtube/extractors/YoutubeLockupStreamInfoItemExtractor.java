@@ -499,6 +499,15 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
     @Nullable
     @Override
     public String getTextualUploadDate() throws ParsingException {
+        final YoutubeScheduledTime.Scheduled scheduled = YoutubeScheduledTime.read(
+                lockupViewModel, getStreamType(),
+                timeAgoParser == null ? null : timeAgoParser.getLocalization());
+        if (scheduled != null) {
+            return scheduled.getText();
+        }
+        if (Boolean.TRUE.equals(getUpcomingStatus())) {
+            return null;
+        }
         final JsonArray metadataRows = lockupMetadataViewModel.getObject("metadata")
                 .getObject("contentMetadataViewModel")
                 .getArray("metadataRows");
@@ -526,6 +535,15 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
     @Nullable
     @Override
     public DateWrapper getUploadDate() throws ParsingException {
+        final YoutubeScheduledTime.Scheduled scheduled = YoutubeScheduledTime.read(
+                lockupViewModel, getStreamType(),
+                timeAgoParser == null ? null : timeAgoParser.getLocalization());
+        if (scheduled != null) {
+            return scheduled.getDate();
+        }
+        if (Boolean.TRUE.equals(getUpcomingStatus())) {
+            return null;
+        }
         final String textualUploadDate = getTextualUploadDate();
         if (timeAgoParser != null && !isNullOrEmpty(textualUploadDate)) {
             try {
