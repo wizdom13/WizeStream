@@ -362,6 +362,9 @@ class Player(
 
     fun setExoPlayerForLifecycle(exoPlayer: ExoPlayer) {
         media3Player = exoPlayer
+        if (org.schabi.newpipe.BuildConfig.DEBUG) {
+            org.schabi.newpipe.player.diagnostics.ProcessPerformanceDiagnostics.engineAttached(exoPlayer)
+        }
         radioNowPlayingController.attach(exoPlayer)
         // A new engine starts at full volume; restore the selected channel before preparing media.
         applyPlayerVolume()
@@ -371,6 +374,9 @@ class Player(
         metadataController.cancelOfflineSponsorBlock()
         streamController.onPlayerReleasing()
         media3ListenerController.clearVideoSize()
+        if (org.schabi.newpipe.BuildConfig.DEBUG) {
+            org.schabi.newpipe.player.diagnostics.ProcessPerformanceDiagnostics.engineDetached(media3Player)
+        }
         media3Player = null
     }
 
