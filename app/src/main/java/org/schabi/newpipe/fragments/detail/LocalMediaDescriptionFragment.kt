@@ -135,6 +135,27 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             )
         }
 
+        fun row(label: Int, value: String) {
+            if (value.isNotBlank()) addMetadataItem(inflater, layout, false, label, value)
+        }
+        row(R.string.local_media_metadata_artist, metadata.artist)
+        row(R.string.local_media_metadata_album, metadata.album)
+        row(R.string.local_media_metadata_genre, metadata.genre)
+        row(R.string.playback_info_audio_codec, metadata.audioCodec)
+        row(R.string.playback_info_video_codec, metadata.videoCodec)
+        row(R.string.local_media_metadata_dynamic_range, metadata.dynamicRange)
+        row(R.string.local_media_metadata_color_standard, metadata.colorStandard)
+        if (metadata.frameRate > 0f) {
+            val rate = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(metadata.frameRate)
+            row(R.string.playback_info_frame_rate, getString(R.string.local_media_metadata_fps, rate))
+        }
+        if (metadata.videoBitrate > 0) {
+            row(R.string.playback_info_video_bitrate, getString(R.string.local_media_audio_bitrate, metadata.videoBitrate / 1000))
+        }
+        if (metadata.videoBitDepth > 0) {
+            row(R.string.local_media_metadata_video_bit_depth, getString(R.string.local_media_metadata_bits, metadata.videoBitDepth))
+        }
+
         val audioQuality = formatAudioQuality(metadata)
         addMetadataItem(
             inflater,
@@ -164,6 +185,9 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                         metadata.audioChannelCount
                     )
                 )
+            }
+            if (metadata.audioBitDepth > 0) {
+                add(getString(R.string.local_media_metadata_bits, metadata.audioBitDepth))
             }
             if (metadata.audioBitrate > 0) {
                 add(
