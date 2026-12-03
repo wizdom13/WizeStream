@@ -149,6 +149,7 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
             val includesPodcastEpisodes = archiveContext?.let {
                 PodcastEpisodeBackup.exportIfPresent(it, outZip)
             } ?: false
+            archiveContext?.let { RadioTvLibraryBackup.export(it, outZip) }
 
             ZipHelper.addFileToZip(
                 outZip,
@@ -166,6 +167,8 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
                     .value("includesLocalRecommendations", localRecommendations != null)
                     .value("includesFeedArchive", includesFeedArchive)
                     .value("includesPodcastEpisodes", includesPodcastEpisodes)
+                    .value("includesRadioLibraries", archiveContext != null)
+                    .value("includesTvLibraries", archiveContext != null)
                     .value(
                         "includesSponsorBlockSettings",
                         preferences.all.keys.any {

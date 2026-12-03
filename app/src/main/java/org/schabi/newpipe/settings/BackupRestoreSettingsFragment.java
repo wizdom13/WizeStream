@@ -40,6 +40,7 @@ import org.schabi.newpipe.settings.export.BackupFileLocator;
 import org.schabi.newpipe.settings.export.ImportExportManager;
 import org.schabi.newpipe.settings.export.NewPipeCompatibleExportManager;
 import org.schabi.newpipe.settings.export.NewPipeDataMigrationManager;
+import org.schabi.newpipe.settings.export.RadioTvLibraryBackup;
 import org.schabi.newpipe.settings.export.ScheduledBackupWorker;
 import org.schabi.newpipe.settings.export.SelectiveSettingsDialog;
 import org.schabi.newpipe.settings.export.TakeoutImportWorker;
@@ -890,6 +891,7 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
             List<FeedArchive.BackupRow> previousFeedArchive = null;
             boolean archiveChanged = false;
             PodcastSnapshotFiles.RestorePlan podcastRestore = null;
+            RadioTvLibraryBackup.RestorePlan radioTvRestore = null;
             Runnable shortcutRollback = null;
 
             try {
@@ -901,6 +903,7 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                     previousFeedArchive = FeedArchiveBackup.currentRows(context);
                     importedFeedArchive = FeedArchiveBackup.read(file);
                     podcastRestore = PodcastEpisodeBackup.stage(context, file);
+                    radioTvRestore = RadioTvLibraryBackup.stage(context, file);
                 } else {
                     importedFeedArchive = null;
                 }
@@ -948,6 +951,9 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                 if (podcastRestore != null) {
                     podcastRestore.apply();
                 }
+                if (radioTvRestore != null) {
+                    radioTvRestore.apply();
+                }
 
                 if (databaseRollback != null) {
                     shortcutRollback = org.schabi.newpipe.shortcuts.LauncherShortcuts
@@ -956,6 +962,9 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                 }
                 if (podcastRestore != null) {
                     podcastRestore.commit();
+                }
+                if (radioTvRestore != null) {
+                    radioTvRestore.commit();
                 }
                 activity.runOnUiThread(() -> {
                     if (isAdded()) {
@@ -987,12 +996,26 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
                 } catch (final Exception rollbackError) {
                     e.addSuppressed(rollbackError);
                 }
+                try {
+                    if (radioTvRestore != null) {
+                        radioTvRestore.rollback();
+                    }
+                } catch (final Exception rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
                 activity.runOnUiThread(() -> {
                     if (isAdded()) {
                         showErrorSnackbar(e, "Importing database and settings");
                     }
                 });
             } finally {
+                if (radioTvRestore != null) {
+                    try {
+                        radioTvRestore.close();
+                    } catch (final Exception cleanupError) {
+                        Log.w(TAG, "Could not finish radio/TV restore cleanup", cleanupError);
+                    }
+                }
                 if (podcastRestore != null) {
                     try {
                         podcastRestore.close();
