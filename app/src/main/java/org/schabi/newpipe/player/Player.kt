@@ -404,6 +404,12 @@ class Player(
         activeAudioReactor = reactor
     }
 
+    internal fun disposeAudioReactorForLifecycle() {
+        val reactor = activeAudioReactor
+        activeAudioReactor = null
+        reactor?.dispose()
+    }
+
     fun destroy() {
         vpnObserver.close()
         networkDiagnostics.close()
