@@ -149,6 +149,11 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li>Convert supported WebP thumbnails to PNG at their original dimensions for MP3/M4A artwork, within bounded image and request limits, while preserving existing JPEG/PNG bytes and successful audio downloads when optional artwork fails.</li>
 <li>Identify unsupported image formats in artwork diagnostics without exposing response headers, media URLs, titles or paths.</li>
 </ul>
+<h3>Live Radio and Live TV backups</h3>
+<ul>
+<li>Include saved radio stations and TV libraries in manual and scheduled full backups, preserving profiles, order, metadata, stream alternatives and favorites.</li>
+<li>Validate and stage libraries before restore, keep rollback copies until import succeeds, and preserve existing libraries when importing older backups without these entries.</li>
+</ul>
 </div>
 </section>
 <section id="release-1059000" data-version="1.59.0" data-version-code="1059000">
