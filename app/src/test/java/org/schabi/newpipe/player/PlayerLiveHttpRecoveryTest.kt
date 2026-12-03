@@ -19,6 +19,7 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doCallRealMethod
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.never
@@ -137,8 +138,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun exhaustedRefreshRetriesSwitchToHlsAtLivePosition() {
-        val fixture = Fixture()
+    fun exhaustedRefreshRetriesSwitchToHlsAtLivePosition() = forVideoPlayers { fixture ->
         val method = PlayerErrorController::class.java.getDeclaredMethod(
             "tryRecoverFromYouTubeMediaUrlFailure",
             PlaybackException::class.java
@@ -160,8 +160,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fallbackRunsOnlyOnceEvenIfDashIsSelectedAgain() {
-        val fixture = Fixture()
+    fun fallbackRunsOnlyOnceEvenIfDashIsSelectedAgain() = forVideoPlayers { fixture ->
 
         assertTrue(fixture.recover())
         fixture.hlsPreferred = false
@@ -220,14 +219,13 @@ class PlayerLiveHttpRecoveryTest {
         `when`(fixture.item.serviceId).thenReturn(ServiceList.YouTube.serviceId)
         // Background presentation can be audio-only while still using the video resolver.
         `when`(fixture.player.isAudioOnly).thenReturn(true)
-        `when`(fixture.player.videoPlayerSelected()).thenReturn(false)
+        fixture.player.setPlayerTypeForIntent(PlayerType.AUDIO)
         assertFalse(fixture.recover())
         verify(fixture.player, never()).reloadPlayQueueManager()
     }
 
     @Test
-    fun backgroundLiveStallFallsBackAfterTenSecondsOnlyOnce() {
-        val fixture = Fixture()
+    fun backgroundLiveStallFallsBackAfterTenSecondsOnlyOnce() = forVideoPlayers { fixture ->
         fixture.state(Media3Player.STATE_READY)
         `when`(fixture.player.isAudioOnly).thenReturn(true)
         fixture.state(Media3Player.STATE_BUFFERING)
@@ -256,8 +254,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun pauseCancelsStallAndResumeRearmsAlreadyBufferingPlayer() {
-        val fixture = Fixture()
+    fun pauseCancelsStallAndResumeRearmsAlreadyBufferingPlayer() = forVideoPlayers { fixture ->
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
         `when`(fixture.player.playWhenReady).thenReturn(false)
@@ -285,8 +282,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun staleRecoveryCannotRestartAnotherQueueItemOrResetPlayer() {
-        val fixture = Fixture()
+    fun staleRecoveryCannotRestartAnotherQueueItemOrResetPlayer() = forVideoPlayers { fixture ->
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
         `when`(fixture.item.url).thenReturn("https://www.youtube.com/watch?v=other")
@@ -312,8 +308,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun sustainedHlsStallRefreshesCachedUrlsAndPreservesPositionOnlyOnce() {
-        val fixture = Fixture()
+    fun sustainedHlsStallRefreshesCachedUrlsAndPreservesPositionOnlyOnce() = forVideoPlayers { fixture ->
         fixture.hlsPreferred = true
         val cache = mock(InfoCache::class.java)
         mockStatic(InfoCache::class.java).use { cacheClass ->
@@ -441,9 +436,10 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fullLiveRetriesDashWithoutDiscardingRewind() {
-        val fixture = Fixture()
+    fun fullLiveRetriesDashWithoutDiscardingRewind() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
+        // Before READY establishes a long seekable window, Full live still must keep DASH.
+        assertFalse(fixture.resolver.isDvrRequiredForLiveStream(fixture.info.url))
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
@@ -462,8 +458,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fullLiveDashRefreshIsCancelledWhenPlaybackRecovers() {
-        val fixture = Fixture()
+    fun fullLiveDashRefreshIsCancelledWhenPlaybackRecovers() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
@@ -475,8 +470,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fullLiveCanRefreshAgainAfterStablePlaybackWithoutLosingRewind() {
-        val fixture = Fixture()
+    fun fullLiveCanRefreshAgainAfterStablePlaybackWithoutLosingRewind() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
@@ -492,8 +486,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun briefReadyFlickerKeepsDvrWithoutResettingTheRetryBudget() {
-        val fixture = Fixture()
+    fun briefReadyFlickerKeepsDvrWithoutResettingTheRetryBudget() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
@@ -508,8 +501,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun progressingBufferDoesNotReloadOrDiscardRewindUntilProgressStops() {
-        val fixture = Fixture()
+    fun progressingBufferDoesNotReloadOrDiscardRewindUntilProgressStops() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_READY)
         fixture.state(Media3Player.STATE_BUFFERING)
@@ -530,8 +522,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun initialFullLiveStallRefreshesDashAfterThirtySeconds() {
-        val fixture = Fixture()
+    fun initialFullLiveStallRefreshesDashAfterThirtySeconds() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_BUFFERING)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29))
@@ -589,8 +580,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun protectedDvrWithoutARefreshedDashUrlNeverArmsHlsFallback() {
-        val fixture = Fixture()
+    fun protectedDvrWithoutARefreshedDashUrlNeverArmsHlsFallback() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         `when`(fixture.resolver.isDvrRequiredForLiveStream(fixture.info.url)).thenReturn(true)
         fixture.info.dashMpdUrl = ""
@@ -605,8 +595,7 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fullLiveStopsAfterBoundedRetriesInsteadOfDroppingRewind() {
-        val fixture = Fixture()
+    fun fullLiveStopsAfterBoundedRetriesInsteadOfDroppingRewind() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         `when`(fixture.player.context).thenReturn(RuntimeEnvironment.getApplication())
         fixture.state(Media3Player.STATE_READY)
@@ -623,12 +612,58 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
-    fun fullLiveHttpFailureCannotSilentlyChooseShortHlsWindow() {
-        val fixture = Fixture()
+    fun fullLiveHttpFailureCannotSilentlyChooseShortHlsWindow() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         assertFalse(fixture.recover())
         verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
         verify(fixture.queue, never()).unsetRecovery(0)
+    }
+
+    @Test
+    fun switchingToTheAudioPlayerCancelsPendingVideoStallRecovery() = forVideoPlayers { fixture ->
+        `when`(fixture.player.isNormalLive()).thenReturn(false)
+        fixture.state(Media3Player.STATE_READY)
+        fixture.state(Media3Player.STATE_BUFFERING)
+        fixture.player.setPlayerTypeForIntent(PlayerType.AUDIO)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+
+        // The audio player's own READY/BUFFERING callbacks must not rearm this watchdog.
+        fixture.state(Media3Player.STATE_READY)
+        fixture.state(Media3Player.STATE_BUFFERING)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
+
+        verify(fixture.player, never()).reloadPlayQueueManager()
+        verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
+    }
+
+    @Test
+    fun alternatingMainAndPopupKeepsTheSameFullLiveRetryBudget() {
+        val fixture = Fixture()
+        `when`(fixture.player.isNormalLive()).thenReturn(false)
+        `when`(fixture.player.context).thenReturn(RuntimeEnvironment.getApplication())
+        try {
+            fixture.state(Media3Player.STATE_READY)
+            for (mode in listOf(PlayerType.POPUP, PlayerType.MAIN, PlayerType.POPUP, PlayerType.MAIN)) {
+                fixture.player.setPlayerTypeForIntent(mode)
+                fixture.state(Media3Player.STATE_BUFFERING)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+            }
+
+            verify(fixture.player, times(3)).reloadPlayQueueManager()
+            verify(fixture.engine).pause()
+            verify(fixture.player).changeState(Player.STATE_PAUSED)
+            verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
+            verify(fixture.queue, never()).unsetRecovery(0)
+        } finally {
+            fixture.controller.resetRecovery()
+        }
+    }
+
+    @Test
+    fun stationaryReadyPlaybackDoesNotUseTheBufferingWatchdog() = forVideoPlayers { fixture ->
+        fixture.state(Media3Player.STATE_READY)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(40))
+        verify(fixture.player, never()).reloadPlayQueueManager()
     }
 
     @Test
@@ -695,7 +730,18 @@ class PlayerLiveHttpRecoveryTest {
         fixture.controller.resetRecovery()
     }
 
-    private class Fixture {
+    private fun forVideoPlayers(test: (Fixture) -> Unit) {
+        for (type in listOf(PlayerType.MAIN, PlayerType.POPUP)) {
+            val fixture = Fixture(type)
+            try {
+                test(fixture)
+            } finally {
+                fixture.controller.resetRecovery()
+            }
+        }
+    }
+
+    private class Fixture(playerType: PlayerType = PlayerType.MAIN) {
         val player = mock(Player::class.java)
         val engine = mock(ExoPlayer::class.java)
         val queue = mock(PlayQueue::class.java)
@@ -729,7 +775,13 @@ class PlayerLiveHttpRecoveryTest {
             `when`(item.serviceId).thenReturn(ServiceList.YouTube.serviceId)
             `when`(item.url).thenReturn(info.url)
             `when`(player.currentStreamInfo).thenReturn(Optional.of(info))
-            `when`(player.videoPlayerSelected()).thenReturn(true)
+            for (type in PlayerType.entries) {
+                doCallRealMethod().`when`(player).setPlayerTypeForIntent(type)
+            }
+            doCallRealMethod().`when`(player).videoPlayerSelected()
+            doCallRealMethod().`when`(player).popupPlayerSelected()
+            doCallRealMethod().`when`(player).audioPlayerSelected()
+            player.setPlayerTypeForIntent(playerType)
             `when`(resolver.isHlsPreferredForLiveStream(info.url)).thenAnswer { hlsPreferred }
             doAnswer {
                 hlsPreferred = true

@@ -360,8 +360,12 @@ internal class PlayerErrorController(
     }
 
     private fun isRecoverableLiveManifest(item: PlayQueueItem): Boolean {
-        return isYouTubeManifestLive(item) && player.videoPlayerSelected()
+        return isYouTubeManifestLive(item) && usesVideoSource()
     }
+
+    // Both video UIs use VideoPlaybackResolver, including while their renderer is disabled
+    // in the background. The dedicated audio player owns a different source path.
+    private fun usesVideoSource(): Boolean = player.videoPlayerSelected() || player.popupPlayerSelected()
 
     private fun isYouTubeManifestLive(item: PlayQueueItem): Boolean {
         val info = player.currentStreamInfo.orElse(null) ?: return false
@@ -509,9 +513,7 @@ internal class PlayerErrorController(
             PlaybackResolver.isManifestOnlyYoutubeLive(info) &&
             info.dashMpdUrl.isNotEmpty() &&
             !videoResolver.isHlsPreferredForLiveStream(info.url) &&
-            // The video resolver still owns the live source while its video renderer is
-            // temporarily disabled in the background. True audio-player sources are excluded.
-            player.videoPlayerSelected()
+            usesVideoSource()
     }
 
     private fun cancelPendingLiveStallRecovery() {
