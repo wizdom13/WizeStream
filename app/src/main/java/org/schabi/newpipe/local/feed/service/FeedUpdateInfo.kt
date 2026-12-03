@@ -62,4 +62,6 @@ data class FeedUpdateInfo(
         get() = url.hashCode()
 
     lateinit var newStreams: List<StreamInfoItem>
+
+    internal var fetchContext: FeedRefreshContext? = null
 }

@@ -4,6 +4,11 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+### Feed refresh
+
+- Limit What’s New refreshes by calendar days or latest unique items per subscription, independently of channel browsing and selected feed tabs.
+- Optionally replace older dated feed entries after complete refreshes while keeping history, playlists, live/upcoming items and the separate archive; incomplete or stale refreshes preserve cached membership.
+
 ### Profile replacement
 
 - Clear the destination profile's old device-local live-DVR checkpoints when replacing its data, and cancel pending writes from before replacement. Preserve source checkpoints and Merge behavior.

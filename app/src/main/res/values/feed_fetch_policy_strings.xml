@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_fetch_window_title">What’s New fetch limit</string>
+    <string name="feed_fetch_window_summary">%1$s. Limits subscription refreshes without changing channel browsing.</string>
+    <string name="feed_fetch_existing">Existing feed range</string>
+    <string name="feed_fetch_today">Today</string>
+    <string name="feed_fetch_two_days">Today and yesterday</string>
+    <string name="feed_fetch_week">Last 7 calendar days</string>
+    <string name="feed_fetch_month">Last 30 calendar days</string>
+    <string name="feed_fetch_latest_five">Latest 5 items per subscription</string>
+    <string name="feed_fetch_latest_ten">Latest 10 items per subscription</string>
+    <string name="feed_fetch_latest_twenty_five">Latest 25 items per subscription</string>
+    <string name="feed_keep_older_title">Keep older fetched items</string>
+    <string name="feed_keep_older_summary">When off, complete refreshes replace older dated uploads in the refreshed subscriptions. Live, upcoming and undated items are kept, as are history, playlists and the feed archive.</string>
+    <string name="feed_fetch_policy_help_title">How fetch limits work</string>
+    <string name="feed_fetch_policy_help">Custom limits or replacing cached items use full channel tabs, even with fast mode enabled. Dates use your device’s calendar; date windows keep live, upcoming and undated items. Latest limits count unique items across selected tabs: live/upcoming first, then dated uploads, then undated items in source order. Incomplete refreshes keep existing entries.</string>
+    <string-array name="feed_fetch_window_entries">
+        <item>@string/feed_fetch_existing</item>
+        <item>@string/feed_fetch_today</item>
+        <item>@string/feed_fetch_two_days</item>
+        <item>@string/feed_fetch_week</item>
+        <item>@string/feed_fetch_month</item>
+        <item>@string/feed_fetch_latest_five</item>
+        <item>@string/feed_fetch_latest_ten</item>
+        <item>@string/feed_fetch_latest_twenty_five</item>
+    </string-array>
+    <string-array name="feed_fetch_window_values" translatable="false">
+        <item>existing</item>
+        <item>today</item>
+        <item>today_yesterday</item>
+        <item>week</item>
+        <item>month</item>
+        <item>latest_5</item>
+        <item>latest_10</item>
+        <item>latest_25</item>
+    </string-array>
+</resources>
