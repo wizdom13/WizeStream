@@ -105,5 +105,9 @@ implementation.
 
 Feed requests have bounded streaming reads and timeouts. Relative URLs resolve against the
 redirected response URL and XML base declarations. DTDs and external XML entities are rejected.
-Documents are limited to 5 MiB and 1,000 episodes; OPML is limited to 2 MiB and 1,000 feeds.
+Documents are limited to 5 MiB, bounded XML complexity, and 5,000 unique playable episodes.
+Repeated IDs and entries without playable enclosures do not consume the episode limit.
+The channel and Podcasts tab browse 250 episodes per page in publisher order; if a saved
+continuation anchor disappears, refresh the list. Subscription extraction still sees the complete
+accepted feed. OPML remains limited to 2 MiB and 1,000 feeds.
 An oversized document reports an error rather than silently importing or presenting a partial list.

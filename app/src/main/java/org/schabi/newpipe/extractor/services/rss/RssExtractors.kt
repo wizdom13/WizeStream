@@ -54,6 +54,24 @@ internal object RssFeedLoader {
         }
     }
 
+    /** Browse in publisher order without building thousands of list items at once. */
+    fun browsePage(serviceId: Int, feed: RssFeed, previous: Page? = null): Pair<List<StreamInfoItem>, Page?> {
+        val start = if (previous == null) {
+            0
+        } else {
+            if (previous.url != feed.metadata.url || previous.id.isNullOrBlank()) {
+                throw ParsingException("Invalid podcast continuation")
+            }
+            val anchor = feed.episodes.indexOfFirst { it.id == previous.id }
+            if (anchor < 0) throw ParsingException("Podcast feed changed; refresh the episode list")
+            anchor + 1
+        }
+        val end = minOf(start + RssLimits.BROWSE_PAGE_SIZE, feed.episodes.size)
+        val episodes = feed.episodes.subList(start, end)
+        val next = if (end < feed.episodes.size) Page(feed.metadata.url, episodes.last().id) else null
+        return items(serviceId, feed.copy(episodes = episodes)) to next
+    }
+
     fun type(episode: RssEpisode): StreamType = if (episode.enclosures.any(RssMedia::isVideo)) StreamType.VIDEO_STREAM else StreamType.AUDIO_STREAM
 
     fun images(url: String?): List<Image> = url?.let { listOf(Image(it, -1, -1, Image.ResolutionLevel.UNKNOWN)) }.orEmpty()
@@ -87,7 +105,18 @@ internal class RssChannelExtractor(service: StreamingService, handler: ListLinkH
 
     override fun getFeedUrl(): String = feedUrl
 
-    override fun getInitialPage(): InfoItemsPage<StreamInfoItem> = InfoItemsPage(RssFeedLoader.items(serviceId, feed), null, emptyList())
+    override fun getInitialPage(): InfoItemsPage<StreamInfoItem> {
+        val (items, next) = RssFeedLoader.browsePage(serviceId, feed)
+        return InfoItemsPage(items, next, emptyList())
+    }
+
+    override fun getPage(page: Page?): InfoItemsPage<StreamInfoItem> {
+        if (page == null) return InfoItemsPage.emptyPage()
+        if (page.url != feedUrl || page.id.isNullOrBlank()) throw ParsingException("Invalid podcast continuation")
+        fetchPage()
+        val (items, next) = RssFeedLoader.browsePage(serviceId, feed, page)
+        return InfoItemsPage(items, next, emptyList())
+    }
 
     override fun getTabs(): List<ListLinkHandler> = listOf(RssChannelTabLinkHandlerFactory.fromQuery(feedUrl, listOf(RssChannelTabLinkHandlerFactory.PODCASTS), emptyList()))
 }
@@ -102,9 +131,18 @@ internal class RssChannelTabExtractor(service: StreamingService, handler: ListLi
         RssFeedLoader.remember(store, feed)
     }
 
-    override fun getInitialPage(): InfoItemsPage<InfoItem> = InfoItemsPage(RssFeedLoader.items(serviceId, feed), null, emptyList())
+    override fun getInitialPage(): InfoItemsPage<InfoItem> {
+        val (items, next) = RssFeedLoader.browsePage(serviceId, feed)
+        return InfoItemsPage(items, next, emptyList())
+    }
 
-    override fun getPage(page: Page?): InfoItemsPage<InfoItem> = InfoItemsPage.emptyPage()
+    override fun getPage(page: Page?): InfoItemsPage<InfoItem> {
+        if (page == null) return InfoItemsPage.emptyPage()
+        if (page.url != feedUrl || page.id.isNullOrBlank()) throw ParsingException("Invalid podcast continuation")
+        fetchPage()
+        val (items, next) = RssFeedLoader.browsePage(serviceId, feed, page)
+        return InfoItemsPage(items, next, emptyList())
+    }
 }
 
 internal class RssFeedExtractor(service: StreamingService, handler: ListLinkHandler) : FeedExtractor(service, handler) {

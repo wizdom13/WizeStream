@@ -118,10 +118,10 @@ class RssFeedParserTest {
     }
 
     @Test
-    fun byteDepthItemAndVariantLimitsFailInsteadOfReturningPartialFeeds() {
+    fun byteDepthNodeAndVariantLimitsFailInsteadOfReturningPartialFeeds() {
         assertThrows(ParsingException::class.java) { parse(rss("<!--${"x".repeat(RssLimits.DOCUMENT_BYTES)}-->")) }
         assertThrows(ParsingException::class.java) { parse(rss("<x>".repeat(65) + "</x>".repeat(65))) }
-        assertThrows(ParsingException::class.java) { parse(rss("<item/>".repeat(RssLimits.EPISODES + 1))) }
+        assertThrows(ParsingException::class.java) { parse(rss("<item/>".repeat(50001))) }
         val variants = (0..RssLimits.ENCLOSURES).joinToString("") { "<enclosure url='$it.mp3' type='audio/mpeg'/>" }
         assertThrows(ParsingException::class.java) { parse(rss("<item>$variants</item>")) }
     }
@@ -132,6 +132,39 @@ class RssFeedParserTest {
         assertEquals(RssLimits.TITLE_LENGTH, feed.episodes.single().title.length)
         assertEquals(RssLimits.DESCRIPTION_LENGTH, feed.episodes.single().description.length)
         assertEquals("unchanged", feed.episodes.single().id)
+    }
+
+    @Test
+    fun largeRssFeedsCountOnlyUniquePlayableEpisodes() {
+        val entries = (0..1100).joinToString("") {
+            "<item><guid>$it</guid><enclosure url='$it.mp3' type='audio/mpeg'/></item>"
+        }
+        val duplicateAndUnplayable = "<item><guid>0</guid><enclosure url='other.mp3' type='audio/mpeg'/></item>" +
+            "<item/>".repeat(RssLimits.EPISODES + 1)
+        val episodes = parse(rss(entries + duplicateAndUnplayable)).episodes
+        assertEquals(1101, episodes.size)
+        assertEquals("0", episodes.first().id)
+        assertEquals("1100", episodes.last().id)
+        assertEquals("https://feeds.example.org/0.mp3", episodes.first().enclosures.single().url)
+    }
+
+    @Test
+    fun largeAtomFeedRetainsPublisherOrderAndOpaqueIds() {
+        val entries = (0..1000).joinToString("") {
+            "<entry><id>opaque:$it</id><link rel='enclosure' href='$it.mp3' type='audio/mpeg'/></entry>"
+        }
+        val feed = parse("<feed xmlns='http://www.w3.org/2005/Atom'><title>Show</title>$entries</feed>")
+        assertEquals(1001, feed.episodes.size)
+        assertEquals("opaque:0", feed.episodes.first().id)
+        assertEquals("opaque:1000", feed.episodes.last().id)
+    }
+
+    @Test
+    fun tooManyUniquePlayableEpisodesStillFailsExplicitly() {
+        val entries = (0..RssLimits.EPISODES).joinToString("") {
+            "<item><guid>$it</guid><enclosure url='$it.mp3' type='audio/mpeg'/></item>"
+        }
+        assertThrows(ParsingException::class.java) { parse(rss(entries)) }
     }
 
     private fun rss(entries: String): String = "<rss version='2.0'><channel><title>Show</title>$entries</channel></rss>"

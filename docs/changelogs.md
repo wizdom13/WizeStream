@@ -41,6 +41,10 @@ Release history is listed newest first. The number beside each release is its An
 - Review new, duplicate, conflicting and excluded entries before importing into the selected profile; keep existing data or skip conflicting entries, and review again if history changes before confirmation.
 - Preserve categories in version 2 JSON archives while accepting version 1 files, and avoid importing the same watch events again after device sync combines history rows.
 
+### Large podcast feeds
+
+- Accept larger RSS and Atom podcast feeds with up to 5,000 unique playable episodes, ignore duplicate or non-playable entries when counting the limit, and browse channel episodes in pages without truncating subscription extraction.
+
 ### Audio download artwork
 
 - Convert supported WebP thumbnails to PNG at their original dimensions for MP3/M4A artwork, within bounded image and request limits, while preserving existing JPEG/PNG bytes and successful audio downloads when optional artwork fails.
