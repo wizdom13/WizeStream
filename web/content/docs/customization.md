@@ -14,9 +14,13 @@ Choose the home sections you actually use and set a preferred main tab. Bottom n
 
 The reviewed release also offers optional **Floating** bottom navigation with adjustable spacing and a reset; **Classic** remains the default. Subscriptions has an independent option for floating New group and Search actions.
 
-Channel-group displays can remember a visible-row limit, with scrolling for additional groups. Optional service sections in the drawer and global-search behavior can reduce the number of steps to reach a favorite source. Tablet navigation can use an appropriate rail or bottom arrangement.
+Since **1.59.0**, the Groups header offers **Horizontal row**, **Grid** and **List**, independently of Classic or Floating actions. Group displays also support a remembered visible-row limit. Optional service sections in the drawer and global-search behavior can reduce the number of steps to reach a favorite source. Tablet navigation can use an appropriate rail or bottom arrangement.
 
 **Available since 1.57.0:** use **Settings → Content → Manage services** or the sliders button beside the service selector to choose visible providers for each profile. Built-in and installed plugin services share one searchable screen, with independent YouTube and YouTube Music switches and a **Show all** action. The change applies immediately and preserves saved content, playback and subscription refreshes. See [service visibility](services-discovery.html#choose-which-services-appear) for the behavior when hiding the current service.
+
+## Add launcher shortcuts
+
+Since **1.58.0**, choose **Add to home screen** from service, channel, playlist, Live TV, Live Radio and Learning page menus, or radio/TV station actions. Your launcher must support adding shortcuts. Each shortcut stays associated with its creating profile and applies the normal content restrictions; if another profile is active, WizeStream asks you to switch profiles before using it. Unavailable profiles, services or stations produce a clear message.
 
 ## Make lists comfortable
 

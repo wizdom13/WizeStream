@@ -123,15 +123,11 @@ release. See the [release history](docs/changelogs.md) and [published releases](
 for version-specific availability.
 
 The latest release checked for this documentation is
-[**WizeStream 1.58.0 (2 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.58.0),
-tagged at [`73ae2a98`](https://github.com/wizdom13/WizeStream/tree/73ae2a98d1f9f991c823a0d2e8dfdbf401a2457d).
-The earlier source review covered `pipe` at
-[`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
-on 1 December 2026. That historical development snapshot reports version **1.57.1**.
-The current source is being prepared as **WizeStream 1.59.0 (`1059000`)**, with
-[numbered release notes](docs/changelogs.md#wizestream-1590-1059000) dated 2 December 2026.
-**1.58.0 remains the latest published release.** See the
-[release availability page](https://wizestream.org/releases.html) for the distinction.
+[**WizeStream 1.59.0 (2 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.59.0),
+tagged at [`d97287cd`](https://github.com/wizdom13/WizeStream/tree/d97287cd142496a81ee97f09ef53830844696869).
+The source review on **3 December 2026** covers that same commit, with Android version code
+**1059000**. See the [numbered release notes](docs/changelogs.md#wizestream-1590-1059000)
+and [release availability page](https://wizestream.org/releases.html) for version-specific details.
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
@@ -149,7 +145,7 @@ playback and buffer controls, and further library and network fixes. The release
 cover Android Auto playback and bounded history reads, consistent manual backups, and
 cancellation of stale comment translation work.
 
-**Prepared for 1.59.0 (unreleased):** independent subscription group layouts, Live Radio volume
+**Included in 1.59.0:** independent subscription group layouts, Live Radio volume
 controls from station artwork, and M3U/PLS import and export for saved radio stations. The notes
 also cover Details header spacing, Learning playlists with missing uploader names, unavailable
 podcast subscriber counts, and recovery when video adjustments cannot initialize.
@@ -204,7 +200,7 @@ WizeStream supports these services through extractor source integrated directly 
 For podcasts, use **Subscriptions → Add podcast** to open a feed URL, or import an OPML file
 through **Subscriptions → Import from → Podcasts**. See the [podcast guide](docs/podcasts.md)
 for subscription transfer, episode identity and supported formats. Podcast Index show search
-is a merged development feature after 1.57.0.
+and related episodes from the same feed are available since 1.58.0.
 
 For Vimeo, use **Open link** or share a video, channel, showcase/album or event URL to WizeStream.
 Public showcases open as playlists; event links follow the broadcast or recording Vimeo selects.
@@ -239,13 +235,12 @@ shared upstream, but WizeStream remains responsible for defects caused by its bu
 
 ## Feature comparison
 
-WizeStream feature availability was checked on 1 December 2026; the other applications' cited
+WizeStream feature availability was checked on 3 December 2026; the other applications' cited
 release documentation was reviewed on 30 November 2026. **— Not integrated** means the cited
 release documentation does not describe an equivalent built-in integration; forks, separate add-ons
 and future releases are outside this comparison. **Inherited** refers to a documented
 NewPipe capability retained in BravePipe's NewPipe-based app. Service coverage and availability
-can vary by version, build, and provider. The reviewed versions are WizeStream **1.57.0** plus
-marked development changes, NewPipe **0.29.3**, PipePipe **5.6.0**, and BravePipe **0.28.8-2.8.3**.
+can vary by version, build, and provider. The reviewed versions are WizeStream **1.59.0**, NewPipe **0.29.3**, PipePipe **5.6.0**, and BravePipe **0.28.8-2.8.3**.
 The [website comparison](https://wizestream.org/compare.html) also includes LibreTube **32.1**
 and historical Tubular, with additional source links.
 
@@ -275,10 +270,10 @@ and historical Tubular, with additional source links.
 | --- | --- | --- | --- | --- |
 | Browse and play device audio and video | Local Media browser with search, filters, folders, exclusions, and rescans | — | — | — |
 | Local-file playback modes | Main player, background audio, and popup | — | — | [In-app downloaded-file player][comparison-bravepipe-local] |
-| Live TV channel directory | Worldwide country browser with IPTV-org by default and optional Free-TV | — | — | — |
+| Live TV channel directory | IPTV-org countries, regions and International playlist; optional Free-TV countries | — | — | — |
 | Live TV playlist imports | M3U files and HTTPS playlist URLs, plus custom channel URLs | — | — | — |
 | Live TV search and organization | Channel search with a contextual search button, group and playlist filters, logos, and favorites | — | — | — |
-| Live TV cache and refresh | Cached country lists, refresh when lists are over a day old on opening or resuming, and manual refresh | — | — | — |
+| Live TV cache and refresh | Cached country and regional lists, refresh when lists are over a day old on opening or resuming, and manual refresh | — | — | — |
 | Live TV playback | Existing video player with fullscreen, TV remote controls, and manual alternative-stream selection | — | — | — |
 | Live TV profiles | Playlists and favorites stored separately per profile | — | — | — |
 | Live TV watch history | Per-profile channel visits, live reopening, and History JSON transfer (since 1.57.0) | — | — | — |
@@ -517,11 +512,12 @@ entry stays visible. Both entry points retain the existing parent-access check i
 
 - Open **Live TV** beneath Live Radio in the navigation drawer. Choose **Browse channels**,
   select **IPTV-org** (the default) or **Free-TV**, and search the country list to load channels.
-  Country choices cover the sources' available countries worldwide; no location permission is needed.
+  Since 1.58.0, IPTV-org also offers regional lists such as **Worldwide** and a separate
+  **International** playlist. These directory choices do not need location permission.
 - Built-in lists come from [IPTV-org](https://github.com/iptv-org/iptv) and
   [Free-TV](https://github.com/Free-TV/IPTV). These community directories link to external streams;
   availability can change or depend on region. Only supported HTTPS entries are imported.
-- Saved country lists appear immediately on reopening. When Live TV opens or resumes, lists older
+- Saved country and regional lists appear immediately on reopening. When Live TV opens or resumes, lists older
   than 24 hours refresh automatically, with cached channels retained if a request fails. Failed automatic
   refreshes retry at most hourly in the current screen session. Use **Playlists → Refresh playlist**
   to refresh manually. Lists remain separate for each profile.
@@ -529,8 +525,9 @@ entry stays visible. Both entry points retain the existing parent-access check i
   choose **Choose stream** when alternative URLs are available. Logos, category groups, search,
   and favorites work with built-in lists; directory favorites survive stream URL changes.
 - Import a local M3U file or add an HTTPS playlist URL for personal sources. An HTTPS HLS manifest
-  URL can also be added as a single channel. Imports are limited to 4 MiB each, with up to 10
-  playlists and 5,000 cached stream URLs (including alternatives) per profile.
+  URL can also be added as a single channel. Imports are limited to 4 MiB and 5,000 stream URLs
+  each; built-in directory lists allow 8 MiB and 20,000 URLs each. Each profile can hold up to
+  10 playlists and 30,000 cached stream URLs (including alternatives), within a 16 MiB saved library.
 - Browse channel logos and groups, search channel names, save favorites, and manage or refresh
   remote playlists. A search button appears beside nonblank search text; tap it or use the keyboard's
   Search action to dismiss the keyboard. Search and action controls scroll with the channel list.
@@ -561,6 +558,9 @@ entry stays visible. Both entry points retain the existing parent-access check i
   of history recording; station details remain the fallback when metadata is missing.
 - Open station details, favorites, previous/next controls, sleep timer and playback information
   without stopping background radio playback.
+- Since 1.59.0, tap the station artwork in Details to adjust media volume or independent player
+  volume. Use **Import stations** to preview a local M3U/PLS file or **Export saved stations**
+  to transfer the saved list. Existing saved stations keep their details and order.
 - Songs reported by station ICY or HLS ID3 metadata appear in **History**, with the station name
   beneath each title. Repeated metadata is deduplicated. Tap an entry to tune into the live station;
   this does not replay the earlier song. Stations without track metadata cannot provide song history.
@@ -846,6 +846,8 @@ data migration, and synchronization details.
 - Optional service sections in the navigation drawer and configurable global search behavior
 - Choose a visible-row limit for channel groups, with Unlimited as the default, and scroll longer
   group lists without losing the current position
+- Since 1.59.0, choose **Horizontal row**, **Grid** or **List** from the Groups header,
+  independently of Classic or Floating subscription actions
 - List and grid display modes, responsive or fixed tablet grid columns, optional full grid titles,
   separate portrait/landscape layouts and grid columns, adjustable title/channel/metadata/comment
   sizes and bold text, and Android caption-style integration

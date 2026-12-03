@@ -24,7 +24,7 @@ Live Radio and Live TV use separate station/channel directories and imported str
 
 Use **Subscriptions → Import from → Podcasts** to read an OPML file, or **Export to → Podcasts (OPML)** to transfer the current profile's podcast subscriptions to another app. OPML contains show names and feed URLs, not downloaded media, playback history or subscription groups. A show's website or an Apple Podcasts catalog page is not a substitute for its feed URL.
 
-**Unreleased development after 1.57.0:** Podcast Index show search and related episodes from the same feed are present in the reviewed source. They are not part of the published 1.57.0 APK. The [podcast guide](https://github.com/wizdom13/WizeStream/blob/d960b185302a63564b9ffadb8e4229de42abdbb2/docs/podcasts.md) describes these later capabilities and their network behavior; direct feed entry and OPML are already released.
+**Available since 1.58.0:** search Podcast Index for shows without an account or API key, then open the publisher’s feed to subscribe. Related items show other episodes from the same feed in publisher order. Direct feed entry and OPML remain available. The [podcast guide](https://github.com/wizdom13/WizeStream/blob/d97287cd142496a81ee97f09ef53830844696869/docs/podcasts.md) explains supported formats and the search provider’s network behavior.
 
 ## Choose which services appear
 
@@ -40,7 +40,7 @@ At least one available browsing entry must remain visible. If you hide the curre
 
 Select the service before searching. Use its available content, date, duration, feature and sorting filters. YouTube Music has its own filter context. Supported presets can preserve repeatable search choices for a profile and service.
 
-**These Vimeo features are included in the reviewed 1.57.0 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads use a progressive video file or a supported completed HLS source within the [download limits](downloads.html#completed-hls-video-downloads).
+**These Vimeo features are included in the reviewed 1.59.0 release.** Use **Open link** to paste or share a video, creator, channel, showcase/album or event URL, or browse **Staff Picks**. Keep the full URL for an unlisted video, including its access hash. Public creator/channel uploads support pagination. Public showcases open as complete playlists, including legacy album and custom showcase links. Event links follow the broadcast or recording selected by Vimeo, with a waiting state for upcoming events. Videos use the native player when Vimeo provides unencrypted streams, with captions when available; downloads use a progressive video file or a supported completed HLS source within the [download limits](downloads.html#completed-hls-video-downloads).
 
 Global keyword search and reading public video comments/replies require an optional **public-only Vimeo API token**. Follow [Vimeo's official instructions](https://help.vimeo.com/hc/en-us/articles/12427789081745-How-to-generate-a-personal-access-token) to create your own API app and generate an **Unauthenticated** token, then verify it under **Settings > Content > Vimeo > Set public API token**. WizeStream accepts only the public scope, stores the token encrypted on the device, and excludes it from backups and Device Sync. Search uses relevance order; comments use Vimeo's chronological order. Removing the token disables these API features. Public playback, showcases and events do not require a token. If a large showcase's public embed omits members, configured API access can load the remaining pages; partial lists are never labeled complete.
 
@@ -64,7 +64,7 @@ Plugins execute inside the app with its permissions; a valid package signature i
 
 ### Install from projects, URLs and files
 
-The following options arrived in **1.53.0** and are included in the reviewed **1.57.0 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
+The following options arrived in **1.53.0** and are included in the reviewed **1.59.0 release**. They appear near the top of **Settings → Plugins** when plugins are enabled and parent access permits changes.
 
 - **Add repository** accepts a public HTTPS catalog or supported GitHub/GitLab project, release, or catalog link. Choose **From storage** in that dialog to import a local `index.json` snapshot.
 - **Install from project or URL** finds signed plugin entries in a public project's catalogs and releases, or through a catalog/package URL. Installing this way does not add a repository.

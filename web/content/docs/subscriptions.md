@@ -9,13 +9,13 @@ Subscriptions are stored locally in WizeStream. Following a channel does not sub
 
 Subscriptions and feed groups are scoped to the active local profile. Grouping is useful within a profile; separate profiles also isolate library data such as history and playlists. See [profiles and synchronization](profiles-sync.html).
 
-**Since 1.57.0**, use **Add podcast** for an RSS/Atom feed or **Import from → Podcasts** for an OPML subscription list. Podcast shows use the same profile and grouping controls. The [podcast instructions](services-discovery.html#add-rss-podcasts) distinguish these released actions from later directory-search and related-episode development.
+**Since 1.57.0**, use **Add podcast** for an RSS/Atom feed or **Import from → Podcasts** for an OPML subscription list. Podcast shows use the same profile and grouping controls. The [podcast instructions](services-discovery.html#add-rss-podcasts) also cover Podcast Index show search and related episodes, available since 1.58.0.
 
-The Subscriptions heading has a compact count, pencil edit action, search and separate expand/collapse control. Channel groups remember their Grid/List choice. Optional floating New group and Search buttons can be enabled in Appearance; they hide while editing or while the keyboard is open.
+The Subscriptions heading has a compact count, pencil edit action, search and separate expand/collapse control. Since **1.59.0**, choose **Horizontal row**, **Grid** or **List** from the Groups header, independently of Classic or Floating actions. The existing layout stays in place until you make a choice. Optional floating New group and Search buttons can be enabled in Appearance; they hide while editing or while the keyboard is open.
 
 Editing controls scroll with the channel list so the final row can remain above the mini-player, including in short landscape windows. Channel order and the visible channel anchor are preserved when switching between browsing and editing.
 
-The channel header also filters subscriptions by service, including saved records from an unavailable plugin. Search and service filters work together in browse and edit modes. Hidden channels and selections survive edits; the service choice restores within the same profile. Group menus support bulk selection/moves, and Appearance can limit how many channel-group rows remain visible.
+The channel header also filters subscriptions by service, including saved records from an unavailable plugin. Search and service filters work together in browse and edit modes. Hidden channels and selections survive edits. Since **1.58.0**, Subscriptions and the playlist overview follow the selected service by default, with an explicit **All services** choice. Local playlists appear under every provider they contain, preserving their complete contents and saved order. Group menus support bulk selection/moves, and Appearance can limit how many channel-group rows remain visible.
 
 ## Understand the feed scope
 
