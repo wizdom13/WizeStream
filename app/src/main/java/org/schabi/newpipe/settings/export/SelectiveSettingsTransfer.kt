@@ -6,6 +6,10 @@ package org.schabi.newpipe.settings.export
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import org.json.JSONObject
 import org.schabi.newpipe.sync.PortableSettingId
 import org.schabi.newpipe.sync.PortableSettingValueType
@@ -16,6 +20,11 @@ internal object SelectiveSettingsTransfer {
     private const val FORMAT_VERSION = 1
     private const val MAX_FILE_CHARS = 65_536
     private const val MAX_STRING_LENGTH = 1_024
+
+    fun suggestedFileName(now: Date = Date(), timeZone: TimeZone = TimeZone.getDefault()): String {
+        val date = SimpleDateFormat("yyyyMMdd_HHmmssSSS", Locale.ROOT).apply { this.timeZone = timeZone }.format(now)
+        return "WizeStream-SelectedSettings-$date.json"
+    }
 
     fun allowedIds(context: Context): List<PortableSettingId> {
         return portableSettingSpecs(context).map { it.id }.sortedBy { it.name }

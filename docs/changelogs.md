@@ -22,6 +22,10 @@ Release history is listed newest first. The number beside each release is its An
 - Include saved radio stations and TV libraries in manual and scheduled full backups, preserving profiles, order, metadata, stream alternatives and favorites.
 - Validate and stage libraries before restore, keep rollback copies until import succeeds, and preserve existing libraries when importing older backups without these entries.
 
+### Settings transfer
+
+- Select all settings or invert the current selection, see the selected count, and use dated filenames when exporting selected settings.
+
 ## WizeStream 1.59.0 (`1059000`)
 
 ### Player details
