@@ -43,8 +43,26 @@ import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.CancellableCall
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.downloader.StreamingResponse
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.services.rss.RssEpisodeSnapshot
+import org.schabi.newpipe.extractor.services.rss.RssEpisodeStorage
+import org.schabi.newpipe.extractor.services.rss.RssEpisodeStore
+import org.schabi.newpipe.extractor.services.rss.RssFeed
+import org.schabi.newpipe.extractor.services.rss.RssLinks
 import org.schabi.newpipe.fragments.MainFragment
 import org.schabi.newpipe.local.LocalItemListAdapter
+import org.schabi.newpipe.local.feed.FeedFragment
+import org.schabi.newpipe.local.feed.FeedScope
+import org.schabi.newpipe.local.feed.service.FeedEventManager
+import org.schabi.newpipe.local.feed.service.FeedLoadService
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -84,8 +102,9 @@ class HistoryHomeNavigationTest {
             R.string.minimize_on_exit_key,
             R.string.start_main_player_fullscreen_key,
             R.string.use_external_video_player_key,
-            R.string.enable_watch_history_key
-        ).map(context::getString) + listOf("home_startup_tab_json", "github_star_prompt_completed", IncognitoMode.KEY, KEY_MAIN_PAGE_CHANGE, KEY_THEME_CHANGE)
+            R.string.enable_watch_history_key,
+            R.string.feed_use_dedicated_fetch_method_key
+        ).map(context::getString) + listOf("home_startup_tab_json", "github_star_prompt_completed", IncognitoMode.KEY, KEY_MAIN_PAGE_CHANGE, KEY_THEME_CHANGE, FeedScope.ALL_PLATFORMS_KEY)
         savedPreferences = keys.associateWith { preferences.all[it] }
         preferences.edit()
             .remove("home_startup_tab_json")
@@ -144,8 +163,117 @@ class HistoryHomeNavigationTest {
     @Test(timeout = 120_000)
     fun historyPagerSurvivesRapidVisitsWithActivePlayback() = exerciseHome(playback = true)
 
-    private fun exerciseHome(playback: Boolean) {
-        HistoryNavigationTrace(context, if (playback) "playing" else "idle").use { trace ->
+    @Test(timeout = 120_000)
+    fun historyPagerSurvivesImmediatePlaybackStart() = exerciseHome(playback = true, immediate = true)
+
+    @Test(timeout = 120_000)
+    fun historyPagerSurvivesRefreshWhileExtractorIsInFlight() {
+        val feedUrl = "https://shows.example/history-refresh.xml"
+        val subscriptionId = database.subscriptionDAO().insert(
+            SubscriptionEntity(
+                serviceId = ServiceList.Podcasts.serviceId,
+                url = RssLinks.channelUrl(feedUrl),
+                name = "History overlap fixture",
+                profileId = profile
+            )
+        )
+        preferences.edit()
+            .putBoolean(FeedScope.ALL_PLATFORMS_KEY, true)
+            .putBoolean(key(R.string.feed_use_dedicated_fetch_method_key), true)
+            .commit()
+        TabsManager.getManager(context).saveTabs(listOf(Tab.Type.FEED.tab, Tab.Type.BOOKMARKS.tab, Tab.Type.HISTORY.tab))
+        val originalDownloader = NewPipe.getDownloader()
+        val localization = NewPipe.getPreferredLocalization()
+        val country = NewPipe.getPreferredContentCountry()
+        val originalStorage = RssEpisodeStorage.setFactory {
+            object : RssEpisodeStore {
+                override fun load(feedUrl: String, episodeId: String): RssEpisodeSnapshot? = null
+                override fun save(feed: RssFeed) = Unit
+            }
+        }
+        val requested = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val scope = FeedScope.forFeeds(context)
+        FeedEventManager.reset(scope, profile)
+        val events = FeedEventManager.events(scope, profile).subscribe { event ->
+            if (event is FeedEventManager.Event.SuccessResultEvent ||
+                event is FeedEventManager.Event.ErrorResultEvent
+            ) {
+                completed.countDown()
+            }
+        }
+        val date = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+            java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC)
+        )
+        val xml = """<rss version="2.0"><channel><title>History overlap fixture</title>
+            <item><guid>history-overlap</guid><title>Refreshed episode</title><pubDate>$date</pubDate>
+            <enclosure url="https://media.example/history.mp3" type="audio/mpeg" length="100"/></item>
+            </channel></rss>"""
+        NewPipe.init(
+            object : Downloader() {
+                override fun execute(request: Request): Response = throw AssertionError("Unexpected buffered request in refresh fixture")
+
+                override fun executeAsync(request: Request, callback: AsyncCallback): CancellableCall = throw AssertionError("Unexpected async request in refresh fixture")
+
+                override fun getStreaming(url: String, headers: Map<String, List<String>>?, localization: Localization?): StreamingResponse {
+                    assertEquals(feedUrl, url)
+                    requested.countDown()
+                    assertTrue("Refresh fixture was not released", release.await(20, TimeUnit.SECONDS))
+                    return StreamingResponse(200, mapOf("Content-Type" to listOf("application/rss+xml")), xml.byteInputStream(), url)
+                }
+            },
+            localization,
+            country
+        )
+        try {
+            HistoryNavigationTrace(context, "refresh-overlap").use { trace ->
+                var scenario: ActivityScenario<MainActivity>? = null
+                try {
+                    val owner = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)).also { scenario = it }
+                    await(owner, trace, "initial feed") { activity ->
+                        activity.findViewById<ViewPager>(R.id.pager)?.currentItem == 0 &&
+                            home(activity).childFragmentManager.fragments.filterIsInstance<FeedFragment>().any { it.isResumed && it.view != null }
+                    }
+                    trace.beginNavigation()
+                    trace.phase("refresh then immediately open History")
+                    onActivity(owner, trace) { activity ->
+                        home(activity).childFragmentManager.fragments.filterIsInstance<FeedFragment>().single { it.isResumed }.reloadContent()
+                    }
+                    selectTab(owner, trace, HISTORY_TAB)
+                    assertTrue("Real feed extraction must have started", requested.await(10, TimeUnit.SECONDS))
+                    release.countDown()
+                    awaitHistory(owner, trace, "History while refresh completes")
+                    assertTrue("Refresh did not complete", completed.await(20, TimeUnit.SECONDS))
+                    assertTrue("Refresh must persist its episode", database.feedDAO().getMemberships(subscriptionId).isNotEmpty())
+                    assertTrue("Main thread stopped responding: ${trace.summary()}", trace.maximumMainDelayMillis() < 5_000)
+                } catch (failure: Throwable) {
+                    trace.dumpThreads(failure.toString())
+                    throw failure
+                } finally {
+                    release.countDown()
+                    context.stopService(Intent(context, FeedLoadService::class.java))
+                    scenario?.close()
+                }
+            }
+        } finally {
+            release.countDown()
+            events.dispose()
+            context.stopService(Intent(context, FeedLoadService::class.java))
+            instrumentation.waitForIdleSync()
+            NewPipe.init(originalDownloader, localization, country)
+            RssEpisodeStorage.setFactory(originalStorage)
+            FeedEventManager.reset(scope, profile)
+        }
+    }
+
+    private fun exerciseHome(playback: Boolean, immediate: Boolean = false) {
+        val name = when {
+            immediate -> "playback-start-overlap"
+            playback -> "playing"
+            else -> "idle"
+        }
+        HistoryNavigationTrace(context, name).use { trace ->
             var scenario: ActivityScenario<MainActivity>? = null
             try {
                 trace.event("streams=$streamCount playback=$playback; fresh Activity, not a process-cold launch")
@@ -158,10 +286,18 @@ class HistoryHomeNavigationTest {
                     activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     assertTrue(home(activity).childFragmentManager.fragments.none { it is StatisticsPlaylistFragment && it.view != null })
                 }
-                if (playback) startPlayback(owner, trace)
-                trace.beginNavigation()
-                trace.phase("first History creation")
-                selectTab(owner, trace, HISTORY_TAB)
+                if (immediate) {
+                    trace.beginNavigation()
+                    startPlayback(owner, trace) {
+                        trace.phase("History before playback is ready")
+                        selectTab(owner, trace, HISTORY_TAB)
+                    }
+                } else {
+                    if (playback) startPlayback(owner, trace)
+                    trace.beginNavigation()
+                    trace.phase("first History creation")
+                    selectTab(owner, trace, HISTORY_TAB)
+                }
                 awaitHistory(owner, trace, "first History layout")
                 if (playback) assertPlaybackAdvances(owner, trace)
 
@@ -203,12 +339,17 @@ class HistoryHomeNavigationTest {
         }
     }
 
-    private fun startPlayback(scenario: ActivityScenario<MainActivity>, trace: HistoryNavigationTrace) {
+    private fun startPlayback(
+        scenario: ActivityScenario<MainActivity>,
+        trace: HistoryNavigationTrace,
+        afterRequest: () -> Unit = {}
+    ) {
         trace.phase("start local video")
         onActivity(scenario, trace) { activity ->
             val item = PlayQueueItem.localMedia("History navigation fixture", video.toURI().toString(), 8, "", "", "", "video/mp4", -1, true, null)
             NavigationHelper.playOnMainPlayer(activity, LocalMediaPlayQueue(listOf(item), 0))
         }
+        afterRequest()
         await(scenario, trace, "active native playback") {
             val player = PlayerHolder.getInstance().player.orElse(null)
             val engine = player?.getExoPlayer()
