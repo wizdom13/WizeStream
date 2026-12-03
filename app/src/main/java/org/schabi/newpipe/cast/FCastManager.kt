@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -53,20 +55,13 @@ object FCastManager {
     private var discoverer: NsdDeviceDiscoverer? = null
 
     @Volatile
-    private var activeDevice: CastingDevice? = null
-    private var activeHandler: DeviceEventHandler? = null
-
-    @Volatile
-    private var activeDeviceName: String? = null
-
-    @Volatile
-    private var activePlaying = false
+    private var activeSession: ActiveSession? = null
 
     @JvmStatic
     fun isAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     /** Local timeline actions must not imply that they control the connected receiver. */
-    fun isCasting(): Boolean = activeDevice?.isReady() == true
+    fun isCasting(): Boolean = activeSession?.startup?.isConnected == true
 
     /** Observe receiver connection changes without retaining a player UI after it is destroyed. */
     fun observeSession(listener: () -> Unit): AutoCloseable {
@@ -96,10 +91,9 @@ object FCastManager {
     @JvmStatic
     fun showDevicePicker(context: Context, info: StreamInfo, localPlayer: Player?) {
         if (!isAvailable() && !canSendToTv(context, info) && !canSendToHomeAudio(context)) return
-        val connectedDevice = activeDevice
-        val connectedName = activeDeviceName
-        if (connectedDevice?.isReady() == true && connectedName != null) {
-            showActiveControls(context, info, connectedDevice, connectedName)
+        val session = activeSession
+        if (session != null) {
+            showActiveControls(context, info, localPlayer, session)
             return
         }
         showAvailableDevices(context, info, localPlayer)
@@ -242,9 +236,8 @@ object FCastManager {
             Toast.LENGTH_SHORT
         ).show()
         runCatching {
-            activeDevice?.disconnect()
             val device = castContext.createDeviceFromInfo(deviceInfo)
-            val handler = playbackHandler(
+            val handler = startSession(
                 context.applicationContext,
                 device,
                 deviceInfo,
@@ -252,10 +245,6 @@ object FCastManager {
                 handoff,
                 diagnostics
             )
-            activeDevice = device
-            activeDeviceName = deviceInfo.name
-            activePlaying = false
-            activeHandler = handler
             device.connect(
                 ApplicationInfo(
                     "WizeStream",
@@ -267,74 +256,119 @@ object FCastManager {
             )
         }.onFailure {
             handoff?.cancel()
-            clearActiveDevice()
-            diagnostics.connectionFailed(it)
+            val session = activeSession?.takeIf { session -> session.diagnostics === diagnostics }
+            if (session != null) {
+                failSession(session) { state -> diagnostics.connectionFailed(it, state) }
+            } else {
+                diagnostics.connectionFailed(it, CastSession.State.CONNECTING)
+            }
         }
     }
 
     private fun showActiveControls(
         context: Context,
         info: StreamInfo,
-        device: CastingDevice,
-        deviceName: String
+        localPlayer: Player?,
+        session: ActiveSession
     ) {
-        val playPauseLabel = if (activePlaying) R.string.pause else R.string.play
-        val homeAudio = homeAudioRows(context, info)
-        val actions = arrayOf(
-            context.getString(playPauseLabel),
-            context.getString(R.string.stop_casting),
-            context.getString(R.string.change_tv)
-        ) + homeAudio.map { it.label }
-        MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.casting_to, deviceName))
-            .setItems(actions) { _, position ->
-                when (position) {
-                    0 -> if (activePlaying) device.pausePlayback() else device.resumePlayback()
-
-                    1 -> runCatching {
-                        device.stopPlayback()
-                        device.disconnect()
-                    }.also { clearActiveDevice() }
-
-                    2 -> {
-                        runCatching { device.disconnect() }
-                        clearActiveDevice()
-                        showAvailableDevices(context, info, null)
-                    }
-
-                    else -> homeAudio.getOrNull(position - 3)?.action?.invoke()
-                }
-            }
+        val actions = mutableListOf<FixedRow>()
+        val labels = mutableListOf<String>()
+        val adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, labels)
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setAdapter(adapter) { _, position -> actions.getOrNull(position)?.action?.invoke() }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create()
+        val observer: () -> Unit = {
+            if (activeSession !== session) {
+                dialog.dismiss()
+            } else {
+                actions.clear()
+                if (session.startup.isConnected && !session.startup.isStarting) {
+                    val playPauseLabel = if (session.startup.state == CastSession.State.PLAYING) R.string.pause else R.string.play
+                    actions += FixedRow(context.getString(playPauseLabel)) {
+                        if (activeSession === session && session.startup.isConnected) {
+                            runCatching {
+                                if (session.startup.state == CastSession.State.PLAYING) session.device.pausePlayback() else session.device.resumePlayback()
+                            }.onFailure { error -> failSession(session) { state -> session.diagnostics.commandFailed(error, state) } }
+                        }
+                    }
+                }
+                actions += FixedRow(context.getString(R.string.stop_casting)) { finishSession(session, stopPlayback = true) }
+                actions += FixedRow(context.getString(R.string.change_tv)) {
+                    if (activeSession === session) {
+                        finishSession(session)
+                        showAvailableDevices(context, info, localPlayer)
+                    }
+                }
+                actions.addAll(homeAudioRows(context, info))
+                val title = when {
+                    !session.startup.isConnected -> R.string.cast_connecting
+                    session.startup.isStarting -> R.string.cast_loading
+                    else -> R.string.casting_to
+                }
+                dialog.setTitle(context.getString(title, session.name))
+                labels.clear()
+                labels.addAll(actions.map { it.label })
+                adapter.notifyDataSetChanged()
+            }
+        }
+        sessionObservers.add(observer)
+        dialog.setOnDismissListener { sessionObservers.remove(observer) }
+        observer()
+        dialog.show()
+        dialog.window?.decorView?.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) {
+                view.removeOnAttachStateChangeListener(this)
+                sessionObservers.remove(observer)
+            }
+        })
     }
 
-    internal fun playbackHandler(
+    /** Prepare one attempt before calling the SDK, including its initial connection deadline. */
+    internal fun startSession(
         context: Context,
         device: CastingDevice,
         deviceInfo: DeviceInfo,
         source: CastSource,
         handoff: PlaybackHandoff?,
         diagnostics: CastLoadDiagnostics
-    ): DeviceEventHandler = object : DeviceEventHandler {
-        private var pendingHandoff = handoff
+    ): DeviceEventHandler {
+        activeSession?.let { finishSession(it) }
+        lateinit var session: ActiveSession
+        val startup = CastSession(
+            handoff,
+            SystemClock::elapsedRealtime,
+            { delay, action ->
+                val callback = Runnable { if (activeSession === session) action() }
+                mainHandler.postDelayed(callback, delay)
+                AutoCloseable { mainHandler.removeCallbacks(callback) }
+            },
+            { if (activeSession === session) notifySessionChanged() },
+            { stage, state ->
+                if (activeSession === session) {
+                    diagnostics.startupTimedOut(stage, state)
+                    finishSession(session)
+                }
+            }
+        )
+        session = ActiveSession(device, deviceInfo.name, startup, diagnostics)
+        session.handler = object : DeviceEventHandler {
+            private fun dispatch(action: () -> Unit) {
+                mainHandler.post { if (activeSession === session) action() }
+            }
 
-        override fun connectionStateChanged(state: DeviceConnectionState) {
-            when (state) {
-                is DeviceConnectionState.Connected -> {
-                    showToast(context, context.getString(R.string.cast_connected, deviceInfo.name))
-                    mainHandler.post {
-                        if (activeDevice !== device) {
-                            cancelHandoff()
-                            return@post
-                        }
+            override fun connectionStateChanged(state: DeviceConnectionState) = dispatch {
+                when (state) {
+                    is DeviceConnectionState.Connected -> if (startup.connected()) {
+                        showToast(context, context.getString(R.string.cast_loading, deviceInfo.name))
                         diagnostics.beginLoad()
                         runCatching {
                             device.load(
                                 LoadRequest.Video(
                                     contentType = source.contentType,
                                     url = source.url,
-                                    resumePosition = pendingHandoff?.resumePositionSeconds() ?: 0.0,
+                                    resumePosition = startup.resumePositionSeconds(),
                                     speed = null,
                                     volume = null,
                                     metadata = null,
@@ -342,68 +376,45 @@ object FCastManager {
                                 ),
                                 500uL
                             )
-                        }.onFailure {
-                            cancelHandoff()
-                            diagnostics.loadFailed(it)
-                        }
+                        }.onFailure { error -> failSession(session) { last -> diagnostics.loadFailed(error, last) } }
                     }
-                }
 
-                DeviceConnectionState.Disconnected -> {
-                    cancelHandoff()
-                    if (activeDevice === device) clearActiveDevice()
-                }
+                    DeviceConnectionState.Disconnected -> finishSession(session, disconnectDevice = false)
 
-                DeviceConnectionState.Connecting,
-                DeviceConnectionState.Reconnecting -> Unit
-            }
-            if (activeDevice === device) notifySessionChanged()
-        }
-
-        override fun volumeChanged(volume: Double) = Unit
-        override fun timeChanged(time: Double) = Unit
-        override fun playbackStateChanged(state: PlaybackState) {
-            if (activeDevice === device) {
-                activePlaying = state == PlaybackState.PLAYING
-                if (activePlaying) confirmHandoff()
-            }
-        }
-        override fun durationChanged(duration: Double) = Unit
-        override fun speedChanged(speed: Double) = Unit
-        override fun sourceChanged(source: Source) = Unit
-        override fun playbackError(message: String) {
-            cancelHandoff()
-            if (activeDevice === device) diagnostics.playbackFailed()
-        }
-        override fun tracksAvailable(tracks: List<MediaTrack>) = Unit
-        override fun trackSelected(id: UInt?, typ: MediaTrackType) = Unit
-        override fun playbackStopped() = cancelHandoff()
-        override fun tracksChanged(tracks: TrackList) = Unit
-        override fun queueChanged(queue: QueueState) = Unit
-        override fun commandError(error: ReceiverError) {
-            cancelHandoff()
-            if (activeDevice === device) diagnostics.commandFailed(error)
-        }
-
-        private fun confirmHandoff() {
-            val currentHandoff = synchronized(this) {
-                pendingHandoff.also { pendingHandoff = null }
-            } ?: return
-            mainHandler.post {
-                if (activeDevice === device) {
-                    currentHandoff.confirmRemotePlayback()
-                } else {
-                    currentHandoff.cancel()
+                    DeviceConnectionState.Connecting,
+                    DeviceConnectionState.Reconnecting -> startup.connecting()
                 }
             }
-        }
 
-        private fun cancelHandoff() {
-            synchronized(this) {
-                pendingHandoff?.cancel()
-                pendingHandoff = null
+            override fun volumeChanged(volume: Double) = Unit
+            override fun timeChanged(time: Double) = Unit
+            override fun playbackStateChanged(state: PlaybackState) = dispatch {
+                val starting = startup.isStarting
+                startup.playback(
+                    when (state) {
+                        PlaybackState.PLAYING -> CastSession.State.PLAYING
+                        PlaybackState.BUFFERING -> CastSession.State.BUFFERING
+                        PlaybackState.PAUSED -> CastSession.State.PAUSED
+                        PlaybackState.IDLE -> CastSession.State.IDLE
+                        PlaybackState.ENDED -> CastSession.State.ENDED
+                    }
+                )
+                if (starting && startup.state == CastSession.State.PLAYING) showToast(context, context.getString(R.string.cast_connected, deviceInfo.name))
             }
+            override fun durationChanged(duration: Double) = Unit
+            override fun speedChanged(speed: Double) = Unit
+            override fun sourceChanged(source: Source) = Unit
+            override fun playbackError(message: String) = dispatch { failSession(session, diagnostics::playbackFailed) }
+            override fun tracksAvailable(tracks: List<MediaTrack>) = Unit
+            override fun trackSelected(id: UInt?, typ: MediaTrackType) = Unit
+            override fun playbackStopped() = dispatch { finishSession(session) }
+            override fun tracksChanged(tracks: TrackList) = Unit
+            override fun queueChanged(queue: QueueState) = Unit
+            override fun commandError(error: ReceiverError) = dispatch { failSession(session) { state -> diagnostics.commandFailed(error, state) } }
         }
+        activeSession = session
+        startup.start()
+        return session.handler
     }
 
     /** TubeBeam cannot confirm remote playback: cancellation and failures must leave audio alone. */
@@ -493,13 +504,30 @@ object FCastManager {
         mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
-    @Synchronized
-    private fun clearActiveDevice() {
-        activeDevice = null
-        activeDeviceName = null
-        activeHandler = null
-        activePlaying = false
+    private fun failSession(session: ActiveSession, report: (CastSession.State) -> Unit) {
+        if (activeSession !== session) return
+        val state = session.startup.fail() ?: return
+        report(state)
+        finishSession(session)
+    }
+
+    private fun finishSession(session: ActiveSession, stopPlayback: Boolean = false, disconnectDevice: Boolean = true) {
+        if (activeSession !== session) return
+        // Retire identity first: disconnect can synchronously deliver another SDK callback.
+        activeSession = null
+        session.startup.disconnect()
+        if (stopPlayback) runCatching { session.device.stopPlayback() }
+        if (disconnectDevice) runCatching { session.device.disconnect() }
         notifySessionChanged()
+    }
+
+    private class ActiveSession(
+        val device: CastingDevice,
+        val name: String,
+        val startup: CastSession,
+        val diagnostics: CastLoadDiagnostics
+    ) {
+        lateinit var handler: DeviceEventHandler
     }
 
     internal data class CastSource(val url: String, val contentType: String, val kind: SourceKind, val serviceId: Int)
