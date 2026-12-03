@@ -24,6 +24,6 @@ public final class TimeAgoPatternsManager {
             return null;
         }
 
-        return new TimeAgoParser(holder);
+        return new TimeAgoParser(holder, localization);
     }
 }

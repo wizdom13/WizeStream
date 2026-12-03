@@ -26,6 +26,11 @@ Release history is listed newest first. The number beside each release is its An
 
 - Select all settings or invert the current selection, see the selected count, and use dated filenames when exporting selected settings.
 
+### Scheduled streams
+
+- Read scheduled premiere times from YouTube's current card metadata, including localized numeric dates, so available start times reach list countdowns and the subscriptions feed.
+- Use the request locale for ambiguous dates and leave unknown schedules undated instead of guessing a start time.
+
 ### Live playback
 
 - Recover sustained live buffering in the popup player with the same bounded retries as the main player, preserving Full live rewind instead of silently switching sources.
