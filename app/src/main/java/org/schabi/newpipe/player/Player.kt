@@ -368,6 +368,7 @@ class Player(
     }
 
     fun clearExoPlayerForLifecycle() {
+        metadataController.cancelOfflineSponsorBlock()
         streamController.onPlayerReleasing()
         media3ListenerController.clearVideoSize()
         media3Player = null
