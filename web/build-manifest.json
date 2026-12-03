@@ -29,11 +29,11 @@
     "screenshots.html",
     "reviews/index.php"
   ],
-  "sourceCommit": "d960b185302a63564b9ffadb8e4229de42abdbb2",
-  "reviewed": "2026-12-01",
-  "release": "1.57.0",
-  "releaseDate": "2026-11-30",
-  "releaseCommit": "b71c6c862f17cfa553bbfa6113d74ee5eddda534",
+  "sourceCommit": "d97287cd142496a81ee97f09ef53830844696869",
+  "reviewed": "2026-12-03",
+  "release": "1.59.0",
+  "releaseDate": "2026-12-02",
+  "releaseCommit": "d97287cd142496a81ee97f09ef53830844696869",
   "comparisonReviewed": "2026-11-30",
   "baseUrl": "https://wizestream.org/"
 }

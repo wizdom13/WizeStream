@@ -8,15 +8,21 @@ The player, miniplayer, notifications and system media controls show supplied so
 
 Station-supplied song metadata may be recorded in profile history when history recording is enabled. Selecting such an entry tunes the station again; it does not replay the song as it sounded at that earlier time. Incognito and history controls still apply.
 
+## Save and transfer radio stations
+
+Since **1.59.0**, open the Live Radio menu and choose **Import stations** to preview a local **M3U** or **PLS** file, or **Export saved stations** to save the list in either format. Import preserves existing station details and order, reports unsupported entries, and keeps the operation with the selected profile. Files must contain supported HTTPS station URLs without credentials, fit within 4 MiB, and keep the saved list within 5,000 stations. HLS media segments are not imported as separate stations.
+
+Tap station artwork in Details to open volume controls without restarting playback. The control uses Android’s media volume or the existing independent player-volume setting.
+
 ## Browse Live TV
 
 1. Open **Live TV** in the navigation drawer.
 2. Select **Browse channels**.
 3. Choose the default IPTV-org source or optional Free-TV source.
-4. Find a country, load its channels, and select a supported stream.
+4. Choose a country or, with IPTV-org since **1.58.0**, a region such as Worldwide; load its channels and select a supported stream.
 5. Save favorites or narrow the list with search and group filters.
 
-The directories are community-maintained collections of external streams. Country lists do not require location permission. Availability can change, be region-limited, or depend on the broadcaster. The presence of a directory entry is not a WizeStream guarantee that it will work everywhere.
+The directories are community-maintained collections of external streams. Country and regional lists do not require location permission. IPTV-org also offers a separate International playlist. Availability can change, be region-limited, or depend on the broadcaster. The presence of a directory entry is not a WizeStream guarantee that it will work everywhere.
 
 ## TV quality and playback controls
 
@@ -36,13 +42,13 @@ Disabled watch history and Incognito prevent recording. TV entries can be delete
 
 Import a local M3U file, add a supported HTTPS playlist URL, or use a custom supported channel/HLS URL. Only supported HTTPS entries are imported from the supplied directories.
 
-Current limits include a 4 MiB import, ten playlists and 5,000 cached stream URLs per profile. Large or unsupported input is not an unlimited channel database.
+Imported playlists are limited to 4 MiB and 5,000 stream URLs each. Built-in directory lists allow 8 MiB and 20,000 URLs each. A profile can hold up to ten playlists and 30,000 cached stream URLs, including alternatives, within a 16 MiB saved library.
 
 Playlists and favorites are stored separately per profile. Keep the original M3U file and source URLs: do not assume every Live TV record is included in a portable app backup.
 
 ## Refresh and choose another stream
 
-Saved country lists can appear from cache. When Live TV opens or resumes, lists older than 24 hours refresh automatically, retaining cached entries if refresh fails. Playlist management also offers manual refresh.
+Saved country and regional lists can appear from cache. When Live TV opens or resumes, lists older than 24 hours refresh automatically, retaining cached entries if refresh fails. Playlist management also offers manual refresh.
 
 Directory duplicates can be combined by channel within a country. Long-press a channel and use **Choose stream** when alternative URLs exist. Try a listed alternative rather than repeatedly restarting the same unavailable endpoint.
 
