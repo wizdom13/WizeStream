@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="local_media_metadata_artist">Artist</string>
+    <string name="local_media_metadata_album">Album</string>
+    <string name="local_media_metadata_genre">Genre</string>
+    <string name="local_media_metadata_dynamic_range">Dynamic range</string>
+    <string name="local_media_metadata_color_standard">Color standard</string>
+    <string name="local_media_metadata_video_bit_depth">Video bit depth</string>
+    <string name="local_media_metadata_bits">%1$d-bit</string>
+    <string name="local_media_metadata_fps">%1$s fps</string>
+</resources>
