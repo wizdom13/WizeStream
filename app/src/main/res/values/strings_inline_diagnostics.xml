@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_diagnostics_capture_key" translatable="false">inline_playback_diagnostics_capture</string>
+    <string name="inline_diagnostics_report_key" translatable="false">inline_playback_diagnostics_report</string>
+    <string name="inline_diagnostics_capture_title">Record inline playback performance</string>
+    <string name="inline_diagnostics_capture_summary">Return to a video and leave its Details screen open for 30 seconds. Records UI timing, buffering and decoder counters locally, without video titles, URLs or comment text.</string>
+    <string name="inline_diagnostics_started">Capture armed. Return to inline video playback within two minutes, then keep Details open for 30 seconds.</string>
+    <string name="inline_diagnostics_report_title">Inline playback performance report</string>
+    <string name="inline_diagnostics_report_summary">View or copy the latest local capture. Nothing is sent automatically.</string>
+</resources>
