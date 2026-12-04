@@ -2,6 +2,7 @@ package org.schabi.newpipe.fragments.list.chat
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -34,7 +35,10 @@ import org.schabi.newpipe.player.LiveChatRecorder
 import org.schabi.newpipe.player.LiveChatRecordingDialog
 import org.schabi.newpipe.player.LiveChatRepository
 import org.schabi.newpipe.player.LiveChatUnavailableException
+import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.util.CommentTranslationProvider
 import org.schabi.newpipe.util.ContentBlockingHelper
+import org.schabi.newpipe.util.RealtimeTranslationSession
 import org.schabi.newpipe.util.external_communication.ShareUtils
 
 /** Read-only live chat. No requests while this tab is hidden or the app is backgrounded. */
@@ -65,6 +69,11 @@ class LiveChatFragment : Fragment() {
         override fun toString(): String = if (author.isEmpty()) text else "$author: $text"
     }
 
+    internal var createRealtimeSession: (android.content.Context, Runnable) -> RealtimeTranslationSession =
+        RealtimeTranslationSession::create
+    private var realtimeSession: RealtimeTranslationSession? = null
+    private var translationProfile: String? = null
+
     private val rows = ArrayList<ChatRow>()
     private var adapter: ArrayAdapter<ChatRow>? = null
     private var status: TextView? = null
@@ -88,6 +97,10 @@ class LiveChatFragment : Fragment() {
         val moreButton = view.findViewById<View>(R.id.liveChatMore)
         val popup = PopupMenu(ContextThemeWrapper(requireContext(), R.style.WizeStreamPopupMenu), moreButton, Gravity.END).apply {
             inflate(R.menu.live_chat_actions)
+            if (CommentTranslationProvider.isAvailableOnPlatform()) {
+                menu.add(0, R.id.live_chat_realtime_translation, 3, R.string.live_chat_realtime_translation)
+                    .setCheckable(true)
+            }
         }
         actionsPopup = popup
         fun updateButtons() {
@@ -149,6 +162,16 @@ class LiveChatFragment : Fragment() {
             when (item.itemId) {
                 R.id.liveChatSaved -> LiveChatRecordingDialog.show(requireContext(), chatService, chatUrl)
 
+                R.id.live_chat_realtime_translation -> {
+                    val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+                    val enabled = !realtimeEnabled()
+                    prefs.edit().putBoolean(REALTIME_TRANSLATION_KEY, enabled).apply()
+                    item.isChecked = enabled
+                    configureTranslation()
+                    if (enabled) offerRecentRows()
+                    adapter?.notifyDataSetChanged()
+                }
+
                 R.id.liveChatDanmaku -> {
                     overlayChosen = true
                     stop()
@@ -164,6 +187,10 @@ class LiveChatFragment : Fragment() {
         moreButton.setOnClickListener {
             updateButtons()
             popup.menu.findItem(R.id.liveChatDanmaku).isEnabled = !overlayChosen
+            popup.menu.findItem(R.id.live_chat_realtime_translation)?.apply {
+                isEnabled = !overlayChosen
+                isChecked = realtimeEnabled()
+            }
             popup.show()
         }
         TooltipCompat.setTooltipText(moreButton, getString(R.string.more_options))
@@ -189,7 +216,15 @@ class LiveChatFragment : Fragment() {
             .registerOnSharedPreferenceChangeListener(modeListener)
         view.viewTreeObserver.addOnGlobalLayoutListener(visibilityListener)
         list = view.findViewById<ListView>(R.id.liveChatMessages).also {
-            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, rows)
+            adapter = object : ArrayAdapter<ChatRow>(requireContext(), android.R.layout.simple_list_item_1, rows) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val row = super.getView(position, convertView, parent) as TextView
+                    val message = getItem(position) ?: return row
+                    val translated = realtimeSession?.displayText(message.text) ?: message.text
+                    row.text = if (message.author.isEmpty()) translated else "${message.author}: $translated"
+                    return row
+                }
+            }
             it.adapter = adapter
             it.setOnItemLongClickListener { _, row, position, _ ->
                 val message = rows.getOrNull(position) ?: return@setOnItemLongClickListener false
@@ -254,6 +289,7 @@ class LiveChatFragment : Fragment() {
         PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
             .putBoolean(getString(R.string.danmaku_enabled_key), false).apply()
         renderState(ChatState.WAITING)
+        configureTranslation()
         val args = requireArguments()
         collection = viewLifecycleOwner.lifecycleScope.launch {
             messageSource(args.getInt(SERVICE), args.getString(URL).orEmpty()).collect { result ->
@@ -288,7 +324,9 @@ class LiveChatFragment : Fragment() {
     }
 
     private fun append(messages: List<BulletCommentsInfoItem>) {
+        configureTranslation()
         if (messages.isEmpty()) return
+        val accepted = ArrayDeque<ChatRow>()
         val follow = list?.let { it.lastVisiblePosition >= rows.lastIndex - 1 } ?: true
         val rules = ContentBlockingHelper.getRules(requireContext(), ContentBlockingHelper.Target.COMMENTS)
         messages.forEach { message ->
@@ -300,15 +338,60 @@ class LiveChatFragment : Fragment() {
                 likeCount = CommentsInfoItem.NO_LIKE_COUNT
             }
             if (text.isNotEmpty() && !rules.isBlocked(comment)) {
-                rows.add(ChatRow(author, text))
+                val row = ChatRow(author, text)
+                rows.add(row)
+                if (realtimeSession != null) {
+                    accepted.addLast(row)
+                    if (accepted.size > RealtimeTranslationSession.MAX_PENDING) accepted.removeFirst()
+                }
             }
         }
         while (rows.size > 200) rows.removeAt(0)
+        val deadline = SystemClock.elapsedRealtime() + TRANSLATION_WAIT_MS
+        accepted.forEach { realtimeSession?.offer(it.text, deadline) }
         adapter?.notifyDataSetChanged()
         if (follow && rows.isNotEmpty()) list?.setSelection(rows.lastIndex)
     }
 
+    private fun realtimeEnabled(): Boolean = CommentTranslationProvider.isAvailableOnPlatform() &&
+        PreferenceManager.getDefaultSharedPreferences(requireContext()).getBoolean(REALTIME_TRANSLATION_KEY, false)
+
+    @Suppress("DEPRECATION")
+    private fun configureTranslation() {
+        val enabled = isResumed && userVisibleHint && !overlayChosen && view?.isShown == true && realtimeEnabled()
+        val profile = if (enabled) ProfileManager.getActiveProfileId(requireContext()) else null
+        if (translationProfile == profile && (realtimeSession != null) == enabled) return
+        retireTranslation()
+        if (enabled) {
+            translationProfile = profile
+            realtimeSession = createRealtimeSession(
+                requireContext(),
+                Runnable {
+                    if (isResumed && view?.isShown == true &&
+                        translationProfile == ProfileManager.getActiveProfileId(requireContext())
+                    ) {
+                        adapter?.notifyDataSetChanged()
+                    }
+                }
+            )
+        }
+    }
+
+    private fun offerRecentRows() {
+        val deadline = SystemClock.elapsedRealtime() + TRANSLATION_WAIT_MS
+        rows.takeLast(RealtimeTranslationSession.MAX_PENDING).forEach { realtimeSession?.offer(it.text, deadline) }
+    }
+
+    private fun retireTranslation() {
+        val previous = realtimeSession
+        realtimeSession = null
+        translationProfile = null
+        previous?.close()
+        if (previous != null) adapter?.notifyDataSetChanged()
+    }
+
     private fun stop() {
+        retireTranslation()
         collection?.cancel()
         collection = null
         // A hidden or replaced chat must not retain a pending text action or translation.
@@ -341,6 +424,8 @@ class LiveChatFragment : Fragment() {
 
     companion object {
         internal const val TRANSLATE_MESSAGE_ACTION = 1
+        private const val REALTIME_TRANSLATION_KEY = "live_chat_realtime_translation"
+        private const val TRANSLATION_WAIT_MS = 4000L
         private const val SERVICE = "service"
         private const val URL = "url"
 

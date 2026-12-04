@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -12,6 +13,7 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.PreferenceManager
+import io.reactivex.rxjava3.disposables.Disposable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.After
@@ -33,6 +35,7 @@ import org.robolectric.shadows.ShadowPopupMenu
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.bulletComments.BulletCommentsInfoItem
 import org.schabi.newpipe.player.LiveChatUnavailableException
+import org.schabi.newpipe.util.RealtimeTranslationSession
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -166,6 +169,42 @@ class LiveChatPanelStateTest {
         assertTrue(popup.menu.performIdentifierAction(LiveChatFragment.TRANSLATE_MESSAGE_ACTION, 0))
         assertEquals(original, selected)
         assertEquals("Fixture: New message 2", messages.adapter.getItem(0).toString())
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun continuousTranslationIsOptInAndPreservesTheOriginalMessage() {
+        val reads = mutableListOf<Pair<String, (String?) -> Unit>>()
+        fragment.createRealtimeSession = { _, changed ->
+            RealtimeTranslationSession(
+                { text, result ->
+                    reads.add(text to result)
+                    Disposable.empty()
+                },
+                SystemClock::elapsedRealtime,
+                { _, _ -> Disposable.empty() },
+                { "en" },
+                changed
+            )
+        }
+        val original = "日本語"
+        send(Result.success(listOf(message(original))))
+        assertTrue(reads.isEmpty())
+        fragment.requireView().findViewById<View>(R.id.liveChatMore).performClick()
+        val menu = ShadowPopupMenu.getLatestPopupMenu().menu
+        assertFalse(menu.findItem(R.id.live_chat_realtime_translation).isChecked)
+        assertTrue(menu.performIdentifierAction(R.id.live_chat_realtime_translation, 0))
+        assertEquals(original, reads.single().first)
+        val messages = fragment.requireView().findViewById<ListView>(R.id.liveChatMessages)
+        reads.single().second("Japanese")
+        assertEquals("Fixture: Japanese", (messages.adapter.getView(0, null, messages) as TextView).text.toString())
+        assertEquals("Fixture: $original", messages.adapter.getItem(0).toString())
+        send(Result.success(listOf(message("another"))))
+        val late = reads.last().second
+        fragment.requireView().findViewById<View>(R.id.liveChatMore).performClick()
+        assertTrue(ShadowPopupMenu.getLatestPopupMenu().menu.performIdentifierAction(R.id.live_chat_realtime_translation, 0))
+        late("stale")
+        assertEquals("Fixture: another", (messages.adapter.getView(1, null, messages) as TextView).text.toString())
     }
 
     private fun send(result: Result<List<BulletCommentsInfoItem>>) {
