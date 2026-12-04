@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="settings_navigation_pane_width">360dp</dimen>
+</resources>
