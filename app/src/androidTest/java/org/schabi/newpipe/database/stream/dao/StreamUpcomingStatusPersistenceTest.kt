@@ -46,11 +46,31 @@ class StreamUpcomingStatusPersistenceTest {
 
         assertEquals(id, streams.upsert(stream("scheduled", false)))
         assertEquals(false, stored(id).upcomingStatus)
-        assertEquals(futureDate.toInstant(), stored(id).uploadDate!!.toInstant())
+        assertNull(stored(id).uploadDate)
         assertEquals(StreamListFilter.VIDEOS, StreamListFilter.categoryOf(stored(id).toStreamInfoItem()))
         streams.upsert(stream("scheduled"))
         assertEquals(false, stored(id).upcomingStatus)
         assertEquals(1, streams.getAll().blockingFirst().size)
+    }
+
+    @Test
+    fun rssPublicationDateCannotReplaceAnExplicitScheduleAndUnknownSchedulesStayUnknown() {
+        val publication = OffsetDateTime.parse("2026-12-01T00:00:00Z")
+        val id = streams.upsert(stream("scheduled", true).copy(uploadDate = futureDate))
+        streams.upsert(stream("scheduled").copy(uploadDate = publication, textualUploadDate = publication.toString()))
+        assertEquals(futureDate.toInstant(), stored(id).uploadDate!!.toInstant())
+        assertEquals(true, stored(id).upcomingStatus)
+
+        val unknown = streams.upsert(stream("undated", true))
+        streams.upsert(stream("undated").copy(uploadDate = publication))
+        assertNull(stored(unknown).uploadDate)
+        assertEquals(true, stored(unknown).upcomingStatus)
+
+        streams.upsert(stream("scheduled", true))
+        assertNull(stored(id).uploadDate)
+        streams.upsert(stream("scheduled", false).copy(uploadDate = publication))
+        assertEquals(publication.toInstant(), stored(id).uploadDate!!.toInstant())
+        assertEquals(false, stored(id).upcomingStatus)
     }
 
     @Test

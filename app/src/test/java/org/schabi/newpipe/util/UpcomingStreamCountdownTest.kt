@@ -46,6 +46,19 @@ class UpcomingStreamCountdownTest {
     }
 
     @Test
+    fun approximateYoutubeDatesAreNotScheduledStartTimes() {
+        val now = 1_700_000_000_000L
+        val start = now + 3600_000L
+        val item = live().apply {
+            upcomingStatus = true
+            uploadDate = DateWrapper(OffsetDateTime.ofInstant(Instant.ofEpochMilli(start), ZoneOffset.UTC), true)
+        }
+        assertNull(UpcomingStreamCountdown.futureStartMillis(item, now))
+        item.startAt = start
+        assertEquals(start, UpcomingStreamCountdown.futureStartMillis(item, now))
+    }
+
+    @Test
     fun confirmedAvailableItemsDoNotShowStaleScheduledCountdowns() {
         val now = 1_700_000_000_000L
         val item = live().apply {

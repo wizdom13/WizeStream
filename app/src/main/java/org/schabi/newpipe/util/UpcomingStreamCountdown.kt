@@ -3,6 +3,7 @@ package org.schabi.newpipe.util
 import android.content.Context
 import android.text.format.DateUtils
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /** Uses provider-supplied scheduled times, never estimates a start from upload age. */
@@ -27,7 +28,9 @@ object UpcomingStreamCountdown {
         if (stream.upcomingStatus == false) return null
         val start = stream.startAt.takeIf { it > 0 }?.let {
             if (it < 10_000_000_000L) it * 1_000L else it
-        } ?: stream.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli()
+        } ?: stream.uploadDate?.takeUnless {
+            stream.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID && it.isApproximation
+        }?.offsetDateTime()?.toInstant()?.toEpochMilli()
         return start?.takeIf { it > nowMillis }
     }
 }
