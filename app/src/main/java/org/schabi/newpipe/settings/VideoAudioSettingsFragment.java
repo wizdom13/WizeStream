@@ -51,6 +51,8 @@ public class VideoAudioSettingsFragment extends BasePreferenceFragment {
                     org.schabi.newpipe.settings.VisualDanmakuPreviewDialog.show(requireContext());
                     return true;
                 });
+        requirePreference(R.string.danmaku_realtime_translation_key)
+                .setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
         org.schabi.newpipe.player.ui.PlayerActionVisibilityDialog.bind(this);
         requirePreference(R.string.portrait_player_actions_key)
                 .setOnPreferenceClickListener(preference -> {
