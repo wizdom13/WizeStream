@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.textfield.TextInputLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,6 +56,7 @@ class PodcastUrlDialogTest {
         OpenServiceLinkDialog.showForService(manager, ServiceList.Podcasts.serviceId, feed)
         val dialog = dialog()
         assertEquals(feed, field(dialog).text.toString())
+        assertEquals(activity.getString(R.string.podcast_feed_url_hint), inputLayout(dialog).hint.toString())
         mockStatic(NavigationHelper::class.java).use { navigation ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             navigation.verify {
@@ -74,8 +76,10 @@ class PodcastUrlDialogTest {
                 field(dialog).setText(url)
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
                 assertTrue(dialog.isShowing)
-                assertNotNull(field(dialog).error)
+                assertNotNull(inputLayout(dialog).error)
             }
+            field(dialog).setText("https://shows.example.org/feed.xml")
+            assertEquals(null, inputLayout(dialog).error)
             navigation.verifyNoInteractions()
         }
     }
@@ -103,6 +107,8 @@ class PodcastUrlDialogTest {
         return (manager.fragments.filterIsInstance<PodcastUrlDialog>().single().requireDialog() as AlertDialog)
             .also { assertTrue(it.isShowing) }
     }
+
+    private fun inputLayout(dialog: AlertDialog): TextInputLayout = requireNotNull(dialog.findViewById(R.id.podcast_url_input_layout))
 
     private fun field(dialog: AlertDialog): EditText = requireNotNull(dialog.findViewById(R.id.dialogEditText))
 
