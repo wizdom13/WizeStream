@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="content_translate_title">Translate title</string>
+    <string name="content_translate_description">Translate description</string>
+    <string name="content_translation_language_undetected">Couldn’t determine the text language.</string>
+    <string name="content_translation_same_language">This text is already in the app language.</string>
+    <string name="content_translation_failed">Couldn’t translate this text on device.</string>
+    <string name="content_translation_too_long">This text is too long for a single translation request.</string>
+</resources>
