@@ -132,6 +132,10 @@ and [published releases](https://github.com/wizdom13/WizeStream/releases) for ve
 The existing comparison below remains pinned to its reviewed 1.59.0 snapshot. Changes
 merged to `pipe` after the 1.60.0 tag are development changes, not yet part of that release.
 
+The current source is being prepared as **WizeStream 1.61.0 (`1061000`)**, with
+[numbered release notes](docs/changelogs.md#wizestream-1610-1061000) dated 5 December 2026.
+**1.60.0 remains the latest published release.**
+
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
 radio song information, TV quality selection and Material 3 dialogs. The sections below describe them.
@@ -158,6 +162,12 @@ requirements, downloaded-media likes, larger podcast feeds, saved radio station 
 ordering, player action customization, and full radio/TV backups. Further fixes improve
 fullscreen sizing, downloaded captions and artwork, notification seeking, live buffering,
 Cast startup, and retained playback resources.
+
+**Prepared for 1.61.0 (unreleased):** expanded on-device translation for metadata, chat,
+transcripts, danmaku and captions; bounded History paging and playback resource ownership;
+local-media popup playback and chapters; upcoming-stream feed improvements; Material 3
+and tablet layouts; MP3 conversion I/O and offline SponsorBlock cancellation improvements.
+Translation requires compatible Android 12+ on-device language support.
 
 ---
 
