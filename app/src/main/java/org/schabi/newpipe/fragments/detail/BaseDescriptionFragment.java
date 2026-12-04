@@ -137,6 +137,12 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
             return;
         }
 
+        binding.detailTranslateDescriptionButton.setVisibility(
+                ContentTranslationDialog.isAvailable() ? View.VISIBLE : View.GONE);
+        binding.detailTranslateDescriptionButton.setOnClickListener(v ->
+                ContentTranslationDialog.show(this,
+                        binding.detailDescriptionView.getText().toString()));
+
         // start with disabled state. This also loads description content (!)
         disableDescriptionSelection();
 
