@@ -18,7 +18,8 @@ object ChannelSectionDialog {
     fun show(context: Context, channel: ChannelSectionPreferences.Channel, name: String): AlertDialog? {
         if (KidsMode.requiresParentAccess(context)) return null
         val profileId = ProfileManager.getActiveProfileId(context)
-        val binding = DialogChannelSectionsBinding.inflate(LayoutInflater.from(context))
+        val builder = MaterialAlertDialogBuilder(context)
+        val binding = DialogChannelSectionsBinding.inflate(LayoutInflater.from(builder.context))
         val labels = arrayOf(
             context.getString(R.string.channel_sections_inherit),
             context.getString(R.string.channel_sections_show),
@@ -33,7 +34,7 @@ object ChannelSectionDialog {
         }
         bind(binding.channelCommentsVisibility, ChannelSectionPreferences.Section.COMMENTS)
         bind(binding.channelRelatedVisibility, ChannelSectionPreferences.Section.RELATED)
-        return MaterialAlertDialogBuilder(context)
+        return builder
             .setTitle(context.getString(R.string.channel_sections_dialog_title, name))
             .setView(binding.root)
             .setNegativeButton(R.string.cancel, null)
