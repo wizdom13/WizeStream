@@ -40,4 +40,12 @@ class DeviceSyncTransportRecoveryTest {
         val authenticationFailure = SecurityException("Pairing signature rejected")
         assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(authenticationFailure))
     }
+
+    @Test
+    fun cancellationInsideConnectionErrorDoesNotRetry() {
+        val cancelled = IllegalStateException("Could not reach peer", InterruptedException())
+        assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(cancelled))
+        val cancelledFuture = IllegalStateException("Could not reach peer", java.util.concurrent.CancellationException())
+        assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(cancelledFuture))
+    }
 }

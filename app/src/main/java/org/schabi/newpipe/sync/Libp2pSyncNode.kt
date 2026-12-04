@@ -218,10 +218,7 @@ class Libp2pSyncNode(
             *remoteAddresses
         )
         val controller = try {
-            streamPromise.controller.get(
-                DIAGNOSTICS_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS
-            )
+            awaitSyncController(streamPromise.controller, DIAGNOSTICS_TIMEOUT_SECONDS) { it.close() }
         } catch (error: Exception) {
             throw SyncDiagnosticsException("Could not exchange sync diagnostics", error)
         }
@@ -264,7 +261,7 @@ class Libp2pSyncNode(
             *remoteAddresses
         )
         val controller = try {
-            streamPromise.controller.get(REMOTE_PLAYBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            awaitSyncController(streamPromise.controller, REMOTE_PLAYBACK_TIMEOUT_SECONDS) { it.close() }
         } catch (error: Exception) {
             throw RemotePlaybackException("Could not contact the paired playback device", error)
         }
@@ -311,7 +308,7 @@ class Libp2pSyncNode(
 
         val streamPromise = pairingProtocol.dial(currentHost, remotePeerId, *remoteAddresses)
         val controller = try {
-            streamPromise.controller.get(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            awaitSyncController(streamPromise.controller, PAIR_TIMEOUT_SECONDS) { it.close() }
         } catch (error: Exception) {
             throw PairingException("Could not reach the other device", error)
         }
@@ -362,10 +359,7 @@ class Libp2pSyncNode(
                 *remoteAddresses
             )
             val controller = try {
-                streamPromise.controller.get(
-                    SYNC_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS
-                )
+                awaitSyncController(streamPromise.controller, SYNC_TIMEOUT_SECONDS) { it.close() }
             } catch (error: Exception) {
                 throw ProfileSyncException(
                     "Could not reach ${peer.deviceName}",
@@ -456,10 +450,7 @@ class Libp2pSyncNode(
                     *remoteAddresses
                 )
                 val controller = try {
-                    streamPromise.controller.get(
-                        SYNC_TIMEOUT_SECONDS,
-                        TimeUnit.SECONDS
-                    )
+                    awaitSyncController(streamPromise.controller, SYNC_TIMEOUT_SECONDS) { it.close() }
                 } catch (error: Exception) {
                     throw SubscriptionSyncException(
                         "Could not reach ${peer.deviceName}",
@@ -560,10 +551,7 @@ class Libp2pSyncNode(
                     *remoteAddresses
                 )
                 val controller = try {
-                    streamPromise.controller.get(
-                        SYNC_TIMEOUT_SECONDS,
-                        TimeUnit.SECONDS
-                    )
+                    awaitSyncController(streamPromise.controller, SYNC_TIMEOUT_SECONDS) { it.close() }
                 } catch (error: Exception) {
                     throw PlaylistSyncException(
                         "Could not reach ${peer.deviceName}",
@@ -663,10 +651,7 @@ class Libp2pSyncNode(
                     *remoteAddresses
                 )
                 val controller = try {
-                    streamPromise.controller.get(
-                        SYNC_TIMEOUT_SECONDS,
-                        TimeUnit.SECONDS
-                    )
+                    awaitSyncController(streamPromise.controller, SYNC_TIMEOUT_SECONDS) { it.close() }
                 } catch (error: Exception) {
                     throw HistorySyncException(
                         "Could not open ${category.name} history stream to ${peer.deviceName} (batch $rounds)",
@@ -782,10 +767,7 @@ class Libp2pSyncNode(
                     *remoteAddresses
                 )
                 val controller = try {
-                    streamPromise.controller.get(
-                        SYNC_TIMEOUT_SECONDS,
-                        TimeUnit.SECONDS
-                    )
+                    awaitSyncController(streamPromise.controller, SYNC_TIMEOUT_SECONDS) { it.close() }
                 } catch (error: Exception) {
                     throw StructuredPreferenceSyncException(
                         "Could not reach ${peer.deviceName}",
