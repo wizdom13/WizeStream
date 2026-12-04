@@ -29,7 +29,7 @@
 
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/settings_navigation_holder"
-            android:layout_width="300dp"
+            android:layout_width="@dimen/settings_navigation_pane_width"
             android:layout_height="match_parent"
             android:visibility="gone" />
 
