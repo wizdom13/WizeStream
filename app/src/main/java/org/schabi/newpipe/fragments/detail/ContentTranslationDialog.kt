@@ -97,7 +97,9 @@ class ContentTranslationDialog : DialogFragment() {
 
         @JvmStatic
         fun show(owner: Fragment, text: String) {
-            if (!isAvailable() || !owner.isAdded || owner.view == null) return
+            if (!isAvailable() || !owner.isAdded) return
+            // A DialogFragment may own a visible dialog without an inflated Fragment view.
+            if (owner.view == null && (owner as? DialogFragment)?.dialog?.isShowing != true) return
             val manager = owner.childFragmentManager
             if (manager.isStateSaved || manager.findFragmentByTag(TAG) != null) return
             ContentTranslationDialog().apply {

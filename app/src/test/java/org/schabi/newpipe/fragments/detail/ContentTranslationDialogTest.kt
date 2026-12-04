@@ -2,6 +2,7 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.app.Application
+import android.app.Dialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
@@ -12,7 +13,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +55,32 @@ class ContentTranslationDialogTest {
                 dialog.findViewById<TextView>(android.R.id.message)?.text?.toString()
             )
             assertEquals(source, text.text.toString())
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun dialogOnlyOwnerCanShowTranslationAndRetiresItWhenRemoved() {
+        val controller = Robolectric.buildActivity(AppCompatActivity::class.java)
+        val activity = controller.get().apply { setTheme(R.style.DarkTheme) }
+        controller.setup()
+        try {
+            val owner = DialogHost()
+            owner.showNow(activity.supportFragmentManager, "dialog_owner")
+            assertNull(owner.view)
+            val source = "日".repeat(ContentTranslationDialog.MAX_TEXT_LENGTH + 1)
+            ContentTranslationDialog.show(owner, source)
+            ContentTranslationDialog.show(owner, "other")
+            val child = owner.childFragmentManager.fragments.single() as ContentTranslationDialog
+            val dialog = child.requireDialog() as AlertDialog
+            assertTrue(dialog.isShowing)
+            assertEquals(
+                activity.getString(R.string.content_translation_too_long),
+                dialog.findViewById<TextView>(android.R.id.message)?.text?.toString()
+            )
+            owner.dismissNow()
+            assertFalse(dialog.isShowing)
         } finally {
             controller.pause().stop().destroy()
         }
@@ -108,6 +137,12 @@ class ContentTranslationDialogTest {
     @Config(sdk = [23])
     fun oldAndroidKeepsCopyWithoutTranslation() {
         assertFalse(ContentTextActions.canTranslate("中文"))
+    }
+
+    class DialogHost : DialogFragment() {
+        override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = MaterialAlertDialogBuilder(requireContext())
+            .setMessage("Transcript owner")
+            .create()
     }
 
     class Host : Fragment() {
