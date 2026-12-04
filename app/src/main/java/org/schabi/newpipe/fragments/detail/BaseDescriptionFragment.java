@@ -215,8 +215,7 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
 
         itemBinding.metadataTypeView.setText(type);
         itemBinding.metadataTypeView.setOnLongClickListener(v -> {
-            ShareUtils.copyToClipboard(requireContext(), content);
-            return true;
+            return ContentTextActions.show(this, content);
         });
 
         if (linkifyContent) {
@@ -227,6 +226,8 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
         }
 
         itemBinding.metadataContentView.setClickable(true);
+        itemBinding.metadataContentView.setOnLongClickListener(v ->
+                ContentTextActions.show(this, content));
 
         layout.addView(itemBinding.getRoot());
     }
@@ -322,7 +323,6 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
     }
 
     private boolean onTagLongClick(final View chip) {
-        ShareUtils.copyToClipboard(requireContext(), ((Chip) chip).getText().toString());
-        return true;
+        return ContentTextActions.show(this, ((Chip) chip).getText().toString());
     }
 }
