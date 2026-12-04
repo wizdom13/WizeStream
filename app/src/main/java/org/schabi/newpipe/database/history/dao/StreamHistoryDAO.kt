@@ -266,6 +266,61 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         limit: Int
     ): Single<List<StreamStatisticsEntry>>
 
+    /** Chronological page: aggregate visits before applying the stable cursor and row limit. */
+    @Transaction
+    @RewriteQueriesToDropUnusedColumns
+    @Query(
+        """
+        SELECT streams.*, page.stream_id, page.latestAccess, page.watchCount,
+            COALESCE(state.progress_time, 0) AS progress_time
+        FROM (
+            SELECT stream_id, MAX(access_date) AS latestAccess, SUM(repeat_count) AS watchCount
+            FROM stream_history
+            WHERE profile_id = :profileId
+            GROUP BY stream_id
+            HAVING :hasCursor = 0 OR MAX(access_date) < :afterMillis OR
+                (MAX(access_date) = :afterMillis AND stream_id > :afterStreamId)
+            ORDER BY latestAccess DESC, stream_id ASC
+            LIMIT :limit
+        ) AS page
+        INNER JOIN streams ON streams.uid = page.stream_id
+        LEFT JOIN stream_state AS state
+            ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        ORDER BY latestAccess DESC, page.stream_id ASC
+        """
+    )
+    abstract fun getStatisticsPageForProfile(
+        profileId: String,
+        hasCursor: Boolean,
+        afterMillis: Long,
+        afterStreamId: Long,
+        limit: Int
+    ): Single<List<StreamStatisticsEntry>>
+
+    @Query(
+        """
+        SELECT COUNT(DISTINCT stream_history.stream_id)
+        FROM stream_history
+        INNER JOIN streams ON streams.uid = stream_history.stream_id
+        WHERE profile_id = :profileId
+        """
+    )
+    abstract fun countStatisticsForProfile(profileId: String): Single<Long>
+
+    /** Deliberately do not distinctUntilChanged: equal results still invalidate a page. */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM stream_history
+            INNER JOIN streams ON streams.uid = stream_history.stream_id
+            LEFT JOIN stream_state AS state
+                ON state.stream_id = streams.uid AND state.profile_id = :profileId
+            WHERE stream_history.profile_id = :profileId
+        )
+        """
+    )
+    abstract fun observeStatisticsPageChanges(profileId: String): Flowable<Boolean>
+
     @Query(
         """
         SELECT EXISTS(
