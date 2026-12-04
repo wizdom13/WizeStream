@@ -61,3 +61,32 @@ keeps its own retention settings and is not cleared by this option.
 
 Smaller fetch windows can reduce continuation requests and new cache entries.
 They do not guarantee a particular refresh time or diagnose an out-of-memory issue.
+
+
+## Dedicated YouTube RSS and upcoming broadcasts
+
+For regular YouTube-mode subscriptions, the fast RSS path can additionally read
+one logical Live-tab page when the active feed requests Upcoming and Live is
+enabled in Fetch channel tabs. An explicit Upcoming chip counts as a request,
+even if the default upcoming visibility is disabled. Other explicit content
+chips avoid this additional request. Background and single-channel refreshes
+use the saved upcoming visibility setting.
+
+The extra extraction uses the canonical channel ID supplied by RSS and the
+existing throttled YouTube channel batch scheduling. It is not a per-video
+lookup. No continuation crawl is added by the supplement (the channel
+extractor retains its existing bounded empty-first-page recovery). At most
+100 YouTube items from the returned page are considered; explicit upcoming
+and live items supplement RSS, and explicit availability can update an RSS
+duplicate. Music-only and combined regular/Music refresh masks do not
+supplement because those masks currently share the write path. A later
+regular-mode refresh can retrieve the scheduled items.
+
+Cancellation and changed/muted subscriptions prevent further requests or
+writes under the existing refresh guards. A supplemental failure retains
+usable RSS results and is reported as partial extraction, not a missing
+subscription. Neither RSS-only nor bounded Live supplementation authorizes
+deleting previous live memberships; absence from this partial page is not
+proof of cancellation or completion. Custom fetch windows still use their
+existing full-tab route and replacement checks. This does not guarantee
+complete coverage of every future broadcast.
