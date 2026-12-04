@@ -82,8 +82,24 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
     }
 
     @Override
-    public void onDestroy() {
+    public void onDestroyView() {
+        // The fragment may survive a tab switch or navigation while its old view does not.
         descriptionDisposables.clear();
+        if (learningPanelSubscription != null) {
+            learningPanelSubscription.dispose();
+            learningPanelSubscription = null;
+        }
+        if (binding != null) {
+            binding.detailSelectDescriptionButton.setOnClickListener(null);
+            binding.detailDescriptionView.setMovementMethod(null);
+        }
+        super.onDestroyView();
+        binding = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        descriptionDisposables.dispose();
         super.onDestroy();
     }
 
