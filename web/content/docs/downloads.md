@@ -37,7 +37,7 @@ New downloads retain available chapter metadata, including precise timestamps an
 
 WizeStream also reads supported embedded chapters from local MP3 and MP4/M4A files when saved download chapters are unavailable. Unsupported or damaged chapter metadata does not add chapters, and replaced or edited files can invalidate saved associations.
 
-The optional **Embed audio artwork** download setting is off by default. New MP3 and M4A downloads can keep the best available original artwork while preserving existing covers. Artwork fetching uses additional data and temporary storage; missing or failed artwork does not make the audio unusable.
+The optional **Embed audio artwork** download setting is off by default. New MP3 and M4A downloads can keep the best available original artwork while preserving existing covers. Artwork fetching uses additional data and temporary storage; missing or failed artwork does not make the audio unusable. Version **1.60.0** adds support for WebP artwork inputs. This does not guarantee that every provider or download format supplies usable artwork.
 
 ## Batch downloads
 

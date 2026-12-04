@@ -18,6 +18,8 @@ REPO = DATA['repository']
 LATEST_RELEASE = f'{REPO}/releases/latest'
 SOURCE = f"{REPO}/blob/{DATA['sourceCommit']}/"
 RELEASE_URL = f"{REPO}/releases/tag/v{DATA['release']}"
+PUBLISHED_RELEASE_URL = f"{REPO}/releases/tag/v{DATA['latestPublishedRelease']}"
+PUBLISHED_RELEASE_DATE = date.fromisoformat(DATA['latestPublishedReleaseDate']).strftime('%d %B %Y').lstrip('0')
 REVIEWED_DATE = date.fromisoformat(DATA['reviewed']).strftime('%d %B %Y').lstrip('0')
 RELEASE_DATE = date.fromisoformat(DATA['releaseDate']).strftime('%d %B %Y').lstrip('0')
 COMPARISON_REVIEWED_DATE = date.fromisoformat(DATA['comparisonReviewed']).strftime('%d %B %Y').lstrip('0')
@@ -160,7 +162,12 @@ def notice(path):
         if DATA['sourceCommit'] == DATA['releaseCommit']
         else f'Guides also cover source reviewed {REVIEWED_DATE}; unreleased changes after {DATA["release"]} need a build containing them.'
     )
-    return f'<aside class="availability"><span class="notice-icon">{icon("help")}</span><p><strong>Reviewed release: {link(path, RELEASE_URL, "WizeStream " + DATA["release"])} ({RELEASE_DATE}).</strong> {source_note} {link(path, "releases.html", "Check release availability ↗")}</p></aside>'
+    published_note = (
+        f' Latest published: {link(path, PUBLISHED_RELEASE_URL, "WizeStream " + DATA["latestPublishedRelease"])} ({PUBLISHED_RELEASE_DATE}). '
+        'The older review remains the comparison baseline; newer guide additions are labeled by version.'
+        if DATA['latestPublishedRelease'] != DATA['release'] else ''
+    )
+    return f'<aside class="availability"><span class="notice-icon">{icon("help")}</span><p><strong>Reviewed release: {link(path, RELEASE_URL, "WizeStream " + DATA["release"])} ({RELEASE_DATE}).</strong> {source_note}{published_note} {link(path, "releases.html", "Check release availability ↗")}</p></aside>'
 
 
 def hero(eyebrow, title, description, extra=''):
@@ -419,7 +426,7 @@ FAQ = [
  ('Installation','Why does the app ID still say newpipematerial?','The stable identity lets compatible signed WizeStream updates preserve existing app data. Changing it would create a separate Android app.'),
  ('Installation','Can stable, nightly and official NewPipe coexist?','They use different application identities. Stable WizeStream, its separate nightly build and official NewPipe can be installed alongside one another.'),
  ('Installation','Is the x86_64 APK a native Linux app?','No. It is an Android APK for compatible environments such as Waydroid and Android-x86. The separately linked Desktop project has its own implementation.'),
- ('Installation','Why does a guide mention a setting I cannot see?','This handbook covers the published 1.59.0 release. An older installed build, Android requirement or disabled optional feature can hide a setting. Check [release availability](releases.html).'),
+ ('Installation','Why does a guide mention a setting I cannot see?','This handbook retains its reviewed 1.59.0 baseline and labels newer published features by version. An older installed build, Android requirement or disabled optional feature can hide a setting. Check [release availability](releases.html).'),
  ('Installation','Can I install another streaming service?','Since 1.52.0, Settings → Plugins installs signed native WizeStream API 2.0 or compatible PipePipe API 1.0/1.1 packages. External plugins need Android 7+ and a trusted publisher; packages and configuration stay on the device. The [Plugins guide](plugins.html) lists both catalogs and explains project/URL/local installs, updates and developer formats.'),
  ('Playback','Can I listen with the screen off?','Use supported background audio. Listen mode also continues the current item as audio while retaining its queue and position.'),
  ('Playback','Does the visualizer record my microphone?','No. The player visualizer uses decoded media audio and does not require microphone access.'),
@@ -488,7 +495,8 @@ def about():
 def releases():
     p='releases.html'
     cards=[
-      ('1.59.0','Latest reviewed release (' + RELEASE_DATE + ')',['Independent Horizontal row, Grid and List subscription-group layouts.','Live Radio volume controls from station artwork and M3U/PLS saved-station transfer.','Details header spacing, Learning playlist compatibility, podcast subscriber-count display and video-adjustment recovery fixes.']),
+      ('1.60.0','Latest published release (3 December 2026)',['Optional VPN requirement for built-in managed internet connections and configurable What’s New refresh limits.','Larger podcast feeds, downloaded-media likes, saved radio station editing and full radio/TV backups.','Player action customization, downloaded caption association and WebP artwork support, and playback/resource improvements.']),
+      ('1.59.0','Reviewed comparison baseline (' + RELEASE_DATE + ')',['Independent Horizontal row, Grid and List subscription-group layouts.','Live Radio volume controls from station artwork and M3U/PLS saved-station transfer.','Details header spacing, Learning playlist compatibility, podcast subscriber-count display and video-adjustment recovery fixes.']),
       ('1.58.0','Earlier stable milestone',['Podcast Index show search, related podcast episodes, launcher shortcuts and service-scoped library defaults.','Regional Live TV, streaming-buffer controls, remembered search filters and supported live-DVR resume.','Android Auto playback/history, consistent manual backups, chat replay and further playback/network fixes.']),
       ('1.57.0','Earlier stable milestone',['Built-in RSS/Atom podcasts and OPML transfer; per-profile service visibility and feed filter presentation controls.','Live TV watch history and live reopening; inline caption export and caption playback/download fixes.','HTTPS certificate and hostname verification, proxy-update fixes, zero-view History JSON export, legacy plugin token settings and startup diagnostics.']),
       ('1.56.0','Earlier stable milestone',['Supplied radio song title, artist and artwork across supported player/system surfaces; copy/search actions and richer radio/TV details.','Auto/manual TV quality for advertised variants; Material 3 dialogs and date/time pickers.','Complete finite remote-playlist saving, preserving order and duplicates; compact library controls.']),
@@ -526,6 +534,7 @@ def releases():
         'controls from station artwork, M3U/PLS station import and export, and fixes for Details headers, '
         'Learning playlists, podcast subscriber counts and video-adjustment recovery. '
         'The reviewed source is the published release tag; these capabilities are available in the stable APK.</p>'
+        f'<p><strong>Latest published: {link(p,PUBLISHED_RELEASE_URL,"WizeStream "+DATA["latestPublishedRelease"])}</strong> ({PUBLISHED_RELEASE_DATE}), tagged at {link(p,REPO+"/tree/"+DATA["latestPublishedReleaseCommit"],DATA["latestPublishedReleaseCommit"][:8])}. The full comparison remains pinned to its earlier reviewed release.</p>'
         '<p>The milestone summaries below describe released features. They do not establish that every reported '
         'playback, memory, synchronization or service problem has been resolved.</p></section>'
         f'<div class="release-timeline">{timeline}</div><section class="help-band"><div><h2>Need the complete history?</h2>'
@@ -554,7 +563,7 @@ def reviews():
 def finish():
     index='window.WizeStreamSearchIndex = '+json.dumps(SEARCH,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')+';\n'
     (ROOT/'assets/search-index.js').write_text(index,encoding='utf8')
-    manifest={'pages':PAGES,'sourceCommit':DATA['sourceCommit'],'reviewed':DATA['reviewed'],'release':DATA['release'],'releaseDate':DATA['releaseDate'],'releaseCommit':DATA['releaseCommit'],'comparisonReviewed':DATA['comparisonReviewed'],'baseUrl':BASE_URL}
+    manifest={'pages':PAGES,'sourceCommit':DATA['sourceCommit'],'reviewed':DATA['reviewed'],'release':DATA['release'],'releaseDate':DATA['releaseDate'],'releaseCommit':DATA['releaseCommit'],'comparisonReviewed':DATA['comparisonReviewed'],'latestPublishedRelease':DATA['latestPublishedRelease'],'latestPublishedReleaseDate':DATA['latestPublishedReleaseDate'],'latestPublishedReleaseCommit':DATA['latestPublishedReleaseCommit'],'baseUrl':BASE_URL}
     (ROOT/'build-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     robots='User-agent: *\nAllow: /\n'
     sitemap=ROOT/'sitemap.xml'
