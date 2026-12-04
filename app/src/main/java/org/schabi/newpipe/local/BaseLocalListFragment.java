@@ -50,8 +50,6 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
     //////////////////////////////////////////////////////////////////////////*/
 
     private static final int LIST_MODE_UPDATE_FLAG = 0x32;
-    private ViewBinding headerRootBinding;
-    private ViewBinding footerRootBinding;
     protected LocalItemListAdapter itemListAdapter;
     protected RecyclerView itemsList;
     private int updateFlags = 0;
@@ -144,8 +142,8 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
         if (listHeaderSupplier != null) {
             itemListAdapter.setHeaderSupplier(listHeaderSupplier);
         }
-        footerRootBinding = getListFooter();
-        itemListAdapter.setFooter(footerRootBinding.getRoot());
+        final ViewBinding footer = getListFooter();
+        itemListAdapter.setFooter(footer.getRoot());
 
         itemsList.setAdapter(itemListAdapter);
     }
@@ -182,6 +180,11 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
 
     @Override
     public void onDestroyView() {
+        // Retire the adapter while the old RecyclerView is still available. This
+        // unregisters its note-badge observer and breaks the old view/adapter link.
+        if (itemsList != null) {
+            itemsList.setAdapter(null);
+        }
         super.onDestroyView();
         itemsList = null;
         itemListAdapter = null;
