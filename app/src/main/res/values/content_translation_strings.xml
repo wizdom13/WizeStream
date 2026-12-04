@@ -6,4 +6,5 @@
     <string name="content_translation_same_language">This text is already in the app language.</string>
     <string name="content_translation_failed">Couldn’t translate this text on device.</string>
     <string name="content_translation_too_long">This text is too long for a single translation request.</string>
+    <string name="content_copy_text">Copy text</string>
 </resources>
