@@ -208,6 +208,15 @@ jobs:
             avd-cache-version: v2
             pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
             test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.player.info.PlaybackInformationViewTest,org.schabi.newpipe.local.subscription.SubscriptionChannelsHeaderLayoutTest,org.schabi.newpipe.local.playlist.PlaylistCompactControlsLayoutTest,org.schabi.newpipe.settings.InterfacePreferencesTest,org.schabi.newpipe.local.subscription.SubscriptionImportShortcutTest,org.schabi.newpipe.local.subscription.SubscriptionNameScrollingTest,org.schabi.newpipe.player.ui.ChapterNavigationControlsTest,org.schabi.newpipe.views.FloatingMainNavigationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsIntegrationTest,org.schabi.newpipe.local.subscription.SubscriptionFloatingActionsLayoutTest,org.schabi.newpipe.player.ui.DualCaptionLanguagePickerTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest,org.schabi.newpipe.local.subscription.SubscriptionEditorPlayerClearanceTest,org.schabi.newpipe.themes.CustomAccentColorsDeviceTest,org.schabi.newpipe.info_list.holder.StreamUploaderDestinationTest,org.schabi.newpipe.info_list.holder.StreamUploaderAlignmentTest,org.schabi.newpipe.local.subscription.SubscriptionProfileRefreshTest,org.schabi.newpipe.local.playlist.PlaylistSelectionUiTest,org.schabi.newpipe.util.DialogPaletteTest,org.schabi.newpipe.util.FilePickerCompatibilityTest,org.schabi.newpipe.fragments.detail.RadioDetailPresentationTest,org.schabi.newpipe.player.mediasession.MetadataSessionIntegrationTest,org.schabi.newpipe.player.PlayerReconnectionTest,org.schabi.newpipe.local.history.HistoryHomeNavigationTest,org.schabi.newpipe.player.diagnostics.InlinePlaybackDiagnosticsTest,org.schabi.newpipe.local.tv.LiveTvLayoutTest,org.schabi.newpipe.local.tv.TvPlaylistStoreTest,org.schabi.newpipe.player.ui.PlayerActionVisibilityViewsTest,org.schabi.newpipe.local.playlist.DownloadedLikesTest,org.schabi.newpipe.local.playlist.LocalLikesViewTest,org.schabi.newpipe.local.playlist.LikedVideosStoreTest
+          # Isolate the reported six-tab 67k-entry workload from the normal suite.
+          - api-level: '37.0'
+            target: default
+            arch: x86_64
+            ram-size: 4096M
+            avd-cache-version: v2
+            pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
+            artifact-suffix: -history-stress
+            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.local.history.HistoryHomeNavigationTest#historySixTabLargeLibraryMemoryStress -Pandroid.testInstrumentationRunnerArguments.historyNavigationStreams=67000 -Pandroid.testInstrumentationRunnerArguments.historyMemoryStress=true -Pandroid.testInstrumentationRunnerArguments.historyMemoryPlayback=true
     permissions:
       contents: read
     steps:
