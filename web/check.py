@@ -62,6 +62,9 @@ def check():
     errors = []
     manifest = json.loads((ROOT / 'build-manifest.json').read_text())
     data = json.loads((ROOT / 'content/site.json').read_text())
+    for key in ('latestPublishedRelease', 'latestPublishedReleaseDate', 'latestPublishedReleaseCommit'):
+        if not data.get(key) or manifest.get(key) != data.get(key):
+            errors.append(f'Published release metadata mismatch: {key}')
     expected = set(manifest['pages'])
     actual = {str(path.relative_to(ROOT)) for path in ROOT.rglob('*.html')}
     if (ROOT / 'reviews/index.php').exists():
