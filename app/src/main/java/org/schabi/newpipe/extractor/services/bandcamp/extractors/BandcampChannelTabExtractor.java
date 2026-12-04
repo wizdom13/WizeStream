@@ -39,7 +39,7 @@ public class BandcampChannelTabExtractor extends ChannelTabExtractor {
     }
 
     @Nonnull
-    private JsonArray getDiscographs() throws ExtractionException {
+    private JsonArray getDiscographs() throws ParsingException {
         final ListLinkHandler tabHandler = getLinkHandler();
         if (tabHandler instanceof BandcampChannelTabHandler) {
             return ((BandcampChannelTabHandler) tabHandler).getDiscographs();
@@ -52,8 +52,7 @@ public class BandcampChannelTabExtractor extends ChannelTabExtractor {
     @Override
     public void onFetchPage(@Nonnull final Downloader downloader) throws ParsingException {
         if (discography == null) {
-            discography = BandcampExtractorHelper.getArtistDetails(getId())
-                    .getArray("discography");
+            discography = getDiscographs();
         }
     }
 
