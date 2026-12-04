@@ -43,24 +43,7 @@ public final class BandcampExtractorHelper {
     public static String getStreamUrlFromIds(final long bandId,
                                              final long itemId,
                                              final String itemType) throws ParsingException {
-        try {
-            final String jsonString = NewPipe.getDownloader().get(
-                    BASE_API_URL + "/mobile/22/tralbum_details?band_id=" + bandId
-                            + "&tralbum_id=" + itemId + "&tralbum_type=" + itemType.charAt(0))
-                    .responseBody();
-
-            final String bandcampUrl = JsonParser.object().from(jsonString)
-                    .getString("bandcamp_url");
-            if (bandcampUrl == null || bandcampUrl.isBlank()) {
-                throw new ParsingException(
-                        "Bandcamp response did not contain an album or track URL");
-            }
-            return bandcampUrl.replace("http://", "https://");
-
-        } catch (final JsonParserException | ReCaptchaException | IOException e) {
-            throw new ParsingException("Ids could not be translated to URL", e);
-        }
-
+        return BandcampTralbumResolver.resolve(bandId, itemId, itemType);
     }
 
     /**
