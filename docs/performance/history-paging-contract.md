@@ -1,8 +1,8 @@
 # History paging foundation (#1410, #1897)
 
-The production History screen still consumes its preview followed by the entire
-aggregated list. This change introduces the chronological database paging API
-without switching that screen yet. It is not a memory-fix claim.
+The chronological database paging API is the initial foundation. The production
+History screen now uses the compact selection index and bounded hydrated windows
+below; measured reporter-device memory improvement remains unverified.
 
 The latest-played order is latest visit descending, then stream ID ascending.
 The cursor includes both fields to keep equal timestamps from skipping or
@@ -44,7 +44,13 @@ index build. A window hydrates at most 200 requested IDs in the selected order. 
 must invalidate the entire index and loaded windows on any change; window reads are not
 part of the index's original transaction. Missing rows require a fresh index.
 
-The existing History screen shares the selection predicate and avoids constructing
-image metadata while filtering. It still uses the complete display collection until the
-adapter, asynchronous full-result playback, scroll restoration, and fast-scroll window
-ownership are integrated. No end-to-end memory-fix claim is made.
+The production History screen shares the selection predicate, exposes the complete
+logical index to the RecyclerView, and owns at most three 100-row metadata windows.
+Date jump, fast scroll and saved scroll anchors use the compact IDs and dates rather
+than hydrated rows. A bounded pending window queue prioritizes the latest scroll
+requests. Profile/view/filter changes retire obsolete work. Explicit Play All, popup,
+background and append actions build the complete selected queue on IO in bounded
+metadata batches; the resulting playback queue itself is necessarily proportional to
+the selected result. The old eager preview path is retained for synthetic regression
+fixtures only. The index build still has transient O(N) metadata cost. No measured
+end-to-end memory-fix claim is made.
