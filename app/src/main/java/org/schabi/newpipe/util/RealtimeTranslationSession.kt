@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package org.schabi.newpipe.util
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.os.ConfigurationCompat
+import io.reactivex.rxjava3.disposables.Disposable
+import org.schabi.newpipe.util.CommentTranslationProvider.Callback
+import org.schabi.newpipe.util.CommentTranslationProvider.Failure
+
+/**
+ * Main-thread-owned, best-effort translation for one visible playback surface.
+ * Rendering always has the original text available. A reset retires the source,
+ * its pending work, and its cache together; results never carry row/view callbacks.
+ */
+internal class RealtimeTranslationSession(
+    private val request: (String, (String?) -> Unit) -> Disposable,
+    private val now: () -> Long,
+    private val scheduleTimeout: (Long, Runnable) -> Disposable,
+    private val targetKey: () -> String,
+    private val onChanged: Runnable
+) : AutoCloseable {
+    private class Work(val text: String, var deadline: Long) {
+        var request: Disposable? = null
+        var timeout: Disposable? = null
+    }
+
+    private val pending = LinkedHashMap<String, Long>()
+    private val cache = LinkedHashMap<String, String?>(MAX_CACHE, 0.75f, true)
+    private var active: Work? = null
+    private var target = targetKey()
+    private var closed = false
+
+    internal val pendingCount: Int get() = pending.size
+    internal val cacheCount: Int get() = cache.size
+    internal val hasActiveRequest: Boolean get() = active != null
+
+    /** Cache-only lookup for rendering; never schedules work. */
+    fun displayText(text: String): String {
+        refreshTarget()
+        return if (closed) text else cache[text] ?: text
+    }
+
+    /**
+     * Offer an original text value only while it is useful. The caller supplies
+     * elapsed-realtime deadlines and can always render [displayText] immediately.
+     */
+    fun offer(text: String, deadline: Long) {
+        refreshTarget()
+        if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= now()) return
+        if (cache.containsKey(text)) return
+        val running = active
+        if (running?.text == text) {
+            running.deadline = maxOf(running.deadline, deadline)
+            return
+        }
+        pending.remove(text)
+        pending[text] = deadline
+        while (pending.size > MAX_PENDING) pending.remove(pending.keys.first())
+        startNext()
+    }
+
+    private fun refreshTarget() {
+        val current = targetKey()
+        if (current != target) {
+            target = current
+            reset()
+        }
+    }
+
+    private fun startNext() {
+        if (closed || active != null) return
+        while (pending.isNotEmpty()) {
+            val entry = pending.entries.last()
+            val text = entry.key
+            val deadline = entry.value
+            pending.remove(text)
+            if (deadline <= now()) continue
+            val work = Work(text, deadline)
+            active = work
+            work.timeout = scheduleTimeout(MAX_REQUEST_MS, Runnable { complete(work, null) })
+            val submitted = try {
+                request(text) { translated -> complete(work, translated) }
+            } catch (_: RuntimeException) {
+                complete(work, null)
+                null
+            }
+            // A backend may report unsupported input synchronously.
+            if (active === work) work.request = submitted else submitted?.dispose()
+            return
+        }
+    }
+
+    private fun complete(work: Work, translation: String?) {
+        if (closed || active !== work) return
+        active = null
+        work.timeout?.dispose()
+        work.request?.dispose()
+        if (targetKey() != target) {
+            refreshTarget()
+            return
+        }
+        if (now() < work.deadline) {
+            val translated = translation?.takeIf { it.isNotBlank() && it.length <= MAX_OUTPUT && it != work.text }
+            cache[work.text] = translated
+            while (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
+            if (translated != null) onChanged.run()
+        }
+        startNext()
+    }
+
+    /** Use on source, profile, seek-generation, or enablement changes. */
+    fun reset() {
+        val retired = active
+        active = null
+        pending.clear()
+        cache.clear()
+        retired?.timeout?.dispose()
+        retired?.request?.dispose()
+    }
+
+    override fun close() {
+        closed = true
+        reset()
+    }
+
+    companion object {
+        const val MAX_PENDING = 16
+        const val MAX_CACHE = 128
+        const val MAX_INPUT = 1024
+        const val MAX_OUTPUT = 2048
+        const val MAX_REQUEST_MS = 2000L
+
+        fun create(context: Context, onChanged: Runnable): RealtimeTranslationSession {
+            val appContext = context.applicationContext
+            val handler = Handler(Looper.getMainLooper())
+            return RealtimeTranslationSession(
+                { text, callback ->
+                    CommentTranslationProvider.requestTranslation(
+                        appContext,
+                        text,
+                        object : Callback {
+                            override fun onSuccess(translatedText: String) = callback(translatedText)
+
+                            override fun onFailure(failure: Failure) = callback(null)
+                        }
+                    )
+                },
+                SystemClock::elapsedRealtime,
+                { delay, timeout ->
+                    handler.postDelayed(timeout, delay)
+                    Disposable.fromAction { handler.removeCallbacks(timeout) }
+                },
+                { ConfigurationCompat.getLocales(appContext.resources.configuration)[0]?.toLanguageTag().orEmpty() },
+                onChanged
+            )
+        }
+    }
+}
