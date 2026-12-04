@@ -30,7 +30,8 @@ import org.schabi.newpipe.sync.PairingException
 
 internal object DevicePairingDialog {
     fun showCode(context: Context, code: String, peerId: String): AlertDialog {
-        val binding = DialogDevicePairingBinding.inflate(LayoutInflater.from(context))
+        val builder = MaterialAlertDialogBuilder(context)
+        val binding = DialogDevicePairingBinding.inflate(LayoutInflater.from(builder.context))
         val metrics = context.resources.displayMetrics
         val qrSize = minOf(
             metrics.widthPixels - (HORIZONTAL_MARGIN_DP * metrics.density).toInt(),
@@ -50,7 +51,7 @@ internal object DevicePairingDialog {
             R.string.device_sync_pairing_peer_id,
             peerId
         )
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = builder
             .setTitle(R.string.device_sync_show_code_title)
             .setView(binding.root)
             .setNeutralButton(R.string.device_sync_pairing_copy, null)
@@ -77,7 +78,8 @@ internal object DevicePairingDialog {
     }
 
     fun showEntry(context: Context, onPair: (String) -> Unit): AlertDialog {
-        val binding = DialogDevicePairingInputBinding.inflate(LayoutInflater.from(context))
+        val builder = MaterialAlertDialogBuilder(context)
+        val binding = DialogDevicePairingInputBinding.inflate(LayoutInflater.from(builder.context))
         val input = binding.devicePairingInput
         input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -101,7 +103,7 @@ internal object DevicePairingDialog {
             }
         }
 
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = builder
             .setTitle(R.string.device_sync_enter_code_title)
             .setView(binding.root)
             .setPositiveButton(R.string.device_sync_pairing_pair, null)
