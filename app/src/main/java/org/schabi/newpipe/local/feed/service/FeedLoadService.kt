@@ -79,6 +79,7 @@ class FeedLoadService : Service() {
             putExtra(EXTRA_IGNORE_OUTDATED_THRESHOLD, ignoreOutdatedThreshold)
         }
 
+        internal const val EXTRA_UPCOMING_REQUESTED = "FeedLoadService.EXTRA_UPCOMING_REQUESTED"
         const val EXTRA_IGNORE_OUTDATED_THRESHOLD = "FeedLoadService.EXTRA_IGNORE_OUTDATED_THRESHOLD"
         const val EXTRA_GROUP_ID: String = "FeedLoadService.EXTRA_GROUP_ID"
         const val EXTRA_SERVICE_ID: String = "FeedLoadService.EXTRA_SERVICE_ID"
@@ -128,6 +129,11 @@ class FeedLoadService : Service() {
                 selectedScope.youtubeModeMask
             )
         )
+        feedLoadManager.upcomingRequested = if (intent.hasExtra(EXTRA_UPCOMING_REQUESTED)) {
+            intent.getBooleanExtra(EXTRA_UPCOMING_REQUESTED, false)
+        } else {
+            null
+        }
         loadingDisposable = feedLoadManager.startLoading(
             groupId,
             ignoreOutdatedThreshold = intent.getBooleanExtra(EXTRA_IGNORE_OUTDATED_THRESHOLD, false),
