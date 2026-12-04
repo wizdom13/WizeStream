@@ -42,9 +42,11 @@ import org.schabi.newpipe.local.subscription.item.ImportSubscriptionsHintPlaceho
 import org.schabi.newpipe.local.subscription.item.PickerIconItem
 import org.schabi.newpipe.local.subscription.item.PickerSubscriptionItem
 import org.schabi.newpipe.util.DeviceUtils
+import org.schabi.newpipe.util.ModalDialogSizing
 import org.schabi.newpipe.util.ThemeHelper
 
 class FeedGroupDialog : DialogFragment(), BackPressable {
+    private var modalSizing: ModalDialogSizing? = null
     private var _feedGroupCreateBinding: DialogFeedGroupCreateBinding? = null
     private val feedGroupCreateBinding get() = _feedGroupCreateBinding!!
 
@@ -137,6 +139,14 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
     override fun onStart() {
         super.onStart()
         dialog?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        modalSizing?.close()
+        modalSizing = dialog?.let { ModalDialogSizing(requireActivity(), it) }
+    }
+
+    override fun onStop() {
+        modalSizing?.close()
+        modalSizing = null
+        super.onStop()
     }
 
     override fun onPause() {

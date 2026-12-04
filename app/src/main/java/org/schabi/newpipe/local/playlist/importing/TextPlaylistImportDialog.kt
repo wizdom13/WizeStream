@@ -5,7 +5,6 @@ import android.app.Dialog
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
@@ -40,6 +39,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ExtractorHelper
+import org.schabi.newpipe.util.ModalDialogSizing
 
 internal data class TextPlaylistDestination(val id: Long, val name: String)
 internal data class TextPlaylistState(
@@ -50,6 +50,7 @@ internal data class TextPlaylistState(
 )
 
 class TextPlaylistImportDialog : DialogFragment() {
+    private var modalSizing: ModalDialogSizing? = null
     private lateinit var model: TextPlaylistImportModel
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::inspect) }
 
@@ -158,7 +159,14 @@ class TextPlaylistImportDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.85).toInt())
+        modalSizing?.close()
+        modalSizing = dialog?.let { ModalDialogSizing(requireActivity(), it, heightFraction = 0.85f) }
+    }
+
+    override fun onStop() {
+        modalSizing?.close()
+        modalSizing = null
+        super.onStop()
     }
 
     override fun onCancel(dialog: android.content.DialogInterface) {
