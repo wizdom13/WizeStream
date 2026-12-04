@@ -57,7 +57,6 @@ import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
 import org.schabi.newpipe.util.StreamFilterControls;
-import org.schabi.newpipe.util.StreamFilterSelection;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -65,7 +64,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -128,34 +126,17 @@ public class StatisticsPlaylistFragment
             @NonNull final StatisticSortMode sortMode,
             final long dateFrom,
             final long dateTo) {
-        final String normalizedQuery = contextualSearchQuery.toLowerCase(Locale.ROOT);
-        final boolean hasFilters = !selectedStreamFilters.isEmpty()
-                || !normalizedQuery.isEmpty();
-        if (!hasFilters && sortMode == StatisticSortMode.LAST_PLAYED
-                && dateFrom == Long.MIN_VALUE && dateTo == Long.MAX_VALUE) {
+        final HistorySelectionCriteria criteria = new HistorySelectionCriteria(
+                selectedStreamFilters, contextualSearchQuery, dateFrom, dateTo);
+        if (criteria.isUnfiltered() && sortMode == StatisticSortMode.LAST_PLAYED) {
             return new HistoryLoadSnapshot(completeHistory, true);
         }
         final List<StreamStatisticsEntry> filteredHistory = new ArrayList<>();
-        final StreamFilterSelection selection = StreamFilterSelection.parse(selectedStreamFilters);
         for (final StreamStatisticsEntry item : completeHistory) {
-            if (!HistoryViewOptions.inDateRange(item.getLatestAccessDate().toLocalDate(),
-                    dateFrom, dateTo) || !selection.matches(item)) {
-                continue;
+            if (criteria.matches(item)) {
+                filteredHistory.add(item);
             }
-            if (!normalizedQuery.isEmpty()) {
-                final String title = item.getStreamEntity().getTitle();
-                final String uploader = item.getStreamEntity().getUploader();
-                final boolean matchesTitle = title != null
-                        && title.toLowerCase(Locale.ROOT).contains(normalizedQuery);
-                final boolean matchesUploader = uploader != null
-                        && uploader.toLowerCase(Locale.ROOT).contains(normalizedQuery);
-                if (!matchesTitle && !matchesUploader) {
-                    continue;
-                }
-            }
-            filteredHistory.add(item);
         }
-
         return new HistoryLoadSnapshot(
                 HistoryViewOptions.sort(filteredHistory, sortMode.name()), true);
     }
