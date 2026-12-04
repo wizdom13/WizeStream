@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="danmaku_realtime_translation_key" translatable="false">danmaku_realtime_translation</string>
+    <string name="danmaku_realtime_translation_title">Translate danmaku on device</string>
+    <string name="danmaku_realtime_translation_summary">Translate upcoming and live bullet comments when available. Show original text when translation is unavailable or late.</string>
+</resources>
