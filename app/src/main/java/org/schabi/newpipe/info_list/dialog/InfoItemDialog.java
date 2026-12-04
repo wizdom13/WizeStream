@@ -30,6 +30,7 @@ import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
+import org.schabi.newpipe.fragments.detail.ContentTextActions;
 import org.schabi.newpipe.learning.LearningMode;
 import org.schabi.newpipe.learning.LearningContentManager;
 import org.schabi.newpipe.player.helper.PlayerHolder;
@@ -467,6 +468,9 @@ public final class InfoItemDialog {
                     StreamDialogDefaultEntry.BLOCK_VIDEO,
                     StreamDialogDefaultEntry.BLOCK_CHANNEL
             );
+            if (ContentTextActions.canTranslate(infoItem.getName())) {
+                addEntry(StreamDialogDefaultEntry.TRANSLATE_TITLE);
+            }
             addPlayWithKodiEntryIfNeeded();
             addSendToTvEntriesIfNeeded();
             addHomeAudioEntriesIfNeeded();

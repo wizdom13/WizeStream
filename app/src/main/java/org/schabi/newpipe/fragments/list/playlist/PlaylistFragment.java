@@ -199,6 +199,10 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
                 });
         updatePlaylistSortButton();
         binding.playlistSortButton.setOnClickListener(ignored -> showPlaylistSortDialog());
+        org.schabi.newpipe.fragments.detail.ContentTextActions.bindLongPress(
+                this, headerBinding.playlistTitleView);
+        org.schabi.newpipe.fragments.detail.ContentTextActions.bindLongPress(
+                this, headerBinding.uploaderName);
 
         // Is mini variant still relevant?
         // Only the remote playlist screen uses it now

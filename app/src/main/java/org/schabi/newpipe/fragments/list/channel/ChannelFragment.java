@@ -288,6 +288,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
 
         setTitle(name);
         binding.channelTitleView.setText(name);
+        org.schabi.newpipe.fragments.detail.ContentTextActions.bindLongPress(
+                this, binding.channelTitleView);
         if (!ImageStrategy.shouldLoadImages()) {
             // do not waste space for the banner if it is not going to be loaded
             binding.channelBannerContainer.setVisibility(View.GONE);
