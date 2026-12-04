@@ -36,6 +36,7 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
     @Nullable
     private ProgressBar loadingProgressBar;
 
+    @Nullable
     private ErrorPanelHelper errorPanelHelper;
     @Nullable
     @State
@@ -79,7 +80,9 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
         super.onDestroyView();
         if (errorPanelHelper != null) {
             errorPanelHelper.dispose();
+            errorPanelHelper = null;
         }
+        loadingProgressBar = null;
         emptyStateView = null;
         emptyStateMessageView = null;
     }
@@ -180,7 +183,9 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
             return;
         }
 
-        errorPanelHelper.showError(errorInfo);
+        if (errorPanelHelper != null) {
+            errorPanelHelper.showError(errorInfo);
+        }
         lastPanelError = errorInfo;
     }
 
@@ -194,7 +199,9 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
             return;
         }
 
-        errorPanelHelper.showTextError(errorString);
+        if (errorPanelHelper != null) {
+            errorPanelHelper.showTextError(errorString);
+        }
     }
 
     protected void setEmptyStateMessage(@StringRes final int text) {
@@ -204,12 +211,14 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
     }
 
     public final void hideErrorPanel() {
-        errorPanelHelper.hide();
+        if (errorPanelHelper != null) {
+            errorPanelHelper.hide();
+        }
         lastPanelError = null;
     }
 
     public final boolean isErrorPanelVisible() {
-        return errorPanelHelper.isVisible();
+        return errorPanelHelper != null && errorPanelHelper.isVisible();
     }
 
     /**
