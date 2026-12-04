@@ -52,6 +52,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
+import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.settings.HistorySettingsFragment;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
@@ -65,6 +66,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -111,6 +113,12 @@ public class StatisticsPlaylistFragment
     private PlaylistControlBinding playlistControlBinding;
     private RecyclerView.OnScrollListener historyScrollListener;
     private Disposable historyProcessingDisposable;
+    private HistoryPagedDisplay historyDisplay;
+    private HistoryScrollAnchor invalidatedAnchor;
+    @State
+    long savedHistoryAnchorId = -1L;
+    @State
+    int savedHistoryAnchorOffset;
 
     private final Runnable hideFastScrollerRunnable = this::hideFastScrollerAnimated;
 
@@ -170,7 +178,14 @@ public class StatisticsPlaylistFragment
         if (activity != null) {
             setTitle(activity.getString(R.string.title_activity_history));
         }
-        if (historyLoadDeferred && itemListAdapter != null) {
+        if (itemListAdapter != null && useIndexedHistory()
+                && !recordManager.getProfileId().equals(ProfileManager.getActiveProfileId(
+                        requireContext()))) {
+            recordManager = new HistoryRecordManager(requireContext());
+            itemsListState = null;
+            savedHistoryAnchorId = -1L;
+            startLoading(true);
+        } else if (historyLoadDeferred && itemListAdapter != null) {
             startLoading(true);
         }
     }
@@ -251,6 +266,9 @@ public class StatisticsPlaylistFragment
         itemsList.addOnScrollListener(historyScrollListener);
 
         itemListAdapter.setUploaderSelectedListener(selectedItem -> {
+            if (useIndexedHistory() && !isCurrentIndexedProfile()) {
+                return;
+            }
             if (selectedItem instanceof StreamStatisticsEntry) {
                 LocalUploaderNavigation.openChannel(this,
                         ((StreamStatisticsEntry) selectedItem).getStreamEntity());
@@ -260,6 +278,9 @@ public class StatisticsPlaylistFragment
         itemListAdapter.setSelectedListener(new OnClickGesture<>() {
             @Override
             public void selected(final LocalItem selectedItem) {
+                if (useIndexedHistory() && !isCurrentIndexedProfile()) {
+                    return;
+                }
                 if (selectedItem instanceof StreamStatisticsEntry) {
                     final StreamEntity item =
                             ((StreamStatisticsEntry) selectedItem).getStreamEntity();
@@ -280,6 +301,9 @@ public class StatisticsPlaylistFragment
 
             @Override
             public void held(final LocalItem selectedItem) {
+                if (useIndexedHistory() && !isCurrentIndexedProfile()) {
+                    return;
+                }
                 if (selectedItem instanceof StreamStatisticsEntry) {
                     showInfoItemDialog((StreamStatisticsEntry) selectedItem);
                 }
@@ -318,9 +342,112 @@ public class StatisticsPlaylistFragment
         if (historyLoadDeferred) {
             return;
         }
-        getHistoryForDisplay(canShowHistoryPreview())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(getHistoryObserver(historyLoadGeneration));
+        if (useIndexedHistory()) {
+            startIndexedHistory();
+        } else {
+            getHistoryForDisplay(canShowHistoryPreview())
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(getHistoryObserver(historyLoadGeneration));
+        }
+    }
+
+    /**
+     * The synthetic eager-loading fixtures exercise the original preview contract.
+     * @return true for the production indexed display
+     */
+    @VisibleForTesting
+    protected boolean useIndexedHistory() {
+        return true;
+    }
+
+    private void startIndexedHistory() {
+        historyDisplay = new HistoryPagedDisplay(recordManager.createIndexedReader(),
+                this::invalidateIndexedHistory, this::applyIndexedHistory,
+                this::onIndexedWindowReady, this::showHistoryError);
+        selectIndexedHistory();
+    }
+
+    private void selectIndexedHistory() {
+        if (historyDisplay == null) {
+            return;
+        }
+        historyDisplay.select(new HistorySelectionCriteria(selectedStreamFilters,
+                contextualSearchQuery, historyDateFrom, historyDateTo), sortMode.name());
+    }
+
+    private boolean isCurrentIndexedProfile() {
+        return isAdded() && recordManager != null && recordManager.getProfileId()
+                .equals(ProfileManager.getActiveProfileId(requireContext()));
+    }
+
+    private void invalidateIndexedHistory() {
+        if (displayedHistoryComplete) {
+            invalidatedAnchor = captureHistoryScrollAnchor();
+        }
+        displayedHistoryComplete = false;
+        if (headerBinding != null) {
+            updateHistoryLoadControls();
+        }
+    }
+
+    private void applyIndexedHistory() {
+        if (itemListAdapter == null || historyDisplay == null || !isCurrentIndexedProfile()) {
+            return;
+        }
+        final HistoryScrollAnchor anchor = invalidatedAnchor != null ? invalidatedAnchor
+                : savedHistoryAnchorId >= 0
+                ? new HistoryScrollAnchor(savedHistoryAnchorId, savedHistoryAnchorOffset) : null;
+        invalidatedAnchor = null;
+        savedHistoryAnchorId = -1L;
+        displayedHistoryComplete = true;
+        itemListAdapter.setWindowSource(historyDisplay);
+        setEmptyStateMessage(ContextualSearchHelper.isActive(contextualSearchQuery)
+                ? R.string.search_no_results : R.string.empty_view_no_videos);
+        updateHistoryLoadControls();
+        headerBinding.sortButton.setOnClickListener(view -> showSortPicker());
+        updateSortHeader();
+        updateDateNavigation();
+        if (historySize() == 0) {
+            itemsListState = null;
+            pendingPlayback = null;
+            showEmptyState();
+            return;
+        }
+        if (anchor != null && findHistoryItem(anchor.streamId) >= 0) {
+            restoreHistoryScrollAnchor(anchor);
+        } else if (itemsListState != null && itemsList.getLayoutManager() != null) {
+            itemsList.getLayoutManager().onRestoreInstanceState(itemsListState);
+        }
+        itemsListState = null;
+        PlayButtonHelper.initPlaylistControlClickListener(activity, playlistControlBinding, this);
+        isLoading.set(false);
+        hideLoading();
+        historyDisplay.requestItem(getVisibleHistoryIndex());
+        if (pendingPlayback != null) {
+            final PendingPlayback playback = pendingPlayback;
+            pendingPlayback = null;
+            if (isResumed()) {
+                playHistoryItem(playback.streamId, playback.background, playback.resume);
+            }
+        }
+    }
+
+    private void onIndexedWindowReady(final int offset, final int count) {
+        if (itemListAdapter == null || !isCurrentIndexedProfile() || count == 0) {
+            return;
+        }
+        final int position = itemListAdapter.getAdapterPositionForItemIndex(offset);
+        if (position != RecyclerView.NO_POSITION) {
+            itemListAdapter.notifyItemRangeChanged(position, count);
+        }
+    }
+
+    private void releaseIndexedHistory() {
+        if (historyDisplay != null) {
+            historyDisplay.close();
+            historyDisplay = null;
+        }
+        invalidatedAnchor = null;
     }
 
     protected Flowable<HistoryLoadSnapshot> getHistoryForDisplay(final boolean showPreview) {
@@ -334,6 +461,14 @@ public class StatisticsPlaylistFragment
     @Override
     public void onPause() {
         pendingPlayback = null;
+        if (historyDisplay != null) {
+            historyDisplay.cancelPlayback();
+            final HistoryScrollAnchor anchor = captureHistoryScrollAnchor();
+            if (anchor != null) {
+                savedHistoryAnchorId = anchor.streamId;
+                savedHistoryAnchorOffset = anchor.offset;
+            }
+        }
         super.onPause();
         itemsListState = Objects.requireNonNull(itemsList.getLayoutManager()).onSaveInstanceState();
         if (useAsFrontPage) {
@@ -346,6 +481,7 @@ public class StatisticsPlaylistFragment
 
     @Override
     public void onDestroyView() {
+        releaseIndexedHistory();
         historyLoadGeneration++;
         historyLoadDeferred = false;
         pendingPlayback = null;
@@ -457,7 +593,11 @@ public class StatisticsPlaylistFragment
 
     private void onHistoryViewChanged() {
         pendingPlayback = null;
-        showFilteredHistory();
+        if (historyDisplay != null) {
+            selectIndexedHistory();
+        } else {
+            showFilteredHistory();
+        }
     }
 
     private void showFilteredHistory() {
@@ -516,7 +656,7 @@ public class StatisticsPlaylistFragment
         displayedHistoryComplete = processed.isComplete();
         updateHistoryLoadControls();
 
-        if (displayedHistory.isEmpty()) {
+        if (historySize() == 0) {
             updateDateNavigation();
             showEmptyState();
             pendingPlayback = null;
@@ -585,6 +725,7 @@ public class StatisticsPlaylistFragment
 
     @Override
     protected void resetFragment() {
+        releaseIndexedHistory();
         historyLoadGeneration++;
         pendingPlayback = null;
         if (historyProcessingDisposable != null) {
@@ -703,14 +844,14 @@ public class StatisticsPlaylistFragment
 
         final boolean chronological = displayedHistoryComplete
                 && sortMode == StatisticSortMode.LAST_PLAYED
-                && displayedHistory.size() > 1;
+                && historySize() > 1;
         contentBinding.historyDateJumpButton.setVisibility(
                 chronological ? View.VISIBLE : View.GONE);
 
         dateFastScrollEnabled = chronological
-                && displayedHistory.size() >= MIN_FAST_SCROLL_ITEMS;
+                && historySize() >= MIN_FAST_SCROLL_ITEMS;
         hideFastScrollerImmediately();
-        contentBinding.historyDateFastScroller.setItemCount(displayedHistory.size());
+        contentBinding.historyDateFastScroller.setItemCount(historySize());
         itemsList.setVerticalScrollBarEnabled(!dateFastScrollEnabled);
 
         if (!chronological) {
@@ -787,7 +928,7 @@ public class StatisticsPlaylistFragment
     }
 
     private void updateFastScrollPosition() {
-        if (contentBinding == null || displayedHistory.isEmpty()
+        if (contentBinding == null || historySize() == 0
                 || !(itemsList.getLayoutManager() instanceof LinearLayoutManager)) {
             return;
         }
@@ -821,7 +962,7 @@ public class StatisticsPlaylistFragment
     }
 
     private String getFastScrollLabel(final int itemIndex) {
-        if (itemIndex < 0 || itemIndex >= displayedHistory.size()) {
+        if (itemIndex < 0 || itemIndex >= historySize()) {
             return "";
         }
         return HistoryDateNavigator.formatLabel(
@@ -831,13 +972,13 @@ public class StatisticsPlaylistFragment
 
     private void showDatePicker() {
         if (!displayedHistoryComplete || sortMode != StatisticSortMode.LAST_PLAYED
-                || displayedHistory.isEmpty()
+                || historySize() == 0
                 || getParentFragmentManager().findFragmentByTag(DATE_PICKER_TAG) != null) {
             return;
         }
 
         final LocalDate newestDate = historyDateAt(0);
-        final LocalDate oldestDate = historyDateAt(displayedHistory.size() - 1);
+        final LocalDate oldestDate = historyDateAt(historySize() - 1);
         final long newestMillis = toUtcMillis(newestDate);
         final long oldestMillis = toUtcMillis(oldestDate);
         final int visibleIndex = getVisibleHistoryIndex();
@@ -867,7 +1008,7 @@ public class StatisticsPlaylistFragment
             final int adapterPosition = ((LinearLayoutManager) itemsList.getLayoutManager())
                     .findFirstVisibleItemPosition();
             final int itemIndex = itemListAdapter.getItemIndex(adapterPosition);
-            if (itemIndex >= 0 && itemIndex < displayedHistory.size()) {
+            if (itemIndex >= 0 && itemIndex < historySize()) {
                 return itemIndex;
             }
         }
@@ -876,7 +1017,7 @@ public class StatisticsPlaylistFragment
 
     private void jumpToDate(@NonNull final LocalDate selectedDate) {
         final int itemIndex = HistoryDateNavigator.findClosestIndex(
-                displayedHistory.size(), this::historyDateAt, selectedDate);
+                historySize(), this::historyDateAt, selectedDate);
         if (itemIndex >= 0) {
             scrollToHistoryPosition(itemIndex);
         }
@@ -888,7 +1029,18 @@ public class StatisticsPlaylistFragment
 
     @NonNull
     private LocalDate historyDateAt(final int index) {
-        return displayedHistory.get(index).getLatestAccessDate().toLocalDate();
+        return historyDisplay == null
+                ? displayedHistory.get(index).getLatestAccessDate().toLocalDate()
+                : historyDisplay.dateAt(index);
+    }
+
+    private int historySize() {
+        return historyDisplay == null ? displayedHistory.size() : historyDisplay.getItemCount();
+    }
+
+    private long historyIdAt(final int index) {
+        return historyDisplay == null ? displayedHistory.get(index).getStreamId()
+                : historyDisplay.idAt(index);
     }
 
     @NonNull
@@ -899,7 +1051,10 @@ public class StatisticsPlaylistFragment
     }
 
     private int findHistoryItem(final long streamId) {
-        for (int i = 0; i < displayedHistory.size(); i++) {
+        if (historyDisplay != null) {
+            return historyDisplay.positionOf(streamId);
+        }
+        for (int i = 0; i < historySize(); i++) {
             if (displayedHistory.get(i).getStreamId() == streamId) {
                 return i;
             }
@@ -917,7 +1072,11 @@ public class StatisticsPlaylistFragment
         if (index < 0) {
             return; // The entry may have been removed while the complete history was loading.
         }
-        startHistoryPlayback(getPlayQueue(index), background, resume);
+        if (historyDisplay != null) {
+            requestIndexedQueue(index, queue -> startHistoryPlayback(queue, background, resume));
+        } else {
+            startHistoryPlayback(getPlayQueue(index), background, resume);
+        }
     }
 
     protected void startHistoryPlayback(final PlayQueue queue, final boolean background,
@@ -1006,12 +1165,38 @@ public class StatisticsPlaylistFragment
     }
 
     @Override
+    public void requestPlayQueue(final Consumer<PlayQueue> callback) {
+        if (historyDisplay != null) {
+            requestIndexedQueue(0, callback);
+        } else {
+            callback.accept(getPlayQueue());
+        }
+    }
+
+    private void requestIndexedQueue(final int index, final Consumer<PlayQueue> callback) {
+        if (historyDisplay == null || !displayedHistoryComplete || !isCurrentIndexedProfile()) {
+            return;
+        }
+        historyDisplay.requestQueue(index, queue -> {
+            if (isResumed() && isCurrentIndexedProfile()) {
+                callback.accept(queue);
+            }
+        }, error -> {
+            if (isResumed() && isCurrentIndexedProfile()) {
+                showSnackBarError(new ErrorInfo(error, UserAction.SOMETHING_ELSE,
+                        "Building History playback queue"));
+            }
+        });
+    }
+
+    @Override
     public PlayQueue getPlayQueue() {
+        // The synchronous legacy contract cannot expose a partial virtual list.
         return getPlayQueue(0);
     }
 
     private PlayQueue getPlayQueue(final int index) {
-        if (itemListAdapter == null || !displayedHistoryComplete) {
+        if (itemListAdapter == null || !displayedHistoryComplete || historyDisplay != null) {
             return new SinglePlayQueue(Collections.emptyList(), 0);
         }
 
@@ -1040,17 +1225,18 @@ public class StatisticsPlaylistFragment
 
     @Nullable
     private HistoryScrollAnchor captureHistoryScrollAnchor() {
-        if (!(itemsList.getLayoutManager() instanceof LinearLayoutManager)) {
+        if (itemsList == null || itemListAdapter == null
+                || !(itemsList.getLayoutManager() instanceof LinearLayoutManager)) {
             return null;
         }
         final LinearLayoutManager layout = (LinearLayoutManager) itemsList.getLayoutManager();
         final int position = layout.findFirstVisibleItemPosition();
         final int index = itemListAdapter.getItemIndex(position);
         final View view = layout.findViewByPosition(position);
-        if (index < 0 || index >= displayedHistory.size() || view == null) {
+        if (index < 0 || index >= historySize() || view == null) {
             return null;
         }
-        return new HistoryScrollAnchor(displayedHistory.get(index).getStreamId(),
+        return new HistoryScrollAnchor(historyIdAt(index),
                 layout.getDecoratedTop(view) - itemsList.getPaddingTop());
     }
 

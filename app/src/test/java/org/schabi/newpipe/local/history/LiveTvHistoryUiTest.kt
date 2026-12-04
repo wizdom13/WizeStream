@@ -24,11 +24,13 @@ import io.reactivex.rxjava3.android.plugins.RxAndroidPlugins
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.OffsetDateTime
+import java.util.function.Consumer
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,20 +47,24 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.databinding.PlaylistControlBinding
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.fragments.list.playlist.PlaylistControlViewHolder
 import org.schabi.newpipe.local.LocalItemListAdapter
 import org.schabi.newpipe.local.holder.LocalStatisticStreamItemHolder
 import org.schabi.newpipe.local.radio.RadioSongHistoryStore
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.PlayerType
 import org.schabi.newpipe.player.helper.PlayerHolder
+import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.BridgeStateSaverInitializer
 import org.schabi.newpipe.util.DirectMediaNavigation
 import org.schabi.newpipe.util.KEY_SERVICE_ID
+import org.schabi.newpipe.util.PlayButtonHelper
 import org.schabi.newpipe.util.SerializedCache
 
 /** Persisted rows, the real history fragment/adapter, and their navigation intents. */
@@ -192,7 +198,40 @@ class LiveTvHistoryUiTest {
         assertTrue(header.findViewById<View>(R.id.playlist_ctrl_play_all_button).performClick())
         val main = requireNotNull(shadowOf(context).nextStartedService)
         assertEquals(PlayerType.MAIN, main.getSerializableExtra(Player.PLAYER_TYPE))
-        assertQueue(items, queue(main))
+        val started = queue(main) as LocalMediaPlayQueue
+        assertQueue(items, started)
+        assertTrue(started.shouldOpenQueueOnStart())
+    }
+
+    @Test
+    fun playAllWaitsForDeferredQueueAndPreservesLocalMediaDestination() {
+        val items = listOf(television, local, remote("Video", StreamType.VIDEO_STREAM))
+        val selected = LocalMediaPlayQueue(items, 0)
+        val controls = PlaylistControlBinding.inflate(activity.layoutInflater)
+        var delivery: Consumer<PlayQueue>? = null
+        val provider = object : PlaylistControlViewHolder {
+            override fun getPlayQueue(): PlayQueue = error("The synchronous queue must not be used")
+
+            override fun requestPlayQueue(callback: Consumer<PlayQueue>) {
+                delivery = callback
+            }
+        }
+        activity.setContentView(controls.root)
+        controls.root.visibility = View.VISIBLE
+        PlayButtonHelper.initPlaylistControlClickListener(activity, controls, provider)
+
+        assertFalse(selected.shouldOpenQueueOnStart())
+        assertTrue(controls.playlistCtrlPlayAllButton.performClick())
+        assertNotNull(delivery)
+        assertNull(shadowOf(context).nextStartedService)
+        requireNotNull(delivery).accept(selected)
+
+        val main = requireNotNull(shadowOf(context).nextStartedService)
+        assertEquals(PlayerType.MAIN, main.getSerializableExtra(Player.PLAYER_TYPE))
+        val started = queue(main) as LocalMediaPlayQueue
+        assertQueue(items, started)
+        assertTrue(started.consumeOpenQueueOnStart())
+        assertFalse(started.consumeOpenQueueOnStart())
     }
 
     @Test
@@ -237,11 +276,15 @@ class LiveTvHistoryUiTest {
             val id = database.streamDAO().upsert(entity)
             database.streamHistoryDAO().insert(StreamHistoryEntity(id, latest.minusMinutes(index.toLong()), 1, profile))
         }
-        fragment = StatisticsPlaylistFragment()
+        fragment = EagerHistoryFixture()
         activity.supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_holder, fragment).commitNow()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(items.size, adapter.itemsList.size)
+    }
+
+    class EagerHistoryFixture : StatisticsPlaylistFragment() {
+        override fun useIndexedHistory(): Boolean = false
     }
 
     private fun row(index: Int): LocalStatisticStreamItemHolder {

@@ -450,6 +450,8 @@ class HistoryPreviewUiTest {
         var startedBackground = false
         var startedResume = false
 
+        override fun useIndexedHistory(): Boolean = false
+
         override fun getHistoryForDisplay(showPreview: Boolean): Flowable<HistoryLoadSnapshot> {
             requestedPreview = showPreview
             return source

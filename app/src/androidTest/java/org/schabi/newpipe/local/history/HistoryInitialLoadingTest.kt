@@ -210,7 +210,7 @@ class HistoryInitialLoadingTest {
             }
             awaitCondition {
                 var ready = false
-                withList { _, adapter -> ready = adapter.itemsList.size == 250 }
+                withList { _, adapter -> ready = adapter.logicalItemCount == 250 && adapter.residentItemCount > 0 }
                 ready
             }
             withList { list, adapter ->
@@ -223,7 +223,7 @@ class HistoryInitialLoadingTest {
                 var ready = false
                 withList { list, adapter ->
                     val layout = list.layoutManager as LinearLayoutManager
-                    ready = adapter.itemsList.size == 250 &&
+                    ready = adapter.logicalItemCount == 250 && adapter.residentItemCount > 0 &&
                         adapter.getItemIndex(layout.findFirstVisibleItemPosition()) == 180
                 }
                 return ready
@@ -231,6 +231,51 @@ class HistoryInitialLoadingTest {
             awaitCondition { atSavedPosition() }
             scenario.recreate()
             awaitCondition { atSavedPosition() }
+        }
+    }
+
+    @Test
+    fun indexedDisplayLoadsDeepWindowsAndBuildsTheCompleteSelectedQueue() {
+        seedHistory(650)
+        launchMainActivity().use { scenario ->
+            lateinit var fragment: StatisticsPlaylistFragment
+            scenario.onActivity { activity ->
+                fragment = StatisticsPlaylistFragment()
+                activity.supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragment_holder, fragment).addToBackStack(null).commit()
+                activity.supportFragmentManager.executePendingTransactions()
+            }
+            fun adapter() = fragment.requireView().findViewById<RecyclerView>(R.id.items_list).adapter as LocalItemListAdapter
+            awaitCondition {
+                var ready = false
+                scenario.onActivity {
+                    ready = adapter().logicalItemCount == 650 && adapter().residentItemCount > 0
+                }
+                ready
+            }
+            scenario.onActivity {
+                val list = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+                (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(adapter().getAdapterPositionForItemIndex(540), 0)
+            }
+            awaitCondition {
+                var ready = false
+                scenario.onActivity {
+                    ready = adapter().getItemAt(540) != null
+                    assertTrue(adapter().residentItemCount <= HistoryPagedDisplay.PAGE_SIZE * HistoryPagedDisplay.MAX_WINDOWS)
+                    assertTrue(adapter().itemsList.isEmpty())
+                }
+                ready
+            }
+            val completed = CountDownLatch(1)
+            val urls = java.util.concurrent.atomic.AtomicReference<List<String>>()
+            scenario.onActivity {
+                fragment.requestPlayQueue { queue ->
+                    urls.set(queue.streams.map { item -> item.url })
+                    completed.countDown()
+                }
+            }
+            assertTrue("Full selected queue was not delivered", completed.await(20, TimeUnit.SECONDS))
+            assertEquals(manager.streamStatistics.blockingFirst().map { it.streamEntity.url }, urls.get())
         }
     }
 
@@ -285,13 +330,16 @@ class HistoryInitialLoadingTest {
                 })
                 list.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
                     override fun onPreDraw(): Boolean {
-                        val rows = (list.adapter as LocalItemListAdapter).itemsList.size
-                        if (rows > 0 && list.childCount > 0 && firstLayout.count > 0) {
-                            firstLayoutRows = rows
+                        val adapter = list.adapter as LocalItemListAdapter
+                        val rows = adapter.logicalItemCount
+                        val resident = adapter.residentItemCount
+                        if (resident > 0 && list.childCount > 0 && firstLayout.count > 0) {
+                            firstLayoutRows = resident
                             firstLayoutMs = elapsedMillis(start)
                             firstLayout.countDown()
                         }
-                        if (rows == count && list.childCount > 0) {
+                        if (rows == count && resident > 0 && list.childCount > 0) {
+                            assertTrue(resident <= HistoryPagedDisplay.PAGE_SIZE * HistoryPagedDisplay.MAX_WINDOWS)
                             completeLayoutMs = elapsedMillis(start)
                             maxAttachedChildren = attachedChildrenPeak
                             completeViewportHeight = list.height

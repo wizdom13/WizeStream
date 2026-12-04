@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.local.history
 
+import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.Instant
@@ -10,6 +11,9 @@ import java.util.Locale
 import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
+import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
+import org.schabi.newpipe.player.playqueue.PlayQueue
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 
 /** Stable ordered IDs and dates only; no StreamEntity, thumbnail, or filter projection is retained. */
 internal class HistorySelectionIndex private constructor(
@@ -73,6 +77,22 @@ internal class HistoryIndexedReader(
                 check(byId.size == ids.size) { "History selection changed; reload the index" }
                 ids.map { id -> checkNotNull(byId[id]) { "History selection changed; reload the index" } }
             }
+            .subscribeOn(Schedulers.io())
+    }
+
+    /** Explicit playback owns a full queue, but does not retain display rows between batches. */
+    fun readQueue(index: HistorySelectionIndex, start: Int): Single<PlayQueue> {
+        require(start in 0 until index.size)
+        val pageSize = HistoryPageReader.MAX_PAGE_SIZE
+        val pageCount = (index.size - 1) / pageSize + 1
+        return Flowable.range(0, pageCount)
+            .concatMapSingle { page ->
+                readWindow(index, page * pageSize, pageSize).map { rows ->
+                    rows.map(StreamStatisticsEntry::toPlayQueueItem)
+                }
+            }
+            .collect({ ArrayList<PlayQueueItem>(index.size) }, { queue, page -> queue.addAll(page) })
+            .map<PlayQueue> { LocalMediaPlayQueue(it, start) }
             .subscribeOn(Schedulers.io())
     }
 
