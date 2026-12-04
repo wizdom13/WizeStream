@@ -38,6 +38,12 @@ Use **Most viewed first** to order cached feed items by their available view cou
 
 Feeds are not unlimited historical archives. A refresh can improve freshness without guaranteeing that every older channel upload is collected.
 
+## Fetch limits (since 1.60.0)
+
+Content settings separates **Fetch channel tabs**, **What’s New fetch limit**, and **Keep older fetched items**. Choose a calendar range (today, today and yesterday, seven or 30 days) or the latest five, ten or 25 unique items per subscription across selected tabs. Live/upcoming and unknown-date items have special retention rules. The default retains the earlier feed range and cached entries.
+
+Custom limits and cache replacement use full extraction, even when fast RSS refresh is selected. Turning off **Keep older fetched items** replaces eligible dated feed membership only after a complete successful refresh; existing History, Likes, playlists and protected live/unknown items remain. Partial results and cancelled refreshes cannot authorize replacement. See the [published feed policy](https://github.com/wizdom13/WizeStream/blob/v1.60.0/docs/feed-fetch-policy.md).
+
 ## Refresh and notifications
 
 Pull down at the top of a feed to refresh, whether it is opened from Home or Subscriptions and whether its header is expanded or collapsed. If you enable floating refresh controls, the floating **Refresh/Cancel** button is the alternative to the pull gesture. Progressive refresh can show updates as they arrive instead of waiting for every channel to finish. **Refresh all now** bypasses the ordinary refresh threshold while still respecting muted channels.
