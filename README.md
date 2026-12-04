@@ -122,16 +122,15 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest release checked for this documentation is
-[**WizeStream 1.59.0 (2 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.59.0),
-tagged at [`d97287cd`](https://github.com/wizdom13/WizeStream/tree/d97287cd142496a81ee97f09ef53830844696869).
-The source review on **3 December 2026** covers that same commit, with Android version code
-**1059000**. See the [numbered release notes](docs/changelogs.md#wizestream-1590-1059000)
-and [release availability page](https://wizestream.org/releases.html) for version-specific details.
+The latest published release is
+[**WizeStream 1.60.0 (3 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.60.0),
+tagged at [`c4b9dcc0`](https://github.com/wizdom13/WizeStream/tree/c4b9dcc0d31b515812ad64097ce47824d68ad6f9),
+with Android version code **1060000**. See the
+[numbered release notes](docs/changelogs.md#wizestream-1600-1060000)
+and [published releases](https://github.com/wizdom13/WizeStream/releases) for version-specific details.
 
-The current source is being prepared as **WizeStream 1.60.0 (`1060000`)**, with
-[numbered release notes](docs/changelogs.md#wizestream-1600-1060000) dated 3 December 2026.
-**1.59.0 remains the latest published release.**
+The existing comparison below remains pinned to its reviewed 1.59.0 snapshot. Changes
+merged to `pipe` after the 1.60.0 tag are development changes, not yet part of that release.
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
@@ -154,7 +153,7 @@ controls from station artwork, and M3U/PLS import and export for saved radio sta
 also cover Details header spacing, Learning playlists with missing uploader names, unavailable
 podcast subscriber counts, and recovery when video adjustments cannot initialize.
 
-**Prepared for 1.60.0 (unreleased):** configurable What’s New refresh limits, optional VPN
+**Included in 1.60.0:** configurable What’s New refresh limits, optional VPN
 requirements, downloaded-media likes, larger podcast feeds, saved radio station editing and
 ordering, player action customization, and full radio/TV backups. Further fixes improve
 fullscreen sizing, downloaded captions and artwork, notification seeking, live buffering,
