@@ -106,6 +106,11 @@ class ContentTranslationDialog : DialogFragment() {
             }.showNow(manager, TAG)
         }
 
+        internal fun dismissForOwner(owner: Fragment) {
+            if (!owner.isAdded) return
+            (owner.childFragmentManager.findFragmentByTag(TAG) as? ContentTranslationDialog)?.dismissAllowingStateLoss()
+        }
+
         internal fun failureMessage(failure: Failure): Int = when (failure) {
             Failure.LANGUAGE_UNDETECTED -> R.string.content_translation_language_undetected
             Failure.ALREADY_TARGET_LANGUAGE -> R.string.content_translation_same_language

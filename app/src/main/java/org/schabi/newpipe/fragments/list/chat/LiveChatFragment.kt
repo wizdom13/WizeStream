@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.bulletComments.BulletCommentsInfoItem
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
+import org.schabi.newpipe.fragments.detail.ContentTextActions
+import org.schabi.newpipe.fragments.detail.ContentTranslationDialog
 import org.schabi.newpipe.player.LiveChatRecorder
 import org.schabi.newpipe.player.LiveChatRecordingDialog
 import org.schabi.newpipe.player.LiveChatRepository
@@ -58,8 +60,13 @@ class LiveChatFragment : Fragment() {
     private val visibilityListener = ViewTreeObserver.OnGlobalLayoutListener {
         if (view?.isShown == true) startIfVisible() else stop()
     }
-    private val rows = ArrayList<String>()
-    private var adapter: ArrayAdapter<String>? = null
+    internal var translateMessage: (Fragment, String) -> Unit = ContentTranslationDialog::show
+    private data class ChatRow(val author: String, val text: String) {
+        override fun toString(): String = if (author.isEmpty()) text else "$author: $text"
+    }
+
+    private val rows = ArrayList<ChatRow>()
+    private var adapter: ArrayAdapter<ChatRow>? = null
     private var status: TextView? = null
     private var list: ListView? = null
     private var retryButton: Button? = null
@@ -189,9 +196,16 @@ class LiveChatFragment : Fragment() {
                 messagePopup?.dismiss()
                 messagePopup = PopupMenu(ContextThemeWrapper(requireContext(), R.style.WizeStreamPopupMenu), row).apply {
                     menu.add(0, android.R.id.copy, 0, android.R.string.copy)
+                    if (ContentTextActions.canTranslate(message.text)) {
+                        menu.add(0, TRANSLATE_MESSAGE_ACTION, 1, R.string.comment_translate)
+                    }
                     setOnMenuItemClickListener { item ->
-                        if (item.itemId != android.R.id.copy) return@setOnMenuItemClickListener false
-                        ShareUtils.copyToClipboard(requireContext(), message)
+                        if (!isAdded || this@LiveChatFragment.view == null) return@setOnMenuItemClickListener false
+                        when (item.itemId) {
+                            android.R.id.copy -> ShareUtils.copyToClipboard(requireContext(), message.toString())
+                            TRANSLATE_MESSAGE_ACTION -> translateMessage(this@LiveChatFragment, message.text)
+                            else -> return@setOnMenuItemClickListener false
+                        }
                         true
                     }
                     show()
@@ -286,7 +300,7 @@ class LiveChatFragment : Fragment() {
                 likeCount = CommentsInfoItem.NO_LIKE_COUNT
             }
             if (text.isNotEmpty() && !rules.isBlocked(comment)) {
-                rows.add(if (author.isEmpty()) text else "$author: $text")
+                rows.add(ChatRow(author, text))
             }
         }
         while (rows.size > 200) rows.removeAt(0)
@@ -297,6 +311,10 @@ class LiveChatFragment : Fragment() {
     private fun stop() {
         collection?.cancel()
         collection = null
+        // A hidden or replaced chat must not retain a pending text action or translation.
+        messagePopup?.dismiss()
+        messagePopup = null
+        ContentTranslationDialog.dismissForOwner(this)
     }
 
     override fun onDestroyView() {
@@ -322,6 +340,7 @@ class LiveChatFragment : Fragment() {
     } == true
 
     companion object {
+        internal const val TRANSLATE_MESSAGE_ACTION = 1
         private const val SERVICE = "service"
         private const val URL = "url"
 
