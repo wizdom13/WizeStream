@@ -1494,13 +1494,19 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     private fun refreshFeed(ignoreOutdatedThreshold: Boolean) {
         hideNewItemsLoaded(false)
+        val selectedContent = quickFilters.selection(selectedStreamFilters).contentFilters
+        val upcomingRequested = if (selectedContent.isEmpty()) {
+            viewModel.getShowFutureItemsFromPreferences()
+        } else {
+            StreamListFilter.UPCOMING in selectedContent
+        }
         getActivity()?.startService(
             FeedLoadService.createLoadIntent(
                 requireContext(),
                 groupId,
                 FeedScope.forFeeds(requireContext()),
                 ignoreOutdatedThreshold
-            )
+            ).putExtra(FeedLoadService.EXTRA_UPCOMING_REQUESTED, upcomingRequested)
         )
         listState = null
     }

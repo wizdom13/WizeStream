@@ -28,6 +28,7 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.feed.FeedExtractor
 import org.schabi.newpipe.extractor.feed.FeedInfo
+import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.ktx.getStringSafe
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
@@ -63,6 +64,7 @@ class FeedLoadManager @JvmOverloads constructor(
     private val cancelNotifier = BehaviorProcessor.createDefault(false)
     private val feedResultsHolder = FeedResultsHolder()
     private var feedScope: FeedScope? = null
+    internal var upcomingRequested: Boolean? = null
 
     val notification: Flowable<FeedLoadState> = notificationUpdater.map { description ->
         FeedLoadState(description, maxProgress.get(), currentProgress.get())
@@ -191,7 +193,7 @@ class FeedLoadManager @JvmOverloads constructor(
                     createFeedLoadRequest(subscription, useFeedExtractor)
                 }
                 val (dedicatedFeedRequests, fullExtractionRequests) = requests.partition {
-                    it.feedExtractor != null || it.feedExtractorError != null
+                    !it.supplementUpcoming && (it.feedExtractor != null || it.feedExtractorError != null)
                 }
 
                 Flowable.merge(
@@ -257,12 +259,23 @@ class FeedLoadManager @JvmOverloads constructor(
         }
 
         return try {
+            val extractor = PodcastEpisodeStorage.withProfile(profileId) {
+                NewPipe.getService(subscriptionEntity.serviceId)
+                    .getFeedExtractor(subscriptionEntity.url)
+            }
+            val mode = feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
+                ?: subscriptionEntity.youtubeModeMask
+            val showUpcoming = upcomingRequested ?: PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(context.getString(R.string.feed_show_future_items_key), true)
             FeedLoadRequest(
                 subscriptionEntity,
-                feedExtractor = PodcastEpisodeStorage.withProfile(profileId) {
-                    NewPipe.getService(subscriptionEntity.serviceId)
-                        .getFeedExtractor(subscriptionEntity.url)
-                }
+                feedExtractor = extractor,
+                supplementUpcoming = extractor != null && ScheduledLiveFeedSupplement.enabled(
+                    subscriptionEntity.serviceId,
+                    mode,
+                    showUpcoming,
+                    ChannelTabs.LIVESTREAMS in fetchOptions.tabs
+                )
             )
         } catch (error: Throwable) {
             FeedLoadRequest(subscriptionEntity, feedExtractorError = error)
@@ -374,6 +387,22 @@ class FeedLoadManager @JvmOverloads constructor(
                 errors.addAll(feedInfo.errors)
                 originalInfo = feedInfo
                 streams = feedInfo.relatedItems
+                if (request.supplementUpcoming) {
+                    val stillEligible = {
+                        val latest = subscriptionManager.getSubscriptionById(subscriptionEntity.uid)
+                        latest != null && latest.url == subscriptionEntity.url &&
+                            latest.serviceId == subscriptionEntity.serviceId &&
+                            latest.youtubeModeMask == subscriptionEntity.youtubeModeMask &&
+                            canRefreshSubscription(latest, manualRequest)
+                    }
+                    streams = ScheduledLiveFeedSupplement.load(
+                        rss = feedInfo.relatedItems,
+                        channelUrl = feedInfo.url,
+                        stillEligible = stillEligible,
+                        errors = errors,
+                        fetch = { tab -> getChannelTab(subscriptionEntity.serviceId, tab, true).blockingGet() }
+                    )
+                }
             }
 
             if (originalInfo == null) {
@@ -419,6 +448,12 @@ class FeedLoadManager @JvmOverloads constructor(
                     streams!!,
                     errors
                 ).also { update ->
+                    // A bounded RSS/Live-tab refresh never proves that all prior live memberships
+                    // are obsolete. The full channel route must also have completed its fetch.
+                    if (subscriptionEntity.serviceId == ServiceList.YouTube.serviceId) {
+                        update.allowLiveMembershipReplacement = request.feedExtractor == null && complete &&
+                            ChannelTabs.LIVESTREAMS in fetchedTabs
+                    }
                     if (fetchOptions.custom) {
                         update.fetchContext = FeedRefreshContext(
                             options = fetchOptions,
@@ -575,7 +610,8 @@ class FeedLoadManager @JvmOverloads constructor(
                                 uploaderAvatarUrl = info.avatarUrl,
                                 // Custom policy writes replace only the scoped plan below. Partial,
                                 // capped or excluded tabs cannot remove old live memberships.
-                                isComplete = !fetchOptions.custom && refresh == null && info.errors.isEmpty()
+                                isComplete = !fetchOptions.custom && refresh == null && info.errors.isEmpty() &&
+                                    info.allowLiveMembershipReplacement
                             )
                             if (replacement.isNotEmpty()) {
                                 FeedCacheReplacement.apply(feedDatabaseManager.database(), profileId, info.uid, updateModeMask, replacement)
@@ -668,7 +704,7 @@ class FeedLoadManager @JvmOverloads constructor(
 
         /**
          * Wait a short random delay between full YouTube channel batches to avoid being rate
-         * limited. Dedicated RSS feeds are not delayed.
+         * limited. Dedicated RSS-only feeds are not delayed.
          */
         private val DELAY_BETWEEN_BATCHES_MILLIS = (500L..1500L)
     }
@@ -679,10 +715,11 @@ private class FeedRefreshDiscarded : RuntimeException()
 private data class FeedLoadRequest(
     val subscriptionEntity: SubscriptionEntity,
     val feedExtractor: FeedExtractor? = null,
-    val feedExtractorError: Throwable? = null
+    val feedExtractorError: Throwable? = null,
+    val supplementUpcoming: Boolean = false
 ) {
     val isFullYouTubeExtraction: Boolean
-        get() = FeedExtractionPlanner.isFullYouTubeExtraction(
+        get() = supplementUpcoming || FeedExtractionPlanner.isFullYouTubeExtraction(
             isYouTube = subscriptionEntity.serviceId == ServiceList.YouTube.serviceId,
             hasDedicatedFeedExtractor = feedExtractor != null,
             feedExtractorLookupFailed = feedExtractorError != null
