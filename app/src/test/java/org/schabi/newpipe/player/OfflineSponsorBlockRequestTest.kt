@@ -19,14 +19,22 @@ class OfflineSponsorBlockRequestTest {
         val worker = ArrayDeque<FutureTask<Unit>>()
         val main = ArrayDeque<Runnable>()
         val reads = mutableListOf<String>()
+        val cancellations = mutableListOf<String>()
+        var failRead = false
         val results = mutableListOf<String>()
         var current = true
         val request = OfflineSponsorBlockRequest(
             { task -> FutureTask(task, Unit).also(worker::addLast) },
             { main.addLast(it) },
             { uri ->
-                reads += uri
-                listOf(SponsorBlockSegment(uri, 1000.0, 2000.0, SponsorBlockCategory.SPONSOR, SponsorBlockAction.SKIP, 0))
+                OfflineSponsorBlockRequest.ReadOperation(
+                    {
+                        reads += uri
+                        check(!failRead)
+                        listOf(SponsorBlockSegment(uri, 1000.0, 2000.0, SponsorBlockCategory.SPONSOR, SponsorBlockAction.SKIP, 0))
+                    },
+                    { cancellations += uri }
+                )
             }
         )
 
@@ -53,6 +61,7 @@ class OfflineSponsorBlockRequestTest {
         h.load("first")
         h.worker.removeFirst().run()
         h.load("second")
+        assertEquals(listOf("first"), h.cancellations)
         h.main.removeFirst().run()
         assertTrue(h.results.isEmpty())
         h.worker.removeFirst().run()
@@ -72,6 +81,27 @@ class OfflineSponsorBlockRequestTest {
         h.request.cancel()
         h.main.removeFirst().run()
         assertTrue(h.results.isEmpty())
+    }
+
+    @Test
+    fun failedReadDeliversEmptyResultAndDoesNotRetainTheOperation() {
+        val h = Harness()
+        h.failRead = true
+        var delivered = false
+        h.request.load("failed", { true }) { segments ->
+            delivered = true
+            assertTrue(segments.isEmpty())
+        }
+        h.worker.removeFirst().run()
+        h.main.removeFirst().run()
+        assertTrue(delivered)
+        h.request.cancel()
+        assertTrue(h.cancellations.isEmpty())
+        h.failRead = false
+        h.load("next")
+        h.worker.removeFirst().run()
+        h.main.removeFirst().run()
+        assertEquals(listOf("next"), h.results)
     }
 
     @Test

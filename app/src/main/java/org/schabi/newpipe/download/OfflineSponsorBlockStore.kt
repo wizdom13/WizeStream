@@ -2,6 +2,7 @@ package org.schabi.newpipe.download
 
 import android.content.Context
 import android.net.Uri
+import android.os.CancellationSignal
 import android.system.Os
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,8 +37,11 @@ object OfflineSponsorBlockStore {
     }
 
     @JvmStatic
-    fun load(context: Context, uri: String): List<SponsorBlockSegment> = runCatching {
-        val identity = fileIdentity(context, uri) ?: return emptyList()
+    fun load(context: Context, uri: String): List<SponsorBlockSegment> = load(context, uri, null)
+
+    internal fun load(context: Context, uri: String, signal: CancellationSignal?): List<SponsorBlockSegment> = runCatching {
+        val identity = fileIdentity(context, uri, signal) ?: return emptyList()
+        signal?.throwIfCanceled()
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val saved = prefs.getString(identity.first, null) ?: return emptyList()
         val json = JSONObject(saved)
@@ -69,8 +73,8 @@ object OfflineSponsorBlockStore {
 
     // A downloaded file may be opened through SAF, MediaStore, or our FileProvider.
     // Descriptor identity follows the same file across those URI aliases without title matching.
-    private fun fileIdentity(context: Context, uri: String): Pair<String, Long>? = runCatching {
-        context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { descriptor ->
+    private fun fileIdentity(context: Context, uri: String, signal: CancellationSignal? = null): Pair<String, Long>? = runCatching {
+        context.contentResolver.openFileDescriptor(Uri.parse(uri), "r", signal)?.use { descriptor ->
             val stat = Os.fstat(descriptor.fileDescriptor)
             "file:${stat.st_dev}:${stat.st_ino}:${stat.st_mtime}:${stat.st_size}" to stat.st_size
         }
