@@ -5,18 +5,22 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.os.Build;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
 import org.schabi.newpipe.streams.io.SharpStream;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 
 final class Mp3FromAudio extends Postprocessing {
+    private static final String TAG = "Mp3FromAudio";
     private static final long CODEC_TIMEOUT_US = 10_000;
     private static final int COPY_BUFFER_SIZE = 128 * 1_024;
 
@@ -41,10 +45,18 @@ final class Mp3FromAudio extends Postprocessing {
         }
 
         try {
-            transcode(outputFile, bitrate);
+            // The source stays intact until replacement. In particular, DocumentFile.length()
+            // may query a content provider; do not repeat that query for every PCM buffer.
+            final long sourceLength = getMission().storage.length();
+            final long started = System.nanoTime();
+            transcode(outputFile, bitrate, sourceLength);
+            final long transcoded = System.nanoTime();
             throwIfCancellationRequested();
             replaceDownloadedFile(outputFile);
             throwIfCancellationRequested();
+            Log.d(TAG, "MP3 conversion timing (ms): transcode="
+                    + (transcoded - started) / 1_000_000L
+                    + ", replace=" + (System.nanoTime() - transcoded) / 1_000_000L);
             getMission().length = getMission().storage.length();
             getMission().done = getMission().length;
             return OK_RESULT;
@@ -54,12 +66,14 @@ final class Mp3FromAudio extends Postprocessing {
         }
     }
 
-    private void transcode(@NonNull final File outputFile, final int bitrate) throws IOException {
+    private void transcode(@NonNull final File outputFile, final int bitrate,
+                           final long sourceLength) throws IOException {
         final MediaExtractor extractor = new MediaExtractor();
         MediaCodec decoder = null;
         try (SharpStreamMediaDataSource source = new SharpStreamMediaDataSource(
-                getMission().storage.getStream(), getMission().storage.length());
-             FileOutputStream output = new FileOutputStream(outputFile)) {
+                getMission().storage.getStream(), sourceLength);
+             OutputStream output = new BufferedOutputStream(
+                     new FileOutputStream(outputFile), COPY_BUFFER_SIZE)) {
             extractor.setDataSource(source);
             final int audioTrack = findAudioTrack(extractor);
             extractor.selectTrack(audioTrack);
@@ -83,7 +97,7 @@ final class Mp3FromAudio extends Postprocessing {
             decoder.start();
             final long durationUs = inputFormat.containsKey(MediaFormat.KEY_DURATION)
                     ? inputFormat.getLong(MediaFormat.KEY_DURATION) : -1;
-            decodeToMp3(extractor, decoder, output, bitrate, durationUs);
+            decodeToMp3(extractor, decoder, output, bitrate, durationUs, sourceLength);
         } finally {
             extractor.release();
             if (decoder != null) {
@@ -109,9 +123,10 @@ final class Mp3FromAudio extends Postprocessing {
 
     private void decodeToMp3(final MediaExtractor extractor,
                              final MediaCodec decoder,
-                             final FileOutputStream output,
+                             final OutputStream output,
                              final int bitrate,
-                             final long durationUs) throws IOException {
+                             final long durationUs,
+                             final long sourceLength) throws IOException {
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputEnded = false;
         boolean outputEnded = false;
@@ -119,7 +134,7 @@ final class Mp3FromAudio extends Postprocessing {
 
         try {
             while (!outputEnded) {
-            throwIfCancellationRequested();
+                throwIfCancellationRequested();
                 if (!inputEnded) {
                     final int inputIndex = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US);
                     if (inputIndex >= 0) {
@@ -172,7 +187,7 @@ final class Mp3FromAudio extends Postprocessing {
                         decoded.position(info.offset);
                         decoded.limit(info.offset + info.size);
                         encoder.encode(decoded.slice());
-                        reportProgress(info.presentationTimeUs, durationUs);
+                        reportProgress(info.presentationTimeUs, durationUs, sourceLength);
                     }
                     outputEnded = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
                     decoder.releaseOutputBuffer(outputIndex, false);
@@ -189,11 +204,11 @@ final class Mp3FromAudio extends Postprocessing {
         }
     }
 
-    private void reportProgress(final long presentationTimeUs, final long durationUs) {
+    private void reportProgress(final long presentationTimeUs, final long durationUs,
+                                final long sourceLength) {
         if (durationUs <= 0 || presentationTimeUs < 0) {
             return;
         }
-        final long sourceLength = getMission().storage.length();
         getMission().length = sourceLength;
         getMission().done = Math.min(sourceLength, (long) (sourceLength
                 * Math.min(1.0d, (double) presentationTimeUs / durationUs)));
