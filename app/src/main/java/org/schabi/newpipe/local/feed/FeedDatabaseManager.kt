@@ -216,6 +216,8 @@ class FeedDatabaseManager @JvmOverloads constructor(
             val uploadDate = stream.uploadDate
 
             when {
+                stream.upcomingStatus == true -> stream
+
                 uploadDate == null && (
                     stream.streamType in setOf(
                         StreamType.VIDEO_STREAM,

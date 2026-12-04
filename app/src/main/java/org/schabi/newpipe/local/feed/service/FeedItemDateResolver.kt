@@ -19,6 +19,7 @@ internal object FeedItemDateResolver {
     fun applyApproximateDates(streams: List<StreamInfoItem>, fetchedAt: OffsetDateTime) {
         streams.filter {
             it.serviceId == ServiceList.YouTube.serviceId && it.uploadDate == null &&
+                it.upcomingStatus != true &&
                 it.streamType in setOf(StreamType.VIDEO_STREAM, StreamType.AUDIO_STREAM)
         }
             .forEachIndexed { index, stream ->
