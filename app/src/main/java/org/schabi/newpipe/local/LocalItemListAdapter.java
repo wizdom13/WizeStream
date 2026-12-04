@@ -101,6 +101,7 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
 
     private final LocalItemBuilder localItemBuilder;
     private final ArrayList<LocalItem> localItems;
+    @Nullable private LocalItemWindowSource windowSource;
     private final HistoryRecordManager recordManager;
     private final VideoNoteBadges noteBadges;
     private final DateTimeFormatter dateTimeFormatter;
@@ -263,7 +264,7 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
      * @return adapter position, or {@link RecyclerView#NO_POSITION} when invalid
      */
     public int getAdapterPositionForItemIndex(final int itemIndex) {
-        if (itemIndex < 0 || itemIndex >= localItems.size()) {
+        if (itemIndex < 0 || itemIndex >= getLogicalItemCount()) {
             return RecyclerView.NO_POSITION;
         }
         final int row = separatorProvider == null ? itemIndex : rows.indexOf(itemIndex);
@@ -360,6 +361,10 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
     }
 
     public void clearStreamItemList() {
+        if (windowSource != null) {
+            setWindowSource(null);
+            return;
+        }
         if (localItems.isEmpty()) {
             return;
         }
@@ -421,8 +426,38 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
         }
     }
 
+    /**
+     * Only the read-only History display uses this mode; playlist edits remain eager.
+     * @param source read-only window source, or null to clear it
+     */
+    public void setWindowSource(@Nullable final LocalItemWindowSource source) {
+        if (source != null && separatorProvider != null) {
+            throw new IllegalStateException("Windowed lists cannot have editable separators");
+        }
+        localItems.clear();
+        windowSource = source;
+        rebuildRows();
+        notifyDataSetChanged();
+    }
+
+    public int getLogicalItemCount() {
+        return windowSource == null ? localItems.size() : windowSource.getItemCount();
+    }
+
+    public int getResidentItemCount() {
+        return windowSource == null ? localItems.size() : windowSource.getResidentItemCount();
+    }
+
+    @Nullable
+    public LocalItem getItemAt(final int index) {
+        if (index < 0 || index >= getLogicalItemCount()) {
+            return null;
+        }
+        return windowSource == null ? localItems.get(index) : windowSource.itemAt(index);
+    }
+
     private int rowCount() {
-        return separatorProvider == null ? localItems.size() : rows.size();
+        return separatorProvider == null ? getLogicalItemCount() : rows.size();
     }
 
     private int itemIndexAtRow(final int row) {
@@ -475,6 +510,9 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
         if (itemIndex < 0) {
             return SEPARATOR_TYPE;
         }
+        if (windowSource != null) {
+            return statisticsViewType();
+        }
         final LocalItem item = localItems.get(itemIndex);
         switch (item.getLocalItemType()) {
             case PLAYLIST_LOCAL_ITEM:
@@ -514,18 +552,20 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
                     return STREAM_PLAYLIST_HOLDER_TYPE;
                 }
             case STATISTIC_STREAM_ITEM:
-                if (itemViewMode == ItemViewMode.CARD) {
-                    return STREAM_STATISTICS_CARD_HOLDER_TYPE;
-                } else if (itemViewMode == ItemViewMode.GRID) {
-                    return STREAM_STATISTICS_GRID_HOLDER_TYPE;
-                } else {
-                    return STREAM_STATISTICS_HOLDER_TYPE;
-                }
+                return statisticsViewType();
             default:
                 Log.e(TAG, "No holder type has been considered for item: ["
                         + item.getLocalItemType() + "]");
                 return -1;
         }
+    }
+
+    private int statisticsViewType() {
+        return switch (itemViewMode) {
+            case CARD -> STREAM_STATISTICS_CARD_HOLDER_TYPE;
+            case GRID -> STREAM_STATISTICS_GRID_HOLDER_TYPE;
+            default -> STREAM_STATISTICS_HOLDER_TYPE;
+        };
     }
 
     @NonNull
@@ -602,9 +642,25 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
         if (holder instanceof LocalItemHolder) {
             position = getItemIndex(position);
 
-            ((LocalItemHolder) holder)
-                    .updateFromItem(localItems.get(position), recordManager, dateTimeFormatter);
-            noteBadges.bindLocal(holder.itemView, localItems.get(position));
+            final LocalItem item = getItemAt(position);
+            if (item == null) {
+                // Keep the measured row geometry, but never expose a recycled row's content
+                // or actions while its page is loading.
+                holder.itemView.setVisibility(View.INVISIBLE);
+                holder.itemView.setOnClickListener(null);
+                holder.itemView.setOnLongClickListener(null);
+                org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(
+                        holder.itemView.findViewById(R.id.itemThumbnailView));
+                StreamUploaderBinding.clear(holder.itemView);
+                noteBadges.clear(holder.itemView);
+                if (windowSource != null && position >= 0) {
+                    windowSource.requestItem(position);
+                }
+                return;
+            }
+            holder.itemView.setVisibility(View.VISIBLE);
+            ((LocalItemHolder) holder).updateFromItem(item, recordManager, dateTimeFormatter);
+            noteBadges.bindLocal(holder.itemView, item);
             if (holder instanceof LocalBookmarkPlaylistItemHolder
                     || holder instanceof RemoteBookmarkPlaylistItemHolder
                     || holder instanceof LocalPlaylistStreamItemHolder) {
@@ -663,7 +719,9 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
     @Override
     public void onBindViewHolder(@NonNull final RecyclerView.ViewHolder holder, final int position,
                                  @NonNull final List<Object> payloads) {
-        if (!payloads.isEmpty() && holder instanceof LocalItemHolder) {
+        if (windowSource != null) {
+            onBindViewHolder(holder, position);
+        } else if (!payloads.isEmpty() && holder instanceof LocalItemHolder) {
             for (final Object payload : payloads) {
                 if (payload instanceof StreamStateEntity) {
                     ((LocalItemHolder) holder).updateState(localItems

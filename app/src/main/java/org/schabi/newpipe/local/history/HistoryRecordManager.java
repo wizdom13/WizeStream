@@ -358,6 +358,14 @@ public class HistoryRecordManager {
                 .subscribeOn(Schedulers.io());
     }
 
+    String getProfileId() {
+        return profileId;
+    }
+
+    HistoryIndexedReader createIndexedReader() {
+        return new HistoryIndexedReader(streamHistoryTable, profileId);
+    }
+
     public Flowable<List<StreamStatisticsEntry>> getStreamStatistics() {
         return streamHistoryTable.getStatisticsForProfile(profileId)
                 .subscribeOn(Schedulers.io());

@@ -494,7 +494,7 @@ class HistoryHomeNavigationTest {
         list.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             private var previousCount = -1
             override fun onPreDraw(): Boolean {
-                val count = (list.adapter as? LocalItemListAdapter)?.itemsList?.size ?: 0
+                val count = (list.adapter as? LocalItemListAdapter)?.logicalItemCount ?: 0
                 if (count != previousCount && count > 0 && list.childCount > 0) {
                     previousCount = count
                     trace.event("history_layout_ms=${SystemClock.uptimeMillis() - selectedAt} rows=$count children=${list.childCount} resumed=${history.isResumed}")
@@ -515,11 +515,13 @@ class HistoryHomeNavigationTest {
             val main = home(activity)
             val history = main.childFragmentManager.fragments.filterIsInstance<StatisticsPlaylistFragment>().singleOrNull { it.isResumed }
             val list = history?.view?.findViewById<RecyclerView>(R.id.items_list)
-            val count = (list?.adapter as? LocalItemListAdapter)?.itemsList?.size ?: 0
-            val ready = count >= streamCount && list != null && list.childCount > 0 && list.height > 0
+            val count = (list?.adapter as? LocalItemListAdapter)?.logicalItemCount ?: 0
+            val resident = (list?.adapter as? LocalItemListAdapter)?.residentItemCount ?: 0
+            val ready = count >= streamCount && resident > 0 && list != null && list.childCount > 0 && list.height > 0
             if (ready) {
                 assertSame("History must belong to the Home pager, not a direct fragment host", main, history!!.parentFragment)
                 assertEquals(tabPosition, activity.findViewById<ViewPager>(R.id.pager).currentItem)
+                assertTrue("History must retain only bounded metadata windows", resident <= HistoryPagedDisplay.PAGE_SIZE * HistoryPagedDisplay.MAX_WINDOWS)
                 assertTrue("History must keep recycling offscreen rows", list!!.childCount < HistoryRecordManager.INITIAL_HISTORY_SIZE)
                 assertTrue(list.height <= activity.findViewById<ViewPager>(R.id.pager).height)
                 assertFalse(history.isRemoving)

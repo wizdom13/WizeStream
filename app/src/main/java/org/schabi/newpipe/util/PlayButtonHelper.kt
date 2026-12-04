@@ -40,35 +40,41 @@ object PlayButtonHelper {
     ) {
         // click listener
         playlistControlBinding.playlistCtrlPlayAllButton.setOnClickListener {
-            NavigationHelper.playOnMainPlayer(activity, mainPlaybackQueue(fragment))
-            showHoldToAppendToastIfNeeded(activity)
+            fragment.requestPlayQueue { queue ->
+                NavigationHelper.playOnMainPlayer(activity, mainPlaybackQueue(queue))
+                showHoldToAppendToastIfNeeded(activity)
+            }
         }
         playlistControlBinding.playlistCtrlPlayPopupButton.setOnClickListener {
-            NavigationHelper.playOnPopupPlayer(activity, fragment.getPlayQueue(), false)
-            showHoldToAppendToastIfNeeded(activity)
+            fragment.requestPlayQueue { queue ->
+                NavigationHelper.playOnPopupPlayer(activity, queue, false)
+                showHoldToAppendToastIfNeeded(activity)
+            }
         }
         playlistControlBinding.playlistCtrlPlayBgButton.setOnClickListener {
-            NavigationHelper.playOnBackgroundPlayer(activity, fragment.getPlayQueue(), false)
-            showHoldToAppendToastIfNeeded(activity)
+            fragment.requestPlayQueue { queue ->
+                NavigationHelper.playOnBackgroundPlayer(activity, queue, false)
+                showHoldToAppendToastIfNeeded(activity)
+            }
         }
 
         // long click listener
         playlistControlBinding.playlistCtrlPlayAllButton.setOnLongClickListener {
-            NavigationHelper.enqueueOnPlayer(activity, fragment.getPlayQueue(), PlayerType.MAIN)
+            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.MAIN) }
             true
         }
         playlistControlBinding.playlistCtrlPlayPopupButton.setOnLongClickListener {
-            NavigationHelper.enqueueOnPlayer(activity, fragment.getPlayQueue(), PlayerType.POPUP)
+            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.POPUP) }
             true
         }
         playlistControlBinding.playlistCtrlPlayBgButton.setOnLongClickListener {
-            NavigationHelper.enqueueOnPlayer(activity, fragment.getPlayQueue(), PlayerType.AUDIO)
+            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.AUDIO) }
             true
         }
     }
 
-    private fun mainPlaybackQueue(fragment: PlaylistControlViewHolder): PlayQueue {
-        return fragment.getPlayQueue().also { queue ->
+    private fun mainPlaybackQueue(playQueue: PlayQueue): PlayQueue {
+        return playQueue.also { queue ->
             if (queue is LocalMediaPlayQueue && queue.containsLocalMedia()) {
                 queue.requestOpenQueueOnStart()
             }

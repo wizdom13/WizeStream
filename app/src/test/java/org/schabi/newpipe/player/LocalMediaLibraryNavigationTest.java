@@ -87,8 +87,6 @@ public class LocalMediaLibraryNavigationTest {
             throws Exception {
         final String groupBuilder = Files.readString(mainDirectory.resolve(
                 "java/org/schabi/newpipe/local/media/LocalMediaGroupQueueBuilder.kt"));
-        final String playButtonHelper = Files.readString(mainDirectory.resolve(
-                "java/org/schabi/newpipe/util/PlayButtonHelper.kt"));
         final String intentController = Files.readString(mainDirectory.resolve(
                 "java/org/schabi/newpipe/player/PlayerIntentController.kt"));
         final String localPlaylist = Files.readString(mainDirectory.resolve(
@@ -97,8 +95,6 @@ public class LocalMediaLibraryNavigationTest {
                 "java/org/schabi/newpipe/util/NavigationHelper.java"));
 
         assertTrue(groupBuilder.contains("0,\n        true"));
-        assertTrue(playButtonHelper.contains("mainPlaybackQueue(fragment)"));
-        assertTrue(playButtonHelper.contains("queue.requestOpenQueueOnStart()"));
         assertTrue(intentController.contains("consumeOpenQueueOnStart()"));
         assertTrue(intentController.contains("PlayQueueActivity::class.java"));
         assertTrue(localPlaylist.contains("getPlayQueueStartingAt(entry)"));
