@@ -59,12 +59,52 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         return matches(stream, state)
     }
 
-    fun matches(entry: StreamStatisticsEntry): Boolean = matches(
-        entry.toStreamInfoItem(),
-        StreamStateEntity(entry.streamId, entry.progressMillis),
-        includeAudio = true,
-        contentCategory = entry.streamEntity.contentCategory
-    )
+    fun matches(entry: StreamStatisticsEntry): Boolean {
+        if (!isActive) return true
+        val stream = entry.streamEntity
+        return matchesHistoryMetadata(
+            stream.serviceId,
+            stream.url,
+            stream.title,
+            stream.streamType,
+            stream.duration,
+            stream.uploadDate,
+            stream.isShortFormContent,
+            stream.upcomingStatus,
+            stream.contentCategory,
+            entry.streamId,
+            entry.progressMillis
+        )
+    }
+
+    /** History filtering only needs these fields, not image lists or display metadata. */
+    internal fun matchesHistoryMetadata(
+        serviceId: Int,
+        url: String,
+        title: String,
+        streamType: org.schabi.newpipe.extractor.stream.StreamType,
+        duration: Long,
+        uploadDate: java.time.OffsetDateTime?,
+        shortFormContent: Boolean,
+        upcomingStatus: Boolean?,
+        contentCategory: String?,
+        streamId: Long,
+        progressMillis: Long
+    ): Boolean {
+        if (!isActive) return true
+        val stream = StreamInfoItem(serviceId, url, title, streamType).apply {
+            this.duration = duration
+            this.uploadDate = uploadDate?.let { org.schabi.newpipe.extractor.localization.DateWrapper(it, false) }
+            setShortFormContent(shortFormContent)
+            this.upcomingStatus = upcomingStatus
+        }
+        return matches(
+            stream,
+            StreamStateEntity(streamId, progressMillis),
+            includeAudio = true,
+            contentCategory = contentCategory
+        )
+    }
 
     fun matches(entry: PlaylistStreamEntry): Boolean = matches(
         entry.streamEntity.toStreamInfoItem(),
