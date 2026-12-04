@@ -546,6 +546,55 @@ class PluginPackageCompatibilityTest {
         assertTrue(offline.requests.isEmpty())
     }
 
+    @Test
+    fun legacyInstallationSurvivesRuntimeCacheLossAndSafeMode() {
+        assertInstallationSurvivesRuntimeReset(loadLegacy())
+    }
+
+    @Test
+    fun nativeInstallationSurvivesRuntimeCacheLossAndSafeMode() {
+        assertInstallationSurvivesRuntimeReset(loadNative())
+    }
+
+    private fun assertInstallationSurvivesRuntimeReset(fixture: LoadedFixture) {
+        val installed = PluginManager.getInstalled(context).single()
+        val pluginId = fixture.entry.pluginId
+        val serviceId = fixture.service.serviceId
+        check(fixture.preferences.sharedPreferences.edit().putString("fixture_saved_setting", "keep").commit())
+
+        // Model the runtime state and optimized code cache being discarded while the
+        // persistent installation metadata, archive, and profile preferences survive.
+        resetRuntime()
+        runtimeSet().addAll(previousFiles)
+        if (pluginId !in previousCodeCache) {
+            assertTrue(File(codeCacheDirectory(), pluginId).deleteRecursively())
+        }
+
+        // Safe-mode startup must not silently uninstall an external service.
+        PluginManager.loadInstalledPlugins(context, safeMode = true)
+        assertFalse(PluginManager.isLoaded(pluginId))
+        assertEquals(installed, PluginManager.getInstalled(context).single())
+        assertEquals(fixture.entry.publicKey, PluginManager.trustedPublisher(context, pluginId))
+        assertTrue(fixture.file.isFile)
+
+        resetRuntime()
+        runtimeSet().addAll(previousFiles)
+        PluginManager.loadInstalledPlugins(context)
+        assertTrue("Plugin failed to reload: ${PluginManager.getLoadError(pluginId)}", PluginManager.isLoaded(pluginId))
+        assertEquals(installed, PluginManager.getInstalled(context).single())
+        assertEquals(fixture.entry.publicKey, PluginManager.trustedPublisher(context, pluginId))
+        assertNotNull(ServiceList.getById(serviceId))
+        PluginPackage.verify(fixture.file, fixture.entry.sha256, fixture.entry.signature, fixture.entry.publicKey)
+        val restored = AndroidPluginPreferences(
+            context,
+            pluginId,
+            emptyList(),
+            ProfileManager.getActiveProfileId(context)
+        )
+        assertEquals("keep", restored.getString("fixture_saved_setting"))
+        assertTrue(offline.requests.isEmpty())
+    }
+
     private fun loadLegacy(): LoadedFixture = loadFixture("legacy-fixture.ppp", "legacy-index.json", LEGACY_REPOSITORY).also {
         assertEquals("org.example.fixture.legacy", it.manifest.pluginId)
         assertEquals("1.1", it.manifest.apiVersion)
