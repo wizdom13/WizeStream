@@ -15,6 +15,7 @@ import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
 import java.time.OffsetDateTime
 import org.schabi.newpipe.database.BasicDAO
+import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.history.model.StreamHistoryEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
@@ -306,6 +307,53 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         """
     )
     abstract fun countStatisticsForProfile(profileId: String): Single<Long>
+
+    /** A compact selection projection: no artwork, media metadata or UI items are hydrated. */
+    @Transaction
+    @Query(
+        """
+        SELECT history.stream_id AS streamId, history.latestAccess AS latestAccessDate,
+            history.watchCount AS watchCount, COALESCE(state.progress_time, 0) AS progressMillis,
+            streams.title, streams.uploader, streams.service_id AS serviceId, streams.url,
+            streams.stream_type AS streamType, streams.duration, streams.upload_date AS uploadDate,
+            streams.is_short_form_content AS shortFormContent,
+            streams.upcoming_status AS upcomingStatus, streams.content_category AS contentCategory
+        FROM (
+            SELECT stream_id, MAX(access_date) AS latestAccess, SUM(repeat_count) AS watchCount
+            FROM stream_history
+            WHERE profile_id = :profileId
+            GROUP BY stream_id
+        ) AS history
+        INNER JOIN streams ON streams.uid = history.stream_id
+        LEFT JOIN stream_state AS state
+            ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        ORDER BY history.latestAccess DESC, history.stream_id ASC
+        """
+    )
+    abstract fun getStatisticsIndexForProfile(profileId: String): Single<List<HistoryIndexRow>>
+
+    /** Hydrate only the bounded IDs requested by a selection-index window. */
+    @Transaction
+    @RewriteQueriesToDropUnusedColumns
+    @Query(
+        """
+        SELECT streams.*, history.stream_id, history.latestAccess, history.watchCount,
+            COALESCE(state.progress_time, 0) AS progress_time
+        FROM (
+            SELECT stream_id, MAX(access_date) AS latestAccess, SUM(repeat_count) AS watchCount
+            FROM stream_history
+            WHERE profile_id = :profileId AND stream_id IN (:streamIds)
+            GROUP BY stream_id
+        ) AS history
+        INNER JOIN streams ON streams.uid = history.stream_id
+        LEFT JOIN stream_state AS state
+            ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        """
+    )
+    abstract fun getStatisticsWindowForProfile(
+        profileId: String,
+        streamIds: List<Long>
+    ): Single<List<StreamStatisticsEntry>>
 
     /** Deliberately do not distinctUntilChanged: equal results still invalidate a page. */
     @Query(

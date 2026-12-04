@@ -32,3 +32,19 @@ Native Room regressions compare the paged sequence with the existing complete
 query on tied timestamps, repeated visits and isolated profiles, and exercise
 progress/visit invalidation. These tests need Android CI; no runtime memory
 improvement has been measured by this foundation.
+
+## Compact selection index
+
+The indexed reader builds the full selected order from a transient database projection,
+not full display entries. It preserves Kotlin Unicode matching, inclusive date ranges,
+existing watch/content filter rules, and all five sort modes. Its retained index uses
+only two primitive long arrays (stream IDs and UTC access times). The database still
+materializes the compact projection during index construction; this is not a constant-memory
+index build. A window hydrates at most 200 requested IDs in the selected order. Consumers
+must invalidate the entire index and loaded windows on any change; window reads are not
+part of the index's original transaction. Missing rows require a fresh index.
+
+The existing History screen shares the selection predicate and avoids constructing
+image metadata while filtering. It still uses the complete display collection until the
+adapter, asynchronous full-result playback, scroll restoration, and fast-scroll window
+ownership are integrated. No end-to-end memory-fix claim is made.
