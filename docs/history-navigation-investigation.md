@@ -80,3 +80,38 @@ reporter for the exact model and Android/One UI version, the History entry/rapid
 sequence, approximate history size/import/filter state, and playback service/mode.
 The app version and playback association are already supplied. Do not ask the reporter
 to delete history or clear app data to perform the initial diagnosis.
+
+
+## Six-tab heap-exhaustion workload (#1410)
+
+The recurring 1.60.0 report includes an allocation failure at a 256 MiB Java heap
+limit, and earlier testing reported approximately 67,000 history entries and six
+Home tabs. Reuse the isolated file-backed fixture to collect evidence from repeated
+large History hydration and distant pager visits. The test uses six visible tabs
+(Blank, Subscriptions, Bookmarks, What's New, For You, History); it does not claim
+to reproduce the reporter's precise library, settings or all of their tabs.
+
+Run this opt-in baseline workload on a disposable device or emulator:
+
+```sh
+bash scripts/connected-tests-with-previews.sh \
+  -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.local.history.HistoryHomeNavigationTest#historySixTabLargeLibraryMemoryStress \
+  -Pandroid.testInstrumentationRunnerArguments.historyNavigationStreams=67000 \
+  -Pandroid.testInstrumentationRunnerArguments.historyMemoryStress=true
+```
+
+Repeat with `-Pandroid.testInstrumentationRunnerArguments.historyMemoryPlayback=true`
+to keep deterministic local video playback active. Use the existing refresh-overlap
+test with the 67,000-stream argument for the separate in-flight feed case. The
+six-tab fixture has no seeded subscriptions and is not the other reporter's
+300-channel scenario.
+
+Trace checkpoints include Java heap used/committed/maximum bytes, native allocator
+bytes, PSS KiB and runtime GC count before activity launch, after settled History
+loads, after distant tab visits and after activity close. No forced GC or arbitrary
+memory-pass threshold is used. Compare the same build type, device and workload;
+heap growth alone does not prove a leak. Preserve the trace/logcat if the app
+crashes before a final checkpoint. The baseline test still expects full history
+hydration; a later paged implementation must replace that assertion with a
+bounded-row and complete-navigation contract, rather than quietly skipping it.
+No device measurements have yet been collected for this new scenario.
