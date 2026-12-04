@@ -3,12 +3,14 @@ package org.schabi.newpipe.download.schedule
 import android.app.Dialog
 import android.os.Bundle
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceDialogFragmentCompat
 import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textview.MaterialTextView
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import org.schabi.newpipe.R
@@ -37,9 +39,16 @@ class DownloadWindowDialog : PreferenceDialogFragmentCompat() {
         val builder = MaterialAlertDialogBuilder(requireContext())
         val content = LinearLayout(builder.context).apply {
             orientation = LinearLayout.VERTICAL
-            val padding = (20 * resources.displayMetrics.density).toInt()
-            setPaddingRelative(padding, 0, padding, 0)
+            val padding = (24 * resources.displayMetrics.density).toInt()
+            val verticalPadding = (8 * resources.displayMetrics.density).toInt()
+            setPaddingRelative(padding, verticalPadding, padding, verticalPadding)
         }
+        content.addView(
+            MaterialTextView(builder.context).apply {
+                setText(R.string.download_window_explanation)
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+            }
+        )
         fun check(label: Int, value: Boolean, update: (Boolean) -> Unit) {
             content.addView(
                 MaterialCheckBox(builder.context).apply {
@@ -61,9 +70,11 @@ class DownloadWindowDialog : PreferenceDialogFragmentCompat() {
         updateLabels()
         check(R.string.download_window_unmetered, unmetered) { unmetered = it }
         check(R.string.download_window_charging, charging) { charging = it }
+        val scroll = ScrollView(builder.context).apply {
+            addView(content)
+        }
         return builder.setTitle(R.string.download_window_title)
-            .setMessage(R.string.download_window_explanation)
-            .setView(content)
+            .setView(scroll)
             .setPositiveButton(R.string.ok, this)
             .setNegativeButton(R.string.cancel, this)
             .create()

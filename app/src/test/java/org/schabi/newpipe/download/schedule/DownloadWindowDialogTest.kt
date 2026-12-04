@@ -3,6 +3,7 @@ package org.schabi.newpipe.download.schedule
 import android.annotation.SuppressLint
 import android.app.Application
 import android.os.Bundle
+import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
@@ -61,6 +62,13 @@ class DownloadWindowDialogTest {
         host.pause().stop().destroy()
         WorkManagerImpl.setDelegate(previousWork)
         prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun scheduleControlsShareAScrollableContainer() {
+        val scroll = pickerViews(alert.window!!.decorView).filterIsInstance<ScrollView>()
+            .first { pickerViews(it).filterIsInstance<MaterialCheckBox>().count() == 3 }
+        assertTrue(pickerViews(scroll).filterIsInstance<MaterialButton>().count() >= 2)
     }
 
     @Test
