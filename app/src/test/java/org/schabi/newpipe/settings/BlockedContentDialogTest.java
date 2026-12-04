@@ -2,6 +2,7 @@ package org.schabi.newpipe.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -75,6 +76,7 @@ public class BlockedContentDialogTest {
         click(dialog, AlertDialog.BUTTON_NEUTRAL);
         final AlertDialog editor = (AlertDialog) ShadowDialog.getLatestDialog();
         final EditText input = findEditText(editor.getWindow().getDecorView());
+        assertTrue(input instanceof com.google.android.material.textfield.TextInputEditText);
         assertEquals("Cars\nMusic", input.getText().toString());
         input.setText("Cars,Music, NEWS,news");
         click(editor, AlertDialog.BUTTON_POSITIVE);

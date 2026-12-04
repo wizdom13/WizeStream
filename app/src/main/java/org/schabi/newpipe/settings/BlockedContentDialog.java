@@ -2,7 +2,6 @@ package org.schabi.newpipe.settings;
 
 import android.content.Context;
 import android.text.Editable;
-import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -132,12 +131,13 @@ final class BlockedContentDialog<T> {
 
     private static AlertDialog editKeywords(final Context context,
                                      final SearchableBlocklist<String> model) {
-        final EditText input = new EditText(context);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        input.setMinLines(4);
+        final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        final View content = LayoutInflater.from(builder.getContext())
+                .inflate(R.layout.dialog_blocked_keywords_edit, null);
+        final EditText input = content.findViewById(R.id.blocked_keywords_input);
         input.setText(String.join("\n", model.selectedValues()));
-        return new MaterialAlertDialogBuilder(context).setTitle(R.string.blocked_keywords_title)
-                .setView(input).setNegativeButton(R.string.cancel, null)
+        return builder.setTitle(R.string.blocked_keywords_title)
+                .setView(content).setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.ok, (ignored, which) -> {
                     model.replace(keywords(input.getText().toString()));
                 }).show();
