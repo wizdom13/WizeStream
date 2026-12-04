@@ -3,11 +3,14 @@ package org.schabi.newpipe.util
 import android.app.Dialog
 import android.os.Bundle
 import android.text.InputType
+import android.view.LayoutInflater
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputLayout
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -22,15 +25,17 @@ class OpenServiceLinkDialog : DialogFragment() {
         val serviceId = requireArguments().getInt(SERVICE_ID)
         val service = ServiceList.all().firstOrNull { it.serviceId == serviceId }
             ?: return MissingServiceHelper.createDialog(this)
-        val content = layoutInflater.inflate(R.layout.dialog_edit_text, null)
+        val builder = MaterialAlertDialogBuilder(requireContext())
+        val content = LayoutInflater.from(builder.context).inflate(R.layout.dialog_service_link, null)
+        val inputLayout = content.findViewById<TextInputLayout>(R.id.service_link_input_layout)
         val editText = content.findViewById<EditText>(R.id.dialogEditText).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
-            setHint(R.string.service_link_hint)
             setText(savedInstanceState?.getString(INPUT) ?: requireArguments().getString(INPUT, ""))
         }
+        editText.doAfterTextChanged { inputLayout.error = null }
         input = editText
-        return MaterialAlertDialogBuilder(requireContext())
+        return builder
             .setTitle(R.string.open_link)
             .setMessage(
                 if (serviceId == ServiceList.Vimeo.serviceId) {
@@ -47,7 +52,7 @@ class OpenServiceLinkDialog : DialogFragment() {
                     getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val url = editText.text.toString().trim()
                         if (!acceptsLink(serviceId, url)) {
-                            editText.error = getString(R.string.unsupported_url)
+                            inputLayout.error = getString(R.string.unsupported_url)
                         } else {
                             NavigationHelper.openRouterActivity(requireContext(), url)
                             dismiss()
