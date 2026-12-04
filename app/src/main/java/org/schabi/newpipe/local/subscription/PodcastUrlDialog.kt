@@ -4,13 +4,16 @@ package org.schabi.newpipe.local.subscription
 import android.app.Dialog
 import android.os.Bundle
 import android.text.InputType
+import android.view.LayoutInflater
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputLayout
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.rss.RssLinks
@@ -26,15 +29,17 @@ class PodcastUrlDialog : DialogFragment() {
         val profile = requireArguments().getString(PROFILE) ?: ProfileManager.getActiveProfileId(requireContext()).also {
             requireArguments().putString(PROFILE, it)
         }
-        val content = layoutInflater.inflate(R.layout.dialog_edit_text, null)
+        val builder = MaterialAlertDialogBuilder(requireContext())
+        val content = LayoutInflater.from(builder.context).inflate(R.layout.dialog_podcast_url, null)
+        val inputLayout = content.findViewById<TextInputLayout>(R.id.podcast_url_input_layout)
         val field = content.findViewById<EditText>(R.id.dialogEditText).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
-            setHint(R.string.podcast_feed_url_hint)
             setText(savedInstanceState?.getString(INPUT) ?: requireArguments().getString(INPUT).orEmpty())
         }
+        field.doAfterTextChanged { inputLayout.error = null }
         input = field
-        return MaterialAlertDialogBuilder(requireContext())
+        return builder
             .setTitle(R.string.podcast_add)
             .setMessage(R.string.podcast_add_message)
             .setView(content)
@@ -52,7 +57,7 @@ class PodcastUrlDialog : DialogFragment() {
                         if (!KidsMode.isSubscriptionAllowed(context, ServiceList.Podcasts.serviceId)) return@setOnClickListener
                         val channelUrl = runCatching { RssLinks.channelUrl(field.text.toString().trim()) }.getOrNull()
                         if (channelUrl == null) {
-                            field.error = getString(R.string.podcast_feed_url_invalid)
+                            inputLayout.error = getString(R.string.podcast_feed_url_invalid)
                         } else {
                             NavigationHelper.openChannelFragment(parentFragmentManager, ServiceList.Podcasts.serviceId, channelUrl, "")
                             dismiss()
