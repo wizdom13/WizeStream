@@ -13,10 +13,6 @@ import org.schabi.newpipe.extractor.utils.JsonUtils;
 import org.schabi.newpipe.extractor.utils.Utils;
 
 import javax.annotation.Nullable;
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -83,6 +79,11 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
     @Override
     public StreamType getStreamType() {
         if (cachedStreamType != null) {
+            return cachedStreamType;
+        }
+        if (Boolean.TRUE.equals(YoutubeUpcomingMetadata.status(
+                videoInfo, StreamType.VIDEO_STREAM))) {
+            cachedStreamType = StreamType.VIDEO_STREAM;
             return cachedStreamType;
         }
 
@@ -452,15 +453,11 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
         if (scheduled != null) {
             return scheduled.getText();
         }
-        if (videoInfo.has("contentImage") && Boolean.TRUE.equals(getUpcomingStatus())) {
+        if (Boolean.TRUE.equals(getUpcomingStatus())) {
             return null;
         }
         if (getStreamType().equals(StreamType.LIVE_STREAM)) {
             return null;
-        }
-
-        if (isPremiere()) {
-            return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(getDateFromPremiere());
         }
 
         final String publishedTimeText
@@ -557,15 +554,11 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
         if (scheduled != null) {
             return scheduled.getDate();
         }
-        if (videoInfo.has("contentImage") && Boolean.TRUE.equals(getUpcomingStatus())) {
+        if (Boolean.TRUE.equals(getUpcomingStatus())) {
             return null;
         }
         if (getStreamType().equals(StreamType.LIVE_STREAM)) {
             return null;
-        }
-
-        if (isPremiere()) {
-            return new DateWrapper(getDateFromPremiere());
         }
 
         final String textualUploadDate = getTextualUploadDate();
@@ -709,18 +702,6 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
 
     private boolean isPremiere() {
         return videoInfo.has("upcomingEventData");
-    }
-
-    private OffsetDateTime getDateFromPremiere() throws ParsingException {
-        final JsonObject upcomingEventData = videoInfo.getObject("upcomingEventData");
-        final String startTime = upcomingEventData.getString("startTime");
-
-        try {
-            return OffsetDateTime.ofInstant(Instant.ofEpochSecond(Long.parseLong(startTime)),
-                    ZoneOffset.UTC);
-        } catch (final Exception e) {
-            throw new ParsingException("Could not parse date from premiere: \"" + startTime + "\"");
-        }
     }
 
     @Nullable

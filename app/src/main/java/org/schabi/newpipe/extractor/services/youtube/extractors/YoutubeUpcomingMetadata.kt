@@ -5,6 +5,7 @@
 package org.schabi.newpipe.extractor.services.youtube.extractors
 
 import com.grack.nanojson.JsonObject
+import java.util.Locale
 import org.schabi.newpipe.extractor.stream.StreamType
 
 /** Reads provider status/duration metadata, never video titles or a guessed start-time cutoff. */
@@ -22,43 +23,83 @@ object YoutubeUpcomingMetadata {
         StreamType.POST_LIVE_AUDIO_STREAM
     )
 
+    private val schedulePrefixes = listOf(
+        "scheduled for", "scheduled to start", "premieres", "premiere on",
+        "starts at", "starts on", "starts in", "live in",
+        "трансляция запланирована на", "начало трансляции", "премьера",
+        "запланировано на", "трансляция начнётся", "трансляция начнется"
+    )
+    private val upcomingLabels = setOf(
+        "upcoming",
+        "upcoming livestream",
+        "upcoming live stream",
+        "scheduled",
+        "предстоящая трансляция",
+        "запланировано"
+    )
+
     @JvmStatic
     fun status(video: JsonObject, streamType: StreamType): Boolean? {
-        if (video["upcomingEventData"] is JsonObject) return true
+        if (streamType in startedStreamTypes) return false
 
         val timeOverlays = video.getArray("thumbnailOverlays").filterIsInstance<JsonObject>()
             .map { it.getObject("thumbnailOverlayTimeStatusRenderer") }
-        if (timeOverlays.any { it.getString("style", "").equals("UPCOMING", ignoreCase = true) }) return true
-
+        val legacyBadges = video.getArray("badges").filterIsInstance<JsonObject>()
+            .map { it.getObject("metadataBadgeRenderer") }
         val badges = video.getObject("contentImage").getObject("thumbnailViewModel")
             .getArray("overlays").filterIsInstance<JsonObject>().flatMap { overlay ->
                 overlay.getObject("thumbnailBottomOverlayViewModel").getArray("badges") +
                     overlay.getObject("thumbnailOverlayBadgeViewModel").getArray("thumbnailBadges")
             }.filterIsInstance<JsonObject>().map { it.getObject("thumbnailBadgeViewModel") }
-        // Some lockup cards use DEFAULT style with a provider Upcoming label; others have a
-        // dedicated status style that also works when the visible badge text is localized.
-        if (badges.any {
-                it.getString("badgeStyle", "") == "THUMBNAIL_OVERLAY_BADGE_STYLE_UPCOMING" ||
-                    it.getString("text", "").trim().equals("Upcoming", ignoreCase = true)
-            }
-        ) {
-            return true
-        }
-
-        if (streamType in startedStreamTypes ||
-            timeOverlays.any { it.getString("style", "").equals("LIVE", ignoreCase = true) } ||
-            badges.any { it.getString("badgeStyle", "") in liveBadgeStyles }
+        if (timeOverlays.any { it.getString("style", "").equals("LIVE", ignoreCase = true) } ||
+            badges.any { it.getString("badgeStyle", "") in liveBadgeStyles } ||
+            legacyBadges.any { it.getString("style", "") in liveBadgeStyles || it.getString("label", "").equals("LIVE NOW", ignoreCase = true) }
         ) {
             return false
         }
+        if (video["upcomingEventData"] is JsonObject ||
+            timeOverlays.any { it.getString("style", "").equals("UPCOMING", ignoreCase = true) } ||
+            badges.any { it.getString("badgeStyle", "") == "THUMBNAIL_OVERLAY_BADGE_STYLE_UPCOMING" }
+        ) {
+            return true
+        }
+        val labels = timeOverlays.map { text(it.getObject("text")) } +
+            badges.map { it.getString("text", "") } + legacyBadges.map { it.getString("label", "") }
+        if (labels.any(::isScheduleLabel) || schedulingTexts(video).any(::isScheduleLabel)) return true
 
-        val durations = listOf(text(video.getObject("lengthText"))) +
-            timeOverlays.map { text(it.getObject("text")) } + badges.map { it.getString("text", "") }
+        val durations = listOf(text(video.getObject("lengthText"))) + labels
         if (durations.any { durationText.matches(it.trim()) }) return false
 
         // Sparse endpoints, including RSS, must not erase an earlier explicit provider state.
         return null
     }
+
+    internal fun isScheduleLabel(value: String): Boolean {
+        val normalized = value.trim().lowercase(Locale.ROOT)
+        return normalized in upcomingLabels || schedulePrefixes.any { prefix ->
+            normalized == prefix || normalized.startsWith("$prefix ") || normalized.startsWith("$prefix:")
+        }
+    }
+
+    internal fun stripSchedulePrefix(value: String): String {
+        val normalized = value.lowercase(Locale.ROOT)
+        val prefix = schedulePrefixes.firstOrNull { normalized.startsWith("$it ") || normalized.startsWith("$it:") }
+        return if (prefix == null) value else value.substring(prefix.length).trimStart(' ', ':')
+    }
+
+    /** Read only card metadata fields, not arbitrary titles or commands. */
+    internal fun schedulingTexts(video: JsonObject): List<String> = buildList {
+        add(text(video.getObject("publishedTimeText")))
+        add(text(video.getObject("upcomingEventData").getObject("upcomingEventText")))
+        val rows = video.getObject("metadata").getObject("lockupMetadataViewModel")
+            .getObject("metadata").getObject("contentMetadataViewModel").getArray("metadataRows")
+        for (row in rows.filterIsInstance<JsonObject>().take(8)) {
+            for (part in row.getArray("metadataParts").filterIsInstance<JsonObject>().take(16)) {
+                part.getObject("text").getString("content")?.let(::add)
+                part.getString("accessibilityLabel")?.let(::add)
+            }
+        }
+    }.filter { it.isNotBlank() && it.length <= 512 }
 
     private fun text(value: JsonObject): String = value.getString("simpleText")
         ?: value.getArray("runs").filterIsInstance<JsonObject>().joinToString("") { it.getString("text", "") }

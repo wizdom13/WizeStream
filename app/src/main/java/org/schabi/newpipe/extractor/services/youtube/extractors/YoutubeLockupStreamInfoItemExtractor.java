@@ -74,6 +74,11 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
         if (cachedStreamType != null) {
             return cachedStreamType;
         }
+        if (Boolean.TRUE.equals(YoutubeUpcomingMetadata.status(
+                lockupViewModel, StreamType.VIDEO_STREAM))) {
+            cachedStreamType = StreamType.VIDEO_STREAM;
+            return cachedStreamType;
+        }
 
         final JsonArray overlays = thumbnailViewModel.getArray("overlays");
         for (int i = 0; i < overlays.size(); i++) {
