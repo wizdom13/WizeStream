@@ -12,6 +12,8 @@ import java.time.ZoneOffset
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
+import java.time.format.ResolverStyle
+import java.util.Locale
 import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -36,14 +38,8 @@ object YoutubeScheduledTime {
         epoch(video.getObject("upcomingEventData")["startTime"])?.let {
             return Scheduled(DateWrapper(it), it.toString())
         }
-        val rows = video.getObject("metadata").getObject("lockupMetadataViewModel")
-            .getObject("metadata").getObject("contentMetadataViewModel").getArray("metadataRows")
-        for (row in rows.filterIsInstance<JsonObject>().take(8)) {
-            for (part in row.getArray("metadataParts").filterIsInstance<JsonObject>().take(16)) {
-                for (text in listOf(part.getObject("text").getString("content"), part.getString("accessibilityLabel"))) {
-                    parse(text, localization)?.let { return Scheduled(DateWrapper(it), text!!.trim()) }
-                }
-            }
+        for (text in YoutubeUpcomingMetadata.schedulingTexts(video)) {
+            parse(text, localization)?.let { return Scheduled(DateWrapper(it), text.trim()) }
         }
         return null
     }
@@ -61,7 +57,7 @@ object YoutubeScheduledTime {
             Character.digit(char, 10).takeIf { it >= 0 }?.let { '0' + it } ?: char
         }.joinToString("").replace(Regex("[\\p{Z}\\s]+"), " ").trim()
         runCatching { OffsetDateTime.parse(text) }.getOrNull()?.let { return it }
-        val match = numericDate.find(text) ?: return null
+        val match = numericDate.find(text) ?: return parseNamedDate(text, localization)
         val first = match.groupValues[1].toIntOrNull() ?: return null
         val second = match.groupValues[3].toIntOrNull() ?: return null
         val last = match.groupValues[4].toIntOrNull() ?: return null
@@ -91,6 +87,25 @@ object YoutubeScheduledTime {
             hour = hour % 12 + if (meridiem.equals("p", ignoreCase = true)) 12 else 0
         }
         return runCatching { LocalDateTime.of(year, month, day, hour, minute).atOffset(ZoneOffset.UTC) }.getOrNull()
+    }
+
+    private fun parseNamedDate(text: String, localization: Localization?): OffsetDateTime? {
+        val date = YoutubeUpcomingMetadata.stripSchedulePrefix(text)
+        // Only try explicit full calendar date/clock patterns, never relative labels.
+        if (date.none(Char::isLetter) || date.count { it.isDigit() } < 7 || ':' !in date) return null
+        val locales = listOfNotNull(localization?.asLocale(), Locale.ENGLISH).distinct()
+        val patterns = listOf("MMM d, uuuu, h:mm a", "MMM d, uuuu, H:mm", "MMMM d, uuuu, h:mm a", "d MMM uuuu, H:mm", "d MMMM uuuu H:mm")
+        for (locale in locales) {
+            for (pattern in patterns) {
+                val parsed = runCatching {
+                    val formatter = DateTimeFormatterBuilder().parseCaseInsensitive()
+                        .appendPattern(pattern).toFormatter(locale).withResolverStyle(ResolverStyle.STRICT)
+                    LocalDateTime.parse(date, formatter).atOffset(ZoneOffset.UTC)
+                }.getOrNull()
+                if (parsed != null && parsed.year in 1970..9999) return parsed
+            }
+        }
+        return null
     }
 
     private fun monthFirst(localization: Localization?): Boolean? {
