@@ -159,8 +159,11 @@ class ErrorPanelHelper(
     fun dispose() {
         errorActionButton.setOnClickListener(null)
         errorRetryButton.setOnClickListener(null)
+        errorOpenInBrowserButton.setOnClickListener(null)
+        errorPanelRoot.findViewById<Button>(R.id.error_direct_retry).setOnClickListener(null)
         itemsList?.isFocusable = listWasFocusable
         errorDisposable?.dispose()
+        errorDisposable = null
     }
 
     companion object {
