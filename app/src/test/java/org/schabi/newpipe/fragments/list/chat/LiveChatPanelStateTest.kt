@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -135,12 +136,36 @@ class LiveChatPanelStateTest {
         messages.layout(0, 0, 400, 600)
         assertTrue(messages.onItemLongClickListener.onItemLongClick(messages, messages.getChildAt(0), 0, 0L))
         val popup = ShadowPopupMenu.getLatestPopupMenu()
+        assertNull(popup.menu.findItem(LiveChatFragment.TRANSLATE_MESSAGE_ACTION))
 
         send(Result.success((1..201).map { message("New message $it") }))
         assertEquals(200, messages.count)
         assertTrue(popup.menu.performIdentifierAction(android.R.id.copy, 0))
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals("Fixture: ${completeMessage.trim()}", clipboard.primaryClip!!.getItemAt(0).text.toString())
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun translationKeepsTheSelectedBodyWithoutAuthorAfterTheChatRollsOver() {
+        val original = "日本語のメッセージ"
+        var selected: String? = null
+        fragment.translateMessage = { _, text -> selected = text }
+        send(Result.success(listOf(message(original))))
+        val messages = fragment.requireView().findViewById<ListView>(R.id.liveChatMessages)
+        messages.measure(
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY)
+        )
+        messages.layout(0, 0, 400, 600)
+        assertTrue(messages.onItemLongClickListener.onItemLongClick(messages, messages.getChildAt(0), 0, 0L))
+        val popup = ShadowPopupMenu.getLatestPopupMenu()
+        assertNull(selected)
+        send(Result.success((1..201).map { message("New message $it") }))
+        assertEquals(200, messages.count)
+        assertTrue(popup.menu.performIdentifierAction(LiveChatFragment.TRANSLATE_MESSAGE_ACTION, 0))
+        assertEquals(original, selected)
+        assertEquals("Fixture: New message 2", messages.adapter.getItem(0).toString())
     }
 
     private fun send(result: Result<List<BulletCommentsInfoItem>>) {
