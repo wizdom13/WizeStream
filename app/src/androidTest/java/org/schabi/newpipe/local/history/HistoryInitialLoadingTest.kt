@@ -123,6 +123,62 @@ class HistoryInitialLoadingTest {
     }
 
     @Test
+    fun keysetPagesMatchFullChronologicalHistoryIncludingTiesAndProfileState() {
+        seedHistory(210)
+        val history = database.streamHistoryDAO()
+        val state = database.streamStateDAO()
+        history.insert(StreamHistoryEntity(150, date(BASE_TIME - 86_400_000), 7, profile))
+        history.insert(StreamHistoryEntity(150, date(BASE_TIME + 86_400_000), 999, "other-profile"))
+        state.insert(StreamStateEntity(150, 90_000, "other-profile"))
+        val reader = HistoryPageReader(history, profile)
+        val expected = manager.streamStatistics.blockingFirst()
+        assertEquals(210L, reader.count().blockingGet())
+        // A size of 2 deliberately splits equal latestAccess dates across pages.
+        for (size in listOf(2, 100, 200)) {
+            var cursor: HistoryPageCursor? = null
+            var offset = 0
+            do {
+                val page = reader.read(cursor, size).blockingGet()
+                assertTrue(page.entries.size <= size)
+                assertEquals(expected.drop(offset).take(size), page.entries)
+                offset += page.entries.size
+                cursor = page.next
+                assertTrue(offset <= expected.size)
+            } while (cursor != null)
+            assertEquals(expected.size, offset)
+        }
+        val other = HistoryPageReader(history, "other-profile")
+        assertEquals(1L, other.count().blockingGet())
+        val page = other.read().blockingGet()
+        assertEquals(999L, page.entries.single().watchCount)
+        assertEquals(90_000L, page.entries.single().progressMillis)
+        assertEquals(null, page.next)
+    }
+
+    @Test
+    fun historyPageInvalidationIncludesProgressAndNewVisits() {
+        seedHistory(12)
+        val history = database.streamHistoryDAO()
+        val reader = HistoryPageReader(history, profile)
+        val changes = reader.changes().test()
+        try {
+            changes.awaitCount(1).assertNoErrors()
+            assertEquals(1L, reader.read().blockingGet().entries.first().streamId)
+            assertEquals(1, database.streamStateDAO().update(StreamStateEntity(1, 42_000, profile)))
+            changes.awaitCount(2).assertNoErrors()
+            assertTrue(changes.values().size >= 2)
+            assertEquals(42_000L, reader.read().blockingGet().entries.first().progressMillis)
+            val previous = changes.values().size
+            history.insert(StreamHistoryEntity(12, date(BASE_TIME + 86_400_000), 2, profile))
+            changes.awaitCount(previous + 1).assertNoErrors()
+            assertTrue(changes.values().size > previous)
+            assertEquals(12L, reader.read().blockingGet().entries.first().streamId)
+        } finally {
+            changes.cancel()
+        }
+    }
+
+    @Test
     fun completeOnlyLoadingAndEmptyHistoryNeverReportAPartialResultAsComplete() {
         val empty = manager.getStreamStatisticsForDisplay(true).take(2).toList().blockingGet()
         assertEquals(listOf(false, true), empty.map { it.isComplete })
