@@ -46,6 +46,7 @@ public final class DanmakuController {
 
     private final Player player;
     private final PlayerBinding binding;
+    private final DanmakuTranslation translation;
     private final SharedPreferences.OnSharedPreferenceChangeListener modeListener;
 
     @Nullable
@@ -71,6 +72,7 @@ public final class DanmakuController {
                              @NonNull final PlayerBinding binding) {
         this.player = player;
         this.binding = binding;
+        translation = new DanmakuTranslation(player.getContext());
         modeListener = (preferences, key) -> {
             if (player.getContext().getString(R.string.danmaku_enabled_key).equals(key)) {
                 binding.getRoot().post(this::applyEnabledState);
@@ -126,6 +128,7 @@ public final class DanmakuController {
             }
         } else {
             stopTicker();
+            translation.reset();
             disconnectLiveExtractor();
             binding.danmakuOverlay.clearComments();
             binding.danmakuOverlay.setVisibility(View.GONE);
@@ -162,6 +165,7 @@ public final class DanmakuController {
 
     /** Pause drawing and release live-comment connections. */
     public void pause() {
+        translation.reset();
         stopTicker();
         binding.danmakuOverlay.pauseComments();
         disconnectLiveExtractor();
@@ -169,6 +173,7 @@ public final class DanmakuController {
 
     /** Pause visual advancement while buffering without tearing down the live extractor. */
     public void suspendForBuffering() {
+        translation.reset();
         stopTicker();
         binding.danmakuOverlay.pauseComments();
     }
@@ -185,6 +190,7 @@ public final class DanmakuController {
         player.getPrefs().unregisterOnSharedPreferenceChangeListener(modeListener);
         destroyed = true;
         reset();
+        translation.close();
     }
 
     private void ensureLoaded() {
@@ -243,8 +249,10 @@ public final class DanmakuController {
                 currentExtractor.setCurrentPlayPosition(currentPosition);
                 final List<BulletCommentsInfoItem> liveMessages =
                         currentExtractor.getLiveMessages();
-                if (liveMessages != null && !liveMessages.isEmpty()) {
-                    binding.danmakuOverlay.showComments(liveMessages);
+                final List<BulletCommentsInfoItem> ready = translation.liveMessages(
+                        liveMessages == null ? Collections.emptyList() : liveMessages);
+                if (!ready.isEmpty()) {
+                    binding.danmakuOverlay.showComments(ready, translation::displayText);
                 }
             } catch (final Exception error) {
                 Log.w(TAG, "Could not read live danmaku messages", error);
@@ -255,11 +263,14 @@ public final class DanmakuController {
 
         if (currentPosition < lastPositionMillis
                 || currentPosition - lastPositionMillis > SEEK_RESET_THRESHOLD_MILLIS) {
+            translation.reset();
             binding.danmakuOverlay.clearComments();
             seekToPosition(currentPosition);
             return;
         }
 
+        translation.prefetch(comments, nextCommentIndex, currentPosition,
+                player.getExoPlayer().getPlaybackParameters().speed);
         final long drawUntil = currentPosition + TICK_MILLIS;
         final List<BulletCommentsInfoItem> due = new ArrayList<>();
         while (nextCommentIndex < comments.size()) {
@@ -279,7 +290,7 @@ public final class DanmakuController {
         }
 
         if (!due.isEmpty()) {
-            binding.danmakuOverlay.showComments(due);
+            binding.danmakuOverlay.showComments(due, translation::displayText);
         }
         lastPositionMillis = currentPosition;
     }
@@ -318,6 +329,7 @@ public final class DanmakuController {
     }
 
     private void resetExtraction() {
+        translation.reset();
         stopTicker();
         cancelReconnect();
         if (loadDisposable != null) {

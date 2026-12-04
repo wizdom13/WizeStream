@@ -37,6 +37,7 @@ import org.schabi.newpipe.extractor.bulletComments.BulletCommentsInfoItem;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * Lightweight danmaku/bullet-comment renderer used by the video player.
@@ -78,6 +79,11 @@ public final class DanmakuOverlayView extends FrameLayout {
     }
 
     public void showComments(@NonNull final List<BulletCommentsInfoItem> comments) {
+        showComments(comments, UnaryOperator.identity());
+    }
+
+    public void showComments(@NonNull final List<BulletCommentsInfoItem> comments,
+                             @NonNull final UnaryOperator<String> displayText) {
         if (comments.isEmpty() || getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
@@ -115,12 +121,13 @@ public final class DanmakuOverlayView extends FrameLayout {
                     || item.getCommentText().isBlank()) {
                 continue;
             }
-            drawComment(item, textSizeSp, opacityPercent, durationMs, maxRows,
-                    showNames, interactive);
+            drawComment(item, displayText.apply(item.getCommentText()), textSizeSp,
+                    opacityPercent, durationMs, maxRows, showNames, interactive);
         }
     }
 
     private void drawComment(@NonNull final BulletCommentsInfoItem item,
+                             @NonNull final String displayedBody,
                              final int textSizeSp,
                              final int opacityPercent,
                              final int durationMs,
@@ -129,7 +136,7 @@ public final class DanmakuOverlayView extends FrameLayout {
                              final boolean interactive) {
         final TextView text = new TextView(getContext());
         text.setText(DanmakuTextFormatter.format(
-                item.getName(), item.getCommentText(), showNames));
+                item.getName(), displayedBody, showNames));
         text.setSingleLine(true);
         text.setGravity(Gravity.CENTER);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP,

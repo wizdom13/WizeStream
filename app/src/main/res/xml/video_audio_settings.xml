@@ -346,6 +346,14 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/danmaku_realtime_translation_key"
+            android:title="@string/danmaku_realtime_translation_title"
+            android:summary="@string/danmaku_realtime_translation_summary"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
         <org.schabi.newpipe.settings.MaterialSliderPreference
             android:defaultValue="85"
             android:key="@string/danmaku_opacity_key"
