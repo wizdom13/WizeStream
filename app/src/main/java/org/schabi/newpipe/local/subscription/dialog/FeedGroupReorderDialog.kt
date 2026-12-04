@@ -24,9 +24,11 @@ import org.schabi.newpipe.databinding.DialogFeedGroupReorderBinding
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupReorderDialogViewModel.DialogEvent.ProcessingEvent
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupReorderDialogViewModel.DialogEvent.SuccessEvent
 import org.schabi.newpipe.local.subscription.item.FeedGroupReorderItem
+import org.schabi.newpipe.util.ModalDialogSizing
 import org.schabi.newpipe.util.ThemeHelper
 
 class FeedGroupReorderDialog : DialogFragment() {
+    private var modalSizing: ModalDialogSizing? = null
     private var _binding: DialogFeedGroupReorderBinding? = null
     private val binding get() = _binding!!
 
@@ -48,6 +50,14 @@ class FeedGroupReorderDialog : DialogFragment() {
     override fun onStart() {
         super.onStart()
         dialog?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        modalSizing?.close()
+        modalSizing = dialog?.let { ModalDialogSizing(requireActivity(), it) }
+    }
+
+    override fun onStop() {
+        modalSizing?.close()
+        modalSizing = null
+        super.onStop()
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
