@@ -29,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +41,7 @@ import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.fragments.BaseStateFragment
 import org.schabi.newpipe.local.LocalItemListAdapter
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.settings.tabs.Tab
@@ -253,6 +255,39 @@ class HistoryPreviewUiTest {
             onActivity(scenario) {
                 assertEquals(entry(999).streamEntity.url, fragment.playQueue.streams.single().url)
             }
+        }
+    }
+
+    @Test
+    fun retiredHistoryViewDetachesAdapterAndReleasesBaseViewOwners() {
+        withHistory { scenario, fragment ->
+            emit(scenario, fragment, full, true)
+            awaitRows(scenario, fragment, full.size)
+            onActivity(scenario) { activity ->
+                val retiredList = list(fragment)
+                val retiredAdapter = adapter(fragment)
+                val helper = BaseStateFragment::class.java.getDeclaredField("errorPanelHelper").apply { isAccessible = true }
+                val progress = BaseStateFragment::class.java.getDeclaredField("loadingProgressBar").apply { isAccessible = true }
+                assertNotNull(helper.get(fragment))
+                assertNotNull(progress.get(fragment))
+
+                val manager = activity.supportFragmentManager
+                manager.beginTransaction().detach(fragment).commitNow()
+                assertNull(fragment.view)
+                assertNull(retiredList.adapter)
+                assertNull(helper.get(fragment))
+                assertNull(progress.get(fragment))
+                assertFalse(fragment.isErrorPanelVisible())
+                fragment.hideErrorPanel()
+
+                manager.beginTransaction().attach(fragment).commitNow()
+                assertNotNull(fragment.view)
+                assertNotSame(retiredAdapter, adapter(fragment))
+                assertNotNull(helper.get(fragment))
+                assertNotNull(progress.get(fragment))
+            }
+            emit(scenario, fragment, listOf(entry(999)), true)
+            awaitRows(scenario, fragment, 1)
         }
     }
 
