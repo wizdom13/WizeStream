@@ -20,6 +20,7 @@ import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.extractor.exceptions.LiveNotStartException;
 import org.schabi.newpipe.extractor.exceptions.VideoNotReleaseException;
+import org.schabi.newpipe.fragments.detail.ContentTranslationDialog;
 import org.schabi.newpipe.local.dialog.PlaylistAppendDialog;
 import org.schabi.newpipe.local.dialog.PlaylistDialog;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
@@ -277,7 +278,10 @@ public enum StreamDialogDefaultEntry {
                 })
                 .onErrorComplete()
                 .subscribe()
-    );
+    ),
+
+    TRANSLATE_TITLE(R.string.content_translate_title, (fragment, item) ->
+            ContentTranslationDialog.show(fragment, item.getName()));
 
 
     @StringRes
