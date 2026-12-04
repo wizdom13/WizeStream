@@ -1177,12 +1177,22 @@ public final class VideoDetailFragment
                         binding.detailVideoTitleView.getText().toString());
             } else {
                 final String timestampUrl = currentTimestampUrl(currentInfo);
+                final String originalTitle = binding.detailVideoTitleView.getText().toString();
+                final String[] actions = ContentTranslationDialog.isAvailable()
+                        ? new String[] {getString(R.string.copy_video_title),
+                            getString(R.string.copy_timestamped_link),
+                            getString(R.string.content_translate_title)}
+                        : new String[] {getString(R.string.copy_video_title),
+                            getString(R.string.copy_timestamped_link)};
                 new MaterialAlertDialogBuilder(requireContext())
-                        .setItems(new String[] {getString(R.string.copy_video_title),
-                            getString(R.string.copy_timestamped_link)}, (dialog, which) ->
-                                ShareUtils.copyToClipboard(requireContext(), which == 0
-                                        ? binding.detailVideoTitleView.getText().toString()
-                                        : timestampUrl))
+                        .setItems(actions, (dialog, which) -> {
+                            if (which == 2) {
+                                ContentTranslationDialog.show(this, originalTitle);
+                            } else {
+                                ShareUtils.copyToClipboard(requireContext(),
+                                        which == 0 ? originalTitle : timestampUrl);
+                            }
+                        })
                         .show();
             }
             return true;
