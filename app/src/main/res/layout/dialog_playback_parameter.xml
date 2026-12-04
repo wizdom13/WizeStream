@@ -39,6 +39,8 @@
             <org.schabi.newpipe.views.NewPipeTextView
                 android:id="@+id/tempoStepDown"
                 android:layout_width="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:layout_height="match_parent"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
@@ -115,6 +117,8 @@
             <org.schabi.newpipe.views.NewPipeTextView
                 android:id="@+id/tempoStepUp"
                 android:layout_width="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:layout_height="match_parent"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
@@ -145,6 +149,9 @@
             android:id="@+id/pitchControlText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="48dp"
+            android:layout_marginEnd="48dp"
+            android:minHeight="48dp"
             android:layout_below="@id/separatorPitch"
             android:layout_centerHorizontal="true"
             android:gravity="center"
@@ -154,8 +161,10 @@
 
         <ImageView
             android:id="@+id/pitchToogleControlModes"
-            android:layout_width="22dp"
+            android:layout_width="48dp"
             android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
             android:layout_below="@id/separatorPitch"
             android:layout_alignParentEnd="true"
             android:clickable="true"
@@ -241,6 +250,8 @@
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/pitchPercentStepDown"
                     android:layout_width="wrap_content"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
                     android:layout_height="match_parent"
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
@@ -318,6 +329,8 @@
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/pitchPercentStepUp"
                     android:layout_width="wrap_content"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
                     android:layout_height="match_parent"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
@@ -342,7 +355,9 @@
 
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/pitchSemitoneStepDown"
-                    android:layout_width="24dp"
+                    android:layout_width="wrap_content"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
                     android:layout_height="match_parent"
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
@@ -416,7 +431,9 @@
 
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/pitchSemitoneStepUp"
-                    android:layout_width="24dp"
+                    android:layout_width="wrap_content"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
                     android:layout_height="match_parent"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
