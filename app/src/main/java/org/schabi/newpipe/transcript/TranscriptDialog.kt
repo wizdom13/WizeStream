@@ -212,7 +212,14 @@ class TranscriptDialog : DialogFragment() {
             setText(line.text)
             filters = arrayOf(InputFilter.LengthFilter(LearningNoteManager.MAX_NOTE_LENGTH))
         }
-        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.transcript_save_note).setView(input)
+        val content = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            val horizontalPadding = (24 * resources.displayMetrics.density).toInt()
+            val verticalPadding = (8 * resources.displayMetrics.density).toInt()
+            setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
+            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.transcript_save_note).setView(content)
             .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save) { _, _ ->
                 val text = input.text?.toString()?.trim().orEmpty()
                 if (valid() && !IncognitoMode.isEnabled(requireContext()) && text.isNotEmpty()) {
