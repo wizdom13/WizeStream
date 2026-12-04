@@ -231,6 +231,40 @@ class HistoryPreviewUiTest {
     }
 
     @Test
+    fun inactiveHomeHistoryReleasesRowsAndReloadsCurrentResultsOnResume() {
+        withHistory(configure = { it.useAsFrontPage(true) }) { scenario, fragment ->
+            emit(scenario, fragment, full, true)
+            awaitRows(scenario, fragment, full.size)
+            val retiredSource = fragment.source
+            // Drive the fragment lifecycle on the main loop. ActivityScenario's
+            // off-main idle wait can stall on an animated, deferred loading view.
+            onActivity(scenario) { activity ->
+                activity.supportFragmentManager.beginTransaction()
+                    .setMaxLifecycle(fragment, Lifecycle.State.STARTED).commitNow()
+                assertFalse(retiredSource.hasSubscribers())
+                assertEquals(0, adapter(fragment).itemsList.size)
+                assertEquals(0, fragment.playQueue.size())
+                retiredSource.onNext(HistoryLoadSnapshot(full, true))
+                fragment.source = PublishProcessor.create()
+                fragment.startLoading(true)
+                assertFalse(fragment.source.hasSubscribers())
+            }
+            flushProcessing()
+            assertEquals(0, rows(scenario, fragment))
+            onActivity(scenario) { activity ->
+                activity.supportFragmentManager.beginTransaction()
+                    .setMaxLifecycle(fragment, Lifecycle.State.RESUMED).commitNow()
+                assertTrue(fragment.source.hasSubscribers())
+            }
+            emit(scenario, fragment, listOf(entry(999)), true)
+            awaitRows(scenario, fragment, 1)
+            onActivity(scenario) {
+                assertEquals(entry(999).streamEntity.url, fragment.playQueue.streams.single().url)
+            }
+        }
+    }
+
+    @Test
     fun reloadDisposesThePreviousLoadAndProcessingBeforeItCanReplaceTheNewView() {
         withHistory { scenario, fragment ->
             emit(scenario, fragment, full.take(100), false)

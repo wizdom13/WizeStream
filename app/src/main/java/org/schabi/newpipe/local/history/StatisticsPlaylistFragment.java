@@ -101,6 +101,7 @@ public class StatisticsPlaylistFragment
     private List<StreamStatisticsEntry> displayedHistory = Collections.emptyList();
     private boolean displayedHistoryComplete;
     private long historyLoadGeneration;
+    private boolean historyLoadDeferred;
     private PendingPlayback pendingPlayback;
     private String contextualSearchQuery = "";
     private boolean dateFastScrollEnabled;
@@ -187,6 +188,9 @@ public class StatisticsPlaylistFragment
         super.onResume();
         if (activity != null) {
             setTitle(activity.getString(R.string.title_activity_history));
+        }
+        if (historyLoadDeferred && itemListAdapter != null) {
+            startLoading(true);
         }
     }
 
@@ -327,6 +331,12 @@ public class StatisticsPlaylistFragment
     @Override
     public void startLoading(final boolean forceLoad) {
         super.startLoading(forceLoad);
+        // ViewPager creates neighboring Home pages before they become primary. Do not
+        // hydrate the history library merely because its offscreen view was created.
+        historyLoadDeferred = useAsFrontPage && !isResumed();
+        if (historyLoadDeferred) {
+            return;
+        }
         getHistoryForDisplay(canShowHistoryPreview())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(getHistoryObserver(historyLoadGeneration));
@@ -345,11 +355,18 @@ public class StatisticsPlaylistFragment
         pendingPlayback = null;
         super.onPause();
         itemsListState = Objects.requireNonNull(itemsList.getLayoutManager()).onSaveInstanceState();
+        if (useAsFrontPage) {
+            // Keep the scroll state but release the inactive page's snapshots and subscriptions.
+            // Reload from the current profile database when this Home page becomes active again.
+            historyLoadDeferred = true;
+            resetFragment();
+        }
     }
 
     @Override
     public void onDestroyView() {
         historyLoadGeneration++;
+        historyLoadDeferred = false;
         pendingPlayback = null;
         if (itemsList != null && historyScrollListener != null) {
             itemsList.removeOnScrollListener(historyScrollListener);
