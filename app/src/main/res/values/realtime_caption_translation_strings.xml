@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caption_realtime_translation_key" translatable="false">caption_realtime_translation</string>
+    <string name="caption_realtime_translation_title">Translate displayed captions on device</string>
+    <string name="caption_realtime_translation_summary">Translate text captions into the app language on supported Android devices, including services other than YouTube. Late or unavailable translations keep the original caption.</string>
+</resources>

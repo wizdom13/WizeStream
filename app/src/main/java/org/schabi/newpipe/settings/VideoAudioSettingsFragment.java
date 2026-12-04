@@ -126,6 +126,16 @@ public class VideoAudioSettingsFragment extends BasePreferenceFragment {
         autoTranslate.setSingleLineTitle(false);
         category.addPreference(autoTranslate);
 
+        final SwitchPreferenceCompat onDevice = new SwitchPreferenceCompat(requireContext());
+        onDevice.setKey(getString(R.string.caption_realtime_translation_key));
+        onDevice.setDefaultValue(false);
+        onDevice.setTitle(R.string.caption_realtime_translation_title);
+        onDevice.setSummary(R.string.caption_realtime_translation_summary);
+        onDevice.setIconSpaceReserved(false);
+        onDevice.setSingleLineTitle(false);
+        onDevice.setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
+        category.addPreference(onDevice);
+
         final ListPreference language = new ListPreference(requireContext());
         language.setKey(getString(R.string.caption_translation_language_key));
         language.setDefaultValue(getString(R.string.caption_translation_system_value));
