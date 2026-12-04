@@ -16,7 +16,9 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ParsingException
+import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
 import org.schabi.newpipe.extractor.services.bandcamp.extractors.BandcampExtractorHelper
+import org.schabi.newpipe.extractor.services.bandcamp.linkHandler.BandcampChannelTabHandler
 
 class BandcampSearchTest {
     private val oldDownloader = NewPipe.getDownloader()
@@ -24,6 +26,7 @@ class BandcampSearchTest {
     private val oldCountry = NewPipe.getPreferredContentCountry()
     private val requests = mutableListOf<Request>()
     private var response = ""
+    private val releaseResponses = mutableMapOf<String, Pair<Int, String>>()
 
     @Before
     fun setUp() {
@@ -32,7 +35,8 @@ class BandcampSearchTest {
 
             override fun execute(request: Request): Response {
                 requests += request
-                return Response(200, "OK", emptyMap(), response, response.toByteArray(), request.url())
+                val (code, body) = releaseResponses.entries.firstOrNull { request.url().contains(it.key) }?.value ?: (200 to response)
+                return Response(code, "Fixture", emptyMap(), body, body.toByteArray(), request.url())
             }
         })
     }
@@ -106,5 +110,51 @@ class BandcampSearchTest {
 
         assertEquals("Bandcamp response did not contain an album or track URL", error.message)
         assertTrue(requests.single().url().contains("/api/mobile/22/tralbum_details"))
+    }
+
+    @Test
+    fun legacyReleaseHtmlFallsBackOnceToNewerMobileEndpoint() {
+        releaseResponses["/mobile/22/"] = 200 to "<html>Unexpected page</html>"
+        releaseResponses["/mobile/25/"] = 200 to """{"bandcamp_url":"http://fixture.bandcamp.com/track/fixture"}"""
+
+        assertEquals(
+            "https://fixture.bandcamp.com/track/fixture",
+            BandcampExtractorHelper.getStreamUrlFromIds(1, 2, "track")
+        )
+        assertEquals(2, requests.size)
+        assertTrue(requests[0].url().contains("/mobile/22/"))
+        assertTrue(requests[1].url().contains("/mobile/25/"))
+        assertTrue(requests.all { it.url().endsWith("band_id=1&tralbum_id=2&tralbum_type=t") })
+    }
+
+    @Test
+    fun rateLimitedReleaseDoesNotRetryAnotherEndpoint() {
+        releaseResponses["/mobile/22/"] = 429 to "<html>Too many requests</html>"
+        val error = assertThrows(ParsingException::class.java) {
+            BandcampExtractorHelper.getStreamUrlFromIds(1, 2, "track")
+        }
+        assertEquals("Bandcamp release details returned HTTP 429", error.message)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun artistTabReusesCapturedDiscographyWithoutAnotherBandDetailsRequest() {
+        val discography = JsonParser.array().from(
+            """[{"item_type":"track","item_id":2,"band_id":1,"band_name":"Fixture","title":"Fixture track","art_id":3}]"""
+        )
+        val handler = BandcampChannelTabHandler(
+            "https://fixture.bandcamp.com",
+            "1",
+            ChannelTabs.TRACKS,
+            discography
+        )
+        response = """{"bandcamp_url":"https://fixture.bandcamp.com/track/fixture"}"""
+        val extractor = ServiceList.Bandcamp.getChannelTabExtractor(handler)
+        extractor.fetchPage()
+        val page = extractor.initialPage
+        assertEquals("Fixture track", page.items.single().name)
+        assertTrue(page.errors.isEmpty())
+        assertEquals(1, requests.size)
+        assertTrue(requests.single().url().contains("/tralbum_details"))
     }
 }
