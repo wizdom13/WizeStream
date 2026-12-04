@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.textfield.TextInputLayout
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -30,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -229,8 +231,10 @@ class VimeoSearchNavigationTest {
                 input.setText("a keyword")
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
                 assertTrue(dialog.isShowing)
-                assertEquals(context.getString(R.string.unsupported_url), input.error.toString())
+                val inputLayout = dialog.findViewById<TextInputLayout>(R.id.service_link_input_layout)!!
+                assertEquals(context.getString(R.string.unsupported_url), inputLayout.error.toString())
                 input.setText(UNLISTED_URL)
+                assertNull("Editing the URL clears the inline validation error", inputLayout.error)
             }
             scenario.recreate()
             scenario.onActivity { activity ->
