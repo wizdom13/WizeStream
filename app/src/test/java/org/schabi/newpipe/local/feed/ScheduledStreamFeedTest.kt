@@ -23,11 +23,13 @@ import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.localization.TimeAgoPatternsManager
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeLockupStreamInfoItemExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.util.UpcomingStreamCountdown
 
 /** Captured provider metadata passes through extraction, real Room storage and the list label. */
@@ -84,6 +86,24 @@ class ScheduledStreamFeedTest {
         assertNotNull(shown.getValue(dated.url).stream.uploadDate)
         assertNull(shown.getValue(undated.url).stream.uploadDate)
         assertEquals(true, shown.getValue(undated.url).stream.upcomingStatus)
+        assertEquals(emptyList<Any>(), visible(false))
+    }
+
+    @Test
+    fun rssRefreshCannotReplaceUpcomingCountdownOrInventUnknownSchedule() {
+        val scheduled = extract("abcdefghijk", "Premieres 14/08/2025, 13:00")
+        val unknown = extract("lmnopqrstuv", "Scheduled")
+        save(scheduled, unknown)
+        val rss = listOf(scheduled, unknown).map { item ->
+            StreamInfoItem(0, item.url, item.name, StreamType.VIDEO_STREAM).apply {
+                uploadDate = DateWrapper(OffsetDateTime.parse("2025-08-13T12:00:00Z"))
+            }
+        }
+        save(*rss.toTypedArray())
+        val restored = visible(true).associateBy { it.stream.url }
+        assertEquals(scheduled.uploadDate!!.offsetDateTime(), restored.getValue(scheduled.url).stream.uploadDate)
+        assertNull(restored.getValue(unknown.url).stream.uploadDate)
+        assertEquals(true, restored.getValue(unknown.url).stream.upcomingStatus)
         assertEquals(emptyList<Any>(), visible(false))
     }
 
