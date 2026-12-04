@@ -7,6 +7,7 @@ package org.schabi.newpipe.learning
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.WindowManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.function.LongConsumer
 import org.schabi.newpipe.R
@@ -51,6 +52,7 @@ object LearningNoteDialog {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.save, null)
             .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val timestamp = LearningNoteTime.parse(
