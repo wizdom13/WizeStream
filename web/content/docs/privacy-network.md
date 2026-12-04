@@ -42,6 +42,12 @@ Plugin packages, repository addresses and publisher pins stay on the device. Sup
 
 **Project, URL and file installation (since 1.53.0):** resolving a public GitHub or GitLab project contacts that host's project/release APIs and discovered HTTPS catalog locations. Direct catalog and package URLs contact their respective hosts. These actions are included in the reviewed 1.59.0 release. Optional plugin update checks contact only approved sources and propose updates for review. Reading a package or catalog selected from storage does not upload that file. A saved local catalog is a snapshot; installing one of its entries requires a matching file selected from storage, and package URLs inside the imported JSON are not downloaded. Adding an unofficial repository and each direct project/storage installation require a source warning before the change; accepting a warning does not sandbox the plugin or remove its access to app data and saved logins.
 
+## Require VPN for internet (since 1.60.0)
+
+Settings → Network → **Require VPN for internet** is off by default. When enabled, built-in managed internet requests require the active network assigned to WizeStream to use Android's VPN transport. A VPN elsewhere on the device does not authorize requests if WizeStream is excluded from it. Online playback and queued network downloads pause when that VPN is lost. Local/downloaded media and local library actions remain available; local Device Sync is a separate LAN operation.
+
+This is an app-level policy for managed clients, not an operating-system firewall or proof of anonymity. It cannot control a receiver or external app, and executable plugins may open their own connections. The embedded CAPTCHA browser is unavailable while this policy is on; SOCKS proxies are also unsupported with the requirement enabled. See the [published implementation notes](https://github.com/wizdom13/WizeStream/blob/v1.60.0/docs/require-vpn-policy.md) for scope and limitations.
+
 ## Proxy connections
 
 Open **Settings → Proxy** to configure HTTP or SOCKS5 with optional authentication. Supported new remote browsing, image, playback, download, update and community-service connections use the selected proxy configuration.
