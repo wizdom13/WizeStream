@@ -4,6 +4,46 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.61.0 (`1061000`)
+
+### On-device translation
+
+- Translate video titles and descriptions, stream-list metadata, channel and playlist text, tags, selected live-chat messages and transcript lines across supported services.
+- Optionally translate danmaku, live chat and displayed primary or secondary text captions into the app language. Original text remains available when translation is late or unavailable; stored captions, recordings and copied messages retain their original content.
+- Require Android 12 or newer and a compatible on-device translation service for these additions. Keep existing YouTube caption translation separate, and bound continuous translation requests and caches with deadline and lifecycle protection.
+
+### History and playback resource management
+
+- Page History rows in bounded windows while retaining a compact selection index and loading complete playback queues on demand. Suspend inactive Home History hydration and preserve profile-scoped history.
+- Release retired list adapters, description resources and playback ownership, and remove canceled local-media reads from worker queues.
+- Add large-history navigation coverage with 67,000 entries, six Home tabs and active playback, alongside long-playback memory and thermal diagnostics. Device-specific memory and freeze reports still require verification.
+
+### Local and downloaded media
+
+- Open local and downloaded audio in popup playback, configure queues created by tapping local media, and expose explicit playback actions.
+- Show richer audio and video track metadata and chapter timestamp links in Details; read embedded Ogg and FLAC chapters.
+
+### Upcoming streams and service reliability
+
+- Recognize scheduled YouTube cards before live-text heuristics, retain real scheduled start times across sparse refreshes and supplement fast feeds with bounded upcoming-stream extraction.
+- Recover Bandcamp release URLs and reuse captured discography.
+- Retire abandoned Device Sync connection attempts and extend plugin persistence regression coverage after runtime reset and safe mode. Real upgrade and sync-recovery reports still need device verification.
+
+### Material 3 interface
+
+- Constrain custom modal widths to the host window, improve transcript and learning-note editors, and provide scrollable download schedule controls.
+- Modernize podcast and service URL entry and blocked-content text fields, with inline URL validation.
+- Improve playback control touch targets, channel dialog typography, settings search rows, right-to-left spacing, themed dialog content and adaptive tablet settings pane widths.
+
+### MP3 conversion and offline SponsorBlock
+
+- Avoid repeated source-size queries and buffer temporary MP3 writes without changing encoding quality or selected bitrates. Record transcode and final replacement timings for device comparisons.
+- Cancel retired offline SponsorBlock provider reads away from player callbacks and retain stale-result protection.
+
+### Verification and diagnostics
+
+- Add bounded process diagnostics, repeatable long-playback benchmarks and native continuous-translation stress and latency measurements. Actual performance gains and device-specific reports require measurement rather than being inferred from the implementation.
+
 ## WizeStream 1.60.0 (`1060000`)
 
 ### Feed refresh
