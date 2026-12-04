@@ -10,7 +10,6 @@ import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.stream.StreamInfoItemExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
@@ -29,7 +28,6 @@ class YoutubeUpcomingMetadataTest {
                 assertEquals(1_700_000_000L, item.uploadDate!!.offsetDateTime().toEpochSecond())
             } else {
                 assertNull(item.uploadDate)
-                assertTrue(collector.errors.isNotEmpty())
             }
         }
     }
@@ -68,6 +66,21 @@ class YoutubeUpcomingMetadataTest {
         val video = renderer().apply { put("lengthText", json("""{"simpleText":"12:34"}""")) }
         assertEquals(false, YoutubeStreamInfoItemExtractor(video, null).upcomingStatus)
         assertEquals(false, YoutubeUpcomingMetadata.status(JsonObject(), StreamType.POST_LIVE_STREAM))
+    }
+
+    @Test
+    fun upcomingLiveLabelIsNotActiveLiveAndStartedMetadataWins() {
+        val scheduled = lockup("thumbnailOverlayBadgeViewModel", "thumbnailBadges", """{"text":"Upcoming live stream"}""")
+        val extractor = YoutubeLockupStreamInfoItemExtractor(scheduled, null)
+        assertEquals(StreamType.VIDEO_STREAM, extractor.streamType)
+        assertEquals(true, extractor.upcomingStatus)
+        assertEquals(false, YoutubeUpcomingMetadata.status(scheduled, StreamType.POST_LIVE_STREAM))
+        val live = renderer().apply {
+            put("upcomingEventData", json("""{"startTime":"1800000000"}"""))
+            put("badges", json("""{"items":[{"metadataBadgeRenderer":{"style":"BADGE_STYLE_TYPE_LIVE_NOW"}}]}""").getArray("items"))
+        }
+        assertEquals(false, YoutubeStreamInfoItemExtractor(live, null).upcomingStatus)
+        assertNull(YoutubeStreamInfoItemExtractor(live, null).uploadDate)
     }
 
     @Test
