@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import androidx.appcompat.app.AlertDialog
+import androidx.core.os.ConfigurationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player as Media3Player
 import androidx.media3.common.text.Cue
@@ -31,6 +32,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.helper.PlayerHelper
+import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.util.CommentTranslationProvider
+import org.schabi.newpipe.util.RealtimeTranslationSession
 
 /**
  * Renders an optional second timed caption track without altering Media3's primary renderer.
@@ -84,6 +88,26 @@ class DualCaptionController internal constructor(
         }
     }
     private var playbackListener: Media3Player.Listener? = null
+    private var primaryTranslationLanguage: String? = null
+    private val cueTranslation = CaptionCueTranslation(
+        enabled = {
+            CommentTranslationProvider.isAvailableOnPlatform() &&
+                content.isAttachedToWindow && content.isShown &&
+                prefs.getBoolean(context.getString(R.string.caption_realtime_translation_key), false)
+        },
+        ownerKey = {
+            ProfileManager.getActiveProfileId(context) + ":" +
+                ConfigurationCompat.getLocales(context.resources.configuration)[0]?.toLanguageTag().orEmpty()
+        },
+        createSession = { changed -> RealtimeTranslationSession.create(context, changed) },
+        now = android.os.SystemClock::elapsedRealtime,
+        onChanged = Runnable {
+            if (!released) {
+                renderPrimary(latestPrimary)
+                updateSecondary()
+            }
+        }
+    )
 
     private fun listenerFor(playback: Media3Player) = object : Media3Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -98,6 +122,12 @@ class DualCaptionController internal constructor(
             // earlier onEvents listener has now settled metadata for the new media item.
             if (streamInfo == null && events.contains(Media3Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                 this@DualCaptionController.player.currentStreamInfo.ifPresent(::onMetadata)
+            }
+            if (events.contains(Media3Player.EVENT_POSITION_DISCONTINUITY)) {
+                cueTranslation.reset()
+                if (!events.contains(Media3Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    renderPrimary(player.currentCues.cues)
+                }
             }
             if (
                 events.containsAny(
@@ -164,6 +194,8 @@ class DualCaptionController internal constructor(
     }
 
     fun clear() {
+        cueTranslation.reset()
+        primaryTranslationLanguage = null
         epoch++
         dismissLanguagePicker()
         boundaryHandler.removeCallbacks(boundaryUpdate)
@@ -182,6 +214,7 @@ class DualCaptionController internal constructor(
         if (released) return
         released = true
         detachPlayer()
+        cueTranslation.close()
         player.subtitleTiming.removeOffsetListener(timingChanged)
         scope.cancel()
         content.removeView(secondary)
@@ -235,6 +268,11 @@ class DualCaptionController internal constructor(
 
     fun onPrimaryCaptionChanged() {
         if (released) return
+        val language = player.captionPreference
+        if (primaryTranslationLanguage != language) {
+            primaryTranslationLanguage = language
+            cueTranslation.reset()
+        }
         loadSelected()
         updateSecondary()
     }
@@ -267,6 +305,7 @@ class DualCaptionController internal constructor(
         request = null
         requestedStream = candidate
         subtitle = null
+        cueTranslation.clearTrack(CaptionCueTranslation.Track.SECONDARY)
         secondary.setCues(emptyList())
         renderPrimary(latestPrimary)
         if (candidate == null) return
@@ -293,10 +332,11 @@ class DualCaptionController internal constructor(
     fun renderPrimary(cues: List<Cue>) {
         if (released) return
         latestPrimary = cues
+        val translated = cueTranslation.render(CaptionCueTranslation.Track.PRIMARY, cues)
         val displayed = if (subtitle == null) {
-            cues
+            translated
         } else {
-            cues.map {
+            translated.map {
                 it.buildUpon()
                     .setLine(0.09f, Cue.LINE_TYPE_FRACTION)
                     .setLineAnchor(Cue.ANCHOR_TYPE_START)
@@ -317,7 +357,7 @@ class DualCaptionController internal constructor(
         val playback = engine
         lastPositionMs = (playback?.currentPosition ?: fallbackPositionMs).coerceAtLeast(0L)
         val timeUs = player.subtitleTiming.shift(lastPositionMs * 1_000L)
-        secondary.setCues(active.getCues(timeUs))
+        secondary.setCues(cueTranslation.render(CaptionCueTranslation.Track.SECONDARY, active.getCues(timeUs)))
         if (playback?.isPlaying != true) return
 
         val nextEvent = active.getNextEventTimeIndex(timeUs)
