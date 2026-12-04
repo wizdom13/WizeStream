@@ -75,12 +75,16 @@ internal object DeviceSyncTransportRecovery {
             return false
         }
 
-        return generateSequence(error) { it.cause }
-            .take(MAX_CAUSE_DEPTH)
-            .any { cause ->
-                cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
-                    cause.message.isTransientTransportMessage()
-            }
+        val causes = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
+        // An interrupted/cancelled sync is not a disconnected peer. Never dial again for it,
+        // even when a protocol wraps the cancellation in a generic connection error.
+        if (causes.any { it is InterruptedException || it is java.util.concurrent.CancellationException }) {
+            return false
+        }
+        return causes.any { cause ->
+            cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
+                cause.message.isTransientTransportMessage()
+        }
     }
 
     private fun String?.isTransientTransportMessage(): Boolean {
