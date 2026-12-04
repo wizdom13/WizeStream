@@ -36,6 +36,11 @@ bash scripts/connected-tests-with-previews.sh \
 adb logcat -d -s RealtimeTranslationPerf:I
 ```
 
+The Android CI progress stream includes the `RealtimeTranslationPerf` tag so
+successful synthetic measurements and unavailable-model skips remain visible
+in job logs without requiring a failed-test report. Only aggregate fixture
+measurements are logged; this does not establish real-device playback speed.
+
 The synthetic backend uses 20 main-thread batches of 500 offered texts and
 settles bounded queues between bursts. It exercises cache turnover and
 repeated retirement while reporting total wall time, maximum main-thread
