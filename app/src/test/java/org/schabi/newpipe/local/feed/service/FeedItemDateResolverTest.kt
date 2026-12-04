@@ -77,6 +77,17 @@ class FeedItemDateResolverTest {
         assertNull(live.uploadDate)
     }
 
+    @Test
+    fun `undated upcoming streams never receive a synthetic publication date`() {
+        val upcoming = stream("https://youtube.com/watch?v=scheduled", isShort = false).apply {
+            upcomingStatus = true
+        }
+        val ordinary = stream("https://youtube.com/watch?v=ordinary", isShort = false)
+        FeedItemDateResolver.applyApproximateDates(listOf(upcoming, ordinary), fetchedAt)
+        assertNull(upcoming.uploadDate)
+        assertEquals(fetchedAt, ordinary.uploadDate!!.offsetDateTime())
+    }
+
     private fun stream(url: String, isShort: Boolean) = StreamInfoItem(
         0,
         url,

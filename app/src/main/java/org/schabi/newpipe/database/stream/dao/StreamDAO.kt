@@ -13,6 +13,7 @@ import org.schabi.newpipe.database.BasicDAO
 import org.schabi.newpipe.database.stream.StreamUploadDate
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity.Companion.STREAM_ID
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.util.StreamTypeUtil
 
@@ -138,24 +139,27 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
         val existentMinimalStream = getMinimalStreamForCompare(newerStream.serviceId, newerStream.url)
             ?: error("Stream cannot be null just after insertion.")
         newerStream.uid = existentMinimalStream.uid
+        val scheduleDateHandled = mergeYoutubeScheduleDate(newerStream, existentMinimalStream)
 
         if (!StreamTypeUtil.isLiveStream(newerStream.streamType)) {
-            // Preserve stable source dates and first-seen timestamps. A source-provided
-            // relative date is still better than the synthetic timestamp of an undated Short.
-            val existingDateIsSynthetic = StreamUploadDate.isSynthetic(
-                newerStream.serviceId,
-                existentMinimalStream.isUploadDateApproximation,
-                existentMinimalStream.textualUploadDate
-            )
-            val hasBetterPrecision = newerStream.uploadDate != null &&
-                (
-                    newerStream.isUploadDateApproximation != true ||
-                        (existingDateIsSynthetic && !newerStream.hasSyntheticUploadDate)
-                    )
-            if (existentMinimalStream.uploadDate != null && !hasBetterPrecision) {
-                newerStream.uploadDate = existentMinimalStream.uploadDate
-                newerStream.textualUploadDate = existentMinimalStream.textualUploadDate
-                newerStream.isUploadDateApproximation = existentMinimalStream.isUploadDateApproximation
+            if (!scheduleDateHandled) {
+                // Preserve stable source dates and first-seen timestamps. A source-provided
+                // relative date is still better than the synthetic timestamp of an undated Short.
+                val existingDateIsSynthetic = StreamUploadDate.isSynthetic(
+                    newerStream.serviceId,
+                    existentMinimalStream.isUploadDateApproximation,
+                    existentMinimalStream.textualUploadDate
+                )
+                val hasBetterPrecision = newerStream.uploadDate != null &&
+                    (
+                        newerStream.isUploadDateApproximation != true ||
+                            (existingDateIsSynthetic && !newerStream.hasSyntheticUploadDate)
+                        )
+                if (existentMinimalStream.uploadDate != null && !hasBetterPrecision) {
+                    newerStream.uploadDate = existentMinimalStream.uploadDate
+                    newerStream.textualUploadDate = existentMinimalStream.textualUploadDate
+                    newerStream.isUploadDateApproximation = existentMinimalStream.isUploadDateApproximation
+                }
             }
 
             if (existentMinimalStream.duration > 0 && newerStream.duration < 0) {
@@ -186,6 +190,34 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
         // identified an item as short-form content, do not erase that information on refresh.
         newerStream.isShortFormContent =
             newerStream.isShortFormContent || existentMinimalStream.isShortFormContent
+    }
+
+    /**
+     * A scheduled start is not the RSS publication date. A sparse update cannot confirm a
+     * broadcast has started or replace its known schedule; an explicit availability transition
+     * must not reuse the old scheduled date as the new publication date.
+     */
+    private fun mergeYoutubeScheduleDate(newer: StreamEntity, previous: StreamCompareFeed): Boolean {
+        if (newer.serviceId != SubscriptionEntity.YOUTUBE_SERVICE_ID) return false
+        val completed = newer.streamType == StreamType.POST_LIVE_STREAM ||
+            newer.streamType == StreamType.POST_LIVE_AUDIO_STREAM
+        if (newer.upcomingStatus == true && !completed) {
+            if (newer.uploadDate == null || newer.isUploadDateApproximation == true) {
+                newer.uploadDate = null
+                newer.textualUploadDate = null
+                newer.isUploadDateApproximation = null
+            }
+            return true
+        }
+        if (previous.upcomingStatus != true) return false
+        if (newer.upcomingStatus == null && !completed) {
+            // Keep only an actual, previously supplied schedule, not a synthetic first-seen date.
+            val exact = previous.uploadDate != null && previous.isUploadDateApproximation != true
+            newer.uploadDate = previous.uploadDate.takeIf { exact }
+            newer.textualUploadDate = previous.textualUploadDate.takeIf { exact }
+            newer.isUploadDateApproximation = previous.isUploadDateApproximation.takeIf { exact }
+        }
+        return true
     }
 
     @Query(
