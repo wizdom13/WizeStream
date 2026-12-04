@@ -3,6 +3,7 @@ package org.schabi.newpipe.local.history
 
 import android.content.Context
 import android.os.Build
+import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -70,6 +71,20 @@ internal class HistoryNavigationTrace(context: Context, name: String) : Closeabl
         } catch (_: RejectedExecutionException) {
             // A queued view callback can outlive ActivityScenario cleanup.
         }
+    }
+
+    /** Explicit checkpoints on the instrumentation thread, never the measured UI thread. */
+    fun memory(label: String) {
+        val runtime = Runtime.getRuntime()
+        val committed = runtime.totalMemory()
+        val used = (committed - runtime.freeMemory()).coerceAtLeast(0)
+        val native = Debug.getNativeHeapAllocatedSize()
+        val pss = Debug.getPss()
+        val collections = Debug.getRuntimeStat("art.gc.gc-count")?.toLongOrNull()
+        event(
+            "memory phase=$label java_used_bytes=$used java_committed_bytes=$committed " +
+                "java_max_bytes=${runtime.maxMemory()} native_allocated_bytes=$native pss_kib=$pss gc_count=$collections"
+        )
     }
 
     fun dumpThreads(reason: String) {
