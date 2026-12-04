@@ -51,6 +51,8 @@ public class SettingsTwoPaneTest {
             final MainSettingsFragment categories = (MainSettingsFragment)
                     manager.findFragmentById(R.id.settings_navigation_holder);
             assertNotNull(categories);
+            assertEquals(Math.round(320 * activity.getResources().getDisplayMetrics().density),
+                    activity.findViewById(R.id.settings_navigation_holder).getLayoutParams().width);
             assertTrue(manager.findFragmentById(R.id.settings_fragment_holder)
                     instanceof VideoAudioSettingsFragment);
             final androidx.preference.Preference destination =
@@ -63,6 +65,14 @@ public class SettingsTwoPaneTest {
             assertEquals(categories, manager.findFragmentById(R.id.settings_navigation_holder));
             assertEquals(0, manager.getBackStackEntryCount());
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w1200dp-h800dp")
+    public void expandedWindowProvidesWiderCategoryPane() {
+        final var resources = RuntimeEnvironment.getApplication().getResources();
+        assertEquals(Math.round(360 * resources.getDisplayMetrics().density),
+                resources.getDimensionPixelSize(R.dimen.settings_navigation_pane_width));
     }
 
     @Test
