@@ -89,15 +89,21 @@ public class SeekbarPreviewThumbnailHolder {
         }
         positionMs = Math.max(0, positionInMs);
         final int page = boundsAt(positionMs)[0];
-        if (page >= frameset.getUrls().size()) {
-            cancelRequest();
-            callback.accept(null);
+        if (page < 0 || page >= frameset.getUrls().size()
+                || frameset.getUrls().get(page).isBlank()) {
+            retryNextFrameset(callback);
             return;
         }
         final Bitmap cached = pages.get(page);
         if (cached != null) {
-            cancelRequest();
-            callback.accept(crop(cached, positionMs));
+            final Bitmap preview = crop(cached, positionMs);
+            if (preview != null) {
+                cancelRequest();
+                callback.accept(preview);
+            } else {
+                pages.remove(page);
+                retryNextFrameset(callback);
+            }
             return;
         }
         consumer = callback;
@@ -109,36 +115,52 @@ public class SeekbarPreviewThumbnailHolder {
         pendingPage = page;
         final long token = generation;
         callback.accept(null);
-        request = loader.load(context, frameset.getUrls().get(page), bitmap -> {
+        if (token != generation) {
+            return;
+        }
+        final Disposable submitted = loader.load(context, frameset.getUrls().get(page), bitmap -> {
             if (token != generation) {
                 return;
             }
             pendingPage = -1;
             request = null;
             final Bitmap crop = crop(bitmap, positionMs);
-            if (crop == null && activeFramesetIndex + 1 < fallbackFramesets.size()) {
-                // A storyboard page may be blocked, empty or malformed even when metadata
-                // exists. Try the next advertised quality level without re-extracting.
-                final Consumer<Bitmap> receiver = consumer;
-                activeFramesetIndex++;
-                frameset = fallbackFramesets.get(activeFramesetIndex);
-                pages.evictAll();
+            final Consumer<Bitmap> receiver = consumer;
+            consumer = null;
+            if (crop == null) {
                 if (receiver != null) {
-                    requestBitmapAt(positionMs, receiver);
+                    retryNextFrameset(receiver);
                 }
                 return;
             }
-            if (bitmap != null && !bitmap.isRecycled()) {
-                pages.put(page, bitmap);
-            }
-            final Consumer<Bitmap> receiver = consumer;
-            consumer = null;
+            pages.put(page, bitmap);
             if (receiver != null) {
                 receiver.accept(crop);
-            } else if (crop != null) {
+            } else {
                 crop.recycle();
             }
         });
+        // A loader can complete immediately. Do not replace a newer fallback request
+        // with the completed request's handle.
+        if (token == generation && pendingPage == page) {
+            request = submitted;
+        } else {
+            submitted.dispose();
+        }
+    }
+
+    private void retryNextFrameset(final Consumer<Bitmap> callback) {
+        cancelRequest();
+        // A missing page or invalid crop should try the other advertised quality,
+        // not leave an otherwise usable preview permanently blank.
+        if (activeFramesetIndex + 1 < fallbackFramesets.size()) {
+            activeFramesetIndex++;
+            frameset = fallbackFramesets.get(activeFramesetIndex);
+            pages.evictAll();
+            requestBitmapAt(positionMs, callback);
+        } else {
+            callback.accept(null);
+        }
     }
 
     private int[] boundsAt(final int position) {
@@ -156,8 +178,14 @@ public class SeekbarPreviewThumbnailHolder {
             return null;
         }
         final int[] bounds = boundsAt(position);
-        final int left = Math.min(bounds[1], bitmap.getWidth() - frameset.getFrameWidth());
-        final int top = Math.min(bounds[2], bitmap.getHeight() - frameset.getFrameHeight());
+        final int left = bounds[1];
+        final int top = bounds[2];
+        // A truncated sprite cannot provide this frame. Clamping would display an
+        // unrelated scene at the requested time, and would hide the fallback path.
+        if (left < 0 || top < 0 || left > bitmap.getWidth() - frameset.getFrameWidth()
+                || top > bitmap.getHeight() - frameset.getFrameHeight()) {
+            return null;
+        }
         final Bitmap result = Bitmap.createBitmap(bitmap, left, top,
                 frameset.getFrameWidth(), frameset.getFrameHeight());
         // The UI recycles its crop. Never give it a bitmap owned by Coil or this cache.
