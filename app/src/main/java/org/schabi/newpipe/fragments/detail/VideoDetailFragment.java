@@ -1109,9 +1109,7 @@ public final class VideoDetailFragment
                 openDownloadDialog();
             }
         });
-        binding.detailControlsShare.setOnClickListener(makeOnClickListener(info ->
-                ShareUtils.shareText(requireContext(), info.getName(), info.getUrl(),
-                        ExtractorImageCompat.thumbnailImages(info))));
+        binding.detailControlsShare.setOnClickListener(makeOnClickListener(this::showShareActions));
         binding.detailControlsOpenInBrowser.setOnClickListener(makeOnClickListener(info ->
                 ShareUtils.openUrlInBrowser(requireContext(), info.getUrl())));
         binding.detailControlsCast.setOnClickListener(makeOnClickListener(info ->
@@ -1154,13 +1152,28 @@ public final class VideoDetailFragment
     }
 
     private String currentTimestampUrl(final StreamInfo info) {
-        if (player == null || player.getCurrentItem() == null
-                || player.getCurrentItem().getServiceId() != info.getServiceId()
-                || !Objects.equals(player.getCurrentItem().getUrl(), info.getUrl())) {
-            return info.getUrl();
+        final String timestamped = org.schabi.newpipe.player.CurrentPlaybackShare.timestampedUrl(
+                player, info.getUrl(), info.getServiceId());
+        return timestamped == null ? info.getUrl() : timestamped;
+    }
+
+    private void showShareActions(final StreamInfo info) {
+        final Runnable share = () -> ShareUtils.shareText(requireContext(), info.getName(),
+                info.getUrl(), ExtractorImageCompat.thumbnailImages(info));
+        final PlayQueueItem item = player == null ? null : player.getCurrentItem();
+        if (item == null || item.getServiceId() != info.getServiceId()
+                || !Objects.equals(item.getUrl(), info.getUrl())) {
+            share.run();
+            return;
         }
-        return org.schabi.newpipe.util.TimestampedUrl.atPosition(info.getUrl(),
-                info.getServiceId(), player.getExoPlayer().getCurrentPosition(), player.isLive());
+        final java.util.function.Supplier<String> timestamped = () ->
+                org.schabi.newpipe.player.CurrentPlaybackShare.timestampedUrlForItem(player, item);
+        if (timestamped.get() == null) {
+            share.run();
+        } else {
+            org.schabi.newpipe.player.ui.PlaybackShareMenu.create(
+                    binding.detailControlsShare, share, timestamped).show();
+        }
     }
 
     private void setOnLongClickListeners() {
