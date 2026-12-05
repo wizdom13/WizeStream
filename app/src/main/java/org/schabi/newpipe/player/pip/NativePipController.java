@@ -64,11 +64,13 @@ public final class NativePipController {
         if (internalActivityNavigationPending) {
             return;
         }
-        if (!isSupported() || !isEnabled()) {
+        if (!isSupported()) {
             return;
         }
         final VideoDetailFragment fragment = currentFragment().orElse(null);
-        if (fragment == null || !fragment.isNativePipEligible()) {
+        if (!isEnabled() || fragment == null || !fragment.isNativePipEligible()) {
+            // Android 12+ may still hold an earlier auto-enter configuration.
+            updatePictureInPictureParams();
             return;
         }
 
