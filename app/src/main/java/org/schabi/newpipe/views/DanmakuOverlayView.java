@@ -16,6 +16,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.text.Layout;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -117,6 +119,10 @@ public final class DanmakuOverlayView extends FrameLayout {
         }
 
         for (final BulletCommentsInfoItem item : comments) {
+            // Include views waiting for their posted layout callback in the retention limit.
+            if (getChildCount() >= DanmakuBubbleLayout.maxBubbles(maxRows)) {
+                break;
+            }
             if (item == null || item.getCommentText() == null
                     || item.getCommentText().isBlank()) {
                 continue;
@@ -135,12 +141,16 @@ public final class DanmakuOverlayView extends FrameLayout {
                              final boolean showNames,
                              final boolean interactive) {
         final TextView text = new TextView(getContext());
-        text.setText(DanmakuTextFormatter.format(
-                item.getName(), displayedBody, showNames));
-        text.setSingleLine(true);
+        final boolean moving = item.getPosition() == BulletCommentsInfoItem.Position.REGULAR;
+        text.setText(DanmakuBubbleLayout.displayText(
+                DanmakuTextFormatter.format(item.getName(), displayedBody, showNames), moving));
+        text.setSingleLine(moving);
+        text.setHorizontallyScrolling(moving);
+        text.setMaxLines(moving ? 1 : 3);
+        text.setEllipsize(TextUtils.TruncateAt.END);
         text.setGravity(Gravity.CENTER);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP,
-                (float) (textSizeSp * Math.max(0.75, item.getRelativeFontSize())));
+                textSizeSp * DanmakuBubbleLayout.fontScale(item.getRelativeFontSize()));
         final int commentColor = item.getArgbColor() == 0
                 ? Color.WHITE
                 : item.getArgbColor();
@@ -150,9 +160,12 @@ public final class DanmakuOverlayView extends FrameLayout {
             text.setTypeface(Typeface.DEFAULT_BOLD);
         }
 
-        final LayoutParams params = new LayoutParams(
-                LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT);
+        // WRAP_CONTENT is constrained to the parent width. A moving URL must instead
+        // travel its full measured width through the clipped overlay.
+        final int bubbleWidth = DanmakuBubbleLayout.width(getWidth(),
+                Layout.getDesiredWidth(text.getText(), text.getPaint()),
+                text.getCompoundPaddingLeft() + text.getCompoundPaddingRight(), moving);
+        final LayoutParams params = new LayoutParams(bubbleWidth, LayoutParams.WRAP_CONTENT);
         addView(text, params);
 
         text.post(() -> {
@@ -167,7 +180,7 @@ public final class DanmakuOverlayView extends FrameLayout {
             text.setY(y);
 
             final Animator animator;
-            if (item.getPosition() == BulletCommentsInfoItem.Position.REGULAR) {
+            if (moving) {
                 text.setX(getWidth());
                 animator = ObjectAnimator.ofFloat(
                         text,
@@ -179,9 +192,10 @@ public final class DanmakuOverlayView extends FrameLayout {
                 animator = ObjectAnimator.ofFloat(text, View.ALPHA, 1.0f, 1.0f);
             }
 
-            animator.setDuration(item.getLastingTime() > 0
-                    ? item.getLastingTime()
-                    : durationMs);
+            final long duration = item.getLastingTime() > 0
+                    ? item.getLastingTime() : durationMs;
+            animator.setDuration(DanmakuBubbleLayout.duration(
+                    duration, getWidth(), text.getWidth(), moving));
             animator.setInterpolator(new LinearInterpolator());
             animator.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -322,6 +336,12 @@ public final class DanmakuOverlayView extends FrameLayout {
                 animator.resume();
             }
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        clearComments();
+        super.onDetachedFromWindow();
     }
 
     public void clearComments() {
