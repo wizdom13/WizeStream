@@ -154,6 +154,8 @@ jobs:
           set -euo pipefail
 
           scripts/build.sh nightly \
+            --max-workers=1 \
+            '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED' \
             -DversionCodeOverride="$VERSION_CODE" \
             -DversionNameSuffix="$VERSION_SUFFIX"
 
@@ -162,6 +164,8 @@ jobs:
           cp "$arm_source" "$RUNNER_TEMP/wizestream-nightly-arm.apk"
 
           scripts/build.sh nightly \
+            --max-workers=1 \
+            '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED' \
             -DversionCodeOverride="$VERSION_CODE" \
             -DversionNameSuffix="$VERSION_SUFFIX" \
             -PreleaseAbi=x86_64
