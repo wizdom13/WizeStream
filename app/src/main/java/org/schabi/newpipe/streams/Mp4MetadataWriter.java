@@ -20,6 +20,8 @@ final class Mp4MetadataWriter {
     private static final int TAG_GENRE = 0xA967656E;
     private static final int TAG_DATE = 0xA9646179;
     private static final int TAG_COMMENT = 0xA9636D74;
+    private static final int TAG_ALBUM = 0xA9616C62;
+    private static final int TAG_TRACK = 0x74726B6E;
 
     private Mp4MetadataWriter() {
     }
@@ -32,6 +34,12 @@ final class Mp4MetadataWriter {
         addTextItem(items, TAG_GENRE, metadata.genre);
         addTextItem(items, TAG_DATE, metadata.date);
         addTextItem(items, TAG_COMMENT, metadata.comment);
+        addTextItem(items, TAG_ALBUM, metadata.album);
+        if (metadata.trackNumber > 0 && metadata.trackNumber <= 65535) {
+            final byte[] track = ByteBuffer.allocate(8).putShort((short) 0)
+                    .putShort((short) metadata.trackNumber).putInt(0).array();
+            items.add(box(TAG_TRACK, box(ATOM_DATA, new byte[8], track)));
+        }
 
         final byte[] handler = makeHandler();
         final byte[] itemList = box(ATOM_ILST, items.toArray(new byte[0][]));

@@ -386,6 +386,13 @@ public class StreamInfo extends Info {
         }
 
         // Additional info
+        if (extractor instanceof ProviderMusicMetadataSource musicSource) {
+            try {
+                streamInfo.setMusicMetadata(musicSource.getMusicMetadata());
+            } catch (final Exception e) {
+                streamInfo.addError(e);
+            }
+        }
         try {
             streamInfo.setHost(extractor.getHost());
         } catch (final Exception e) {
@@ -544,6 +551,17 @@ public class StreamInfo extends Info {
     private String host = "";
     private StreamExtractor.Privacy privacy;
     private String category = "";
+    @Nullable
+    private ProviderMusicMetadata musicMetadata;
+
+    @Nullable
+    public ProviderMusicMetadata getMusicMetadata() {
+        return musicMetadata;
+    }
+
+    public void setMusicMetadata(@Nullable final ProviderMusicMetadata metadata) {
+        this.musicMetadata = metadata;
+    }
     private String licence = "";
     private String supportInfo = "";
     private Locale language = null;

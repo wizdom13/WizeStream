@@ -18,6 +18,7 @@ import org.schabi.newpipe.App
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -40,7 +41,8 @@ data class OfflineDownloadMetadata @JvmOverloads constructor(
     // Nullable for existing serialized pending downloads and legacy records.
     val sourceTags: List<String>? = null,
     val sourceCategory: String? = null,
-    val sourcePublishedAt: String? = null
+    val sourcePublishedAt: String? = null,
+    val sourceMusicMetadata: ProviderMusicMetadata? = null
 ) : Serializable {
     @JvmField var saved = false
     companion object {
@@ -99,7 +101,8 @@ object OfflinePlaybackMetadata {
             info.uploaderUrl?.take(8192),
             OfflineSourceTags.normalize(info.tags.orEmpty().asSequence()),
             OfflineSourceFields.normalize(info.category),
-            OfflineSourceFields.normalize(info.uploadDate?.offsetDateTime()?.toString() ?: info.textualUploadDate)
+            OfflineSourceFields.normalize(info.uploadDate?.offsetDateTime()?.toString() ?: info.textualUploadDate),
+            ProviderMusicMetadata.forStream(info)
         )
     }
 
@@ -160,8 +163,18 @@ object OfflinePlaybackMetadata {
         }
         metadata.sourceCategory?.let { json.put("category", OfflineSourceFields.normalize(it)) }
         metadata.sourcePublishedAt?.let { json.put("publishedAt", OfflineSourceFields.normalize(it)) }
+        metadata.sourceMusicMetadata?.let { music ->
+            music.album?.let { json.put("musicAlbum", it) }
+            music.artist?.let { json.put("musicArtist", it) }
+            music.genre?.let { json.put("musicGenre", it) }
+            if (music.trackNumber > 0) json.put("musicTrack", music.trackNumber)
+        }
         var bytes = json.toString().toByteArray()
         if (bytes.size > MAX_RECORD_BYTES) {
+            json.remove("musicAlbum")
+            json.remove("musicArtist")
+            json.remove("musicGenre")
+            json.remove("musicTrack")
             json.remove("category")
             json.remove("publishedAt")
             bytes = json.toString().toByteArray()
@@ -296,6 +309,14 @@ object OfflinePlaybackMetadata {
                 tags = sourceTags
                 category = OfflineSourceFields.read(saved, "category").orEmpty()
                 textualUploadDate = OfflineSourceFields.read(saved, "publishedAt")
+                val track = (saved?.opt("musicTrack") as? Number)?.toDouble()
+                    ?.takeIf { it in 1.0..65535.0 && it % 1.0 == 0.0 }?.toInt() ?: 0
+                musicMetadata = ProviderMusicMetadata.of(
+                    saved?.opt("musicAlbum") as? String,
+                    track,
+                    saved?.opt("musicArtist") as? String,
+                    saved?.opt("musicGenre") as? String
+                )
             }
         } else {
             null

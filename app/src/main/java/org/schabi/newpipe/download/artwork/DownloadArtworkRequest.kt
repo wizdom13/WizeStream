@@ -12,7 +12,13 @@ import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.util.image.ExtractorImageCompat
 
-class DownloadArtworkRequest(val format: String, val imageUrls: ArrayList<String>) : Serializable {
+class DownloadArtworkRequest @JvmOverloads constructor(
+    val format: String,
+    val imageUrls: ArrayList<String>,
+    // Null retains the behavior of pending downloads saved before metadata-only finalization.
+    val includeArtwork: Boolean? = null,
+    val musicTags: LinkedHashMap<String, String>? = null
+) : Serializable {
     @JvmField var completed = false
     var capturedSourceCover = false
     var sourceCover: AudioArtwork? = null
@@ -30,14 +36,21 @@ class DownloadArtworkRequest(val format: String, val imageUrls: ArrayList<String
 
         @JvmStatic
         fun create(context: Context, kind: Char, filename: String?, info: StreamInfo): DownloadArtworkRequest? {
-            if (kind != 'a' || !PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREFERENCE, false)) return null
+            if (kind != 'a') return null
             val format = filename.orEmpty().substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
             if (format != "mp3" && format != "m4a") return null
-            // Download artwork is an explicit choice, separate from small/disabled list thumbnails.
-            val images = ExtractorImageCompat.thumbnailImages(info)
-                .sortedByDescending { image -> image.width.coerceAtLeast(0).toLong() * image.height.coerceAtLeast(0) }
-                .map { it.url }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(6)
-            return DownloadArtworkRequest(format, ArrayList(images))
+            val artwork = PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREFERENCE, false)
+            val tags = if (format == "mp3") DirectMp3Tags.requested(info) else linkedMapOf()
+            if (!artwork && tags.isEmpty()) return null
+            // Do not fetch or retain cover candidates when artwork embedding is disabled.
+            val images = if (artwork) {
+                ExtractorImageCompat.thumbnailImages(info)
+                    .sortedByDescending { image -> image.width.coerceAtLeast(0).toLong() * image.height.coerceAtLeast(0) }
+                    .map { it.url }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(6)
+            } else {
+                emptyList()
+            }
+            return DownloadArtworkRequest(format, ArrayList(images), artwork, tags.takeIf { it.isNotEmpty() })
         }
     }
 }
