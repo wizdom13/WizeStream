@@ -33,7 +33,10 @@ internal data class LocalMediaTechnicalMetadata(
     val artist: String = "",
     val album: String = "",
     val genre: String = "",
-    val subtitleTracks: List<LocalSubtitleTrack> = emptyList()
+    val subtitleTracks: List<LocalSubtitleTrack> = emptyList(),
+    val trackNumber: String = "",
+    val discNumber: String = "",
+    val compilation: String = ""
 )
 
 internal object LocalMediaMetadataReader {
@@ -61,6 +64,13 @@ internal object LocalMediaMetadataReader {
         )
     }
 
+    // Library indexing does not read artwork or retain subtitle tracks.
+    fun readForFacet(context: Context, uri: Uri, codecs: Boolean): LocalMediaTechnicalMetadata = if (codecs) {
+        readTrackMetadata(context, uri).copy(subtitleTracks = emptyList())
+    } else {
+        readRetrieverMetadata(context, uri)
+    }
+
     private fun readRetrieverMetadata(
         context: Context,
         uri: Uri
@@ -79,12 +89,15 @@ internal object LocalMediaMetadataReader {
                 ),
                 artist = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
                 album = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-                genre = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                genre = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE),
+                trackNumber = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER),
+                discNumber = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER),
+                compilation = retriever.textMetadata(MediaMetadataRetriever.METADATA_KEY_COMPILATION)
             )
         } catch (_: Exception) {
             LocalMediaTechnicalMetadata()
         } finally {
-            retriever.release()
+            runCatching { retriever.release() }
         }
     }
 
@@ -99,7 +112,7 @@ internal object LocalMediaMetadataReader {
         } catch (_: Exception) {
             LocalMediaTechnicalMetadata()
         } finally {
-            extractor.release()
+            runCatching { extractor.release() }
         }
     }
 
