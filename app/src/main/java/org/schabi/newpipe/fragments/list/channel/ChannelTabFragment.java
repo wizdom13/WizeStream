@@ -127,6 +127,9 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
         initChannelVideoSort();
         super.initViews(rootView, savedInstanceState);
         binding = FragmentChannelTabBinding.bind(rootView);
+        ChannelTabRefreshControls.bind(binding.channelTabRefresh, itemsList,
+                () -> isResumed() && !isLoading.get(),
+                this::isChannelHeaderCollapsed, this::reloadContent);
         historyRecordManager = new HistoryRecordManager(requireContext());
         final boolean showStreamFilters = ChannelTabHelper.isStreamsTab(tabHandler);
         final boolean showChannelVideoSort = availableChannelVideoSortFilters.size() > 1;
@@ -253,8 +256,28 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
                         : R.string.channel_video_sort_content_description, label));
     }
 
+    private boolean isChannelHeaderCollapsed() {
+        final Fragment parent = getParentFragment();
+        if (!(parent instanceof ChannelFragment) || parent.getView() == null) {
+            return false;
+        }
+        final View header = parent.getView().findViewById(R.id.app_bar_layout);
+        return header != null && header.getTop() < 0;
+    }
+
+    @Override
+    public void onPause() {
+        if (binding != null) {
+            binding.channelTabRefresh.setRefreshing(false);
+        }
+        super.onPause();
+    }
+
     @Override
     public void onDestroyView() {
+        if (binding != null) {
+            ChannelTabRefreshControls.unbind(binding.channelTabRefresh);
+        }
         super.onDestroyView();
         if (streamStateWorker != null) {
             streamStateWorker.dispose();
@@ -266,6 +289,11 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
 
     @Override
     public void startLoading(final boolean forceLoad) {
+        if (streamStateWorker != null) {
+            streamStateWorker.dispose();
+            streamStateWorker = null;
+        }
+        currentNextPage = null;
         unfilteredItems.clear();
         streamStates.clear();
         super.startLoading(forceLoad);
@@ -303,6 +331,9 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
 
     @Override
     public void handleResult(@NonNull final ChannelTabInfo result) {
+        if (binding != null) {
+            binding.channelTabRefresh.setRefreshing(false);
+        }
         super.handleResult(result);
         unfilteredItems.clear();
         unfilteredItems.addAll(result.getRelatedItems());
@@ -323,6 +354,14 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
             PlayButtonHelper.initPlaylistControlClickListener(
                     activity, playlistControlBinding, this);
         }
+    }
+
+    @Override
+    public void handleError() {
+        if (binding != null) {
+            binding.channelTabRefresh.setRefreshing(false);
+        }
+        super.handleError();
     }
 
     @Override
