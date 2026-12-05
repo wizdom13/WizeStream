@@ -52,6 +52,10 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             }
             populateMetadata(inflater, metadata)
             download?.let(::showDownloadMetadata)
+            val localSidecars = withContext(Dispatchers.IO) {
+                LocalSubtitleMetadata.localSidecars(appContext, item.url, offline.subtitles.map { it.content }.toSet())
+            }
+            showSubtitleMetadata(metadata.subtitleTracks + offline.subtitles.mapNotNull(LocalSubtitleMetadata::verifiedSidecar) + localSidecars)
             LocalMediaChapterLinks.add(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline, profileId)
             TranscriptDialog.addLocalButton(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline)
         }
@@ -167,6 +171,24 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             R.string.local_media_metadata_audio_quality,
             audioQuality
         )
+    }
+
+    private fun showSubtitleMetadata(tracks: List<LocalSubtitleTrack>) {
+        fun show(external: Boolean, label: Int) {
+            val content = tracks.filter { it.external == external }.take(64).joinToString("\n") { track ->
+                val language = track.language.ifBlank { getString(R.string.local_media_subtitle_language_unknown) }
+                val attributes = buildList {
+                    add(language)
+                    add(track.format)
+                    if (track.forced) add(getString(R.string.local_media_subtitle_forced))
+                    if (track.default) add(getString(R.string.local_media_subtitle_default))
+                }
+                attributes.joinToString(" • ")
+            }
+            addMetadataItem(layoutInflater, binding.detailMetadataLayout, false, label, content)
+        }
+        show(false, R.string.local_media_subtitles_embedded)
+        show(true, R.string.local_media_subtitles_external)
     }
 
     private fun formatAudioQuality(metadata: LocalMediaTechnicalMetadata): String {

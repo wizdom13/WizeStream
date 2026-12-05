@@ -8,4 +8,9 @@
     <string name="local_media_metadata_video_bit_depth">Video bit depth</string>
     <string name="local_media_metadata_bits">%1$d-bit</string>
     <string name="local_media_metadata_fps">%1$s fps</string>
+    <string name="local_media_subtitles_embedded">Embedded subtitle tracks</string>
+    <string name="local_media_subtitles_external">External subtitle files</string>
+    <string name="local_media_subtitle_language_unknown">Unknown language</string>
+    <string name="local_media_subtitle_forced">Forced</string>
+    <string name="local_media_subtitle_default">Default</string>
 </resources>
