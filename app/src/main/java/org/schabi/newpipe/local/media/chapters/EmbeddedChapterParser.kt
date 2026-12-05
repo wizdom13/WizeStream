@@ -26,7 +26,7 @@ internal object EmbeddedChapterParser {
         val header = input.bytes(0, 10)
         val chapters = when {
             header.ascii(0, 3) == "ID3" -> readId3(input, header)
-            header.ascii(4, 4) == "ftyp" -> readMp4(input)
+            header.ascii(4, 4) in setOf("ftyp", "moov", "mdat", "wide", "free", "skip") -> readMp4(input)
             header.ascii(0, 4) == "fLaC" -> readFlac(input)
             header.ascii(0, 4) == "OggS" -> readOgg(input)
             header.u32(0) == 0x1a45dfa3L -> Matroska(input).read()
@@ -219,7 +219,9 @@ internal object EmbeddedChapterParser {
             }
             return emptyList()
         }
-        return boxes(0, input.length, 0)
+        return boxes(0, input.length, 0).ifEmpty {
+            QuickTimeChapterTrackReader.read(input.length, input::bytes, input::structure, ::decode)
+        }
     }
 
     private fun readChpl(data: ByteArray): List<EmbeddedChapter> {
