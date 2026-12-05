@@ -18,13 +18,15 @@ ffmpeg -f lavfi -i anullsrc=r=8000:cl=mono -f ffmetadata -i chapters.ffmetadata 
   -map 0:a -map_metadata 1 -map_chapters 1 -t 4 -c:a aac -b:a 16k nero.m4a
 ffmpeg -f lavfi -i color=c=black:s=16x16:r=1 -f ffmetadata -i chapters.ffmetadata \
   -map 0:v -map_metadata 1 -map_chapters 1 -t 4 -c:v libx264 -pix_fmt yuv420p nero.mp4
+ffmpeg -f lavfi -i color=c=black:s=16x16:r=2:d=4 -f ffmetadata -i chapters.ffmetadata \
+  -map 0:v -map_chapters 1 -c:v libx264 -preset ultrafast -t 4 simple.mkv
 ffprobe -v error -show_chapters -of compact FILE
 ```
 
-Expected chapters for all four: `0 ms: Introduction`, `1500 ms: Résumé – فصل`,
+Expected chapters for all five: `0 ms: Introduction`, `1500 ms: Résumé – فصل`,
 `3500 ms: Closing`. The MP3 files contain CHAP/CTOC frames; M4A/MP4 contain a Nero `moov/udta/chpl`
-box (and FFmpeg's ordinary chapter track). The reader supports the Nero table, not arbitrary
-QuickTime chapter tracks, Matroska or Ogg chapters. ffprobe also verifies that each complete
+box (and FFmpeg's ordinary chapter track). The MKV fixture uses a simple Matroska chapter edition.
+The reader supports the Nero table and simple Matroska chapters, not arbitrary QuickTime chapter tracks. ffprobe also verifies that each complete
 fixture is a valid playable media container; it is not used at app runtime.
 
 SHA-256 of decoded files:
@@ -35,6 +37,7 @@ SHA-256 of decoded files:
 | id3v24.mp3 | `898b1d05dc7472756fc46dc9d0c71089f8d621c11a801393c5b9fa46a8a12f87` |
 | nero.m4a | `01e935c570041a5225cfa01e6db08f548a757ffa116139d4e1599b6df48c1f60` |
 | nero.mp4 | `987b11a13ca5f2edb7d0e9e743cb22a69bffa50562693dd5cfb4711e6312c4ce` |
+| simple.mkv | `11ab30589e20362149911edd5fd3f5ed797ac97a6a3db817f83de6c7d5ba1b88` |
 
 Format references:
 

@@ -20,7 +20,7 @@ import org.schabi.newpipe.R
  * available without chapters. The caller must use a worker thread and discard stale results.
  *
  * Supported metadata: ID3v2.3/2.4 CHAP/CTOC, Nero MP4/M4A chpl, FLAC cuesheets, and bounded
- * FLAC/Vorbis/Opus chapter comment tags.
+ * FLAC/Vorbis/Opus chapter comment tags, and simple Matroska/WebM chapter editions.
  * Seekable providers can keep their media payload arbitrarily large; nonseekable providers expose
  * only metadata within the first 4 MiB, with a zero asset offset. A nonpositive duration means the
  * duration is not yet known. If supplied, the cancellation signal must be dedicated to this read.
