@@ -4,6 +4,35 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.62.0 (`1062000`)
+
+### Local and downloaded media
+
+- Group audio by artist, album, genre, track, disc, compilation, format, duration and codec, and video by folder, format, duration, resolution, artist, genre and codec. Use bounded, cancellable metadata-only scans and distinguish same-named folders by their location.
+- Preserve explicit Bandcamp and SoundCloud music metadata, including artist, album, genre and track number where supplied. Embed supported metadata into MP3 and MP4 downloads; fill missing native MP3 text fields without overwriting existing tags or artwork. Preserve verified source categories, publication dates and tags in offline records, including after file renames.
+- Edit title, artist, album and genre in a separate verified MP3 copy. Preserve original media and unedited tag frames; refuse unsupported ID3 layouts and destinations. In-place edits and other formats are not included.
+- Read bounded Matroska/WebM chapters and explicitly referenced QuickTime chapter tracks. Show embedded and matching local subtitle metadata, link downloaded-description hashtags to their source service, and download remote captions using a complete GET without HEAD or Range probes.
+
+### Playback and live chat
+
+- Match automatic fullscreen orientation to the active video's displayed geometry, restore portrait geometry when attaching popup playback, and revoke native PiP eligibility before closing the player.
+- Keep the player accessible while scrolling live chat and wrap long messages and URLs. Measure moving danmaku beyond the viewport when needed, while bounding text, duration and concurrent bubbles.
+- Choose complete receiver-compatible Cast media sources, improve storyboard preview recovery, and initialize downloaded-media Details spacing before playback attaches.
+- Bound official Invidious directory loading, reject redirected directory responses, and pause playback when media-origin trust is denied.
+
+### Home, channels and subscriptions
+
+- Apply content-country changes without restarting, refresh channels with a pull gesture, keep the Home toolbar owned by the selected tab, and expose Copy video URL at the current playback time.
+- Read exact YouTube upcoming schedules from thumbnail badges and preserve ended broadcast types during fast subscription refresh.
+- Display provider-supplied PeerTube account and video-channel creation months in About.
+
+### Reliability, memory and compatibility
+
+- Verify full backup archives before reporting export success, and recover trusted-peer diagnostics before Device Sync profile transfer. Stop synchronization retries when rediscovery is cancelled.
+- Bound extractor-cache retention by response size, reduce allocation in unfiltered History indexing, release retired channel views and observers, and avoid partially published download worker arrays.
+- Stop cancelled artwork verification before replacing audio, retire expired real-time translation work before newer visible text, and keep danmaku preview controls reachable in compact Material dialogs.
+- Extend Android 17 translation measurements, long-playback garbage-collection diagnostics, DVR regression coverage, native Android crash logging, MP3 encoder benchmarking and plugin upgrade tests. Device-specific crash, sync, playback and performance reports still require physical verification.
+
 ## WizeStream 1.61.0 (`1061000`)
 
 ### On-device translation
