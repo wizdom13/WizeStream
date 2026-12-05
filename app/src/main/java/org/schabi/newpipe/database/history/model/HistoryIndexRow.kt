@@ -21,3 +21,9 @@ data class HistoryIndexRow(
     val upcomingStatus: Boolean?,
     val contentCategory: String?
 )
+
+/** Chronological index projection; avoids title, URL, progress and OffsetDateTime allocations. */
+data class HistoryChronologicalRow(
+    val streamId: Long,
+    val latestAccessMillis: Long
+)

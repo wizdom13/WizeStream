@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
+import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
@@ -33,6 +34,12 @@ internal class HistorySelectionIndex private constructor(
     }
 
     companion object {
+        /** The chronological projection is already ordered, including equal-time ties. */
+        fun chronological(rows: List<HistoryChronologicalRow>): HistorySelectionIndex = HistorySelectionIndex(
+            LongArray(rows.size) { rows[it].streamId },
+            LongArray(rows.size) { rows[it].latestAccessMillis }
+        )
+
         /** The database supplies latest-played order with stream ID as its stable tie breaker. */
         fun build(
             rows: List<HistoryIndexRow>,
@@ -64,9 +71,18 @@ internal class HistoryIndexedReader(
         require(profileId.isNotBlank())
     }
 
-    fun readIndex(criteria: HistorySelectionCriteria, sortMode: String): Single<HistorySelectionIndex> = dao.getStatisticsIndexForProfile(profileId)
-        .map { HistorySelectionIndex.build(it, criteria, sortMode) }
-        .subscribeOn(Schedulers.io())
+    fun readIndex(criteria: HistorySelectionCriteria, sortMode: String): Single<HistorySelectionIndex> {
+        val index = if (criteria.isUnfiltered() &&
+            (sortMode == "LAST_PLAYED" || sortMode == "EARLIEST_PLAYED")
+        ) {
+            dao.getChronologicalIndexForProfile(profileId, sortMode == "EARLIEST_PLAYED")
+                .map { HistorySelectionIndex.chronological(it) }
+        } else {
+            dao.getStatisticsIndexForProfile(profileId)
+                .map { HistorySelectionIndex.build(it, criteria, sortMode) }
+        }
+        return index.subscribeOn(Schedulers.io())
+    }
 
     fun readWindow(index: HistorySelectionIndex, offset: Int, size: Int): Single<List<StreamStatisticsEntry>> {
         val ids = index.windowIds(offset, size)
