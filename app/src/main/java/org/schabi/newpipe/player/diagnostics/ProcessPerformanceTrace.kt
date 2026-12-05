@@ -40,6 +40,26 @@ internal class ProcessPerformanceTrace(
         val audioDecoderRelease: Int? = null
     )
 
+    /** Cumulative ART counters since process start, not estimated per-frame pause times. */
+    data class GarbageCollection(
+        val count: Long?,
+        val timeMs: Long?,
+        val blockingCount: Long?,
+        val blockingTimeMs: Long?
+    ) {
+        companion object {
+            fun fromRuntimeStats(stats: Map<String, String>): GarbageCollection {
+                fun counter(key: String): Long? = stats[key]?.toLongOrNull()?.takeIf { it >= 0 }
+                return GarbageCollection(
+                    counter("art.gc.gc-count"),
+                    counter("art.gc.gc-time"),
+                    counter("art.gc.blocking-gc-count"),
+                    counter("art.gc.blocking-gc-time")
+                )
+            }
+        }
+    }
+
     data class Sample(
         val atMs: Long,
         val cpuMs: Long,
@@ -52,7 +72,8 @@ internal class ProcessPerformanceTrace(
         val thermalStatus: Int?,
         val batteryTemperatureDeciC: Int?,
         val playback: Playback?,
-        val pendingMainMs: Long?
+        val pendingMainMs: Long?,
+        val gc: GarbageCollection? = null
     )
 
     @Synchronized
@@ -92,6 +113,10 @@ internal class ProcessPerformanceTrace(
                 .put("thermalStatus", sample.thermalStatus ?: JSONObject.NULL)
                 .put("batteryTemperatureDeciC", sample.batteryTemperatureDeciC ?: JSONObject.NULL)
                 .put("pendingMainMs", sample.pendingMainMs ?: JSONObject.NULL)
+                .put("artGcCount", sample.gc?.count ?: JSONObject.NULL)
+                .put("artGcTimeMs", sample.gc?.timeMs ?: JSONObject.NULL)
+                .put("artBlockingGcCount", sample.gc?.blockingCount ?: JSONObject.NULL)
+                .put("artBlockingGcTimeMs", sample.gc?.blockingTimeMs ?: JSONObject.NULL)
             sample.playback?.let { p ->
                 entry.put(
                     "playback",

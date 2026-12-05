@@ -46,6 +46,10 @@ class ProcessPerformanceTraceTest {
         val entry = trace.json(50_100).getJSONArray("samples").getJSONObject(0)
         assertTrue(entry.isNull("thermalStatus"))
         assertTrue(entry.isNull("pssKiB"))
+        assertTrue(entry.isNull("artGcCount"))
+        assertTrue(entry.isNull("artGcTimeMs"))
+        assertTrue(entry.isNull("artBlockingGcCount"))
+        assertTrue(entry.isNull("artBlockingGcTimeMs"))
         assertFalse(entry.has("playback"))
         assertFalse(trace.isRecording())
     }
@@ -61,6 +65,27 @@ class ProcessPerformanceTraceTest {
         assertEquals(0L, later.getJSONObject("playback").getLong("observedElapsedMs"))
         assertEquals(7L, later.getJSONObject("playback").getLong("engineEpoch"))
         assertEquals(28_000L, later.getLong("pendingMainMs"))
+    }
+
+    @Test
+    fun gcStatsReportOnlyNonnegativeCumulativeNumericCounters() {
+        val trace = ProcessPerformanceTrace(100, 1_800_000, 30_000)
+        val stats = ProcessPerformanceTrace.GarbageCollection.fromRuntimeStats(
+            mapOf(
+                "art.gc.gc-count" to "120",
+                "art.gc.gc-time" to "340",
+                "art.gc.blocking-gc-count" to "-1",
+                "art.gc.blocking-gc-time" to "not available",
+                "unrelated" to "private fixture"
+            )
+        )
+        assertTrue(trace.append(sample(100).copy(gc = stats)))
+        val entry = trace.json(100).getJSONArray("samples").getJSONObject(0)
+        assertEquals(120L, entry.getLong("artGcCount"))
+        assertEquals(340L, entry.getLong("artGcTimeMs"))
+        assertTrue(entry.isNull("artBlockingGcCount"))
+        assertTrue(entry.isNull("artBlockingGcTimeMs"))
+        assertFalse(entry.toString().contains("private fixture"))
     }
 
     private fun sample(at: Long) = ProcessPerformanceTrace.Sample(
