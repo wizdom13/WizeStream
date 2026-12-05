@@ -22,6 +22,7 @@ import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.transcript.TranscriptDialog
@@ -53,12 +54,16 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                 Triple(LocalMediaMetadataReader.read(appContext, item), download, OfflinePlaybackMetadata.resolve(appContext, item.url, download))
             }
             val verifiedSource = offline.sourceInfo?.takeIf { offline.verifiedDownload }
-            val displayedMetadata = LocalMediaSourceMetadata.withBandcampFallback(metadata, verifiedSource)
+            val displayedMetadata = LocalMediaSourceMetadata.withProviderFallback(metadata, verifiedSource)
             populateMetadata(inflater, displayedMetadata)
             if (!offline.staleDownload) {
                 download?.let { showDownloadMetadata(it, offline.sourceInfo?.serviceId) }
                 verifiedSource?.let { source ->
-                    if (source.serviceId != ServiceList.Bandcamp.serviceId) {
+                    val music = ProviderMusicMetadata.forStream(source)
+                    if (music != null && music.trackNumber > 0) {
+                        addMetadataItem(inflater, binding.detailMetadataLayout, false, R.string.local_media_source_track_number, music.trackNumber.toString())
+                    }
+                    if (source.serviceId != ServiceList.Bandcamp.serviceId && source.serviceId != ServiceList.SoundCloud.serviceId) {
                         addMetadataItem(inflater, binding.detailMetadataLayout, false, R.string.metadata_category, source.category.orEmpty())
                     }
                     source.textualUploadDate?.takeIf { it.isNotBlank() }?.let { published ->
