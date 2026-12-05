@@ -186,7 +186,10 @@ class Libp2pSyncNode(
         ensureTrusted(peer.peerId)
         val discoveredAddresses = runCatching {
             peerAddressResolver(peer)
-        }.getOrDefault(emptyList())
+        }.getOrElse { error ->
+            if (DeviceSyncTransportRecovery.isCancellation(error)) throw error
+            emptyList()
+        }
         if (discoveredAddresses.isEmpty()) {
             return null
         }
