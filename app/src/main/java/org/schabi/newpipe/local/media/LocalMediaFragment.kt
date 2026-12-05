@@ -559,7 +559,7 @@ class LocalMediaFragment : Fragment() {
         }
         list.adapter = documentAdapter
         list.layoutManager = LinearLayoutManager(requireContext())
-        documentAdapter.submit(state.entries)
+        documentAdapter.submit(state.entries, showParentForDuplicateFolders())
         if (state.isLoading) {
             view?.findViewById<View>(R.id.localMediaMessagePanel)?.visibility = View.GONE
         } else {

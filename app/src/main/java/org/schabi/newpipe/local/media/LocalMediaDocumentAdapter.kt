@@ -19,9 +19,11 @@ class LocalMediaDocumentAdapter(
     private val onLongClick: (LocalMediaDocumentEntry) -> Unit
 ) : RecyclerView.Adapter<LocalMediaDocumentAdapter.Holder>() {
     private var entries = emptyList<LocalMediaDocumentEntry>()
+    private var displayNames = emptyMap<String, String>()
 
-    fun submit(updated: List<LocalMediaDocumentEntry>) {
+    fun submit(updated: List<LocalMediaDocumentEntry>, showParentForDuplicates: Boolean = true) {
         entries = updated
+        displayNames = LocalMediaDocumentFolderLabels.labels(updated, showParentForDuplicates)
         notifyDataSetChanged()
     }
 
@@ -56,7 +58,7 @@ class LocalMediaDocumentAdapter(
                 applyLocalMediaDocumentIconStyle(icon, isDirectory = false)
                 LocalMediaThumbnailLoader.load(icon, entry)
             }
-            title.text = entry.name
+            title.text = displayNames[entry.contentUri] ?: entry.name
             subtitle.text = when {
                 !entry.isAvailable -> itemView.context.getString(
                     R.string.local_media_folder_unavailable
