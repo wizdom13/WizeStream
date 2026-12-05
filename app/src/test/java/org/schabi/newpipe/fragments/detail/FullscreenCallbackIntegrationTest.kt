@@ -68,6 +68,7 @@ import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.helper.PlayerRotationMode
 import org.schabi.newpipe.player.mediaitem.StreamInfoTag
 import org.schabi.newpipe.player.mediasource.LoadedMediaSource
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.ui.FullscreenOrientationPolicy
 import org.schabi.newpipe.player.ui.FullscreenOrientationPolicy.VideoContentOrientation.UNKNOWN
@@ -233,6 +234,10 @@ class FullscreenCallbackIntegrationTest {
         `when`(player.playbackPresentationMode).thenReturn(PlaybackPresentationMode.VIDEO)
         val initialItem = item("one")
         `when`(player.currentItem).thenReturn(initialItem)
+        val queue = mock(PlayQueue::class.java)
+        `when`(queue.item).thenAnswer { player.currentItem }
+        `when`(player.playQueue).thenReturn(queue)
+        `when`(engine.currentMediaItem).thenReturn(mediaItem(streamInfo("one")))
 
         // Use the actual holder, so default interface methods cannot hide omitted forwarding.
         val service = mock(PlayerService::class.java)
@@ -258,7 +263,7 @@ class FullscreenCallbackIntegrationTest {
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
         assertFalse(ui.isFullscreen)
 
-        ui.onVideoSizeChanged(VideoSize(720, 1280))
+        player.onVideoSizeChanged(VideoSize(720, 1280))
 
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, requestedOrientation)
         assertTrue(ui.isFullscreen)
@@ -306,10 +311,11 @@ class FullscreenCallbackIntegrationTest {
 
     @Test
     fun metadataAfterAttachmentCorrectsAnEarlierUnknownFullscreenRequest() {
-        val (info, uis) = cacheSizeBeforeMainUiAttachment(VideoSize(720, 1280))
+        `when`(player.UIs()).thenReturn(PlayerUiList())
         ui.toggleFullscreenWithOrientation()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
 
+        val (info, uis) = cacheSizeBeforeMainUiAttachment(VideoSize(720, 1280))
         uis.addAndPrepare(ui)
         uis.call { it.onMetadataChanged(info) }
 
@@ -395,7 +401,7 @@ class FullscreenCallbackIntegrationTest {
         rotate(Configuration.ORIENTATION_LANDSCAPE)
         assertTrue(ui.isFullscreen)
 
-        ui.onVideoSizeChanged(VideoSize(1080, 1080))
+        player.onVideoSizeChanged(VideoSize(1080, 1080))
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, requestedOrientation)
         rotate(Configuration.ORIENTATION_PORTRAIT)
 
@@ -407,7 +413,7 @@ class FullscreenCallbackIntegrationTest {
     fun knownDimensionsStillHonorAnExplicitLandscapePreference() {
         `when`(preferences.getString("fullscreen_orientation_preference", "auto")).thenReturn("landscape")
         ui.toggleFullscreenWithOrientation()
-        ui.onVideoSizeChanged(VideoSize(720, 1280))
+        player.onVideoSizeChanged(VideoSize(720, 1280))
 
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
         assertFalse(ui.isFullscreen)
@@ -418,7 +424,7 @@ class FullscreenCallbackIntegrationTest {
     @Test
     fun explicitPortraitFullscreenSurvivesAttachmentAndForegroundSynchronization() {
         `when`(preferences.getString("fullscreen_orientation_preference", "auto")).thenReturn("portrait")
-        ui.onVideoSizeChanged(VideoSize(1920, 1080))
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
         ui.toggleFullscreenWithOrientation()
 
         assertTrue(ui.isFullscreen)
@@ -441,7 +447,7 @@ class FullscreenCallbackIntegrationTest {
 
     @Test
     fun manualExitSurvivesPlayingAndVideoSizeCallbacksThroughTheHolder() {
-        ui.onVideoSizeChanged(VideoSize(1920, 1080))
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
         rotate(Configuration.ORIENTATION_LANDSCAPE)
         assertTrue(ui.isFullscreen)
         ui.toggleFullscreenWithOrientation()
@@ -451,7 +457,7 @@ class FullscreenCallbackIntegrationTest {
 
         `when`(player.isPlaying).thenReturn(true)
         ui.onPlaying()
-        ui.onVideoSizeChanged(VideoSize(1280, 720))
+        player.onVideoSizeChanged(VideoSize(1280, 720))
         assertFalse(ui.isFullscreen)
 
         rotate(Configuration.ORIENTATION_PORTRAIT)
@@ -465,7 +471,7 @@ class FullscreenCallbackIntegrationTest {
     @Test
     fun tabletManualFullscreenCompletesEvenWhenAutomaticFullscreenIsDisabled() {
         tablet = true
-        ui.onVideoSizeChanged(VideoSize(1920, 1080))
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
         ui.toggleFullscreenWithOrientation()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
         rotate(Configuration.ORIENTATION_LANDSCAPE)
@@ -484,7 +490,7 @@ class FullscreenCallbackIntegrationTest {
 
     @Test
     fun anUnreadyRequestSurvivesDetachmentAndCompletesAfterPlaybackAttachment() {
-        ui.onVideoSizeChanged(VideoSize(720, 1280))
+        player.onVideoSizeChanged(VideoSize(720, 1280))
         `when`(player.exoPlayerIsNull()).thenReturn(true)
         ui.toggleFullscreenWithOrientation()
         assertFalse(ui.isFullscreen)
@@ -526,14 +532,14 @@ class FullscreenCallbackIntegrationTest {
 
     @Test
     fun lateDimensionsCannotReplaceAnExitWaitingForTheEngine() {
-        ui.onVideoSizeChanged(VideoSize(1920, 1080))
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
         rotate(Configuration.ORIENTATION_LANDSCAPE)
         `when`(player.exoPlayerIsNull()).thenReturn(true)
         ui.toggleFullscreenWithOrientation()
         assertTrue(ui.isFullscreen)
         assertEquals(FullscreenOrientationPolicy.EXIT_FULLSCREEN, pendingState())
 
-        ui.onVideoSizeChanged(VideoSize(720, 1280))
+        player.onVideoSizeChanged(VideoSize(720, 1280))
         assertEquals(FullscreenOrientationPolicy.EXIT_FULLSCREEN, pendingState())
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, requestedOrientation)
         `when`(player.exoPlayerIsNull()).thenReturn(false)
@@ -552,7 +558,7 @@ class FullscreenCallbackIntegrationTest {
         assertEquals(FullscreenOrientationPolicy.ENTER_FULLSCREEN, pendingState())
 
         // Late dimensions must also retain the original identity through that empty interval.
-        ui.onVideoSizeChanged(VideoSize(720, 1280))
+        player.onVideoSizeChanged(VideoSize(720, 1280))
         rotate(Configuration.ORIENTATION_PORTRAIT)
         assertFalse(ui.isFullscreen)
         assertEquals(FullscreenOrientationPolicy.ENTER_FULLSCREEN, pendingState())
@@ -585,7 +591,7 @@ class FullscreenCallbackIntegrationTest {
     @Test
     fun collapsedResumeReleasesTheRotationOwnedByManualTabletFullscreen() {
         tablet = true
-        ui.onVideoSizeChanged(VideoSize(1920, 1080))
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
         ui.toggleFullscreenWithOrientation()
         rotate(Configuration.ORIENTATION_LANDSCAPE)
         `when`(bottomSheet.state).thenReturn(BottomSheetBehavior.STATE_COLLAPSED)

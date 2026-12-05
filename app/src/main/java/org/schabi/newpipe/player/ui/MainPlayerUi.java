@@ -1533,10 +1533,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         final FullscreenOrientationPolicy.VideoContentOrientation previousContentOrientation =
                 videoContentOrientation;
         videoContentOrientation =
-                FullscreenOrientationPolicy.classifyVideoContentOrientation(
-                        videoSize.width,
-                        videoSize.height,
-                        videoSize.pixelWidthHeightRatio);
+                FullscreenVideoOrientation.classify(videoSize);
 
         final boolean portraitVideo = videoContentOrientation
                 == FullscreenOrientationPolicy.VideoContentOrientation.PORTRAIT;
