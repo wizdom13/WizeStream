@@ -8,7 +8,9 @@ The reusable main-thread-owned session admits at most one logical active
 request, 16 pending unique inputs and 128 in-memory cached entries. It limits
 inputs to 1024 UTF-16 code units and outputs to 2048. It coalesces repeated
 texts, prefers recent pending work, ignores expired results and uses a
-two-second request timeout. Reset and close release the owned pending requests
+two-second request timeout. When a new uncached text arrives, an already expired active
+request is retired immediately rather than blocking the new text. Repeated pending
+inputs retain their longest useful deadline. Reset and close release the owned pending requests
 and cache. The target locale is part of cache ownership. Platform requests use
 the existing Android on-device-only backend; no network translator is added.
 

@@ -49,15 +49,19 @@ internal class RealtimeTranslationSession(
      */
     fun offer(text: String, deadline: Long) {
         refreshTarget()
-        if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= now()) return
+        val currentTime = now()
+        if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= currentTime) return
         if (cache.containsKey(text)) return
         val running = active
         if (running?.text == text) {
             running.deadline = maxOf(running.deadline, deadline)
             return
         }
-        pending.remove(text)
-        pending[text] = deadline
+        // An expired result cannot update the surface. Do not make a new visible
+        // cue wait for its obsolete predecessor's full request timeout.
+        if (running != null && running.deadline <= currentTime) retireActive()
+        val previousDeadline = pending.remove(text)
+        pending[text] = maxOf(previousDeadline ?: deadline, deadline)
         while (pending.size > MAX_PENDING) pending.remove(pending.keys.first())
         startNext()
     }
@@ -95,9 +99,7 @@ internal class RealtimeTranslationSession(
 
     private fun complete(work: Work, translation: String?) {
         if (closed || active !== work) return
-        active = null
-        work.timeout?.dispose()
-        work.request?.dispose()
+        retireActive()
         if (targetKey() != target) {
             refreshTarget()
             return
@@ -111,14 +113,18 @@ internal class RealtimeTranslationSession(
         startNext()
     }
 
-    /** Use on source, profile, seek-generation, or enablement changes. */
-    fun reset() {
+    private fun retireActive() {
         val retired = active
         active = null
-        pending.clear()
-        cache.clear()
         retired?.timeout?.dispose()
         retired?.request?.dispose()
+    }
+
+    /** Use on source, profile, seek-generation, or enablement changes. */
+    fun reset() {
+        retireActive()
+        pending.clear()
+        cache.clear()
     }
 
     override fun close() {
