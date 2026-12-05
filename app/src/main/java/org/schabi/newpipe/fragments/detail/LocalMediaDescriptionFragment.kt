@@ -54,6 +54,10 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             download?.let(::showDownloadMetadata)
             LocalMediaChapterLinks.add(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline, profileId)
             TranscriptDialog.addLocalButton(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline)
+            if (!offline.staleDownload) {
+                val tags = offline.sourceInfo?.tags ?: download?.tags.orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+                addMetadataItem(inflater, binding.detailMetadataLayout, false, R.string.metadata_tags, tags.joinToString(", "))
+            }
         }
     }
 
@@ -71,13 +75,6 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             binding.detailUploadDateView.text = getString(R.string.upload_date_text, uploadDate)
             binding.detailUploadDateView.visibility = View.VISIBLE
         }
-        addMetadataItem(
-            layoutInflater,
-            binding.detailMetadataLayout,
-            false,
-            R.string.metadata_tags,
-            download.tags.orEmpty().lineSequence().filter { it.isNotBlank() }.joinToString(", ")
-        )
     }
 
     override fun displayDescription(): Description = Description.EMPTY_DESCRIPTION
