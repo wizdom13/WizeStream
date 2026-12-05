@@ -1,6 +1,8 @@
 package org.schabi.newpipe.settings
 
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.InputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -9,6 +11,7 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.downloader.StreamingResponse
 import org.schabi.newpipe.settings.InvidiousInstanceDirectory.ResponseFailure
 
 class InvidiousInstanceDirectoryTest {
@@ -133,6 +136,63 @@ class InvidiousInstanceDirectoryTest {
         assertEquals("🇩🇪", entries.single().flag)
         assertEquals("DE", entries.single().region)
         assertEquals(99.5, entries.single().uptime, 0.0)
+    }
+
+    @Test
+    fun streamingReadStopsAtTheByteLimitAndClosesTheResponse() {
+        var bytesRead = 0
+        var closed = false
+        val body = object : InputStream() {
+            override fun read(): Int = throw AssertionError("Expected a bounded block read")
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                bytesRead += length
+                buffer.fill(' '.code.toByte(), offset, offset + length)
+                return length
+            }
+
+            override fun close() {
+                closed = true
+            }
+        }
+        val downloader = streamingDownloader(body)
+        val error = assertThrows(ResponseFailure.Invalid::class.java) {
+            InvidiousInstanceDirectory.load(downloader)
+        }
+        assertEquals(ResponseFailure.Reason.TOO_LARGE, error.reason)
+        assertEquals(InvidiousInstanceDirectory.MAX_RESPONSE_BYTES + 1, bytesRead)
+        assertTrue(closed)
+    }
+
+    @Test
+    fun oversizedContentLengthAndUnexpectedFinalUrlAreRejectedBeforeReading() {
+        val body = object : InputStream() {
+            override fun read(): Int = throw AssertionError("Unexpected response body read")
+        }
+        val tooLarge = assertThrows(ResponseFailure.Invalid::class.java) {
+            InvidiousInstanceDirectory.load(
+                streamingDownloader(body, mapOf("Content-Length" to listOf("512001")))
+            )
+        }
+        assertEquals(ResponseFailure.Reason.TOO_LARGE, tooLarge.reason)
+        val redirected = assertThrows(ResponseFailure.Invalid::class.java) {
+            InvidiousInstanceDirectory.load(streamingDownloader(body, latestUrl = "https://other.example/instances.json"))
+        }
+        assertEquals(ResponseFailure.Reason.REDIRECT, redirected.reason)
+        assertTrue(InvidiousInstanceDirectory.load(streamingDownloader(ByteArrayInputStream("[]".toByteArray()))).isEmpty())
+    }
+
+    private fun streamingDownloader(body: InputStream, headers: Map<String, List<String>> = emptyMap(), latestUrl: String = InvidiousInstanceDirectory.DIRECTORY_URL) = object : Downloader() {
+        override fun execute(request: Request): Response = throw AssertionError("Expected streaming directory request")
+
+        override fun executeAsync(request: Request, callback: AsyncCallback) = throw AssertionError("Unexpected async request")
+
+        override fun getStreaming(request: Request, timeoutMs: Long): StreamingResponse {
+            assertEquals(InvidiousInstanceDirectory.DIRECTORY_URL, request.url())
+            assertEquals(false, request.followRedirects())
+            assertEquals(InvidiousInstanceDirectory.REQUEST_TIMEOUT_MS, timeoutMs)
+            return StreamingResponse(200, headers, body, latestUrl)
+        }
     }
 
     private fun downloader(status: Int, body: String, type: String = "application/json", requests: MutableList<String> = mutableListOf()) = object : Downloader() {

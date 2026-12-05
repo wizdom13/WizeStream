@@ -7,7 +7,10 @@ official Invidious directory. WizeStream includes only entries that currently ad
 HTTPS API access, are published and enabled in the directory monitor, are up with a
 successful status, have at least 90% recorded uptime, and report a valid TLS certificate.
 
-Discovery is explicit and one-shot. WizeStream does not contact the directory in the
+Discovery is explicit and one-shot. The official JSON request has a 15-second deadline,
+a 512,000-byte body limit and no automatic redirects. A reachable directory may still
+contain no eligible API-enabled instances; its uptime is not a guarantee of video
+playback. WizeStream does not contact the directory in the
 background, automatically select an instance, enable Invidious, or trust companion media
 servers. Review the selected origin before confirming it. Public instances are operated
 by third parties and can see requests; availability and operator policies can change.

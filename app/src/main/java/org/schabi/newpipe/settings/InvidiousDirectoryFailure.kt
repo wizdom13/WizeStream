@@ -60,7 +60,7 @@ object InvidiousDirectoryFailure {
                 when (response.reason) {
                     ResponseFailure.Reason.HTML -> R.string.invidious_directory_error_html
                     ResponseFailure.Reason.TOO_LARGE -> R.string.invidious_directory_error_size
-                    ResponseFailure.Reason.INVALID_JSON -> R.string.invidious_directory_error_response
+                    ResponseFailure.Reason.INVALID_JSON, ResponseFailure.Reason.REDIRECT -> R.string.invidious_directory_error_response
                 }
             )
 
