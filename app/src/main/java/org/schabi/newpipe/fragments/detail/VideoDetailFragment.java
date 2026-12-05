@@ -133,6 +133,7 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.player.playqueue.TimestampedPlayQueue;
 import org.schabi.newpipe.player.ui.FullscreenCommentsSidebar;
 import org.schabi.newpipe.player.ui.FullscreenOrientationPolicy;
+import org.schabi.newpipe.player.ui.FullscreenVideoOrientation;
 import org.schabi.newpipe.player.ui.PendingFullscreenTransition;
 import org.schabi.newpipe.player.ui.CollapsedResumeOrientationPolicy;
 import org.schabi.newpipe.player.ui.FullscreenOrientationPreference;
@@ -3809,9 +3810,7 @@ public final class VideoDetailFragment
         }
 
         final FullscreenOrientationPolicy.VideoContentOrientation contentOrientation =
-                ui == null
-                        ? FullscreenOrientationPolicy.VideoContentOrientation.UNKNOWN
-                        : ui.getVideoContentOrientation();
+                FullscreenVideoOrientation.forCurrentItem(player);
         final int targetOrientation = FullscreenOrientationPreference.targetOrientation(
                 activity, fullscreen, contentOrientation);
         pendingFullscreenOrientation = targetOrientation;
@@ -3819,23 +3818,27 @@ public final class VideoDetailFragment
         // If Android is already in the requested orientation it will not emit another
         // configuration callback. Portrait fullscreen must still lock the activity so rotating
         // the device cannot override the video's content orientation.
+        // Replace a previous player-owned lock even if the configuration has not moved
+        // away from the new target yet. Do not acquire a new landscape lock when Android
+        // is already landscape and the player did not own the previous orientation.
+        if (targetOrientation == Configuration.ORIENTATION_PORTRAIT) {
+            if (activity.getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            }
+            playerOwnsFullscreenOrientation = true;
+        } else if (currentOrientation != targetOrientation || playerOwnsFullscreenOrientation) {
+            final int requestedOrientation =
+                    FullscreenOrientationPolicy.requestedLandscapeOrientation(
+                            PlayerRotationMode.get(activity));
+            if (activity.getRequestedOrientation() != requestedOrientation) {
+                activity.setRequestedOrientation(requestedOrientation);
+            }
+            playerOwnsFullscreenOrientation = true;
+        }
         if (FullscreenOrientationPolicy.isTargetOrientation(
                 currentOrientation, targetOrientation)) {
-            if (fullscreen && targetOrientation == Configuration.ORIENTATION_PORTRAIT) {
-                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                playerOwnsFullscreenOrientation = true;
-            }
             applyPendingFullscreenTransition(ui, currentOrientation);
-            return;
         }
-
-        final int requestedOrientation =
-                targetOrientation == Configuration.ORIENTATION_LANDSCAPE
-                        ? FullscreenOrientationPolicy.requestedLandscapeOrientation(
-                                PlayerRotationMode.get(activity))
-                        : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-        activity.setRequestedOrientation(requestedOrientation);
-        playerOwnsFullscreenOrientation = true;
     }
 
     @Override
