@@ -151,6 +151,38 @@ class YoutubeScheduledTimeTest {
         }
     }
 
+    @Test
+    fun modernUpcomingBadgeCanSupplyTheOnlyExactSchedule() {
+        val card = fixture()
+        schedulePart(card).getObject("text")["content"] = "Starts in 2 hours"
+        val badge = card.getObject("contentImage").getObject("thumbnailViewModel")
+            .getArray("overlays").getObject(0).getObject("thumbnailOverlayBadgeViewModel")
+            .getArray("thumbnailBadges").getObject(0).getObject("thumbnailBadgeViewModel")
+        badge["badgeStyle"] = "THUMBNAIL_OVERLAY_BADGE_STYLE_UPCOMING"
+        badge["text"] = "Upcoming"
+        badge["accessibilityLabel"] = "Premieres 14/12/2026, 13:05"
+        val expected = OffsetDateTime.parse("2026-12-14T13:05:00Z")
+        for (item in collected(card, british)) {
+            assertEquals(true, item.upcomingStatus)
+            assertEquals(expected, item.uploadDate!!.offsetDateTime())
+        }
+        badge.remove("accessibilityLabel")
+        for (item in collected(card, british)) assertNull(item.uploadDate)
+    }
+
+    @Test
+    fun legacyUpcomingOverlaySuppliesItsAccessibleScheduleButLiveStateWins() {
+        val renderer = JsonParser.`object`().from(
+            """{"videoId":"abcdefghijk","title":{"simpleText":"Broadcast"},"thumbnailOverlays":[{"thumbnailOverlayTimeStatusRenderer":{"style":"UPCOMING","text":{"simpleText":"Upcoming","accessibility":{"accessibilityData":{"label":"Scheduled for 14/12/2026, 13:05"}}}}}]}"""
+        )
+        val extractor = YoutubeStreamInfoItemExtractor(renderer, TimeAgoPatternsManager.getTimeAgoParserFor(british))
+        assertEquals(true, extractor.upcomingStatus)
+        assertEquals(OffsetDateTime.parse("2026-12-14T13:05:00Z"), extractor.uploadDate!!.offsetDateTime())
+        val overlay = renderer.getArray("thumbnailOverlays").getObject(0).getObject("thumbnailOverlayTimeStatusRenderer")
+        overlay["style"] = "LIVE"
+        assertNull(YoutubeScheduledTime.read(renderer, StreamType.LIVE_STREAM, british))
+    }
+
     private fun collected(card: JsonObject, locale: Localization?): List<StreamInfoItem> {
         val parser = locale?.let(TimeAgoPatternsManager::getTimeAgoParserFor)
         return listOf<StreamInfoItemExtractor>(
