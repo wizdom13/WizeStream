@@ -416,6 +416,7 @@ public final class VideoDetailFragment
     @Override
     public void onPlayerDisconnected() {
         player = null;
+        refreshNativePipParams();
         stack.trim(null);
         updateDirectStreamDetails();
         updateMinimizedVideo();
@@ -1002,6 +1003,7 @@ public final class VideoDetailFragment
         super.onDestroyView();
         detailNavigation = null;
         binding = null;
+        refreshNativePipParams();
     }
 
     @Override
@@ -1127,8 +1129,7 @@ public final class VideoDetailFragment
         binding.overlayThumbnail.setOnClickListener(overlayListener);
         binding.overlayMetadataLayout.setOnClickListener(overlayListener);
         binding.overlayButtonsLayout.setOnClickListener(overlayListener);
-        RadioDetailPresentation.bindClose(binding, () -> bottomSheetBehavior
-                .setState(BottomSheetBehavior.STATE_HIDDEN));
+        RadioDetailPresentation.bindClose(binding, this::dismissPlayerSheet);
         binding.overlayPlayQueueButton.setOnClickListener(v -> openPlayQueue(requireContext()));
         binding.overlayPlayPauseButton.setOnClickListener(v -> {
             if (playerIsNotStopped()) {
@@ -3000,7 +3001,7 @@ public final class VideoDetailFragment
                         bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                         break;
                     case ACTION_HIDE_MAIN_PLAYER:
-                        bottomSheetBehavior.setState(BottomSheetBehavior.STATE_HIDDEN);
+                        dismissPlayerSheet();
                         break;
                     case ACTION_PLAYER_STARTED:
                         // If the state is not hidden we don't need to show the mini player
@@ -3482,6 +3483,7 @@ public final class VideoDetailFragment
                                  final int repeatMode,
                                  final boolean shuffled,
                                  final PlaybackParameters parameters) {
+        refreshNativePipParams();
         if (binding != null && player != null) {
             applyPendingFullscreenTransition(player.UIs().get(MainPlayerUi.class).orElse(null),
                     getResources().getConfiguration().orientation);
@@ -3661,6 +3663,7 @@ public final class VideoDetailFragment
 
     @Override
     public void onPlaybackPresentationModeChanged(@NonNull final PlaybackPresentationMode mode) {
+        refreshNativePipParams();
         // Switching between video/listen/background modes changes whether the mini player
         // should host the retained surface or fall back to the thumbnail.
         if (binding != null) {
@@ -3899,8 +3902,8 @@ public final class VideoDetailFragment
     }
 
     public boolean isNativePipEligible() {
-        if (!isPlayerAvailable() || binding == null || !player.videoPlayerSelected()
-                || player.isAudioOnly()) {
+        if (binding == null || !org.schabi.newpipe.player.pip.NativePipVideoOwner
+                .isEligible(player, playerDismissed)) {
             return false;
         }
         final int state = player.getCurrentState();
@@ -3913,7 +3916,13 @@ public final class VideoDetailFragment
     }
 
     public boolean isNativePipPlaying() {
-        return isPlayerAvailable() && (player.isPlaying() || player.isLoading());
+        return isNativePipEligible() && (player.isPlaying() || player.isLoading());
+    }
+
+    private void refreshNativePipParams() {
+        if (getActivity() instanceof org.schabi.newpipe.MainActivity mainActivity) {
+            mainActivity.refreshNativePipAspectRatio();
+        }
     }
 
     public float getNativePipAspectRatio() {
@@ -3963,7 +3972,7 @@ public final class VideoDetailFragment
     public void onNativePipModeChanged(final boolean inPictureInPictureMode) {
         if (inPictureInPictureMode) {
             prepareNativePipEntry();
-            if (player != null) {
+            if (nativePipPrepared && player != null) {
                 player.UIs().get(MainPlayerUi.class)
                         .ifPresent(ui -> {
                             ui.hideControls(0, 0);
@@ -4204,8 +4213,18 @@ public final class VideoDetailFragment
     /*
      * Remove unneeded information while waiting for a next task
      * */
+    private void dismissPlayerSheet() {
+        // Disable auto-enter before the asynchronous bottom-sheet hide animation.
+        playerDismissed = true;
+        refreshNativePipParams();
+        if (bottomSheetBehavior != null) {
+            bottomSheetBehavior.setState(BottomSheetBehavior.STATE_HIDDEN);
+        }
+    }
+
     private void cleanUp() {
         playerDismissed = true;
+        refreshNativePipParams();
         if (previousPlayback != null) {
             previousPlayback.clear();
         }
@@ -4635,6 +4654,9 @@ public final class VideoDetailFragment
             }
         }
         bottomSheetState = newState;
+        if (newState == BottomSheetBehavior.STATE_HIDDEN) {
+            refreshNativePipParams();
+        }
         if (newState != BottomSheetBehavior.STATE_DRAGGING
                 && newState != BottomSheetBehavior.STATE_SETTLING) {
             lastStableBottomSheetState = newState;
