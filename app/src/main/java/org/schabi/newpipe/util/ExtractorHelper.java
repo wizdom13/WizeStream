@@ -645,21 +645,21 @@ public final class ExtractorHelper {
         if (serviceId == ServiceList.Podcasts.getServiceId()) {
             return loadFromNetwork;
         }
-        final Single<I> actualLoadFromNetwork = loadFromNetwork
-                .doOnSuccess(info -> CACHE.putInfo(serviceId, url, info, cacheType));
+        return Single.defer(() -> {
+            final long generation = CACHE.getGeneration();
+            final Single<I> actualLoadFromNetwork = loadFromNetwork
+                    .doOnSuccess(info -> CACHE.putInfoIfGeneration(
+                            generation, serviceId, url, info, cacheType));
 
-        final Single<I> load;
-        if (forceLoad) {
-            CACHE.removeInfo(serviceId, url, cacheType);
-            load = actualLoadFromNetwork;
-        } else {
-            load = Maybe.concat(ExtractorHelper.loadFromCache(serviceId, url, cacheType),
+            if (forceLoad) {
+                CACHE.removeInfo(serviceId, url, cacheType);
+                return actualLoadFromNetwork;
+            }
+            return Maybe.concat(ExtractorHelper.loadFromCache(serviceId, url, cacheType),
                             actualLoadFromNetwork.toMaybe())
                     .firstElement() // Take the first valid
                     .toSingle();
-        }
-
-        return load;
+        });
     }
 
     /**

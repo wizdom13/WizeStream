@@ -35,7 +35,7 @@ import java.util.List;
 public final class NewPipe {
     private static Downloader downloader;
     private static Localization preferredLocalization;
-    private static ContentCountry preferredContentCountry;
+    private static volatile ContentCountry preferredContentCountry;
     private static volatile WebViewAvailabilityChecker webViewAvailabilityChecker;
 
     private NewPipe() {

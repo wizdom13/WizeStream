@@ -3,6 +3,7 @@ package org.schabi.newpipe
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -40,6 +41,7 @@ import org.schabi.newpipe.network.AppProxySelector
 import org.schabi.newpipe.network.DownloaderCallFactory
 import org.schabi.newpipe.network.LegacyTlsCompat
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.settings.ContentCountryPreferences
 import org.schabi.newpipe.settings.NewPipeSettings
 import org.schabi.newpipe.sync.DeviceSyncBackgroundScheduler
 import org.schabi.newpipe.sync.DeviceSyncManager
@@ -76,6 +78,9 @@ open class App :
         private set
     var notificationsRequested = false
         private set
+
+    // SharedPreferences holds listeners weakly; retain this for the application lifetime.
+    private lateinit var contentCountryListener: SharedPreferences.OnSharedPreferenceChangeListener
 
     fun setNotificationsRequested() {
         notificationsRequested = true
@@ -141,6 +146,7 @@ open class App :
             Localization.getPreferredLocalization(this),
             Localization.getPreferredContentCountry(this)
         )
+        contentCountryListener = ContentCountryPreferences.observe(this)
         // Register installed services before restoring state or scheduling provider work.
         // Recovery mode leaves external code unloaded so plugin settings remain reachable.
         PluginManager.loadInstalledPlugins(this, safeModeActive)

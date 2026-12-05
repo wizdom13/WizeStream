@@ -27,6 +27,8 @@ import androidx.collection.LruCache;
 
 import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.extractor.Info;
+import org.schabi.newpipe.extractor.NewPipe;
+import org.schabi.newpipe.extractor.localization.ContentCountry;
 
 import java.util.Map;
 
@@ -42,6 +44,8 @@ public final class InfoCache {
     private static final int TRIM_CACHE_TO = 30;
 
     private static final LruCache<String, CacheData> LRU_CACHE = new LruCache<>(MAX_ITEMS_ON_CACHE);
+
+    private static long generation;
 
     private InfoCache() {
         // no instance
@@ -135,11 +139,44 @@ public final class InfoCache {
         }
     }
 
+    public long getGeneration() {
+        synchronized (LRU_CACHE) {
+            return generation;
+        }
+    }
+
+    public void putInfoIfGeneration(final long expectedGeneration,
+                                    final int serviceId,
+                                    @NonNull final String url,
+                                    @NonNull final Info info,
+                                    @NonNull final Type cacheType) {
+        synchronized (LRU_CACHE) {
+            if (generation == expectedGeneration) {
+                putInfo(serviceId, url, info, cacheType);
+            }
+        }
+    }
+
+    /**
+     * Apply the new country and invalidate extraction results under the same cache lock.
+     * @param country the newly selected content country
+     */
+    public void updateContentCountry(@NonNull final ContentCountry country) {
+        synchronized (LRU_CACHE) {
+            if (!country.equals(NewPipe.getPreferredContentCountry())) {
+                NewPipe.setPreferredContentCountry(country);
+                generation++;
+                LRU_CACHE.evictAll();
+            }
+        }
+    }
+
     public void clearCache() {
         if (DEBUG) {
             Log.d(TAG, "clearCache() called");
         }
         synchronized (LRU_CACHE) {
+            generation++;
             LRU_CACHE.evictAll();
         }
     }
