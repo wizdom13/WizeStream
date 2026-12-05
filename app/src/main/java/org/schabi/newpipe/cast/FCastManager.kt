@@ -32,10 +32,7 @@ import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.R
 import org.schabi.newpipe.cast.CastLoadDiagnostics.SourceKind
 import org.schabi.newpipe.error.ErrorUtil
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.util.ListHelper
 import org.schabi.newpipe.util.StreamTypeUtil
@@ -455,43 +452,9 @@ object FCastManager {
         }
         .isPresent
 
-    private fun selectSource(context: Context, info: StreamInfo): CastSource? {
-        val hlsUrl: String? = info.hlsUrl
-        if (!hlsUrl.isNullOrBlank()) {
-            return CastSource(hlsUrl, "application/vnd.apple.mpegurl", SourceKind.HLS, info.serviceId)
-        }
-
-        val videoStreams = info.videoStreams
-            .filter { it.isUrl && !it.isVideoOnly }
-            .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-            .toMutableList()
-        if (videoStreams.isNotEmpty()) {
-            val index = ListHelper.getDefaultResolutionIndex(context, videoStreams)
-                .coerceIn(0, videoStreams.lastIndex)
-            return sourceFrom(videoStreams[index], info.serviceId)
-        }
-
-        val dashMpdUrl: String? = info.dashMpdUrl
-        if (!dashMpdUrl.isNullOrBlank()) {
-            return CastSource(dashMpdUrl, "application/dash+xml", SourceKind.DASH, info.serviceId)
-        }
-
-        return info.audioStreams.firstOrNull { it.isUrl }?.let { sourceFrom(it, info.serviceId) }
+    private fun selectSource(context: Context, info: StreamInfo): CastSource? = CastSourceSelector.select(info) { streams ->
+        ListHelper.getDefaultResolutionIndex(context, streams)
     }
-
-    private fun sourceFrom(stream: VideoStream, serviceId: Int): CastSource = CastSource(
-        stream.content,
-        stream.format?.mimeType ?: "video/mp4",
-        SourceKind.PROGRESSIVE,
-        serviceId
-    )
-
-    private fun sourceFrom(stream: AudioStream, serviceId: Int): CastSource = CastSource(
-        stream.content,
-        stream.format?.mimeType ?: "audio/mp4",
-        SourceKind.AUDIO,
-        serviceId
-    )
 
     private fun isResolved(deviceInfo: DeviceInfo): Boolean = deviceInfo.port != 0.toUShort() && deviceInfo.addresses.isNotEmpty()
 
