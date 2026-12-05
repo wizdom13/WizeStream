@@ -5,6 +5,13 @@
 
 package org.schabi.newpipe.sync
 
+import java.io.IOException
+import java.security.GeneralSecurityException
+import javax.net.ssl.SSLPeerUnverifiedException
+
+/** A paired identity is known, but it has no address to dial until rediscovery. */
+internal class TrustedPeerAddressUnavailableException : IOException("No saved network address")
+
 internal class DeviceSyncTransportAttempt<T>(
     val peer: TrustedPeer,
     val result: Result<T>,
@@ -73,7 +80,11 @@ internal object DeviceSyncTransportRecovery {
 
         val discovery = step("Peer discovery") {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
-            refreshPeer(activePeer)
+            refreshPeer(activePeer)?.also { refreshed ->
+                if (refreshed.peerId != activePeer.peerId || refreshed.publicKey != activePeer.publicKey) {
+                    throw SecurityException("Rediscovery returned a different paired identity")
+                }
+            }
         }
         val discoveryError = discovery.exceptionOrNull()
         // Rediscovery can be interrupted while waiting for mDNS or subnet probes.
@@ -86,6 +97,15 @@ internal object DeviceSyncTransportRecovery {
             return DeviceSyncTransportAttempt(
                 peer = activePeer,
                 result = Result.failure(failure),
+                retried = false,
+                rediscovered = false,
+                transportTrace = trace.joinToString("; ").takeIf(String::isNotEmpty)
+            )
+        }
+        if (isSecurityFailure(discoveryError)) {
+            return DeviceSyncTransportAttempt(
+                peer = activePeer,
+                result = Result.failure(requireNotNull(discoveryError)),
                 retried = false,
                 rediscovered = false,
                 transportTrace = trace.joinToString("; ").takeIf(String::isNotEmpty)
@@ -116,6 +136,10 @@ internal object DeviceSyncTransportRecovery {
         return when {
             isCancellation(error) -> "cancelled"
 
+            isSecurityFailure(error) -> "security check failed"
+
+            causes.any { it is TrustedPeerAddressUnavailableException } -> "address unavailable"
+
             causes.any { it is java.nio.channels.ClosedChannelException } -> "channel closed"
 
             causes.any {
@@ -137,11 +161,15 @@ internal object DeviceSyncTransportRecovery {
 
         // An interrupted/cancelled sync is not a disconnected peer. Never dial again for it,
         // even when a protocol wraps the cancellation in a generic connection error.
-        if (isCancellation(error)) {
+        if (isCancellation(error) || isSecurityFailure(error)) {
             return false
         }
         return causes(error).any { cause ->
-            cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
+            cause is TrustedPeerAddressUnavailableException ||
+                cause is java.net.ConnectException ||
+                cause is java.net.NoRouteToHostException ||
+                cause is java.net.SocketTimeoutException ||
+                cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
                 cause.message.isTransientTransportMessage()
         }
     }
@@ -162,6 +190,10 @@ internal object DeviceSyncTransportRecovery {
 
     internal fun isCancellation(error: Throwable?): Boolean = causes(error).any {
         it is InterruptedException || it is java.util.concurrent.CancellationException
+    }
+
+    internal fun isSecurityFailure(error: Throwable?): Boolean = causes(error).any {
+        it is SecurityException || it is GeneralSecurityException || it is SSLPeerUnverifiedException
     }
 
     private fun causes(error: Throwable?): Sequence<Throwable> = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH)
