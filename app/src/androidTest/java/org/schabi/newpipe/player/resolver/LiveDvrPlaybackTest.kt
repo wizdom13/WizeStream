@@ -99,6 +99,61 @@ class LiveDvrPlaybackTest {
         }
     }
 
+    @Test
+    fun fasterRewoundDvrPlaybackCrossesOriginalSnapshotWithoutRecreatingPlayer() {
+        val fixture = Fixture()
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            lateinit var engine: ExoPlayer
+            scenario.onActivity { activity ->
+                val surface = SurfaceView(activity)
+                activity.setContentView(surface)
+                engine = ExoPlayer.Builder(activity).build().apply {
+                    setVideoSurfaceView(surface)
+                    setMediaSource(fixture.source())
+                    seekTo(4_000)
+                    setPlaybackSpeed(2f)
+                    prepare()
+                    play()
+                }
+            }
+            try {
+                awaitProgress(engine) {
+                    it.isPlaying && it.currentPosition >= 6_000 &&
+                        (it.videoDecoderCounters?.renderedOutputBufferCount ?: 0) >= 3
+                }
+                var initialFrames = 0
+                instrumentation.runOnMainSync {
+                    assertTrue(engine.isCurrentMediaItemSeekable)
+                    assertEquals(16_000L, engine.duration)
+                    initialFrames = requireNotNull(engine.videoDecoderCounters).renderedOutputBufferCount
+                }
+                fixture.segmentCount.set(16)
+                // Cross the original manifest boundary with the same player and speed.
+                // Do not seek, toggle play intent or switch the UI to recover playback.
+                awaitProgress(engine) {
+                    it.isPlaying && it.duration == 32_000L && it.currentPosition >= 18_000 &&
+                        (it.videoDecoderCounters?.renderedOutputBufferCount ?: 0) > initialFrames
+                }
+                instrumentation.runOnMainSync {
+                    assertTrue(engine.isCurrentMediaItemDynamic)
+                    assertEquals(2f, engine.playbackParameters.speed, 0f)
+                    engine.seekTo(4_000)
+                }
+                awaitProgress(engine) {
+                    it.isPlaying && it.currentPosition in 5_000L..12_000L
+                }
+                instrumentation.runOnMainSync {
+                    assertTrue(engine.playWhenReady)
+                    assertEquals(2f, engine.playbackParameters.speed, 0f)
+                }
+                assertTrue(fixture.dashLoads.get() >= 2)
+                assertEquals(0, fixture.hlsLoads.get())
+            } finally {
+                instrumentation.runOnMainSync { engine.release() }
+            }
+        }
+    }
+
     private fun awaitProgress(engine: ExoPlayer, condition: (ExoPlayer) -> Boolean) {
         val reached = CountDownLatch(1)
         val handler = Handler(Looper.getMainLooper())
