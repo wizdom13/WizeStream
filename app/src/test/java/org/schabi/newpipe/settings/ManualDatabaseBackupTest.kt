@@ -91,6 +91,7 @@ class ManualDatabaseBackupTest {
             database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { assertTrue(it.moveToFirst()) }
             FileStream(output)
         }
+        `when`(file.stream).thenAnswer { FileStream(output) }
         try {
             manager.exportDatabaseSnapshot(context, file)
 
