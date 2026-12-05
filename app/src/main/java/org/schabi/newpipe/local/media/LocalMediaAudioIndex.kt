@@ -5,7 +5,7 @@ package org.schabi.newpipe.local.media
 
 enum class LocalMediaAudioCategory { TRACKS, ARTISTS, ALBUMS, GENRES }
 
-enum class LocalMediaGroupKind { ARTIST, ALBUM, GENRE, MEDIA_FOLDER, VIDEO_FOLDER }
+enum class LocalMediaGroupKind { ARTIST, ALBUM, GENRE, MEDIA_FOLDER, VIDEO_FOLDER, AUDIO_FACET, VIDEO_FACET }
 
 data class LocalMediaGroup(
     val stableKey: String,
