@@ -277,6 +277,11 @@ public class DownloadMission extends Mission {
             conn.setRequestProperty("Accept", "*/*");
             conn.setRequestProperty("Accept-Encoding", "*");
             for (final java.util.Map.Entry<String, String> header : requestHeaders.entrySet()) {
+                if (CaptionTransferPolicy.usesWholeResponse(this) && rangeStart < 0
+                        && ("Range".equalsIgnoreCase(header.getKey())
+                        || "If-Range".equalsIgnoreCase(header.getKey()))) {
+                    continue;
+                }
                 conn.setRequestProperty(header.getKey(), header.getValue());
             }
 
@@ -435,10 +440,10 @@ public class DownloadMission extends Mission {
         }
 
         if (err instanceof IOException) {
-            if (err.getMessage().contains("Permission denied")) {
+            if (Objects.toString(err.getMessage(), "").contains("Permission denied")) {
                 code = ERROR_PERMISSION_DENIED;
                 err = null;
-            } else if (err.getMessage().contains("ENOSPC")) {
+            } else if (Objects.toString(err.getMessage(), "").contains("ENOSPC")) {
                 code = ERROR_INSUFFICIENT_STORAGE;
                 err = null;
             } else if (!storage.canWrite()) {
@@ -579,7 +584,10 @@ public class DownloadMission extends Mission {
             return;
         }
 
-        if (blocks == null) {
+        if (CaptionTransferPolicy.usesWholeResponse(this)) {
+            // Dynamic caption endpoints need not support HEAD or byte ranges.
+            blocks = new int[0];
+        } else if (blocks == null) {
             initializer();
             return;
         }
@@ -589,7 +597,9 @@ public class DownloadMission extends Mission {
         blockAcquired = new boolean[blocks.length];
 
         if (blocks.length < 1) {
-            threads = new Thread[]{runAsync(1, new DownloadRunnableFallback(this))};
+            final Thread worker = new DownloadRunnableFallback(this);
+            threads = new Thread[]{worker};
+            runAsync(1, worker);
         } else {
             int remainingBlocks = 0;
             for (int block : blocks) if (block >= 0) remainingBlocks++;
