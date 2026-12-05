@@ -51,6 +51,30 @@ public class DownloadMissionDeletionTest {
     }
 
     @Test
+    public void joinForThreadsSkipsWorkerSlotsThatHaveNotBeenPublishedYet() throws Exception {
+        final TestMission testMission = mission();
+        final Thread worker = mock(Thread.class);
+        // The worker stops after interruption, before the second traversal.
+        when(worker.isAlive()).thenReturn(true, false);
+        testMission.mission.threads = new Thread[]{worker, null};
+
+        testMission.mission.joinForThreads(-1);
+
+        verify(worker).interrupt();
+    }
+
+    @Test
+    public void cancelSkipsWorkerSlotsThatHaveNotBeenPublishedYet() throws Exception {
+        final TestMission testMission = mission();
+        final Thread worker = mock(Thread.class);
+        testMission.mission.threads = new Thread[]{null, worker};
+
+        assertTrue(testMission.mission.cancel(false));
+
+        verify(worker).interrupt();
+    }
+
+    @Test
     public void cancelWithDeletingFileRemovesOutput() throws Exception {
         final TestMission testMission = mission();
         when(testMission.storage.delete()).thenReturn(true);
