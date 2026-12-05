@@ -36,7 +36,9 @@ data class OfflineDownloadMetadata @JvmOverloads constructor(
     val kind: Char,
     val partial: Boolean,
     val chapters: List<OfflineChapter>,
-    val uploaderUrl: String? = null
+    val uploaderUrl: String? = null,
+    // Nullable for existing serialized pending downloads and legacy records.
+    val sourceTags: List<String>? = null
 ) : Serializable {
     @JvmField var saved = false
     companion object {
@@ -83,7 +85,7 @@ object OfflinePlaybackMetadata {
                 savedDuration = normalized.sumOf { it.endMs - it.startMs }
             }
         }
-        return OfflineDownloadMetadata(info.serviceId, source.take(8192), info.name.orEmpty().take(4096), info.uploaderName.orEmpty().take(4096), savedDuration, kind, partial, if (kind == 's') emptyList() else chapters, info.uploaderUrl?.take(8192))
+        return OfflineDownloadMetadata(info.serviceId, source.take(8192), info.name.orEmpty().take(4096), info.uploaderName.orEmpty().take(4096), savedDuration, kind, partial, if (kind == 's') emptyList() else chapters, info.uploaderUrl?.take(8192), OfflineSourceTags.normalize(info.tags.orEmpty().asSequence()))
     }
 
     /** Called on the downloader's worker before the finished mission is published. */
@@ -138,7 +140,15 @@ object OfflinePlaybackMetadata {
             .put("title", metadata.title).put("uploader", metadata.uploader).put("duration", metadata.durationMillis)
             .put("uploaderUrl", metadata.uploaderUrl)
             .put("kind", metadata.kind.toString()).put("partial", metadata.partial).put("chapters", chapterJson)
-        val bytes = json.toString().toByteArray()
+        metadata.sourceTags?.let { tags ->
+            json.put("tags", JSONArray(OfflineSourceTags.normalize(tags.asSequence())))
+        }
+        var bytes = json.toString().toByteArray()
+        if (bytes.size > MAX_RECORD_BYTES && json.has("tags")) {
+            // Optional tags must never cause loss of previously supported chapter metadata.
+            json.remove("tags")
+            bytes = json.toString().toByteArray()
+        }
         require(bytes.size <= MAX_RECORD_BYTES)
         synchronized(lock) {
             val dir = directory(context)
@@ -217,6 +227,7 @@ object OfflinePlaybackMetadata {
         val duration = saved?.optLong("duration") ?: (mission?.duration ?: 0).coerceIn(0, Long.MAX_VALUE / 1000) * 1000
         val kind = saved?.optString("kind")?.firstOrNull() ?: mission?.kind
         val partial = saved?.optBoolean("partial") ?: source.contains("wizestream-segments=")
+        val sourceTags = OfflineSourceTags.resolve(saved, mission?.takeIf { it.source == source }?.tags)
         val chapterArray = saved?.optJSONArray("chapters") ?: JSONArray()
         val chapters = ChapterTimes.normalize(
             (0 until minOf(chapterArray.length(), 1000)).mapNotNull { index ->
@@ -260,6 +271,7 @@ object OfflinePlaybackMetadata {
                 this.duration = duration / 1000
                 streamSegments = chapters
                 subtitles = captions
+                tags = sourceTags
             }
         } else {
             null
