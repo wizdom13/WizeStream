@@ -119,6 +119,8 @@ public final class PopupPlayerUi extends VideoPlayerUi {
         }
 
         updateScreenSize();
+        // A MAIN/POPUP handoff can keep the decoder and never emit another size event.
+        restorePopupVideoSize();
 
         popupLayoutParams = retrievePopupLayoutParamsFromPrefs();
         binding.surfaceView.setHeights(popupLayoutParams.height, popupLayoutParams.height);
@@ -310,6 +312,24 @@ public final class PopupPlayerUi extends VideoPlayerUi {
     @Override
     public void onVideoSizeChanged(@NonNull final VideoSize videoSize) {
         super.onVideoSizeChanged(videoSize);
+        updatePopupVideoAspectRatio(videoSize);
+    }
+
+    @Override
+    public void onRenderedFirstFrame() {
+        super.onRenderedFirstFrame();
+        restorePopupVideoSize();
+    }
+
+    private void restorePopupVideoSize() {
+        final VideoSize size = PopupVideoSizing.retainedVideoSize(player);
+        if (size != null && !isSphericalVideo()) {
+            PlayerVideoGeometry.apply(binding.surfaceView, size);
+            updatePopupVideoAspectRatio(size);
+        }
+    }
+
+    private void updatePopupVideoAspectRatio(@NonNull final VideoSize videoSize) {
         if (videoSize.width <= 0 || videoSize.height <= 0 || isSphericalVideo()) {
             return;
         }
