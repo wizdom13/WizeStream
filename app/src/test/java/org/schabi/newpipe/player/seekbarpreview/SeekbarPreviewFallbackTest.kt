@@ -35,4 +35,69 @@ class SeekbarPreviewFallbackTest {
         assertNotNull(result.get())
         assertEquals(2, result.get().width)
     }
+
+    @Test
+    fun missingPreferredPageFallsBackToCompleteStoryboard() {
+        val urls = mutableListOf<String>()
+        val callbacks = mutableListOf<java.util.function.Consumer<Bitmap>>()
+        val holder = SeekbarPreviewThumbnailHolder { _, url, callback ->
+            urls.add(url)
+            callbacks.add(callback)
+            mock(Disposable::class.java)
+        }
+        val high = Frameset(listOf("high-first"), 4, 4, 2, 1000, 1, 1)
+        val low = Frameset(listOf("low-first", "low-second"), 2, 2, 2, 1000, 1, 1)
+        holder.resetFrom(RuntimeEnvironment.getApplication(), listOf(high, low), 0)
+        val result = AtomicReference<Bitmap>()
+        holder.requestBitmapAt(1000) { result.set(it) }
+        assertEquals(listOf("low-second"), urls)
+        callbacks.single().accept(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888))
+        assertEquals(2, result.get().width)
+    }
+
+    @Test
+    fun truncatedCachedPageFallsBackInsteadOfShowingWrongScene() {
+        val urls = mutableListOf<String>()
+        val callbacks = mutableListOf<java.util.function.Consumer<Bitmap>>()
+        val holder = SeekbarPreviewThumbnailHolder { _, url, callback ->
+            urls.add(url)
+            callbacks.add(callback)
+            mock(Disposable::class.java)
+        }
+        val high = Frameset(listOf("high"), 4, 4, 2, 1000, 2, 1)
+        val low = Frameset(listOf("low"), 2, 2, 2, 1000, 2, 1)
+        holder.resetFrom(RuntimeEnvironment.getApplication(), listOf(high, low), 0)
+        val result = AtomicReference<Bitmap>()
+        holder.requestBitmapAt(0) { result.set(it) }
+        callbacks[0].accept(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
+        assertEquals(4, result.get().width)
+
+        holder.requestBitmapAt(1000) { result.set(it) }
+        assertEquals(listOf("high", "low"), urls)
+        callbacks[1].accept(Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888))
+        assertEquals(2, result.get().width)
+    }
+
+    @Test
+    fun synchronousFailureDoesNotReplacePendingFallbackHandle() {
+        val first = mock(Disposable::class.java)
+        val fallback = mock(Disposable::class.java)
+        val urls = mutableListOf<String>()
+        val holder = SeekbarPreviewThumbnailHolder { _, url, callback ->
+            urls.add(url)
+            if (url == "high") {
+                callback.accept(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+                first
+            } else {
+                fallback
+            }
+        }
+        val high = Frameset(listOf("high"), 4, 4, 1, 1000, 1, 1)
+        val low = Frameset(listOf("low"), 2, 2, 1, 1000, 1, 1)
+        holder.resetFrom(RuntimeEnvironment.getApplication(), listOf(high, low), 0)
+        holder.requestBitmapAt(0) { }
+        assertEquals(listOf("high", "low"), urls)
+        holder.cancelRequest()
+        org.mockito.Mockito.verify(fallback).dispose()
+    }
 }
