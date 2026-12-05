@@ -138,6 +138,9 @@ object ProcessPerformanceDiagnostics {
                 val used = (committed - runtime.freeMemory()).coerceAtLeast(0)
                 val native = runCatching { Debug.getNativeHeapAllocatedSize() }.getOrNull()
                 val pss = runCatching { Debug.getPss() }.getOrNull()
+                val gc = runCatching {
+                    ProcessPerformanceTrace.GarbageCollection.fromRuntimeStats(Debug.getRuntimeStats())
+                }.getOrNull()
                 val threads = runCatching {
                     File("/proc/self/status").useLines { lines ->
                         lines.firstOrNull { it.startsWith("Threads:") }?.substringAfter(':')?.trim()?.toIntOrNull()
@@ -171,7 +174,8 @@ object ProcessPerformanceDiagnostics {
                         thermal,
                         battery,
                         playback?.takeIf { it.atMs in startedAt..at },
-                        mainPendingAt.get().takeIf { it >= 0 }?.let { (at - it).coerceAtLeast(0) }
+                        mainPendingAt.get().takeIf { it >= 0 }?.let { (at - it).coerceAtLeast(0) },
+                        gc
                     )
                 )
             } catch (_: Exception) {
