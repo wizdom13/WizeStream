@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.PlayerService
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.ui.PlayerUiList
 import org.schabi.newpipe.player.ui.PopupPlayerUi
@@ -51,6 +52,53 @@ class ExternalPlaybackDetailsLayoutTest {
     @Config(qualifiers = "w960dp-h600dp-land")
     fun wideDetailsKeepTheirOwnColumnWithoutAPhoneThumbnailMargin() {
         assertExternalPlaybackLayout(popup = false, wide = true)
+    }
+
+    @Test
+    fun initialPhoneDetailsHaveSpacingEvenBeforeThePlayerConnects() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
+        val binding = FragmentVideoDetailBinding.inflate(LayoutInflater.from(context))
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, binding.detailThumbnailImageView.layoutParams.height)
+        val height = DetailThumbnailLayout.ensureInitialLayout(binding)
+        assertTrue(height > 0)
+        assertEquals(height, (binding.detailContentRootLayout.layoutParams as ViewGroup.MarginLayoutParams).topMargin)
+
+        val fragment = mock(VideoDetailFragment::class.java, CALLS_REAL_METHODS)
+        doReturn(context).`when`(fragment).requireContext()
+        doReturn(context.resources).`when`(fragment).resources
+        doReturn(binding.root).`when`(fragment).view
+        doReturn(Optional.empty<View>()).`when`(fragment).getRoot()
+        field(fragment, "binding", binding)
+        fragment.onServiceConnected(mock(PlayerService::class.java))
+        binding.root.measure(
+            View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY)
+        )
+        binding.root.layout(0, 0, 360, 800)
+        assertTrue(binding.detailThumbnailRootLayout.height > 0)
+        assertTrue(binding.detailContentRootLayout.top >= binding.detailThumbnailRootLayout.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-land")
+    fun initialWideDetailsDoNotReserveAPhoneThumbnailMargin() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
+        val binding = FragmentVideoDetailBinding.inflate(LayoutInflater.from(context))
+        assertNotNull(binding.relatedItemsLayout)
+        assertTrue(DetailThumbnailLayout.ensureInitialLayout(binding) > 0)
+        assertEquals(0, (binding.detailContentRootLayout.layoutParams as ViewGroup.MarginLayoutParams).topMargin)
+    }
+
+    @Test
+    fun initializationDoesNotOverwriteAnExplicitlySizedPlaybackThumbnail() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
+        val binding = FragmentVideoDetailBinding.inflate(LayoutInflater.from(context))
+        binding.detailThumbnailImageView.layoutParams = binding.detailThumbnailImageView.layoutParams.apply {
+            height = 440
+        }
+        assertEquals(440, DetailThumbnailLayout.ensureInitialLayout(binding))
+        assertEquals(440, binding.detailThumbnailImageView.layoutParams.height)
+        assertEquals(440, (binding.detailContentRootLayout.layoutParams as ViewGroup.MarginLayoutParams).topMargin)
     }
 
     @Test
