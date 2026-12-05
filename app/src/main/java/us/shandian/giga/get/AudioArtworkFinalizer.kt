@@ -122,7 +122,9 @@ object AudioArtworkFinalizer {
                 preparationStage = "original_file_verification"
                 require(original.length() == length)
                 // A document edited externally while artwork was prepared is left alone.
-                openDestination(mission).use { source -> require(digest(source).contentEquals(digest(original))) }
+                openDestination(mission).use { source ->
+                    require(digest(source, mission::isCancellationRequested).contentEquals(digest(original, mission::isCancellationRequested)))
+                }
                 true
             }.onFailure {
                 if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("${preparationStage}_failed", it)
@@ -145,7 +147,9 @@ object AudioArtworkFinalizer {
             }
             try {
                 writeDestination(mission, tagged, honourCancellation = true)
-                openDestination(mission).use { source -> check(digest(source).contentEquals(digest(tagged))) }
+                openDestination(mission).use { source ->
+                    check(digest(source, mission::isCancellationRequested).contentEquals(digest(tagged, mission::isCancellationRequested)))
+                }
                 if (!journal.delete()) throw IOException("Cannot finalize audio artwork")
             } catch (failure: Exception) {
                 if (!mission.deleted || !mission.deleteFileOnCancel) restore(mission, original)
@@ -222,24 +226,24 @@ object AudioArtworkFinalizer {
         }
     }
 
-    private fun digest(source: SharpStream): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(128 * 1024)
-        while (true) {
-            val count = source.read(buffer)
-            if (count < 0) return digest.digest()
-            digest.update(buffer, 0, count)
-        }
+    private fun digest(source: SharpStream, cancelled: () -> Boolean = { false }): ByteArray = digestBytes(source::read, cancelled)
+
+    private fun digest(source: File, cancelled: () -> Boolean = { false }): ByteArray = FileInputStream(source).use { input ->
+        digestBytes(input::read, cancelled)
     }
 
-    private fun digest(source: File): ByteArray = FileInputStream(source).use { input ->
+    // Normal verification must stop promptly after cancellation. Rollback callers
+    // deliberately use the non-cancellable default to verify the restored original.
+    private fun digestBytes(read: (ByteArray) -> Int, cancelled: () -> Boolean): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(128 * 1024)
         while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
+            if (cancelled()) throw InterruptedIOException()
+            val count = read(buffer)
+            if (cancelled()) throw InterruptedIOException()
+            if (count < 0) return digest.digest()
+            if (count == 0) throw IOException("Audio artwork verification made no progress")
             digest.update(buffer, 0, count)
         }
-        digest.digest()
     }
 }
