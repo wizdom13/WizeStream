@@ -1,0 +1,127 @@
+name: Plugin APK upgrade
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/plugin-apk-upgrade.yml'
+      - 'scripts/test-plugin-apk-upgrade.sh'
+      - 'app/src/androidTest/java/org/schabi/newpipe/plugin/PluginApkUpgradeTest.kt'
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-apk-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@v6
+        with:
+          path: candidate
+
+      - name: Check out 1.59.0 source
+        uses: actions/checkout@v6
+        with:
+          ref: d97287cd142496a81ee97f09ef53830844696869
+          path: baseline
+
+      - name: Check out 1.60.0 source
+        uses: actions/checkout@v6
+        with:
+          ref: c4b9dcc0d31b515812ad64097ce47824d68ad6f9
+          path: reported
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install SDK platform and build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
+
+      - name: Install pinned Android 17 command-line tools
+        run: |
+          ARCHIVE="$RUNNER_TEMP/android-cmdline-tools-22.zip"
+          curl --fail --location --retry 3 --output "$ARCHIVE" \
+            https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+          echo "040d3996a65543d22ec4bf73e4c37aa37a8d4af4  $ARCHIVE" | sha1sum --check
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/android-cmdline-tools-22"
+          mv "$ANDROID_HOME/cmdline-tools/latest" "$RUNNER_TEMP/android-cmdline-tools-runner"
+          mv "$RUNNER_TEMP/android-cmdline-tools-22/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version | grep -Fx '22.0'
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build one set of signed fixtures from 1.59.0
+        working-directory: baseline
+        run: |
+          ./gradlew :app:pluginSdkJar --stacktrace --max-workers=2 -DskipFormatKtlint
+          ./gradlew -p plugin-test-fixtures prepareFixtures --stacktrace --max-workers=2
+
+      - name: Build three debug host and test APK pairs with the same debug key
+        run: |
+          set -euo pipefail
+          TEST_PATH="app/src/androidTest/java/org/schabi/newpipe/plugin/PluginApkUpgradeTest.kt"
+          for stage in baseline reported candidate; do
+            if [[ "$stage" != candidate ]]; then
+              cp "candidate/$TEST_PATH" "$stage/$TEST_PATH"
+            fi
+            if [[ "$stage" != baseline ]]; then
+              mkdir -p "$stage/app/build/generated/plugin-test-assets"
+              cp -a baseline/app/build/generated/plugin-test-assets/. "$stage/app/build/generated/plugin-test-assets/"
+            fi
+          done
+          for stage in baseline reported candidate; do
+            (
+              cd "$stage"
+              ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace --max-workers=2 -DskipFormatKtlint \
+                '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+              out="$RUNNER_TEMP/plugin-upgrade-apks/$stage"
+              mkdir -p "$out"
+              shopt -s nullglob
+              host=(app/build/outputs/apk/debug/*.apk)
+              test=(app/build/outputs/apk/androidTest/debug/*.apk)
+              [[ ${#host[@]} == 1 && ${#test[@]} == 1 ]]
+              cp "${host[0]}" "$out/host.apk"
+              cp "${test[0]}" "$out/test.apk"
+              jq -er '.elements[0].versionCode' app/build/outputs/apk/debug/output-metadata.json > "$out/version-code"
+              aapt="$ANDROID_HOME/build-tools/36.1.0/aapt"
+              "$aapt" dump badging "$out/host.apk" | grep "^package: name='org.wisso.newpipematerial.debug'"
+              "$aapt" dump badging "$out/test.apk" | grep "^package: name='org.wisso.newpipematerial.debug.test'"
+            )
+          done
+          [[ "$(cat "$RUNNER_TEMP/plugin-upgrade-apks/baseline/version-code")" == 1059000 ]]
+          [[ "$(cat "$RUNNER_TEMP/plugin-upgrade-apks/reported/version-code")" == 1060000 ]]
+          (( $(cat "$RUNNER_TEMP/plugin-upgrade-apks/candidate/version-code") > 1060000 ))
+
+      - name: Run actual in-place APK replacements on Android 17
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.0'
+          target: default
+          arch: x86_64
+          ram-size: 4096M
+          pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
+          force-avd-creation: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash candidate/scripts/test-plugin-apk-upgrade.sh "$RUNNER_TEMP/plugin-upgrade-apks"
+
+      - name: Upload stage results
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: plugin-apk-upgrade-results
+          path: ${{ runner.temp }}/plugin-upgrade-apks/results/
+          if-no-files-found: ignore
