@@ -11,7 +11,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -24,11 +23,11 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.subscription.SubscriptionEntity;
 import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.local.subscription.SubscriptionManager;
+import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.util.image.CoilHelper;
 
 import java.util.List;
-import java.util.Vector;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observer;
@@ -40,11 +39,9 @@ public class SelectChannelFragment extends DialogFragment {
     private OnSelectedListener onSelectedListener = null;
     private OnCancelListener onCancelListener = null;
 
-    private ProgressBar progressBar;
-    private TextView emptyView;
-    private RecyclerView recyclerView;
-
-    private List<SubscriptionEntity> subscriptions = new Vector<>();
+    private SearchableContentPicker<SubscriptionEntity> picker;
+    private Disposable disposable;
+    private String profileId;
 
     public void setOnSelectedListener(final OnSelectedListener listener) {
         onSelectedListener = listener;
@@ -68,17 +65,12 @@ public class SelectChannelFragment extends DialogFragment {
     public View onCreateView(@NonNull final LayoutInflater inflater, final ViewGroup container,
                              final Bundle savedInstanceState) {
         final View v = inflater.inflate(R.layout.select_channel_fragment, container, false);
-        recyclerView = v.findViewById(R.id.items_list);
-        recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
-        final SelectChannelAdapter channelAdapter = new SelectChannelAdapter();
-        recyclerView.setAdapter(channelAdapter);
-
-        progressBar = v.findViewById(R.id.progressBar);
-        emptyView = v.findViewById(R.id.empty_state_view);
-        progressBar.setVisibility(View.VISIBLE);
-        recyclerView.setVisibility(View.GONE);
-        emptyView.setVisibility(View.GONE);
-
+        final RecyclerView recyclerView = v.findViewById(R.id.items_list);
+        recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        recyclerView.setAdapter(new SelectChannelAdapter());
+        picker = new SearchableContentPicker<>(v, SubscriptionEntity::getName,
+                R.string.no_channel_subscribed_yet);
+        profileId = ProfileManager.getActiveProfileId(requireContext());
 
         final SubscriptionManager subscriptionManager = new SubscriptionManager(requireContext());
         subscriptionManager.subscriptions().toObservable()
@@ -101,13 +93,30 @@ public class SelectChannelFragment extends DialogFragment {
         }
     }
 
-    private void clickedItem(final int position) {
+    private void clickedItem(final int position, final SubscriptionEntity bound) {
+        if (picker == null || !isAdded()
+                || !profileId.equals(ProfileManager.getActiveProfileId(requireContext()))
+                || picker.getItemAt(position) != bound) {
+            return;
+        }
         if (onSelectedListener != null) {
-            final SubscriptionEntity entry = subscriptions.get(position);
-            onSelectedListener
-                    .onChannelSelected(entry.getServiceId(), entry.getUrl(), entry.getName());
+            onSelectedListener.onChannelSelected(bound.getServiceId(),
+                    bound.getUrl(), bound.getName());
         }
         dismiss();
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (disposable != null) {
+            disposable.dispose();
+            disposable = null;
+        }
+        if (picker != null) {
+            picker.close();
+            picker = null;
+        }
+        super.onDestroyView();
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -115,20 +124,22 @@ public class SelectChannelFragment extends DialogFragment {
     //////////////////////////////////////////////////////////////////////////*/
 
     private void displayChannels(final List<SubscriptionEntity> newSubscriptions) {
-        this.subscriptions = newSubscriptions;
-        progressBar.setVisibility(View.GONE);
-        if (newSubscriptions.isEmpty()) {
-            emptyView.setVisibility(View.VISIBLE);
-            return;
+        if (picker != null && isAdded()
+                && profileId.equals(ProfileManager.getActiveProfileId(requireContext()))) {
+            picker.replace(newSubscriptions);
         }
-        recyclerView.setVisibility(View.VISIBLE);
-
     }
 
     private Observer<List<SubscriptionEntity>> getSubscriptionObserver() {
         return new Observer<List<SubscriptionEntity>>() {
             @Override
-            public void onSubscribe(@NonNull final Disposable disposable) { }
+            public void onSubscribe(@NonNull final Disposable subscription) {
+                if (picker == null) {
+                    subscription.dispose();
+                } else {
+                    disposable = subscription;
+                }
+            }
 
             @Override
             public void onNext(@NonNull final List<SubscriptionEntity> newSubscriptions) {
@@ -137,8 +148,11 @@ public class SelectChannelFragment extends DialogFragment {
 
             @Override
             public void onError(@NonNull final Throwable exception) {
-                ErrorUtil.showUiErrorSnackbar(SelectChannelFragment.this,
-                        "Loading subscription", exception);
+                if (picker != null && isAdded()) {
+                    picker.replace(List.of());
+                    ErrorUtil.showUiErrorSnackbar(SelectChannelFragment.this,
+                            "Loading subscription", exception);
+                }
             }
 
             @Override
@@ -171,15 +185,20 @@ public class SelectChannelFragment extends DialogFragment {
 
         @Override
         public void onBindViewHolder(final SelectChannelItemHolder holder, final int position) {
-            final SubscriptionEntity entry = subscriptions.get(position);
+            final SubscriptionEntity entry = picker.getItemAt(position);
+            if (entry == null) {
+                holder.view.setOnClickListener(null);
+                return;
+            }
             holder.titleView.setText(entry.getName());
-            holder.view.setOnClickListener(view -> clickedItem(position));
+            holder.view.setOnClickListener(view ->
+                    clickedItem(holder.getBindingAdapterPosition(), entry));
             CoilHelper.INSTANCE.loadAvatar(holder.thumbnailView, entry.getAvatarUrl());
         }
 
         @Override
         public int getItemCount() {
-            return subscriptions.size();
+            return picker == null ? 0 : picker.getItemCount();
         }
 
         public class SelectChannelItemHolder extends RecyclerView.ViewHolder {
