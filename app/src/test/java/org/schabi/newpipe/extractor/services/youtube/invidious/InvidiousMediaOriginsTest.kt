@@ -15,7 +15,13 @@ class InvidiousMediaOriginsTest {
         val instance = URI("https://instance.example/latest_version?id=video")
         val companion = URI("https://media.example/videoplayback?token=private")
         InvidiousBackend.configure(true, "https://instance.example")
-        assertThrows(IOException::class.java) { InvidiousBackend.checkRedirect(instance, companion) }
+        val denial = assertThrows(InvidiousMediaOrigins.BlockedOriginException::class.java) {
+            InvidiousBackend.checkRedirect(instance, companion)
+        }
+        assertTrue(InvidiousMediaOrigins.isBlockedOrigin(IOException("wrapped", denial)))
+        assertFalse(InvidiousMediaOrigins.isBlockedOrigin(IOException("network timeout")))
+        assertFalse(denial.message.orEmpty().contains("token="))
+        assertFalse(InvidiousMediaOrigins.allows(companion))
         InvidiousMediaOrigins.configure("https://instance.example", "https://media.example")
         InvidiousBackend.checkRedirect(instance, companion)
         InvidiousBackend.checkInstanceRequest(companion)
