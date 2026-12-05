@@ -306,6 +306,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     }
 
     override fun onPause() {
+        if (parentFragment is MainFragment) groupSelector?.detach()
         stopTrackingSeenScroll()
         glassLayout?.detach()
         glassLayout = null
@@ -546,10 +547,15 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateOptionsMenu(menu, inflater)
 
-        activity.supportActionBar?.setDisplayShowTitleEnabled(true)
-        activity.supportActionBar?.setTitle(R.string.fragment_feed_title)
-        activity.supportActionBar?.subtitle = null
-        groupSelector?.attach(activity.findViewById<View>(R.id.toolbar_contextual_search_container)?.isVisible == true)
+        // Home owns its selected tab title; a retained Feed page must not overwrite it.
+        if (parentFragment !is MainFragment) {
+            activity.supportActionBar?.setDisplayShowTitleEnabled(true)
+            activity.supportActionBar?.setTitle(R.string.fragment_feed_title)
+            activity.supportActionBar?.subtitle = null
+        }
+        if (parentFragment !is MainFragment || isResumed) {
+            groupSelector?.attach(activity.findViewById<View>(R.id.toolbar_contextual_search_container)?.isVisible == true)
+        }
 
         inflater.inflate(R.menu.menu_feed_fragment, menu)
         val localSearch = menu.findItem(R.id.menu_item_search_content)
