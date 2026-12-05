@@ -4,10 +4,12 @@ import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
 import com.grack.nanojson.JsonParserException
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 
@@ -19,7 +21,8 @@ import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
  */
 object InvidiousInstanceDirectory {
     internal const val DIRECTORY_URL = "https://api.invidious.io/instances.json"
-    private const val MAX_RESPONSE_CHARS = 512_000
+    internal const val MAX_RESPONSE_BYTES = 512_000
+    internal const val REQUEST_TIMEOUT_MS = 15_000L
     private const val MIN_UPTIME_PERCENT = 90.0
 
     data class Entry(
@@ -35,7 +38,7 @@ object InvidiousInstanceDirectory {
 
         class Invalid(val reason: Reason, cause: Throwable? = null) : ResponseFailure("The official Invidious directory response is ${reason.name}", cause)
 
-        enum class Reason { HTML, TOO_LARGE, INVALID_JSON }
+        enum class Reason { HTML, TOO_LARGE, INVALID_JSON, REDIRECT }
     }
 
     @JvmStatic
@@ -43,18 +46,36 @@ object InvidiousInstanceDirectory {
     fun load(): List<Entry> = load(NewPipe.getDownloader())
 
     internal fun load(downloader: Downloader): List<Entry> {
-        val response = downloader.get(DIRECTORY_URL)
-        if (response.responseCode() !in 200..299) {
-            throw ResponseFailure.Http(response.responseCode())
+        val request = Request.newBuilder().get(DIRECTORY_URL)
+            .setHeader("Accept", "application/json")
+            .followRedirects(false).build()
+        return downloader.getStreaming(request, REQUEST_TIMEOUT_MS).use { response ->
+            if (response.responseCode() !in 200..299) {
+                throw ResponseFailure.Http(response.responseCode())
+            }
+            if (response.latestUrl()?.let { it != DIRECTORY_URL } == true) {
+                throw ResponseFailure.Invalid(ResponseFailure.Reason.REDIRECT)
+            }
+            if (response.getHeader("Content-Type")?.contains("text/html", ignoreCase = true) == true) {
+                throw ResponseFailure.Invalid(ResponseFailure.Reason.HTML)
+            }
+            if ((response.getHeader("Content-Length")?.toLongOrNull() ?: 0) > MAX_RESPONSE_BYTES) {
+                throw ResponseFailure.Invalid(ResponseFailure.Reason.TOO_LARGE)
+            }
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            val input = response.body()
+            while (true) {
+                // Read at most the allowed body and one byte to detect an overrun.
+                val remaining = MAX_RESPONSE_BYTES - output.size() + 1
+                val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                if (count < 0) break
+                if (count == 0) throw IOException("Directory response made no progress")
+                if (count >= remaining) throw ResponseFailure.Invalid(ResponseFailure.Reason.TOO_LARGE)
+                output.write(buffer, 0, count)
+            }
+            parse(output.toByteArray().toString(Charsets.UTF_8))
         }
-        if (response.getHeader("Content-Type")?.contains("text/html", ignoreCase = true) == true) {
-            throw ResponseFailure.Invalid(ResponseFailure.Reason.HTML)
-        }
-        val body = response.responseBody()
-        if (body.length > MAX_RESPONSE_CHARS) {
-            throw ResponseFailure.Invalid(ResponseFailure.Reason.TOO_LARGE)
-        }
-        return parse(body)
     }
 
     @JvmStatic
