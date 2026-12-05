@@ -14,7 +14,8 @@ on 1 December 2026. That historical development snapshot reports version 1.57.1.
 latest published release is [**1.61.0 (5 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.61.0),
 version code `1061000`, at [`04d5f9cb`](https://github.com/wizdom13/WizeStream/tree/04d5f9cb53fab997efcb5b3c40a5e98bf18ac957).
 See the [numbered release notes](changelogs.md#wizestream-1610-1061000) for the
-published changes. Changes after this tag are not part of the published release.
+published changes. The current source is being prepared as **1.62.0 (`1062000`)**;
+see the [prepared release notes](changelogs.md#wizestream-1620-1062000) for unreleased changes.
 External plugins require Android **7/API 24 or newer**; the app and built-in
 services remain available on Android **6/API 23**.
 
