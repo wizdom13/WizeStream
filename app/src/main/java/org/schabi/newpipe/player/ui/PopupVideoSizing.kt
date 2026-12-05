@@ -1,10 +1,20 @@
 package org.schabi.newpipe.player.ui
 
+import androidx.media3.common.VideoSize
 import kotlin.math.roundToInt
+import org.schabi.newpipe.player.Player
 
 /** Bounds a popup to the display without cropping portrait video or changing stored user width. */
 internal object PopupVideoSizing {
     data class Size(val width: Int, val height: Int)
+
+    /** Retained geometry is valid only for the engine's current queue item. */
+    @JvmStatic
+    fun retainedVideoSize(player: Player): VideoSize? {
+        val item = player.currentItem ?: return null
+        if (player.currentStreamInfo.map { it.isSpherical }.orElse(false)) return null
+        return player.knownVideoSizeForCurrentItem("${item.serviceId}:${item.url}")
+    }
 
     @JvmStatic
     fun fit(
