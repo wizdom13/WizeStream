@@ -70,9 +70,27 @@ internal object DeviceSyncTransportRecovery {
             )
         }
 
-        val refreshedPeer = step("Peer discovery") {
+        val discovery = step("Peer discovery") {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
             refreshPeer(activePeer)
-        }.getOrNull()
+        }
+        val discoveryError = discovery.exceptionOrNull()
+        // Rediscovery can be interrupted while waiting for mDNS or subnet probes.
+        // A cancelled lookup is not an empty lookup: do not dial saved addresses.
+        if (isCancellation(discoveryError) || Thread.currentThread().isInterrupted) {
+            val failure = discoveryError?.takeIf(::isCancellation) ?: InterruptedException()
+            if (causes(failure).any { it is InterruptedException }) {
+                Thread.currentThread().interrupt()
+            }
+            return DeviceSyncTransportAttempt(
+                peer = activePeer,
+                result = Result.failure(failure),
+                retried = false,
+                rediscovered = false,
+                transportTrace = trace.joinToString("; ").takeIf(String::isNotEmpty)
+            )
+        }
+        val refreshedPeer = discovery.getOrNull()
         if (refreshedPeer != null) {
             activePeer = refreshedPeer
         }
@@ -92,11 +110,9 @@ internal object DeviceSyncTransportRecovery {
     // Fixed diagnostic labels only: never include exception messages, peer details or payloads.
     fun outcomeLabel(error: Throwable?): String {
         if (error == null) return "succeeded"
-        val causes = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
+        val causes = causes(error).toList()
         return when {
-            causes.any {
-                it is InterruptedException || it is java.util.concurrent.CancellationException
-            } -> "cancelled"
+            isCancellation(error) -> "cancelled"
 
             causes.any { it is java.nio.channels.ClosedChannelException } -> "channel closed"
 
@@ -117,17 +133,22 @@ internal object DeviceSyncTransportRecovery {
             return false
         }
 
-        val causes = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
         // An interrupted/cancelled sync is not a disconnected peer. Never dial again for it,
         // even when a protocol wraps the cancellation in a generic connection error.
-        if (causes.any { it is InterruptedException || it is java.util.concurrent.CancellationException }) {
+        if (isCancellation(error)) {
             return false
         }
-        return causes.any { cause ->
+        return causes(error).any { cause ->
             cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
                 cause.message.isTransientTransportMessage()
         }
     }
+
+    internal fun isCancellation(error: Throwable?): Boolean = causes(error).any {
+        it is InterruptedException || it is java.util.concurrent.CancellationException
+    }
+
+    private fun causes(error: Throwable?): Sequence<Throwable> = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH)
 
     private fun String?.isTransientTransportMessage(): Boolean {
         val message = this?.lowercase() ?: return false
