@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.fragments.detail
 
-import org.schabi.newpipe.download.OfflineSourceFields
-import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata
 import org.schabi.newpipe.extractor.stream.StreamInfo
 
-/** Bandcamp explicitly provides artist and genre; other services' uploaders/categories are not music tags. */
+/** Verified provider metadata fills gaps only; embedded file tags remain authoritative. */
 internal object LocalMediaSourceMetadata {
-    fun withBandcampFallback(
+    fun withProviderFallback(
         embedded: LocalMediaTechnicalMetadata,
         verifiedSource: StreamInfo?
     ): LocalMediaTechnicalMetadata {
-        if (verifiedSource?.serviceId != ServiceList.Bandcamp.serviceId) return embedded
+        val music = verifiedSource?.let { ProviderMusicMetadata.forStream(it) } ?: return embedded
         return embedded.copy(
-            artist = embedded.artist.ifBlank { OfflineSourceFields.normalize(verifiedSource.uploaderName).orEmpty() },
-            genre = embedded.genre.ifBlank { OfflineSourceFields.normalize(verifiedSource.category).orEmpty() }
+            artist = embedded.artist.ifBlank { music.artist.orEmpty() },
+            album = embedded.album.ifBlank { music.album.orEmpty() },
+            genre = embedded.genre.ifBlank { music.genre.orEmpty() }
         )
     }
 }

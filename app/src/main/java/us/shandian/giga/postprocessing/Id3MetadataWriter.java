@@ -2,6 +2,8 @@ package us.shandian.giga.postprocessing;
 
 import androidx.annotation.Nullable;
 
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -15,9 +17,24 @@ final class Id3MetadataWriter {
                       @Nullable final String title,
                       @Nullable final String artist,
                       @Nullable final String sourceUrl) throws IOException {
+        write(output, title, artist, sourceUrl, null);
+    }
+
+    static void write(final OutputStream output,
+                      @Nullable final String title,
+                      @Nullable final String artist,
+                      @Nullable final String sourceUrl,
+                      @Nullable final ProviderMusicMetadata music) throws IOException {
         final ByteArrayOutputStream frames = new ByteArrayOutputStream();
         writeTextFrame(frames, "TIT2", title);
         writeTextFrame(frames, "TPE1", artist);
+        if (music != null) {
+            writeTextFrame(frames, "TALB", music.getAlbum());
+            writeTextFrame(frames, "TCON", music.getGenre());
+            if (music.getTrackNumber() > 0) {
+                writeTextFrame(frames, "TRCK", String.valueOf(music.getTrackNumber()));
+            }
+        }
         writeUrlFrame(frames, sourceUrl);
 
         final byte[] payload = frames.toByteArray();
