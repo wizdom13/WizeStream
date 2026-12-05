@@ -29,6 +29,7 @@ internal object EmbeddedChapterParser {
             header.ascii(4, 4) == "ftyp" -> readMp4(input)
             header.ascii(0, 4) == "fLaC" -> readFlac(input)
             header.ascii(0, 4) == "OggS" -> readOgg(input)
+            header.u32(0) == 0x1a45dfa3L -> Matroska(input).read()
             else -> emptyList()
         }
         checkChapterCancellation(cancelled)
@@ -415,6 +416,202 @@ internal object EmbeddedChapterParser {
             if (flags and 4 != 0) return emptyList()
         }
         return emptyList()
+    }
+
+    /** Simple Matroska chapters are timeline markers in nanoseconds, not scaled block times. */
+    private class Matroska(private val input: Budget) {
+        private data class Element(val id: Long, val start: Long, val end: Long?)
+        private data class Edition(val fields: List<Element>, val default: Boolean)
+        private var atoms = 0
+
+        fun read(): List<EmbeddedChapter> {
+            val header = element(0, input.length) ?: return emptyList()
+            if (header.id != EBML || header.end == null) invalid()
+            val documentType = unique(children(header), DOC_TYPE) ?: return emptyList()
+            val doc = payload(documentType, 32).ascii(0, size(documentType).toInt())
+            if (doc != "matroska" && doc != "webm") return emptyList()
+            var offset: Long = header.end
+            while (true) {
+                val next = element(offset, input.length) ?: return emptyList()
+                if (next.id == SEGMENT) return segment(next)
+                offset = next.end ?: return emptyList()
+            }
+        }
+
+        private fun segment(segment: Element): List<EmbeddedChapter> {
+            val limit = segment.end ?: input.length
+            var offset = segment.start
+            while (true) {
+                val next = element(offset, limit) ?: return emptyList()
+                if (next.id == CHAPTERS) return chapters(next)
+                if (next.id == SEEK_HEAD && next.end != null) {
+                    val target = findChapters(next, segment.start, limit)
+                    if (target != null) return chapters(target)
+                }
+                // A finite cluster can be skipped with a positional read. Do not search the
+                // payload of an unknown-size cluster when no index points to the chapters.
+                if (next.id == SEGMENT) return emptyList()
+                offset = next.end ?: return emptyList()
+            }
+        }
+
+        private fun findChapters(head: Element, segmentStart: Long, limit: Long?): Element? {
+            for (seek in children(head).filter { it.id == SEEK }) {
+                val fields = children(seek)
+                val id = unique(fields, SEEK_ID) ?: continue
+                if (size(id) != 4L || unsigned(id) != CHAPTERS) continue
+                val position = unique(fields, SEEK_POSITION)?.let(::unsigned) ?: continue
+                if (position > Long.MAX_VALUE - segmentStart) continue
+                val offset = segmentStart + position
+                if (limit != null && offset >= limit) continue
+                val candidate = element(offset, limit)
+                if (candidate?.id == CHAPTERS && candidate.end != null) return candidate
+            }
+            return null
+        }
+
+        private fun chapters(chapters: Element): List<EmbeddedChapter> {
+            val editions = children(chapters).filter { it.id == EDITION }.map { entry ->
+                val fields = children(entry)
+                Edition(fields, flag(fields, EDITION_DEFAULT, false))
+            }
+            val selected = editions.firstOrNull { it.default } ?: editions.firstOrNull() ?: return emptyList()
+            // Ordered editions change the presentation timeline, and hidden editions are not
+            // ordinary navigation entries. Neither may be represented as simple local seeks.
+            if (flag(selected.fields, EDITION_ORDERED, false) || flag(selected.fields, EDITION_HIDDEN, false)) return emptyList()
+            val result = mutableListOf<EmbeddedChapter>()
+            for (atom in selected.fields.filter { it.id == CHAPTER_ATOM }) {
+                chapter(atom, 0, 0, null, result)
+            }
+            return result
+        }
+
+        private fun chapter(atom: Element, depth: Int, parentStart: Long, parentEnd: Long?, result: MutableList<EmbeddedChapter>) {
+            if (depth > MAX_TOC_DEPTH || ++atoms > MAX_CHAPTERS) invalid()
+            val fields = children(atom)
+            if (flag(fields, CHAPTER_HIDDEN, false) || !flag(fields, CHAPTER_ENABLED, true)) return
+            // Never interpret a linked segment or chapter command as a local seek.
+            if (fields.any { it.id == CHAPTER_SEGMENT_UUID || it.id == CHAPTER_SEGMENT_EDITION || it.id == CHAPTER_PROCESS }) return
+            val start = unique(fields, CHAPTER_START)?.let(::unsigned) ?: invalid()
+            val end = unique(fields, CHAPTER_END)?.let(::unsigned)
+            if (start < parentStart || end != null && end < start ||
+                parentEnd != null && (start > parentEnd || end != null && end > parentEnd)
+            ) {
+                invalid()
+            }
+            val title = fields.asSequence().filter { it.id == CHAPTER_DISPLAY }.mapNotNull { display ->
+                unique(children(display), CHAP_STRING)?.let { decode(payload(it, MAX_PAYLOAD_BYTES), Charsets.UTF_8) }
+            }.firstOrNull { it.isNotBlank() }.orEmpty()
+            result += EmbeddedChapter(start / 1_000_000L, title)
+            for (child in fields.filter { it.id == CHAPTER_ATOM }) {
+                chapter(child, depth + 1, start, end ?: parentEnd, result)
+            }
+        }
+
+        private fun flag(fields: List<Element>, id: Long, default: Boolean): Boolean {
+            val field = unique(fields, id) ?: return default
+            val value = unsigned(field)
+            if (value !in 0..1) invalid()
+            return value == 1L
+        }
+
+        private fun unique(fields: List<Element>, id: Long): Element? {
+            val matches = fields.filter { it.id == id }
+            if (matches.size > 1) invalid()
+            return matches.firstOrNull()
+        }
+
+        private fun children(parent: Element): List<Element> {
+            val end = parent.end ?: invalid()
+            val result = mutableListOf<Element>()
+            var offset = parent.start
+            while (offset < end) {
+                val child = element(offset, end) ?: invalid()
+                result += child
+                offset = child.end ?: invalid()
+            }
+            return result
+        }
+
+        private fun size(element: Element): Long = (element.end ?: invalid()) - element.start
+
+        private fun payload(element: Element, limit: Int): ByteArray {
+            val length = size(element)
+            if (length > limit) invalid()
+            return input.bytes(element.start, length.toInt())
+        }
+
+        private fun unsigned(element: Element): Long {
+            if (size(element) !in 1..8) invalid()
+            val data = payload(element, 8)
+            if (data.size == 8 && data.u8(0) and 128 != 0) invalid()
+            return data.fold(0L) { value, byte -> (value shl 8) or (byte.toLong() and 255) }
+        }
+
+        private fun width(first: Int, max: Int): Int {
+            var marker = 128
+            var width = 1
+            while (marker != 0 && first and marker == 0) {
+                marker = marker shr 1
+                width++
+            }
+            if (marker == 0 || width > max) invalid()
+            return width
+        }
+
+        private fun element(offset: Long, limit: Long?): Element? {
+            if (offset == limit) return null
+            if (offset < 0 || offset > Long.MAX_VALUE - 12 || limit != null && offset > limit) invalid()
+            input.structure()
+            val first = input.optionalBytes(offset, 1)?.u8(0) ?: if (limit == null) return null else invalid()
+            val idWidth = width(first, 4)
+            if (limit != null && idWidth.toLong() >= limit - offset) invalid()
+            val id = input.bytes(offset, idWidth).fold(0L) { value, byte -> (value shl 8) or (byte.toLong() and 255) }
+            val sizeOffset = offset + idWidth
+            val firstSize = input.bytes(sizeOffset, 1).u8(0)
+            val sizeWidth = width(firstSize, 8)
+            val start = sizeOffset + sizeWidth
+            if (limit != null && start > limit) invalid()
+            val encodedSize = input.bytes(sizeOffset, sizeWidth)
+            var length = (firstSize and (255 shr sizeWidth)).toLong()
+            for (index in 1 until sizeWidth) {
+                length = (length shl 8) or encodedSize.u8(index).toLong()
+            }
+            val unknown = (1L shl (7 * sizeWidth)) - 1
+            val end = if (length == unknown) {
+                null
+            } else {
+                if (start > Long.MAX_VALUE - length || limit != null && length > limit - start) invalid()
+                input.requireRange(start, length)
+                start + length
+            }
+            return Element(id, start, end)
+        }
+
+        private companion object {
+            const val EBML = 0x1a45dfa3L
+            const val DOC_TYPE = 0x4282L
+            const val SEGMENT = 0x18538067L
+            const val SEEK_HEAD = 0x114d9b74L
+            const val SEEK = 0x4dbbL
+            const val SEEK_ID = 0x53abL
+            const val SEEK_POSITION = 0x53acL
+            const val CHAPTERS = 0x1043a770L
+            const val EDITION = 0x45b9L
+            const val EDITION_DEFAULT = 0x45dbL
+            const val EDITION_HIDDEN = 0x45bdL
+            const val EDITION_ORDERED = 0x45ddL
+            const val CHAPTER_ATOM = 0xb6L
+            const val CHAPTER_START = 0x91L
+            const val CHAPTER_END = 0x92L
+            const val CHAPTER_HIDDEN = 0x98L
+            const val CHAPTER_ENABLED = 0x4598L
+            const val CHAPTER_SEGMENT_UUID = 0x6e67L
+            const val CHAPTER_SEGMENT_EDITION = 0x6ebcL
+            const val CHAPTER_PROCESS = 0x6944L
+            const val CHAPTER_DISPLAY = 0x80L
+            const val CHAP_STRING = 0x85L
+        }
     }
 
     private fun normalize(chapters: List<EmbeddedChapter>, durationMs: Long): List<EmbeddedChapter> = chapters.asSequence()
