@@ -17,5 +17,6 @@ data class LocalMediaLibrary(
 
 data class LocalMediaLibraryState(
     val isLoading: Boolean,
-    val library: LocalMediaLibrary = LocalMediaLibrary.EMPTY
+    val library: LocalMediaLibrary = LocalMediaLibrary.EMPTY,
+    val isIndexingGenres: Boolean = false
 )
