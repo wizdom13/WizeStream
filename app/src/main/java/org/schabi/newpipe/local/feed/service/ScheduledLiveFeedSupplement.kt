@@ -52,7 +52,22 @@ internal object ScheduledLiveFeedSupplement {
             val key = FeedFetchPolicy.identity(item)
             val existing = merged[key]
             val active = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM
-            if (item.upcomingStatus == true || active) {
+            val completed = item.streamType == StreamType.POST_LIVE_STREAM ||
+                item.streamType == StreamType.POST_LIVE_AUDIO_STREAM
+            if (completed) {
+                // Explicit post-live metadata is stronger than a sparse RSS card, even if
+                // the broadcast no longer appears in RSS. Do not reuse a scheduled start.
+                item.upcomingStatus = false
+                merged[key] = item
+            } else if (item.upcomingStatus == true || active) {
+                merged[key] = item
+            } else if (existing != null && item.upcomingStatus == false &&
+                (
+                    existing.streamType == StreamType.LIVE_STREAM ||
+                        existing.streamType == StreamType.AUDIO_LIVE_STREAM
+                    )
+            ) {
+                // Clearing the flag alone leaves an immutable live stream type behind.
                 merged[key] = item
             } else if (existing != null && item.upcomingStatus == false) {
                 // A completed or ordinary duplicate can explicitly clear a stale upcoming
