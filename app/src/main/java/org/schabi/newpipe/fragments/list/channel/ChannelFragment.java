@@ -78,7 +78,6 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import coil3.util.CoilUtils;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.core.Single;
@@ -110,9 +109,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     protected boolean channelSearchExpanded;
 
     private ChannelInfo currentInfo;
-    private Disposable currentWorker;
+    private final ChannelViewWork viewWork = new ChannelViewWork();
     private final CompositeDisposable disposables = new CompositeDisposable();
-    private Disposable subscribeButtonMonitor;
     private Boolean lastCompactLandscapeHeader;
     private boolean pendingLandscapeHeaderCollapse;
 
@@ -421,19 +419,36 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
 
     @Override
     public void onDestroyView() {
+        viewWork.clear();
+        if (binding != null) {
+            final int selected = binding.tabLayout.getSelectedTabPosition();
+            if (selected >= 0) {
+                lastTab = selected;
+            }
+            CoilHelper.INSTANCE.clearAvatar(binding.channelAvatarView);
+            CoilHelper.INSTANCE.clearAvatar(binding.subChannelAvatarView);
+            CoilHelper.INSTANCE.clearBanner(binding.channelBannerImage);
+            binding.tabLayout.setupWithViewPager(null);
+            binding.viewPager.clearOnPageChangeListeners();
+        }
         channelFeedRefreshMenu = null;
         channelSectionMenu = null;
+        menuRssButton = null;
+        menuNotifyButton = null;
+        menuNotificationKeywordsButton = null;
+        menuAutomaticDownloadsButton = null;
+        menuSubscribeProfileButton = null;
+        channelSubscription = null;
+        tabAdapter = null;
+        binding = null;
         super.onDestroyView();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        if (currentWorker != null) {
-            currentWorker.dispose();
-        }
+        viewWork.clear();
         disposables.clear();
-        binding = null;
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -451,11 +466,11 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 .getSubscriptionFlowable(info.getServiceId(), info.getUrl())
                 .toObservable();
 
-        disposables.add(observable
+        viewWork.getObservations().add(observable
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(getSubscribeUpdateMonitor(info), onError));
 
-        disposables.add(observable
+        viewWork.getObservations().add(observable
                 .map(subscriptions -> subscriptions.isEmpty()
                         || !subscriptionManager
                         .isSubscribedInCurrentMode(subscriptions.get(0)))
@@ -463,7 +478,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(isNotSubscribed -> updateSubscribeButton(!isNotSubscribed), onError));
 
-        disposables.add(observable
+        viewWork.getObservations().add(observable
                 .map(subscriptions -> subscriptions.isEmpty()
                         || !subscriptionManager
                         .isSubscribedInCurrentMode(subscriptions.get(0)))
@@ -538,9 +553,10 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 Log.d(TAG, "subscriptionManager.subscriptionTable.doOnNext() called with: "
                         + "subscriptionEntities = [" + subscriptionEntities + "]");
             }
-            if (subscribeButtonMonitor != null) {
-                subscribeButtonMonitor.dispose();
+            if (binding == null || currentInfo != info) {
+                return;
             }
+            viewWork.cancelSubscribeButton();
 
             final boolean subscribedInCurrentMode = !subscriptionEntities.isEmpty()
                     && subscriptionManager
@@ -564,15 +580,15 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 }
                 channelSubscription = null;
                 updateNotifyButton(null);
-                subscribeButtonMonitor = monitorSubscribeButton(mapOnSubscribe(channel));
+                viewWork.replaceSubscribeButton(monitorSubscribeButton(mapOnSubscribe(channel)));
             } else {
                 if (DEBUG) {
                     Log.d(TAG, "Found subscription to this channel!");
                 }
                 channelSubscription = subscriptionEntities.get(0);
                 updateNotifyButton(channelSubscription);
-                subscribeButtonMonitor =
-                        monitorSubscribeButton(mapOnUnsubscribe(channelSubscription));
+                viewWork.replaceSubscribeButton(
+                        monitorSubscribeButton(mapOnUnsubscribe(channelSubscription)));
             }
         };
     }
@@ -609,7 +625,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         final FeedDatabaseManager feedManager = new FeedDatabaseManager(appContext, profileId);
         final SubscriptionManager activeManager = new SubscriptionManager(appContext, profileId);
 
-        disposables.add(
+        viewWork.getObservations().add(
                 feedManager.groups()
                         .firstOrError()
                         .flatMap(groups -> activeManager
@@ -1029,7 +1045,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     @Override
     public void writeTo(final Queue<Object> objectsToSave) {
         objectsToSave.add(currentInfo);
-        objectsToSave.add(binding == null ? 0 : binding.tabLayout.getSelectedTabPosition());
+        objectsToSave.add(binding == null ? lastTab : binding.tabLayout.getSelectedTabPosition());
     }
 
     @Override
@@ -1041,9 +1057,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     @Override
     public void onSaveInstanceState(final @NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (binding != null) {
-            outState.putInt("LastTab", binding.tabLayout.getSelectedTabPosition());
-        }
+        outState.putInt("LastTab", binding == null
+                ? lastTab : binding.tabLayout.getSelectedTabPosition());
     }
 
     @Override
@@ -1070,33 +1085,30 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     public void startLoading(final boolean forceLoad) {
         super.startLoading(forceLoad);
 
+        viewWork.clear();
         currentInfo = null;
         updateSubscribeProfileButton();
         updateTabs();
-        if (currentWorker != null) {
-            currentWorker.dispose();
-        }
-
         runWorker(forceLoad);
     }
 
     private void runWorker(final boolean forceLoad) {
-        currentWorker = ExtractorHelper.getChannelInfo(serviceId, url, forceLoad)
+        viewWork.replaceLoad(ExtractorHelper.getChannelInfo(serviceId, url, forceLoad)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(result -> {
                     isLoading.set(false);
                     handleResult(result);
                 }, throwable -> showError(new ErrorInfo(throwable, UserAction.REQUESTED_CHANNEL,
-                        url == null ? "No URL" : url, serviceId, url)));
+                        url == null ? "No URL" : url, serviceId, url))));
     }
 
     @Override
     public void showLoading() {
         super.showLoading();
-        CoilUtils.dispose(binding.channelAvatarView);
+        CoilHelper.INSTANCE.clearAvatar(binding.channelAvatarView);
         CoilHelper.INSTANCE.clearBanner(binding.channelBannerImage);
-        CoilUtils.dispose(binding.subChannelAvatarView);
+        CoilHelper.INSTANCE.clearAvatar(binding.subChannelAvatarView);
         binding.channelGroupButton.setVisibility(View.GONE);
         animate(binding.channelSubscriptionActions, false, 100);
     }
@@ -1105,6 +1117,9 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     public void handleResult(@NonNull final ChannelInfo result) {
         super.handleResult(result);
         currentInfo = result;
+        if (binding == null) {
+            return;
+        }
         if (channelFeedRefreshMenu != null) {
             channelFeedRefreshMenu.bind(result);
         }
@@ -1157,9 +1172,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         }
 
         disposables.clear();
-        if (subscribeButtonMonitor != null) {
-            subscribeButtonMonitor.dispose();
-        }
+        viewWork.clearObservers();
 
         updateTabs();
         updateSubscription(result);
