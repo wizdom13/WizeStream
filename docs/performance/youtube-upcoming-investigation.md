@@ -10,7 +10,9 @@ Check explicit provider scheduling metadata before broad live-text heuristics.
 Explicit started badges and completed stream types win over stale schedule
 metadata. Recognize selected English/Russian schedule labels in known
 metadata fields, never titles. Parse full calendar dates with clock times;
-relative labels, invalid dates and unknown times remain undated. No additional
+relative labels, invalid dates and unknown times remain undated. Legacy upcoming
+thumbnail overlays and modern upcoming badges can also supply an exact clock time
+through their text or accessibility label. No additional
 network request is introduced here.
 
 The precise reporter-channel response, locale and device result remain
