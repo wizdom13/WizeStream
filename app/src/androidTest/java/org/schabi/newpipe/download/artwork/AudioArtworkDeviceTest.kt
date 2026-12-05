@@ -219,6 +219,43 @@ class AudioArtworkDeviceTest {
     }
 
     @Test
+    fun cancellationDuringOriginalVerificationStopsReadingBeforeAnyDestinationWrite() {
+        withDirectory { directory ->
+            val bytes = fixture("tone.mp3")
+            val output = File(directory, "cancel-verification.mp3").apply { writeBytes(bytes) }
+            lateinit var download: DownloadMission
+            var opens = 0
+            var verificationReads = 0
+            var writes = 0
+            val storage = object : StoredFileHelper(context, null, Uri.fromFile(output), "audio") {
+                override fun getStream(): SharpStream {
+                    opens++
+                    // Existing-cover inspection, original copy, then original verification.
+                    if (opens != 3) return super.getStream()
+                    return object : FileStream(output) {
+                        override fun read(buffer: ByteArray): Int {
+                            verificationReads++
+                            return super.read(buffer).also { download.cancel(false) }
+                        }
+                    }
+                }
+
+                override fun openAndTruncateStream(): SharpStream {
+                    writes++
+                    return super.openAndTruncateStream()
+                }
+            }
+            download = mission(directory, storage, "mp3", fixture("cover.png"))
+            AudioArtworkFinalizer.finish(download)
+            assertEquals(1, verificationReads)
+            assertEquals(0, writes)
+            assertFalse(download.isFinished)
+            assertArrayEquals(bytes, output.readBytes())
+            assertTrue(File(directory, "artwork").listFiles().orEmpty().isEmpty())
+        }
+    }
+
+    @Test
     fun artworkSelectionUsesActualResolutionAndKeepsOriginalBytesAfterFailures() {
         val small = AudioArtwork(fixture("cover.png"), "image/png")
         val large = AudioArtwork(fixture("cover.jpg"), "image/jpeg")
