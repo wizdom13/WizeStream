@@ -68,13 +68,13 @@ public final class InvidiousBackend {
         checkRequest(target);
         if (enabled && (isInstanceOrigin(source) || InvidiousMediaOrigins.allows(source))
                 && !isInstanceOrigin(target) && !InvidiousMediaOrigins.allows(target)) {
-            throw new IOException(InvidiousMediaOrigins.blockedMessage(target));
+            throw new InvidiousMediaOrigins.BlockedOriginException(target);
         }
     }
 
     public static void checkInstanceRequest(final URI uri) throws IOException {
         if (!enabled || (!isInstanceOrigin(uri) && !InvidiousMediaOrigins.allows(uri))) {
-            throw new IOException(InvidiousMediaOrigins.blockedMessage(uri));
+            throw new InvidiousMediaOrigins.BlockedOriginException(uri);
         }
     }
 

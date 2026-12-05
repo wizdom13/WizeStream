@@ -8,6 +8,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.URI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -22,6 +24,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOrigins
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.InvidiousDashManifestParser
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -52,7 +55,24 @@ class InvidiousMediaErrorTest {
         assertInstanceErrorHandling(response)
     }
 
+    @Test
+    fun blockedCompanionOriginPausesBeforeGenericNetworkRecovery() {
+        val response = IOException(
+            "Redirect rejected",
+            InvidiousMediaOrigins.BlockedOriginException(URI("https://media.example/stream?token=secret"))
+        )
+        assertInstanceErrorHandling(
+            response,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            R.string.invidious_media_origin_blocked
+        )
+    }
+
     private fun assertInstanceErrorHandling(response: InvidiousMediaResponse.InvalidResponseException) {
+        assertInstanceErrorHandling(response, response.reason, R.string.invidious_media_error)
+    }
+
+    private fun assertInstanceErrorHandling(response: Throwable, code: Int, message: Int) {
         val context = RuntimeEnvironment.getApplication()
         val player = mock(Player::class.java)
         val engine = mock(ExoPlayer::class.java)
@@ -62,7 +82,7 @@ class InvidiousMediaErrorTest {
         `when`(player.exoPlayer).thenReturn(engine)
         `when`(player.playQueue).thenReturn(queue)
         `when`(player.videoAdjustments).thenReturn(mock(VideoAdjustmentController::class.java))
-        val error = PlaybackException("Source error", response, response.reason)
+        val error = PlaybackException("Source error", response, code)
         PlayerErrorController(player, dispatcher, mock(VideoPlaybackResolver::class.java)).onPlayerError(error)
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -71,7 +91,7 @@ class InvidiousMediaErrorTest {
         verify(queue, never()).error()
         verify(player, never()).reloadPlayQueueManager()
         verify(dispatcher).notifyPlayerError(error, true)
-        assertEquals(context.getString(R.string.invidious_media_error), ShadowToast.getTextOfLatestToast())
+        assertEquals(context.getString(message), ShadowToast.getTextOfLatestToast())
     }
 
     @Test

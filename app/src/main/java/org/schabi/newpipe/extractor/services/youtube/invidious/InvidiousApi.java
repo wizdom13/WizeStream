@@ -123,7 +123,8 @@ final class InvidiousApi {
         }
         if (!InvidiousBackend.sameOrigin(URI.create(base), uri)
                 && !InvidiousMediaOrigins.allows(uri)) {
-            throw new ExtractionException(InvidiousMediaOrigins.blockedMessage(uri));
+            throw new ExtractionException(InvidiousMediaOrigins.blockedMessage(uri),
+                    new InvidiousMediaOrigins.BlockedOriginException(uri));
         }
         return uri.toString();
     }
