@@ -57,6 +57,7 @@ internal object DeviceSyncTransportRecovery {
 
         var activePeer = peer
         var result = step("Initial request") {
+            requireActive()
             operation(activePeer)
         }
 
@@ -96,6 +97,7 @@ internal object DeviceSyncTransportRecovery {
         }
 
         result = step("Retry request") {
+            requireActive()
             operation(activePeer)
         }
         return DeviceSyncTransportAttempt(
@@ -141,6 +143,20 @@ internal object DeviceSyncTransportRecovery {
         return causes(error).any { cause ->
             cause.javaClass.name in TRANSIENT_EXCEPTION_CLASSES ||
                 cause.message.isTransientTransportMessage()
+        }
+    }
+
+    /** Abort an entire synchronization, not just the current category, on cancellation. */
+    fun requireActive(error: Throwable? = null) {
+        if (causes(error).any { it is InterruptedException }) {
+            Thread.currentThread().interrupt()
+            throw InterruptedException("Device synchronization interrupted")
+        }
+        if (Thread.currentThread().isInterrupted) {
+            throw InterruptedException("Device synchronization interrupted")
+        }
+        if (isCancellation(error)) {
+            throw java.util.concurrent.CancellationException("Device synchronization cancelled")
         }
     }
 
