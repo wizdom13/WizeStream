@@ -24,6 +24,7 @@ import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,6 +38,11 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.Locale
 import java.util.Optional
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.download.DownloadActivity
@@ -67,6 +73,9 @@ class LocalMediaFragment : Fragment() {
         const val STATE_QUERY = "local_media_query"
         const val STATE_SEARCH_EXPANDED = "local_media_search_expanded"
         const val STATE_FILTER = "local_media_filter"
+        const val STATE_FACET = "local_media_metadata_facet"
+        const val STATE_AUDIO_CATEGORY = "local_media_audio_category"
+        const val STATE_VIDEO_CATEGORY = "local_media_video_category"
 
         @JvmStatic
         fun newAudioTracksInstance() = LocalMediaFragment().apply {
@@ -87,6 +96,10 @@ class LocalMediaFragment : Fragment() {
     private var audioCategory = LocalMediaAudioCategory.TRACKS
     private var videoCategory = LocalMediaVideoCategory.VIDEOS
     private var activeGroup: LocalMediaGroup? = null
+    private var metadataFacet: LocalMediaFacet? = null
+    private var facetGroups: List<LocalMediaGroup>? = null
+    private var facetJob: Job? = null
+    private var facetReader: LocalMediaFacetReader? = null
     private lateinit var adapter: LocalMediaAdapter
     private lateinit var groupAdapter: LocalMediaGroupAdapter
     private lateinit var documentAdapter: LocalMediaDocumentAdapter
@@ -128,6 +141,15 @@ class LocalMediaFragment : Fragment() {
             } else {
                 Filter.ALL
             }
+        audioCategory = LocalMediaAudioCategory.entries.firstOrNull { it.name == state?.getString(STATE_AUDIO_CATEGORY) }
+            ?: LocalMediaAudioCategory.TRACKS
+        videoCategory = LocalMediaVideoCategory.entries.firstOrNull { it.name == state?.getString(STATE_VIDEO_CATEGORY) }
+            ?: LocalMediaVideoCategory.VIDEOS
+        metadataFacet = if (filter == Filter.AUDIO || filter == Filter.VIDEO) {
+            LocalMediaFacet.available(filter == Filter.VIDEO).firstOrNull { it.name == state?.getString(STATE_FACET) }
+        } else {
+            null
+        }
     }
 
     override fun onCreateView(
@@ -178,6 +200,7 @@ class LocalMediaFragment : Fragment() {
         view.findViewById<Chip>(R.id.localMediaAudioGenres).setOnClickListener {
             selectAudioCategory(LocalMediaAudioCategory.GENRES)
         }
+        view.findViewById<Chip>(R.id.localMediaAudioMetadataFilters).setOnClickListener { showMetadataFacets(false) }
         view.findViewById<Chip>(R.id.localMediaAudioPlaylists).setOnClickListener {
             NavigationHelper.openBookmarksFragment(parentFragmentManager)
         }
@@ -187,6 +210,7 @@ class LocalMediaFragment : Fragment() {
         view.findViewById<Chip>(R.id.localMediaVideoFolders).setOnClickListener {
             selectVideoCategory(LocalMediaVideoCategory.FOLDERS)
         }
+        view.findViewById<Chip>(R.id.localMediaVideoMetadataFilters).setOnClickListener { showMetadataFacets(true) }
         view.findViewById<Chip>(R.id.localMediaVideoPlaylists).setOnClickListener {
             NavigationHelper.openBookmarksFragment(parentFragmentManager)
         }
@@ -279,6 +303,9 @@ class LocalMediaFragment : Fragment() {
         outState.putString(STATE_QUERY, query)
         outState.putBoolean(STATE_SEARCH_EXPANDED, searchExpanded)
         outState.putString(STATE_FILTER, filter.name)
+        outState.putString(STATE_FACET, metadataFacet?.name)
+        outState.putString(STATE_AUDIO_CATEGORY, audioCategory.name)
+        outState.putString(STATE_VIDEO_CATEGORY, videoCategory.name)
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -309,6 +336,8 @@ class LocalMediaFragment : Fragment() {
 
     override fun onDestroyView() {
         searchField = null
+        cancelFacetScan()
+        facetReader = null
         if (::viewModel.isInitialized) viewModel.setGenreIndexEnabled(false)
         super.onDestroyView()
     }
@@ -380,6 +409,15 @@ class LocalMediaFragment : Fragment() {
         view?.findViewById<View>(R.id.localMediaProgress)?.visibility =
             if (state.isLoading || state.isIndexingGenres && isGenreIndexVisible()) View.VISIBLE else View.GONE
         allItems = state.library.allItems
+        if (metadataFacet != null) {
+            if (state.isLoading) {
+                cancelFacetScan()
+                updateList()
+            } else {
+                startFacetScan()
+            }
+            return
+        }
         if (!state.isLoading && filter != Filter.BROWSE) {
             if (!state.isIndexingGenres && activeGroup?.kind == LocalMediaGroupKind.GENRE) {
                 val stableKey = activeGroup?.stableKey
@@ -390,6 +428,7 @@ class LocalMediaFragment : Fragment() {
     }
 
     private fun selectFilter(selected: Filter) {
+        if (filter != selected) clearMetadataFacet()
         filter = selected
         activeGroup = null
         view?.findViewById<View>(R.id.localMediaAudioNavigation)?.visibility =
@@ -403,8 +442,15 @@ class LocalMediaFragment : Fragment() {
             if (selected == Filter.BROWSE) View.GONE else View.VISIBLE
         view?.findViewById<View>(R.id.localMediaGroupHeader)?.visibility = View.GONE
         requireActivity().invalidateOptionsMenu()
+        syncMetadataChips()
         viewModel.setGenreIndexEnabled(isGenreIndexVisible())
-        if (selected == Filter.BROWSE) renderBrowserState(browserState) else updateList()
+        if (metadataFacet != null) {
+            startFacetScan()
+        } else if (selected == Filter.BROWSE) {
+            renderBrowserState(browserState)
+        } else {
+            updateList()
+        }
     }
 
     private fun filterChipId(selected: Filter): Int = when (selected) {
@@ -415,19 +461,121 @@ class LocalMediaFragment : Fragment() {
     }
 
     private fun selectAudioCategory(selected: LocalMediaAudioCategory) {
+        clearMetadataFacet()
         audioCategory = selected
         activeGroup = null
+        syncMetadataChips()
         viewModel.setGenreIndexEnabled(isGenreIndexVisible())
         updateList()
     }
 
     private fun isGenreIndexVisible(): Boolean = filter == Filter.AUDIO &&
-        audioCategory == LocalMediaAudioCategory.GENRES
+        audioCategory == LocalMediaAudioCategory.GENRES && metadataFacet == null
 
     private fun selectVideoCategory(selected: LocalMediaVideoCategory) {
+        clearMetadataFacet()
         videoCategory = selected
         activeGroup = null
+        syncMetadataChips()
         updateList()
+    }
+
+    private fun cancelFacetScan() {
+        facetJob?.cancel()
+        facetJob = null
+        facetGroups = null
+        activeGroup = null
+    }
+
+    private fun clearMetadataFacet() {
+        if (metadataFacet != null) cancelFacetScan()
+        metadataFacet = null
+        view?.findViewById<View>(R.id.localMediaProgress)?.visibility =
+            if (viewModel.state.value?.isLoading == true) View.VISIBLE else View.GONE
+    }
+
+    private fun syncMetadataChips() {
+        val audioFacet = metadataFacet?.takeIf { filter == Filter.AUDIO }
+        val videoFacet = metadataFacet?.takeIf { filter == Filter.VIDEO }
+        view?.findViewById<Chip>(R.id.localMediaAudioMetadataFilters)?.text =
+            getString(audioFacet?.label ?: R.string.local_media_more_filters)
+        view?.findViewById<Chip>(R.id.localMediaVideoMetadataFilters)?.text =
+            getString(videoFacet?.label ?: R.string.local_media_more_filters)
+        val audioId = if (audioFacet != null) {
+            R.id.localMediaAudioMetadataFilters
+        } else {
+            when (audioCategory) {
+                LocalMediaAudioCategory.TRACKS -> R.id.localMediaAudioTracks
+                LocalMediaAudioCategory.ARTISTS -> R.id.localMediaAudioArtists
+                LocalMediaAudioCategory.ALBUMS -> R.id.localMediaAudioAlbums
+                LocalMediaAudioCategory.GENRES -> R.id.localMediaAudioGenres
+            }
+        }
+        val videoId = if (videoFacet != null) {
+            R.id.localMediaVideoMetadataFilters
+        } else {
+            when (videoCategory) {
+                LocalMediaVideoCategory.VIDEOS -> R.id.localMediaVideoVideos
+                LocalMediaVideoCategory.FOLDERS -> R.id.localMediaVideoFolders
+            }
+        }
+        view?.findViewById<Chip>(audioId)?.isChecked = true
+        view?.findViewById<Chip>(videoId)?.isChecked = true
+    }
+
+    private fun showMetadataFacets(video: Boolean) {
+        val options = LocalMediaFacet.available(video)
+        val selected = metadataFacet?.let(options::indexOf) ?: -1
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.local_media_more_filters)
+            .setSingleChoiceItems(options.map { getString(it.label) }.toTypedArray(), selected) { selection, which ->
+                metadataFacet = options[which]
+                syncMetadataChips()
+                viewModel.setGenreIndexEnabled(false)
+                startFacetScan()
+                selection.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnDismissListener { if (view != null) syncMetadataChips() }
+        dialog.show()
+    }
+
+    private fun startFacetScan() {
+        val facet = metadataFacet ?: return
+        if (view == null || !isAdded) return
+        cancelFacetScan()
+        updateList()
+        if (viewModel.state.value?.isLoading == true) return
+        val items = allItems
+        val video = filter == Filter.VIDEO
+        val context = requireContext().applicationContext
+        val reader = facetReader ?: LocalMediaFacetReader(context).also { facetReader = it }
+        facetJob = viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(LocalMediaFacetReader.dispatcher) {
+                LocalMediaFacetIndex.groups(items, facet, video, context::getString, { !isActive }) {
+                    reader.read(it, facet)
+                }
+            }
+            if (result != null && isActive && metadataFacet == facet && allItems === items && (filter == Filter.VIDEO) == video) {
+                facetGroups = result
+                updateList()
+            }
+        }
+    }
+
+    private fun showMetadataGroups(term: String) {
+        val groups = facetGroups
+        if (groups == null) {
+            list.adapter = groupAdapter
+            groupAdapter.submit(emptyList())
+            view?.findViewById<View>(R.id.localMediaGroupHeader)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.localMediaMessagePanel)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.localMediaProgress)?.visibility = View.VISIBLE
+            return
+        }
+        view?.findViewById<View>(R.id.localMediaProgress)?.visibility = View.GONE
+        renderGroups(groups.filter { term.isEmpty() || it.title.lowercase(Locale.getDefault()).contains(term) })
     }
 
     private fun openGroup(group: LocalMediaGroup) {
@@ -438,6 +586,10 @@ class LocalMediaFragment : Fragment() {
     private fun updateList() {
         if (!::adapter.isInitialized || filter == Filter.BROWSE) return
         val term = query.trim().lowercase(Locale.getDefault())
+        if (metadataFacet != null && activeGroup == null) {
+            showMetadataGroups(term)
+            return
+        }
         if (
             filter == Filter.ALL &&
             groupAllMediaByFolder() &&
@@ -1045,7 +1197,7 @@ private class LocalMediaGroupAdapter(
 
         fun bind(group: LocalMediaGroup) {
             val countPlural = when (group.kind) {
-                LocalMediaGroupKind.VIDEO_FOLDER -> R.plurals.videos
+                LocalMediaGroupKind.VIDEO_FOLDER, LocalMediaGroupKind.VIDEO_FACET -> R.plurals.videos
                 LocalMediaGroupKind.MEDIA_FOLDER -> R.plurals.local_media_item_count
                 else -> R.plurals.local_media_track_count
             }

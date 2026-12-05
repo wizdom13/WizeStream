@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_media_more_filters">More filters</string>
+    <string name="local_media_filter_track">Track number</string>
+    <string name="local_media_filter_disc">Disc number</string>
+    <string name="local_media_filter_compilation">Compilation</string>
+    <string name="local_media_filter_audio_codec">Audio codec</string>
+    <string name="local_media_filter_video_codec">Video codec</string>
+    <string name="local_media_filter_unknown">Unknown</string>
+    <string name="local_media_filter_length_short">Under 5 minutes</string>
+    <string name="local_media_filter_length_medium">5 to under 30 minutes</string>
+    <string name="local_media_filter_length_long">30 minutes or longer</string>
+</resources>
