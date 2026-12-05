@@ -37,6 +37,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.error.ErrorInfo
 import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
+import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOrigins
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.PlayerDataSource
@@ -109,6 +110,19 @@ internal class PlayerErrorController(
             val message = if (player.playQueue?.item?.isLiveTv == true) R.string.tv_playback_failed else R.string.radio_playback_failed
             Toast.makeText(player.context, message, Toast.LENGTH_LONG).show()
             player.onPlaybackShutdown()
+            return
+        }
+        if (InvidiousMediaOrigins.isBlockedOrigin(error)) {
+            // A trust-policy denial cannot be fixed by retrying a URL or advancing the queue.
+            player.saveStreamProgressState()
+            cancelPendingMediaUrlRecovery()
+            cancelPendingLiveSegmentRecovery()
+            livePreparationRecovery.reset()
+            liveMedia403Policy.clearFailureWindow()
+            if (!player.exoPlayerIsNull()) player.exoPlayer.pause()
+            player.changeState(Player.STATE_PAUSED)
+            createErrorNotification(error, toastMessageRes = R.string.invidious_media_origin_blocked)
+            eventDispatcher.notifyPlayerError(error, true)
             return
         }
         if (player.videoAdjustments.recover(error)) return
