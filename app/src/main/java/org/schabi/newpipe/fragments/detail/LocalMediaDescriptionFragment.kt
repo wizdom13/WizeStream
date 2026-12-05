@@ -11,6 +11,7 @@ import androidx.core.os.BundleCompat
 import androidx.lifecycle.lifecycleScope
 import java.text.DateFormat
 import java.text.NumberFormat
+import java.time.OffsetDateTime
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
 import org.schabi.newpipe.download.DownloadPlayback
 import org.schabi.newpipe.download.OfflinePlaybackMetadata
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -50,9 +52,19 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                 val download = DownloadPlayback.find(appContext, item.url)
                 Triple(LocalMediaMetadataReader.read(appContext, item), download, OfflinePlaybackMetadata.resolve(appContext, item.url, download))
             }
-            populateMetadata(inflater, metadata)
+            val verifiedSource = offline.sourceInfo?.takeIf { offline.verifiedDownload }
+            val displayedMetadata = LocalMediaSourceMetadata.withBandcampFallback(metadata, verifiedSource)
+            populateMetadata(inflater, displayedMetadata)
             if (!offline.staleDownload) {
                 download?.let { showDownloadMetadata(it, offline.sourceInfo?.serviceId) }
+                verifiedSource?.let { source ->
+                    if (source.serviceId != ServiceList.Bandcamp.serviceId) {
+                        addMetadataItem(inflater, binding.detailMetadataLayout, false, R.string.metadata_category, source.category.orEmpty())
+                    }
+                    source.textualUploadDate?.takeIf { it.isNotBlank() }?.let { published ->
+                        showPublishedDate(runCatching { Localization.formatDate(OffsetDateTime.parse(published)) }.getOrDefault(published))
+                    }
+                }
             }
             val localSidecars = withContext(Dispatchers.IO) {
                 LocalSubtitleMetadata.localSidecars(appContext, item.url, offline.subtitles.map { it.content }.toSet())
@@ -84,10 +96,12 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
         val uploadDate = DownloadPlayback.parsedUploadDate(download)
             ?.let(Localization::formatDate)
             ?: DownloadPlayback.uploadDate(download)
-        if (uploadDate != null) {
-            binding.detailUploadDateView.text = getString(R.string.upload_date_text, uploadDate)
-            binding.detailUploadDateView.visibility = View.VISIBLE
-        }
+        uploadDate?.let(::showPublishedDate)
+    }
+
+    private fun showPublishedDate(date: String) {
+        binding.detailUploadDateView.text = getString(R.string.upload_date_text, date)
+        binding.detailUploadDateView.visibility = View.VISIBLE
     }
 
     override fun displayDescription(): Description = Description.EMPTY_DESCRIPTION

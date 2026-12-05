@@ -68,6 +68,30 @@ class OfflinePlaybackMetadataTest {
         }
     }
 
+    @Test fun categoryAndPublicationDateSurviveRenameWithoutAFinishedMission() {
+        OfflineDownloadFixture(context).use { fixture ->
+            fixture.info.category = "Education"
+            fixture.info.textualUploadDate = "2026-01-15"
+            val captured = checkNotNull(OfflinePlaybackMetadata.capture(context, fixture.info, 'v', fixture.source, null))
+            val bytes = ByteArrayOutputStream().apply { ObjectOutputStream(this).use { it.writeObject(captured) } }.toByteArray()
+            val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() as OfflineDownloadMetadata }
+            fixture.save(fixture.video, 'v', restored)
+            val renamed = File(fixture.directory, "category.mp4")
+            assertTrue(fixture.video.renameTo(renamed))
+            val uri = fixture.uri(renamed)
+            try {
+                val local = OfflinePlaybackMetadata.resolve(context, uri, knownMissions = emptyList())
+                assertTrue(local.verifiedDownload)
+                assertEquals("Education", local.sourceInfo!!.category)
+                assertEquals("2026-01-15", local.sourceInfo!!.textualUploadDate)
+                renamed.appendBytes(byteArrayOf(1))
+                assertNull(OfflinePlaybackMetadata.resolve(context, uri, knownMissions = emptyList()).sourceInfo)
+            } finally {
+                OfflinePlaybackMetadata.remove(context, uri)
+            }
+        }
+    }
+
     @Test fun replacingOrEditingMediaRejectsOldChaptersCaptionsAndSourceEvenWithMissionFallback() {
         OfflineDownloadFixture(context).use { fixture ->
             val originalSize = fixture.video.length()
