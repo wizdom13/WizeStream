@@ -42,6 +42,26 @@ class ScheduledLiveFeedSupplementTest {
     }
 
     @Test
+    fun explicitEndedBroadcastsReplaceStaleLiveTypesWithoutAddingOrdinaryOldVideos() {
+        val staleVideo = item("video", false, StreamType.LIVE_STREAM)
+        val staleAudio = item("audio", true, StreamType.AUDIO_LIVE_STREAM)
+        val encoded = item("video", false, StreamType.VIDEO_STREAM)
+        val endedAudio = item("audio", null, StreamType.POST_LIVE_AUDIO_STREAM)
+        val endedOutsideRss = item("recent", null, StreamType.POST_LIVE_STREAM)
+        val ordinaryOld = item("old", false, StreamType.VIDEO_STREAM)
+
+        val merged = ScheduledLiveFeedSupplement.merge(
+            listOf(staleVideo, staleAudio),
+            listOf(encoded, endedAudio, endedOutsideRss, ordinaryOld)
+        )
+
+        assertEquals(listOf(encoded, endedAudio, endedOutsideRss), merged)
+        assertEquals(false, endedAudio.upcomingStatus)
+        assertEquals(false, endedOutsideRss.upcomingStatus)
+        assertEquals(StreamType.VIDEO_STREAM, merged.first().streamType)
+    }
+
+    @Test
     fun noExtraRequestsAfterCancellationOrWithUnverifiedChannelAndFailuresKeepRss() {
         val rss = listOf(item("upload"))
         val errors = mutableListOf<Throwable>()
