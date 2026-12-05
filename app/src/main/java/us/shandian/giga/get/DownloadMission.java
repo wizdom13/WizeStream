@@ -599,10 +599,14 @@ public class DownloadMission extends Mission {
                 return;
             }
 
-            threads = new Thread[Math.min(threadCount, remainingBlocks)];
-
-            for (int i = 0; i < threads.length; i++) {
-                threads[i] = runAsync(i + 1, new DownloadRunnable(this, i));
+            final Thread[] workers = new Thread[Math.min(threadCount, remainingBlocks)];
+            for (int i = 0; i < workers.length; i++) {
+                workers[i] = new Thread(new DownloadRunnable(this, i));
+            }
+            // Publish a fully initialized worker array before any worker can report an error.
+            threads = workers;
+            for (int i = 0; i < workers.length; i++) {
+                runAsync(i + 1, workers[i]);
             }
         }
     }
@@ -669,7 +673,9 @@ public class DownloadMission extends Mission {
             init.interrupt();
         }
         for (final Thread thread : threads) {
-            thread.interrupt();
+            if (thread != null) {
+                thread.interrupt();
+            }
         }
         if (psAlgorithm != null && !postprocessingWasRunning) {
             psAlgorithm.cleanupTemporalDir();
@@ -995,8 +1001,9 @@ public class DownloadMission extends Mission {
      *
      * @param millis the time to wait in milliseconds
      */
-    private void joinForThreads(int millis) {
+    void joinForThreads(int millis) {
         final Thread currentThread = Thread.currentThread();
+        final Thread[] activeThreads = threads;
 
         if (init != null && init != currentThread && init.isAlive()) {
             init.interrupt();
@@ -1016,13 +1023,15 @@ public class DownloadMission extends Mission {
         //      the user is spamming start/pause buttons
         //      start() method called quickly after pause()
 
-        for (Thread thread : threads) {
+        for (Thread thread : activeThreads) {
+            if (thread == null) continue;
             if (!thread.isAlive() || thread == Thread.currentThread()) continue;
             thread.interrupt();
         }
 
         try {
-            for (Thread thread : threads) {
+            for (Thread thread : activeThreads) {
+                if (thread == null) continue;
                 if (!thread.isAlive()) continue;
                 if (DEBUG) {
                     Log.w(TAG, "thread alive: " + thread.getName());
