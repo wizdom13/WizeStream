@@ -51,18 +51,27 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                 Triple(LocalMediaMetadataReader.read(appContext, item), download, OfflinePlaybackMetadata.resolve(appContext, item.url, download))
             }
             populateMetadata(inflater, metadata)
-            download?.let(::showDownloadMetadata)
+            if (!offline.staleDownload) {
+                download?.let { showDownloadMetadata(it, offline.sourceInfo?.serviceId) }
+            }
             LocalMediaChapterLinks.add(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline, profileId)
             TranscriptDialog.addLocalButton(binding.detailMetadataLayout, this@LocalMediaDescriptionFragment, item, offline)
         }
     }
 
-    private fun showDownloadMetadata(download: FinishedMission) {
+    private fun showDownloadMetadata(download: FinishedMission, sourceServiceId: Int?) {
         val description = DownloadPlayback.description(download)
         if (description.isNotBlank()) {
-            binding.detailDescriptionView.text = description
-            binding.detailDescriptionView.setTextIsSelectable(true)
-            binding.detailDescriptionView.visibility = View.VISIBLE
+            val service = DownloadedDescriptionLinks.sourceService(download.source, sourceServiceId)
+            if (service != null) {
+                // Hashtags use the original service, while local chapter links remain local.
+                showLinkedDescription(Description(description, Description.PLAIN_TEXT), service, null)
+                ContentTextActions.bindLongPress(this, binding.detailDescriptionView)
+            } else {
+                binding.detailDescriptionView.text = description
+                binding.detailDescriptionView.setTextIsSelectable(true)
+                binding.detailDescriptionView.visibility = View.VISIBLE
+            }
         }
         val uploadDate = DownloadPlayback.parsedUploadDate(download)
             ?.let(Localization::formatDate)
