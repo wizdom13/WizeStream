@@ -145,6 +145,55 @@ class DeviceSyncTransportRecoveryTest {
     }
 
     @Test
+    fun successfulRediscoveryCarriesUpdatedAddressesToTheNextStage() {
+        val refreshed = peer.copy(addresses = listOf("new address"))
+        val dialled = mutableListOf<TrustedPeer>()
+        val attempt = DeviceSyncTransportRecovery.run(peer, refreshPeer = { refreshed }) { candidate ->
+            dialled += candidate
+            if (candidate == peer) throw java.nio.channels.ClosedChannelException()
+            "diagnostics"
+        }
+        assertEquals(listOf(peer, refreshed), dialled)
+        assertEquals(refreshed, attempt.peer)
+        assertTrue(attempt.rediscovered)
+        assertEquals("diagnostics", attempt.result.getOrThrow())
+    }
+
+    @Test
+    fun alreadyInterruptedStageDoesNotDialOrDiscover() {
+        try {
+            Thread.currentThread().interrupt()
+            var requests = 0
+            val attempt = DeviceSyncTransportRecovery.run<String>(peer, refreshPeer = { error("Unexpected discovery") }) {
+                requests++
+                "unexpected"
+            }
+            assertEquals(0, requests)
+            assertTrue(attempt.result.exceptionOrNull() is InterruptedException)
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun cancelledStageAbortsTheRemainingSynchronizationInsteadOfContinuing() {
+        val cancellation = IllegalStateException("wrapped", java.util.concurrent.CancellationException())
+        org.junit.Assert.assertThrows(java.util.concurrent.CancellationException::class.java) {
+            DeviceSyncTransportRecovery.requireActive(cancellation)
+        }
+        try {
+            org.junit.Assert.assertThrows(InterruptedException::class.java) {
+                DeviceSyncTransportRecovery.requireActive(IllegalStateException("wrapped", InterruptedException()))
+            }
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+        DeviceSyncTransportRecovery.requireActive(IOException("ordinary failure"))
+    }
+
+    @Test
     fun ordinaryDiscoveryFailureStillRetriesSavedAddresses() {
         var requests = 0
         val attempt = DeviceSyncTransportRecovery.run(
