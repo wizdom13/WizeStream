@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_mp3_edit_copy">Edit metadata in an MP3 copy</string>
+    <string name="local_mp3_edit_message">Enter only the fields to change. The original file is kept unchanged. Only supported ID3 tags are edited; other formats and unsupported tag layouts are refused.</string>
+    <string name="local_mp3_edit_title">Title</string>
+    <string name="local_mp3_edit_artist">Artist</string>
+    <string name="local_mp3_edit_album">Album</string>
+    <string name="local_mp3_edit_genre">Genre</string>
+    <string name="local_mp3_edit_save">Save edited copy</string>
+    <string name="local_mp3_edit_saved">Verified MP3 copy saved. Original unchanged.</string>
+    <string name="local_mp3_edit_failed">Could not save and verify the edited copy. The original was not overwritten. The new document may be incomplete.</string>
+</resources>
