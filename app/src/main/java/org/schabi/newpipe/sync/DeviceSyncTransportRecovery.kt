@@ -9,7 +9,8 @@ internal class DeviceSyncTransportAttempt<T>(
     val peer: TrustedPeer,
     val result: Result<T>,
     val retried: Boolean,
-    val rediscovered: Boolean
+    val rediscovered: Boolean,
+    val transportTrace: String? = null
 ) {
     val retryDiagnostic: String?
         get() = when {
@@ -36,10 +37,26 @@ internal object DeviceSyncTransportRecovery {
     fun <T> run(
         peer: TrustedPeer,
         refreshPeer: (TrustedPeer) -> TrustedPeer?,
+        clock: (() -> Long)? = null,
         operation: (TrustedPeer) -> T
     ): DeviceSyncTransportAttempt<T> {
+        val trace = mutableListOf<String>()
+        fun <V> step(label: String, action: () -> V): Result<V> {
+            val start = clock?.invoke()
+            val outcome = runCatching(action)
+            if (start != null && clock != null) {
+                val status = if (outcome.isSuccess && outcome.getOrNull() == null) {
+                    "no result"
+                } else {
+                    outcomeLabel(outcome.exceptionOrNull())
+                }
+                trace.add(describeStep(label, status, clock() - start))
+            }
+            return outcome
+        }
+
         var activePeer = peer
-        var result = runCatching {
+        var result = step("Initial request") {
             operation(activePeer)
         }
 
@@ -48,27 +65,52 @@ internal object DeviceSyncTransportRecovery {
                 peer = activePeer,
                 result = result,
                 retried = false,
-                rediscovered = false
+                rediscovered = false,
+                transportTrace = trace.joinToString("; ").takeIf(String::isNotEmpty)
             )
         }
 
-        val refreshedPeer = runCatching {
+        val refreshedPeer = step("Peer discovery") {
             refreshPeer(activePeer)
         }.getOrNull()
         if (refreshedPeer != null) {
             activePeer = refreshedPeer
         }
 
-        result = runCatching {
+        result = step("Retry request") {
             operation(activePeer)
         }
         return DeviceSyncTransportAttempt(
             peer = activePeer,
             result = result,
             retried = true,
-            rediscovered = refreshedPeer != null
+            rediscovered = refreshedPeer != null,
+            transportTrace = trace.joinToString("; ").takeIf(String::isNotEmpty)
         )
     }
+
+    // Fixed diagnostic labels only: never include exception messages, peer details or payloads.
+    fun outcomeLabel(error: Throwable?): String {
+        if (error == null) return "succeeded"
+        val causes = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
+        return when {
+            causes.any {
+                it is InterruptedException || it is java.util.concurrent.CancellationException
+            } -> "cancelled"
+
+            causes.any { it is java.nio.channels.ClosedChannelException } -> "channel closed"
+
+            causes.any {
+                it is java.util.concurrent.TimeoutException || it is java.net.SocketTimeoutException
+            } -> "timed out"
+
+            shouldRetryTransportFailure(error) -> "transport failure"
+
+            else -> "failed"
+        }
+    }
+
+    fun describeStep(label: String, status: String, elapsedMillis: Long): String = "$label: $status (${elapsedMillis.coerceAtLeast(0)} ms)"
 
     fun shouldRetryTransportFailure(error: Throwable?): Boolean {
         if (error == null) {
