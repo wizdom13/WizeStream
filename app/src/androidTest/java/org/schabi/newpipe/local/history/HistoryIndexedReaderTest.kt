@@ -82,4 +82,37 @@ class HistoryIndexedReaderTest {
             }
         }
     }
+
+    @Test
+    fun chronologicalProjectionKeepsLatestVisitTiesAndProfileBoundaries() {
+        val dao = database.streamHistoryDAO()
+        val profile = "chronological-profile"
+        val other = "chronological-other"
+        val start = OffsetDateTime.parse("2026-11-01T10:00:00Z")
+        val ids = (1..4).map { number ->
+            database.streamDAO().insert(
+                StreamEntity(
+                    serviceId = 0,
+                    url = "https://example.org/chronological/$number",
+                    title = "Stream $number",
+                    streamType = StreamType.VIDEO_STREAM,
+                    duration = 120,
+                    uploader = "Channel",
+                    thumbnailUrl = "https://example.org/chronological/art/$number"
+                )
+            )
+        }
+        dao.insert(StreamHistoryEntity(ids[0], start, 1, profile))
+        dao.insert(StreamHistoryEntity(ids[0], start.plusDays(2), 1, profile))
+        dao.insert(StreamHistoryEntity(ids[1], start.plusDays(2), 1, profile))
+        dao.insert(StreamHistoryEntity(ids[2], start.plusDays(1), 1, profile))
+        dao.insert(StreamHistoryEntity(ids[2], start.plusDays(20), 1, other))
+        dao.insert(StreamHistoryEntity(ids[3], start.plusDays(30), 1, other))
+        val earliest = dao.getChronologicalIndexForProfile(profile, true).blockingGet()
+        val latest = dao.getChronologicalIndexForProfile(profile, false).blockingGet()
+        assertEquals(listOf(ids[2], ids[0], ids[1]), earliest.map { it.streamId })
+        assertEquals(listOf(ids[0], ids[1], ids[2]), latest.map { it.streamId })
+        assertEquals(start.plusDays(2).toInstant().toEpochMilli(), latest.first().latestAccessMillis)
+        assertTrue(dao.getChronologicalIndexForProfile("missing-profile", false).blockingGet().isEmpty())
+    }
 }
