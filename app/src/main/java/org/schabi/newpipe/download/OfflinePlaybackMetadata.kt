@@ -38,7 +38,9 @@ data class OfflineDownloadMetadata @JvmOverloads constructor(
     val chapters: List<OfflineChapter>,
     val uploaderUrl: String? = null,
     // Nullable for existing serialized pending downloads and legacy records.
-    val sourceTags: List<String>? = null
+    val sourceTags: List<String>? = null,
+    val sourceCategory: String? = null,
+    val sourcePublishedAt: String? = null
 ) : Serializable {
     @JvmField var saved = false
     companion object {
@@ -85,7 +87,20 @@ object OfflinePlaybackMetadata {
                 savedDuration = normalized.sumOf { it.endMs - it.startMs }
             }
         }
-        return OfflineDownloadMetadata(info.serviceId, source.take(8192), info.name.orEmpty().take(4096), info.uploaderName.orEmpty().take(4096), savedDuration, kind, partial, if (kind == 's') emptyList() else chapters, info.uploaderUrl?.take(8192), OfflineSourceTags.normalize(info.tags.orEmpty().asSequence()))
+        return OfflineDownloadMetadata(
+            info.serviceId,
+            source.take(8192),
+            info.name.orEmpty().take(4096),
+            info.uploaderName.orEmpty().take(4096),
+            savedDuration,
+            kind,
+            partial,
+            if (kind == 's') emptyList() else chapters,
+            info.uploaderUrl?.take(8192),
+            OfflineSourceTags.normalize(info.tags.orEmpty().asSequence()),
+            OfflineSourceFields.normalize(info.category),
+            OfflineSourceFields.normalize(info.uploadDate?.offsetDateTime()?.toString() ?: info.textualUploadDate)
+        )
     }
 
     /** Called on the downloader's worker before the finished mission is published. */
@@ -143,7 +158,14 @@ object OfflinePlaybackMetadata {
         metadata.sourceTags?.let { tags ->
             json.put("tags", JSONArray(OfflineSourceTags.normalize(tags.asSequence())))
         }
+        metadata.sourceCategory?.let { json.put("category", OfflineSourceFields.normalize(it)) }
+        metadata.sourcePublishedAt?.let { json.put("publishedAt", OfflineSourceFields.normalize(it)) }
         var bytes = json.toString().toByteArray()
+        if (bytes.size > MAX_RECORD_BYTES) {
+            json.remove("category")
+            json.remove("publishedAt")
+            bytes = json.toString().toByteArray()
+        }
         if (bytes.size > MAX_RECORD_BYTES && json.has("tags")) {
             // Optional tags must never cause loss of previously supported chapter metadata.
             json.remove("tags")
@@ -272,6 +294,8 @@ object OfflinePlaybackMetadata {
                 streamSegments = chapters
                 subtitles = captions
                 tags = sourceTags
+                category = OfflineSourceFields.read(saved, "category").orEmpty()
+                textualUploadDate = OfflineSourceFields.read(saved, "publishedAt")
             }
         } else {
             null
