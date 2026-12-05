@@ -54,6 +54,27 @@ class LocalMediaTrackMetadataTest {
     }
 
     @Test
+    fun subtitleTracksKeepLanguageMimeAndExplicitFlagsWithoutTreatingOtherApplicationTracksAsCaptions() {
+        val forced = MediaFormat().apply {
+            setString(MediaFormat.KEY_MIME, "application/x-subrip")
+            setString(MediaFormat.KEY_LANGUAGE, "jpn")
+            setInteger("is-forced-subtitle", 1)
+        }
+        val pgs = MediaFormat().apply {
+            setString(MediaFormat.KEY_MIME, "application/pgs")
+            setInteger("is-default", 1)
+        }
+        val metadata = MediaFormat().apply { setString(MediaFormat.KEY_MIME, "application/id3") }
+        assertEquals(
+            listOf(
+                LocalSubtitleTrack("jpn", "application/x-subrip", forced = true),
+                LocalSubtitleTrack("", "application/pgs", default = true)
+            ),
+            LocalMediaMetadataReader.fromTracks(listOf(forced, pgs, metadata)).subtitleTracks
+        )
+    }
+
+    @Test
     fun distinguishesHlgAndDolbyVisionWhenExplicitlyReported() {
         val hlg = MediaFormat.createVideoFormat("video/hevc", 1920, 1080).apply {
             setInteger("color-transfer", 7)
