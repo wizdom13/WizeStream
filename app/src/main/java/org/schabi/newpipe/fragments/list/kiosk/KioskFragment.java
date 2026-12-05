@@ -36,6 +36,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandlerFactory;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.fragments.list.BaseListInfoFragment;
+import org.schabi.newpipe.settings.ContentCountryPreferences;
 import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.KioskTranslator;
@@ -126,7 +127,13 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     @Override
     public void onSharedPreferenceChanged(final SharedPreferences preferences, final String key) {
         super.onSharedPreferenceChanged(preferences, key);
-        if (getView() != null && "youtube_shorts".equals(kioskId)
+        if (getView() != null && isResumed()
+                && getString(R.string.content_country_key).equals(key)) {
+            ContentCountryPreferences.applyCurrent(requireContext());
+            if (!Localization.getPreferredContentCountry(requireContext()).equals(contentCountry)) {
+                reloadContent();
+            }
+        } else if (getView() != null && "youtube_shorts".equals(kioskId)
                 && IncognitoMode.KEY.equals(key)
                 && LocalRecommendations.setting(requireContext(), "shorts")) {
             reloadContent();
@@ -166,6 +173,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     @Override
     public Single<KioskInfo> loadResult(final boolean forceReload) {
+        ContentCountryPreferences.applyCurrent(requireContext());
         contentCountry = Localization.getPreferredContentCountry(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
         return ExtractorHelper.getKioskInfo(serviceId, url, forceReload)
