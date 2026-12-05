@@ -106,6 +106,11 @@ category counts and error diagnostics. It does not record synchronized media or 
 contents and does not upload telemetry.
 
 The initiating device records elapsed time and app-process CPU time for each stage.
+The development branch extends the existing opt-in log with separate timings and fixed
+outcome labels for the diagnostics handshake, initial category request, peer discovery
+and retry (when performed). This helps distinguish the initial failure from recovery
+without adding peer identifiers, addresses, payloads or exception messages to the new
+trace. It is a stage-level trace, not a packet capture or a complete wire-protocol log.
 The receiving device records the summed processing time and app-process CPU time for
 measured incoming watch-history, search-history, and learning-note batches, with the
 number of measured batches. Receiver processing covers handling the request and queuing

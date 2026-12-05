@@ -172,7 +172,7 @@ class DeviceSyncManager private constructor(context: Context) {
         val attempts = peers.map { peer ->
             var activePeer = peer
             val retryDiagnostics = linkedMapOf<DeviceSyncLogCategory, String>()
-            val diagnostics = exchangeDiagnostics(activePeer)
+            val diagnostics = exchangeDiagnostics(activePeer, retryDiagnostics)
             val profileAttempt = runSyncStage(
                 activePeer,
                 DeviceSyncLogCategory.PROFILES,
@@ -250,7 +250,7 @@ class DeviceSyncManager private constructor(context: Context) {
             var activePeer = peer
             val transportGate = PeerSyncTransportGate()
             val retryDiagnostics = linkedMapOf<DeviceSyncLogCategory, String>()
-            val diagnostics = exchangeDiagnostics(activePeer)
+            val diagnostics = exchangeDiagnostics(activePeer, retryDiagnostics)
 
             val profileAttempt = runSyncStage(
                 activePeer,
@@ -494,11 +494,25 @@ class DeviceSyncManager private constructor(context: Context) {
         return DeviceSyncSummary(attempts)
     }
 
-    private fun exchangeDiagnostics(peer: TrustedPeer): SyncPeerDiagnostics {
+    private fun exchangeDiagnostics(
+        peer: TrustedPeer,
+        retryDiagnostics: MutableMap<DeviceSyncLogCategory, String>
+    ): SyncPeerDiagnostics {
         val attemptId = UUID.randomUUID().toString()
-        return runCatching {
+        val measure = isPerformanceDiagnosticsEnabled()
+        val start = if (measure) SystemClock.elapsedRealtime() else 0L
+        val result = runCatching {
             node.exchangeDiagnostics(peer, attemptId)
-        }.getOrElse {
+        }
+        if (measure) {
+            retryDiagnostics[DeviceSyncLogCategory.PROFILES] =
+                DeviceSyncTransportRecovery.describeStep(
+                    "Diagnostics handshake",
+                    DeviceSyncTransportRecovery.outcomeLabel(result.exceptionOrNull()),
+                    SystemClock.elapsedRealtime() - start
+                )
+        }
+        return result.getOrElse {
             SyncPeerDiagnostics(
                 attemptId = attemptId,
                 localAppVersion = localAppVersion
@@ -519,6 +533,11 @@ class DeviceSyncManager private constructor(context: Context) {
             .take(MAX_LOG_ERROR_LENGTH)
     }
 
+    private fun isPerformanceDiagnosticsEnabled(): Boolean = defaultPreferences.getBoolean(
+        applicationContext.getString(R.string.device_sync_performance_diagnostics_key),
+        false
+    )
+
     private fun <T> runSyncStage(
         peer: TrustedPeer,
         category: DeviceSyncLogCategory,
@@ -532,15 +551,13 @@ class DeviceSyncManager private constructor(context: Context) {
                 IllegalStateException(PeerSyncTransportGate.SKIPPED_DIAGNOSTIC)
             )
         }
-        val measurePerformance = defaultPreferences.getBoolean(
-            applicationContext.getString(R.string.device_sync_performance_diagnostics_key),
-            false
-        )
+        val measurePerformance = isPerformanceDiagnosticsEnabled()
         val startWall = if (measurePerformance) SystemClock.elapsedRealtime() else 0L
         val startCpu = if (measurePerformance) Process.getElapsedCpuTime() else 0L
         val attempt = DeviceSyncTransportRecovery.run(
             peer = peer,
             refreshPeer = node::refreshPeerAddresses,
+            clock = if (measurePerformance) SystemClock::elapsedRealtime else null,
             operation = operation
         )
         val performance = if (measurePerformance) {
@@ -551,9 +568,13 @@ class DeviceSyncManager private constructor(context: Context) {
         } else {
             null
         }
-        SyncStagePerformanceDiagnostics.combine(
+        val stageDiagnostic = SyncStagePerformanceDiagnostics.combine(
             attempt.retryDiagnostic,
-            performance
+            SyncStagePerformanceDiagnostics.combine(attempt.transportTrace, performance)
+        )
+        SyncStagePerformanceDiagnostics.combine(
+            retryDiagnostics[category],
+            stageDiagnostic
         )?.let { diagnostic ->
             retryDiagnostics[category] = diagnostic
         }
