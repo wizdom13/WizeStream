@@ -144,4 +144,37 @@ class RealtimeTranslationSessionTest {
         assertEquals("valid", h.session.displayText("valid"))
         assertEquals(0, h.changes)
     }
+
+    @Test
+    fun expiredActiveRequestDoesNotDelayNewVisibleText() {
+        val h = Harness()
+        h.offer("expired", 10)
+        val old = h.reads.single()
+        val timeout = h.timeouts.single()
+        h.time = 11
+        h.offer("visible", 100)
+        assertTrue(old.disposable.isDisposed())
+        assertTrue(timeout.disposable.isDisposed())
+        assertEquals("visible", h.reads.last().text)
+        assertEquals(2, h.reads.size)
+        old.callback("stale")
+        timeout.task.run()
+        assertEquals("expired", h.session.displayText("expired"))
+        h.finish("fresh")
+        assertEquals("fresh", h.session.displayText("visible"))
+        assertEquals(1, h.changes)
+    }
+
+    @Test
+    fun duplicatePendingOffersKeepTheLongestUsefulDeadline() {
+        val h = Harness()
+        h.offer("active")
+        h.offer("shared", 100)
+        h.offer("shared", 20)
+        h.time = 30
+        h.finish("active translated")
+        assertEquals("shared", h.reads.last().text)
+        h.finish("shared translated")
+        assertEquals("shared translated", h.session.displayText("shared"))
+    }
 }
