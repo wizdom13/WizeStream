@@ -30,6 +30,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowPopupMenu
 import org.schabi.newpipe.R
@@ -125,6 +126,27 @@ class LiveChatPanelStateTest {
         send(Result.success(emptyList()))
         assertEquals(context.getString(R.string.live_chat_read_only), status().text)
         assertEquals(View.GONE, retry().visibility)
+    }
+
+    @Test
+    @Config(sdk = [35])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun longChatRowsWrapWithoutEllipsizingUrls() {
+        val body = "https://example.com/" + "longsegment".repeat(30)
+        send(Result.success(listOf(message(body))))
+        val list = fragment.requireView().findViewById<ListView>(R.id.liveChatMessages)
+        val row = list.adapter.getView(0, null, list) as TextView
+        row.measure(
+            View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        row.layout(0, 0, row.measuredWidth, row.measuredHeight)
+        assertEquals("Fixture: $body", row.text.toString())
+        assertNull(row.ellipsize)
+        assertTrue(row.maxLines > 1)
+        assertTrue("The real text layout must wrap the long URL", row.lineCount > 1)
+        val textLayout = requireNotNull(row.layout)
+        assertEquals(row.text.length, textLayout.getLineEnd(textLayout.lineCount - 1))
     }
 
     @Test
