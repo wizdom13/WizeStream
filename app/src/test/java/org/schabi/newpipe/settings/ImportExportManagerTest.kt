@@ -74,6 +74,7 @@ class ImportExportManagerTest {
 
         val output = File.createTempFile("newpipe_", "")
         `when`(storedFileHelper.openAndTruncateStream()).thenReturn(FileStream(output))
+        `when`(storedFileHelper.stream).thenAnswer { FileStream(output) }
         ImportExportManager(fileLocator).exportDatabase(sharedPreferences, storedFileHelper)
 
         ZipFile(output).use { zipFile ->
@@ -136,6 +137,7 @@ class ImportExportManagerTest {
 
         val output = File.createTempFile("wizestream_taste_", ".zip")
         `when`(storedFileHelper.openAndTruncateStream()).thenReturn(FileStream(output))
+        `when`(storedFileHelper.stream).thenAnswer { FileStream(output) }
         ImportExportManager(fileLocator).exportDatabase(
             preferences,
             storedFileHelper,
