@@ -39,19 +39,23 @@ public class DownloadRunnableFallback extends Thread {
             try {
                 if (mIs != null) mIs.close();
             } finally {
-                mConn.disconnect();
+                if (mConn != null) mConn.disconnect();
             }
         } catch (IOException e) {
             // nothing to do
         }
 
         if (mF != null) mF.close();
+        mIs = null;
+        mF = null;
+        mConn = null;
     }
 
     @Override
     public void run() {
         boolean done;
-        long start = mMission.fallbackResumeOffset;
+        final boolean wholeCaption = CaptionTransferPolicy.usesWholeResponse(mMission);
+        long start = wholeCaption ? 0 : mMission.fallbackResumeOffset;
 
         if (DEBUG && !mMission.unknownLength && start > 0) {
             Log.i(TAG, "Resuming a single-thread download at " + start);
@@ -61,7 +65,7 @@ public class DownloadRunnableFallback extends Thread {
             long rangeStart = (mMission.unknownLength || start < 1) ? -1 : start;
 
             int mId = 1;
-            if (mRetryCount == 0 && rangeStart == -1) {
+            if (!wholeCaption && mRetryCount == 0 && rangeStart == -1) {
                 // workaround: bypass android connection pool
                 rangeStart = 0;
             }
@@ -69,28 +73,42 @@ public class DownloadRunnableFallback extends Thread {
 
             mMission.establishConnection(mId, mConn);
 
-            // check if the download can be resumed
-            if (mConn.getResponseCode() == 416 && start > 0) {
-                mMission.notifyProgress(-start);
-                start = 0;
-                mRetryCount--;
-                throw new DownloadMission.HttpError(416);
+            if (wholeCaption) {
+                CaptionTransferPolicy.requireCompleteResponse(mConn.getResponseCode());
+                // Do not truncate a partial caption until a complete response is available.
+                mIs = mConn.getInputStream();
+                mF = mMission.openStorageStream();
+                if (!mMission.running || mMission.isCancellationRequested()) {
+                    dispose();
+                    return;
+                }
+                mF.setLength(0);
+                mF.seek(0);
+                CaptionTransferPolicy.resetProgress(mMission);
+            } else {
+                // check if the download can be resumed
+                if (mConn.getResponseCode() == 416 && start > 0) {
+                    mMission.notifyProgress(-start);
+                    start = 0;
+                    mRetryCount--;
+                    throw new DownloadMission.HttpError(416);
+                }
+
+                // secondary check for the file length
+                if (!mMission.unknownLength)
+                    mMission.unknownLength = Utility.getContentLength(mConn) == -1;
+
+                if (mMission.unknownLength || mConn.getResponseCode() == 200) {
+                    // restart amount of bytes downloaded
+                    mMission.done = mMission.offsets[mMission.current] - mMission.offsets[0];
+                    start = 0; // reset position to avoid writing at wrong offset
+                }
+
+                mF = mMission.storage.getStream();
+                mF.seek(mMission.offsets[mMission.current] + start);
+
+                mIs = mConn.getInputStream();
             }
-
-            // secondary check for the file length
-            if (!mMission.unknownLength)
-                mMission.unknownLength = Utility.getContentLength(mConn) == -1;
-
-            if (mMission.unknownLength || mConn.getResponseCode() == 200) {
-                // restart amount of bytes downloaded
-                mMission.done = mMission.offsets[mMission.current] - mMission.offsets[0];
-                start = 0; // reset position to avoid writing at wrong offset
-            }
-
-            mF = mMission.storage.getStream();
-            mF.seek(mMission.offsets[mMission.current] + start);
-
-            mIs = mConn.getInputStream();
 
             byte[] buf = new byte[DownloadMission.BUFFER_SIZE];
             int len = 0;
@@ -101,14 +119,18 @@ public class DownloadRunnableFallback extends Thread {
                 mMission.notifyProgress(len);
             }
 
+            if (wholeCaption && len == -1 && mMission.running) {
+                CaptionTransferPolicy.requireNonEmpty(start);
+                mF.flush();
+            }
             dispose();
 
             // if thread goes interrupted check if the last part is written. This avoid re-download the whole file
-            done = len == -1;
+            done = len == -1 && (!wholeCaption || mMission.running);
         } catch (Exception e) {
             dispose();
 
-            mMission.fallbackResumeOffset = start;
+            mMission.fallbackResumeOffset = wholeCaption ? 0 : start;
 
             if (!mMission.running || e instanceof ClosedByInterruptException) return;
 
@@ -135,7 +157,7 @@ public class DownloadRunnableFallback extends Thread {
         if (done) {
             mMission.notifyFinished();
         } else {
-            mMission.fallbackResumeOffset = start;
+            mMission.fallbackResumeOffset = wholeCaption ? 0 : start;
         }
     }
 
