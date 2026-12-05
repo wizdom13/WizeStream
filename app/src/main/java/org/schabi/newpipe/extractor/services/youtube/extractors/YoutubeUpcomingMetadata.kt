@@ -46,11 +46,7 @@ object YoutubeUpcomingMetadata {
             .map { it.getObject("thumbnailOverlayTimeStatusRenderer") }
         val legacyBadges = video.getArray("badges").filterIsInstance<JsonObject>()
             .map { it.getObject("metadataBadgeRenderer") }
-        val badges = video.getObject("contentImage").getObject("thumbnailViewModel")
-            .getArray("overlays").filterIsInstance<JsonObject>().flatMap { overlay ->
-                overlay.getObject("thumbnailBottomOverlayViewModel").getArray("badges") +
-                    overlay.getObject("thumbnailOverlayBadgeViewModel").getArray("thumbnailBadges")
-            }.filterIsInstance<JsonObject>().map { it.getObject("thumbnailBadgeViewModel") }
+        val badges = thumbnailBadges(video)
         if (timeOverlays.any { it.getString("style", "").equals("LIVE", ignoreCase = true) } ||
             badges.any { it.getString("badgeStyle", "") in liveBadgeStyles } ||
             legacyBadges.any { it.getString("style", "") in liveBadgeStyles || it.getString("label", "").equals("LIVE NOW", ignoreCase = true) }
@@ -91,6 +87,28 @@ object YoutubeUpcomingMetadata {
     internal fun schedulingTexts(video: JsonObject): List<String> = buildList {
         add(text(video.getObject("publishedTimeText")))
         add(text(video.getObject("upcomingEventData").getObject("upcomingEventText")))
+        // The thumbnail label may be the only location of the provider's full start time.
+        // Include only explicit schedule labels or text owned by a structured Upcoming badge.
+        for (overlay in video.getArray("thumbnailOverlays").filterIsInstance<JsonObject>().take(16)) {
+            val renderer = overlay.getObject("thumbnailOverlayTimeStatusRenderer")
+            val label = text(renderer.getObject("text"))
+            if (renderer.getString("style", "").equals("UPCOMING", ignoreCase = true) || isScheduleLabel(label)) {
+                add(label)
+                renderer.getString("accessibilityLabel")?.let(::add)
+                renderer.getObject("text").getObject("accessibility").getObject("accessibilityData")
+                    .getString("label")?.let(::add)
+            }
+        }
+        for (badge in thumbnailBadges(video).take(16)) {
+            val label = badge.getString("text", "")
+            val accessible = badge.getString("accessibilityLabel", "")
+            if (badge.getString("badgeStyle", "") == "THUMBNAIL_OVERLAY_BADGE_STYLE_UPCOMING" ||
+                isScheduleLabel(label) || isScheduleLabel(accessible)
+            ) {
+                add(label)
+                add(accessible)
+            }
+        }
         val rows = video.getObject("metadata").getObject("lockupMetadataViewModel")
             .getObject("metadata").getObject("contentMetadataViewModel").getArray("metadataRows")
         for (row in rows.filterIsInstance<JsonObject>().take(8)) {
@@ -100,6 +118,12 @@ object YoutubeUpcomingMetadata {
             }
         }
     }.filter { it.isNotBlank() && it.length <= 512 }
+
+    private fun thumbnailBadges(video: JsonObject): List<JsonObject> = video.getObject("contentImage")
+        .getObject("thumbnailViewModel").getArray("overlays").filterIsInstance<JsonObject>().flatMap { overlay ->
+            overlay.getObject("thumbnailBottomOverlayViewModel").getArray("badges") +
+                overlay.getObject("thumbnailOverlayBadgeViewModel").getArray("thumbnailBadges")
+        }.filterIsInstance<JsonObject>().map { it.getObject("thumbnailBadgeViewModel") }
 
     private fun text(value: JsonObject): String = value.getString("simpleText")
         ?: value.getArray("runs").filterIsInstance<JsonObject>().joinToString("") { it.getString("text", "") }
