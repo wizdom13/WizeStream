@@ -65,6 +65,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
 import org.schabi.newpipe.ktx.AnimationType;
+import org.schabi.newpipe.player.CurrentPlaybackShare;
 import org.schabi.newpipe.player.DanmakuController;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.PlaybackPresentationMode;
@@ -252,15 +253,11 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 makeOnClickListener(() -> PlayerNavigationButtons.next(player)));
         binding.moreOptionsButton.setOnClickListener(
                 makeOnClickListener(this::onMoreOptionsClicked));
-        binding.share.setOnClickListener(makeOnClickListener(() -> {
-            final PlayQueueItem currentItem = player.getCurrentItem();
-            if (currentItem != null) {
-                ShareUtils.shareText(context, currentItem.getTitle(),
-                        player.getVideoUrlAtCurrentTime(),
-                        ExtractorImageCompat.thumbnailImages(currentItem));
-            }
-        }));
+        binding.share.setOnClickListener(makeOnClickListener(this::onShareClicked));
         binding.share.setOnLongClickListener(v -> {
+            if (player.getCurrentItem() == null) {
+                return false;
+            }
             ShareUtils.copyToClipboard(context, player.getVideoUrlAtCurrentTime());
             return true;
         });
@@ -1864,6 +1861,26 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                     }
                 });
         showControls(DEFAULT_CONTROLS_DURATION);
+    }
+
+    private void onShareClicked() {
+        final PlayQueueItem item = player.getCurrentItem();
+        if (item == null) {
+            return;
+        }
+        final java.util.function.Supplier<String> timestamped =
+                () -> CurrentPlaybackShare.timestampedUrlForItem(player, item);
+        final Runnable share = () -> {
+            final String url = timestamped.get();
+            ShareUtils.shareText(context, item.getTitle(), url == null ? item.getUrl() : url,
+                    ExtractorImageCompat.thumbnailImages(item));
+        };
+        if (timestamped.get() == null) {
+            share.run();
+        } else {
+            showPopupMenu(PlaybackShareMenu.create(binding.share, share, timestamped),
+                    binding.share);
+        }
     }
 
     private void onPlayWithKodiClicked() {

@@ -14,7 +14,6 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.error.ErrorInfo
 import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
-import org.schabi.newpipe.extractor.ServiceList.YouTube
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
@@ -195,15 +194,8 @@ internal class PlayerMetadataController(
         ?: context.getString(R.string.unknown_content)
 
     fun videoUrlAtCurrentTime(): String {
-        val timeSeconds = player.exoPlayer.currentPosition / 1000
-        val url = videoUrl()
-        return if (!player.isLive && timeSeconds >= 0 &&
-            currentMetadata?.serviceId == YouTube.serviceId
-        ) {
-            "$url&t=$timeSeconds"
-        } else {
-            url
-        }
+        val item = player.currentItem ?: return videoUrl()
+        return CurrentPlaybackShare.timestampedUrlForItem(player, item) ?: item.url
     }
 
     fun videoTitle(): String = currentMetadata?.title
