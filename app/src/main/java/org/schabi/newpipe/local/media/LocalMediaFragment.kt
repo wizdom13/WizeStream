@@ -309,6 +309,7 @@ class LocalMediaFragment : Fragment() {
 
     override fun onDestroyView() {
         searchField = null
+        if (::viewModel.isInitialized) viewModel.setGenreIndexEnabled(false)
         super.onDestroyView()
     }
 
@@ -377,9 +378,15 @@ class LocalMediaFragment : Fragment() {
     private fun renderState(state: LocalMediaLibraryState) {
         if (!isAdded || view == null) return
         view?.findViewById<View>(R.id.localMediaProgress)?.visibility =
-            if (state.isLoading) View.VISIBLE else View.GONE
+            if (state.isLoading || state.isIndexingGenres && isGenreIndexVisible()) View.VISIBLE else View.GONE
         allItems = state.library.allItems
-        if (!state.isLoading && filter != Filter.BROWSE) updateList()
+        if (!state.isLoading && filter != Filter.BROWSE) {
+            if (!state.isIndexingGenres && activeGroup?.kind == LocalMediaGroupKind.GENRE) {
+                val stableKey = activeGroup?.stableKey
+                activeGroup = audioGroups().firstOrNull { it.stableKey == stableKey }
+            }
+            updateList()
+        }
     }
 
     private fun selectFilter(selected: Filter) {
@@ -396,6 +403,7 @@ class LocalMediaFragment : Fragment() {
             if (selected == Filter.BROWSE) View.GONE else View.VISIBLE
         view?.findViewById<View>(R.id.localMediaGroupHeader)?.visibility = View.GONE
         requireActivity().invalidateOptionsMenu()
+        viewModel.setGenreIndexEnabled(isGenreIndexVisible())
         if (selected == Filter.BROWSE) renderBrowserState(browserState) else updateList()
     }
 
@@ -409,8 +417,12 @@ class LocalMediaFragment : Fragment() {
     private fun selectAudioCategory(selected: LocalMediaAudioCategory) {
         audioCategory = selected
         activeGroup = null
+        viewModel.setGenreIndexEnabled(isGenreIndexVisible())
         updateList()
     }
+
+    private fun isGenreIndexVisible(): Boolean = filter == Filter.AUDIO &&
+        audioCategory == LocalMediaAudioCategory.GENRES
 
     private fun selectVideoCategory(selected: LocalMediaVideoCategory) {
         videoCategory = selected
@@ -517,14 +529,16 @@ class LocalMediaFragment : Fragment() {
         renderGroups(groups)
     }
 
+    private fun audioGroups(): List<LocalMediaGroup> = LocalMediaAudioIndex.groups(
+        items = allItems.filter(LocalMediaItem::isAudio),
+        category = audioCategory,
+        unknownArtist = getString(R.string.local_media_unknown_artist),
+        unknownAlbum = getString(R.string.local_media_unknown_album),
+        unknownGenre = getString(R.string.local_media_unknown_genre)
+    )
+
     private fun showAudioGroups(term: String) {
-        val groups = LocalMediaAudioIndex.groups(
-            items = allItems.filter(LocalMediaItem::isAudio),
-            category = audioCategory,
-            unknownArtist = getString(R.string.local_media_unknown_artist),
-            unknownAlbum = getString(R.string.local_media_unknown_album),
-            unknownGenre = getString(R.string.local_media_unknown_genre)
-        ).filter { group ->
+        val groups = audioGroups().filter { group ->
             term.isEmpty() || listOf(group.title, group.subtitle).any { value ->
                 value.lowercase(Locale.getDefault()).contains(term)
             }
