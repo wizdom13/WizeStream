@@ -21,6 +21,8 @@ import org.schabi.newpipe.R
  *
  * Supported metadata: ID3v2.3/2.4 CHAP/CTOC, Nero MP4/M4A chpl, FLAC cuesheets, and bounded
  * FLAC/Vorbis/Opus chapter comment tags, and simple Matroska/WebM chapter editions.
+ * Explicitly referenced QuickTime text chapters are supported for seekable, nonfragmented
+ * MP4/M4A/MOV files.
  * Seekable providers can keep their media payload arbitrarily large; nonseekable providers expose
  * only metadata within the first 4 MiB, with a zero asset offset. A nonpositive duration means the
  * duration is not yet known. If supplied, the cancellation signal must be dedicated to this read.
