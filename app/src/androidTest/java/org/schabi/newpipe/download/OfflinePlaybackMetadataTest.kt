@@ -47,6 +47,27 @@ class OfflinePlaybackMetadataTest {
         }
     }
 
+    @Test fun sourceTagsSurviveSerializationAndRenameWithoutAFinishedMission() {
+        OfflineDownloadFixture(context).use { fixture ->
+            fixture.info.tags = listOf("Classical", "#Jazz", "日本語", "Classical")
+            val captured = checkNotNull(OfflinePlaybackMetadata.capture(context, fixture.info, 'v', fixture.source, null))
+            val bytes = ByteArrayOutputStream().apply { ObjectOutputStream(this).use { it.writeObject(captured) } }.toByteArray()
+            val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() as OfflineDownloadMetadata }
+            fixture.save(fixture.video, 'v', restored)
+            val renamed = File(fixture.directory, "tagged.mp4")
+            assertTrue(fixture.video.renameTo(renamed))
+            val uri = Uri.fromFile(renamed).toString()
+            try {
+                val local = OfflinePlaybackMetadata.resolve(context, uri, knownMissions = emptyList())
+                assertEquals(listOf("Classical", "#Jazz", "日本語"), local.sourceInfo!!.tags)
+                renamed.appendBytes(byteArrayOf(1))
+                assertNull(OfflinePlaybackMetadata.resolve(context, uri, knownMissions = emptyList()).sourceInfo)
+            } finally {
+                OfflinePlaybackMetadata.remove(context, uri)
+            }
+        }
+    }
+
     @Test fun replacingOrEditingMediaRejectsOldChaptersCaptionsAndSourceEvenWithMissionFallback() {
         OfflineDownloadFixture(context).use { fixture ->
             val originalSize = fixture.video.length()
