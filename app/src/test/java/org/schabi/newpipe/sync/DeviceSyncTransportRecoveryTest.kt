@@ -98,4 +98,65 @@ class DeviceSyncTransportRecoveryTest {
         val cancelledFuture = IllegalStateException("Could not reach peer", java.util.concurrent.CancellationException())
         assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(cancelledFuture))
     }
+
+    @Test
+    fun cancellationDuringRediscoveryDoesNotDialSavedAddresses() {
+        var requests = 0
+        val cancellation = IllegalStateException(
+            "discovery cancelled",
+            java.util.concurrent.CancellationException()
+        )
+        val attempt = DeviceSyncTransportRecovery.run<String>(
+            peer,
+            refreshPeer = { throw cancellation },
+            clock = { 0L }
+        ) {
+            requests++
+            throw java.nio.channels.ClosedChannelException()
+        }
+        assertEquals(1, requests)
+        assertEquals(cancellation, attempt.result.exceptionOrNull())
+        assertFalse(attempt.retried)
+        assertFalse(attempt.rediscovered)
+        assertEquals(
+            "Initial request: channel closed (0 ms); Peer discovery: cancelled (0 ms)",
+            attempt.transportTrace
+        )
+    }
+
+    @Test
+    fun interruptedRediscoveryRestoresInterruptStatusAndDoesNotRetry() {
+        var requests = 0
+        try {
+            val attempt = DeviceSyncTransportRecovery.run<String>(
+                peer,
+                refreshPeer = { throw InterruptedException() }
+            ) {
+                requests++
+                throw java.nio.channels.ClosedChannelException()
+            }
+            assertEquals(1, requests)
+            assertTrue(attempt.result.exceptionOrNull() is InterruptedException)
+            assertTrue(Thread.currentThread().isInterrupted)
+            assertFalse(attempt.retried)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun ordinaryDiscoveryFailureStillRetriesSavedAddresses() {
+        var requests = 0
+        val attempt = DeviceSyncTransportRecovery.run(
+            peer,
+            refreshPeer = { throw IOException("discovery unavailable") }
+        ) {
+            if (++requests == 1) throw java.nio.channels.ClosedChannelException()
+            "ok"
+        }
+        assertEquals(2, requests)
+        assertEquals("ok", attempt.result.getOrThrow())
+        assertTrue(attempt.retried)
+        assertFalse(attempt.rediscovered)
+    }
 }
