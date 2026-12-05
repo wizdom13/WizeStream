@@ -1,0 +1,62 @@
+name: MP3 encoder benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/mp3-encoder-benchmark.yml'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/JavaLamePcmEncoder.java'
+      - 'app/src/test/java/us/shandian/giga/postprocessing/Mp3EncoderBenchmarkTest.kt'
+      - 'gradle/libs.versions.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install Android SDK platform and build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
+      - name: Install native encoder tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Check native encoder tools
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -hide_banner -encoders | grep libmp3lame
+      - name: Compare encoders on identical PCM
+        env:
+          WIZESTREAM_MP3_BENCHMARK: '1'
+          WIZESTREAM_MP3_BENCHMARK_SECONDS: '30'
+        run: >-
+          ./gradlew :app:testDebugUnitTest --tests us.shandian.giga.postprocessing.Mp3EncoderBenchmarkTest
+          --stacktrace -DskipFormatKtlint --max-workers=2
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+      - name: Publish benchmark observations
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          reports = list(Path("app/build/test-results").rglob("TEST-us.shandian.giga.postprocessing.Mp3EncoderBenchmarkTest.xml"))
+          for path in reports:
+              print(ET.parse(path).getroot().findtext("system-out", default=""))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mp3-encoder-benchmark
+          path: app/build/test-results/**/TEST-us.shandian.giga.postprocessing.Mp3EncoderBenchmarkTest.xml
+          if-no-files-found: ignore
