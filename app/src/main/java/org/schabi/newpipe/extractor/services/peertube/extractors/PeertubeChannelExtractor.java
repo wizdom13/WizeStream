@@ -73,6 +73,12 @@ public class PeertubeChannelExtractor extends ChannelExtractor {
         }
     }
 
+    @javax.annotation.Nullable
+    @Override
+    public String getJoinedDateText() {
+        return PeertubeCreationDate.month(json.getString("createdAt"));
+    }
+
     @Override
     public String getParentChannelName() throws ParsingException {
         return JsonUtils.getString(json, "ownerAccount.name");
