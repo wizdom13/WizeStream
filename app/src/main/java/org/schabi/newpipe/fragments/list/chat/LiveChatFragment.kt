@@ -1,8 +1,11 @@
 package org.schabi.newpipe.fragments.list.chat
 
+import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import android.graphics.text.LineBreaker
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.Layout
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -217,8 +220,18 @@ class LiveChatFragment : Fragment() {
         view.viewTreeObserver.addOnGlobalLayoutListener(visibilityListener)
         list = view.findViewById<ListView>(R.id.liveChatMessages).also {
             adapter = object : ArrayAdapter<ChatRow>(requireContext(), android.R.layout.simple_list_item_1, rows) {
+                // The compile-time integer constant has the same value on API 23–28.
+                @SuppressLint("InlinedApi")
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val row = super.getView(position, convertView, parent) as TextView
+                    row.setSingleLine(false)
+                    row.setHorizontallyScrolling(false)
+                    row.maxLines = Int.MAX_VALUE
+                    row.ellipsize = null
+                    // Allow line breaks inside a URL without inserting characters into
+                    // the original message used for copy and translation.
+                    row.breakStrategy = LineBreaker.BREAK_STRATEGY_SIMPLE
+                    row.hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
                     val message = getItem(position) ?: return row
                     val translated = realtimeSession?.displayText(message.text) ?: message.text
                     row.text = if (message.author.isEmpty()) translated else "${message.author}: $translated"

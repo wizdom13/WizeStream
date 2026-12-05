@@ -14,7 +14,7 @@ import androidx.core.view.ViewCompat
 import com.google.android.material.appbar.AppBarLayout
 import org.schabi.newpipe.R
 
-/** Shares touch scrolling with the detail header and keeps the newest chat row in view. */
+/** Keeps chat scrolling local while allowing a reverse gesture to reveal a hidden detail header. */
 class LiveChatPanelLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -93,11 +93,13 @@ class LiveChatPanelLayout @JvmOverloads constructor(
 
     override fun onNestedPreScroll(target: View, dx: Int, dy: Int, consumed: IntArray, type: Int) {
         super.onNestedPreScroll(target, dx, dy, consumed, type)
-        // The chat controls react first in either direction. Only the remainder reaches the
-        // outer detail header, so the two app bars never consume the same movement twice.
+        // Chat gestures may hide the chat controls, but must not push the video and
+        // its actions out of reach. A reverse gesture can still restore a header
+        // that was collapsed on another detail tab.
+        val remainingY = dy - consumed[1]
+        if (remainingY >= 0) return
         upstreamConsumed.fill(0)
-        dispatchNestedPreScroll(dx - consumed[0], dy - consumed[1], upstreamConsumed, null, type)
-        consumed[0] += upstreamConsumed[0]
+        dispatchNestedPreScroll(0, remainingY, upstreamConsumed, null, type)
         consumed[1] += upstreamConsumed[1]
     }
 
@@ -124,16 +126,16 @@ class LiveChatPanelLayout @JvmOverloads constructor(
         type: Int,
         consumed: IntArray
     ) {
-        val previousX = consumed[0]
         val previousY = consumed[1]
         super.onNestedScroll(target, dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, type, consumed)
-        val consumedHereX = consumed[0] - previousX
         val consumedHereY = consumed[1] - previousY
+        val remainingY = dyUnconsumed - consumedHereY
+        if (remainingY >= 0) return
         dispatchNestedScroll(
-            dxConsumed + consumedHereX,
-            dyConsumed + consumedHereY,
-            dxUnconsumed - consumedHereX,
-            dyUnconsumed - consumedHereY,
+            0,
+            minOf(0, dyConsumed + consumedHereY),
+            0,
+            remainingY,
             null,
             type,
             consumed
@@ -145,11 +147,11 @@ class LiveChatPanelLayout @JvmOverloads constructor(
         stopNestedScroll(type)
     }
 
-    override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float): Boolean = super.onNestedPreFling(target, velocityX, velocityY) || dispatchNestedPreFling(velocityX, velocityY)
+    override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float): Boolean = super.onNestedPreFling(target, velocityX, velocityY) || (velocityY < 0f && dispatchNestedPreFling(0f, velocityY))
 
     override fun onNestedFling(target: View, velocityX: Float, velocityY: Float, consumed: Boolean): Boolean {
         val handledHere = super.onNestedFling(target, velocityX, velocityY, consumed)
-        val handledUpstream = dispatchNestedFling(velocityX, velocityY, consumed || handledHere)
+        val handledUpstream = velocityY < 0f && dispatchNestedFling(0f, velocityY, consumed || handledHere)
         return handledHere || handledUpstream
     }
 
