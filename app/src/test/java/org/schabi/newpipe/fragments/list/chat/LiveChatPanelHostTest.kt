@@ -70,12 +70,18 @@ class LiveChatPanelHostTest {
             val outer = requireNotNull(panel.outerHeader)
             panel.scroll(outer.totalScrollRange + panel.header.totalScrollRange)
             assertEquals("An upward message gesture hides the controls", -panel.header.totalScrollRange, panel.offsets().second)
-            assertEquals("Remaining upward movement must reach the detail header", -outer.totalScrollRange, panel.offsets().first)
+            assertEquals("Chat scrolling must not hide the player", 0, panel.offsets().first)
             panel.followLatest()
             panel.assertLatestRowVisible("After upward nested scrolling")
 
-            panel.scroll(-panel.header.totalScrollRange)
-            assertEquals("Reversing the gesture immediately reveals the controls", 0, panel.offsets().second)
+            // Switching from a different detail tab can leave the outer header collapsed.
+            outer.setExpanded(false, false)
+            panel.layout()
+            assertEquals(-outer.totalScrollRange, panel.offsets().first)
+            panel.moveToFirstRow()
+            panel.scroll(-panel.header.totalScrollRange - outer.totalScrollRange)
+            assertEquals("Reversing the gesture reveals the controls", 0, panel.offsets().second)
+            assertEquals("Unconsumed reverse scrolling at the first row reveals the player", 0, panel.offsets().first)
             panel.followLatest()
             panel.assertLatestRowVisible("After reverse nested scrolling")
 
@@ -191,6 +197,12 @@ class LiveChatPanelHostTest {
             layout()
         }
 
+        fun moveToFirstRow() {
+            list.setSelection(0)
+            layout()
+            assertEquals(0, list.firstVisiblePosition)
+        }
+
         fun scroll(distance: Int) {
             assertTrue("The real ListView must start its nested scroll", list.startNestedScroll(View.SCROLL_AXIS_VERTICAL))
             try {
@@ -198,6 +210,12 @@ class LiveChatPanelHostTest {
                 list.dispatchNestedPreScroll(0, distance, consumed, null)
                 val requestedRange = if (distance >= 0) 0..distance else distance..0
                 assertTrue("Nested headers must not consume the same movement twice", consumed[1] in requestedRange)
+                // Also exercise the post-scroll phase. The outer detail header has scroll
+                // flags without enterAlways, so it expands on unconsumed reverse movement.
+                val remaining = distance - consumed[1]
+                if (remaining != 0) {
+                    list.dispatchNestedScroll(0, 0, 0, remaining, null)
+                }
             } finally {
                 list.stopNestedScroll()
             }
