@@ -21,7 +21,6 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteIfExists
 import org.schabi.newpipe.NewPipeDatabase
@@ -111,7 +110,11 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
     ) {
         // truncate the file before writing to it, otherwise if the new content is smaller than the
         // previous file size, the file will retain part of the previous content and be corrupted
-        ZipOutputStream(SharpOutputStream(file.openAndTruncateStream()).buffered()).use { outZip ->
+        if (Files.size(database) <= 0L) throw IOException("Cannot export an empty database")
+        BackupArchiveVerifier.writeAndVerify(
+            openOutput = { SharpOutputStream(file.openAndTruncateStream()) },
+            openInput = { SharpInputStream(file.stream) }
+        ) { outZip ->
             // add the database
             val name = BackupFileLocator.FILE_NAME_DB
             ZipHelper.addFileToZip(outZip, name, database)
