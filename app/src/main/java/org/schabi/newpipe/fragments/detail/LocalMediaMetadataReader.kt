@@ -32,7 +32,8 @@ internal data class LocalMediaTechnicalMetadata(
     val colorStandard: String = "",
     val artist: String = "",
     val album: String = "",
-    val genre: String = ""
+    val genre: String = "",
+    val subtitleTracks: List<LocalSubtitleTrack> = emptyList()
 )
 
 internal object LocalMediaMetadataReader {
@@ -55,7 +56,8 @@ internal object LocalMediaMetadataReader {
             videoBitDepth = tracks.videoBitDepth,
             frameRate = tracks.frameRate,
             dynamicRange = tracks.dynamicRange,
-            colorStandard = tracks.colorStandard
+            colorStandard = tracks.colorStandard,
+            subtitleTracks = tracks.subtitleTracks
         )
     }
 
@@ -137,7 +139,8 @@ internal object LocalMediaMetadataReader {
             videoBitDepth = video?.intValue("bit-depth")?.takeIf { it in 1..32 } ?: 0,
             frameRate = video?.floatValue(MediaFormat.KEY_FRAME_RATE) ?: 0f,
             dynamicRange = hdr,
-            colorStandard = color
+            colorStandard = color,
+            subtitleTracks = LocalSubtitleMetadata.embedded(formats)
         )
     }
 
