@@ -81,6 +81,7 @@ class InvidiousDirectoryFailureTest {
             ReCaptchaException("challenge=secret", "https://private.example/") to R.string.invidious_directory_error_limited,
             ResponseFailure.Invalid(ResponseFailure.Reason.HTML) to R.string.invidious_directory_error_html,
             ResponseFailure.Invalid(ResponseFailure.Reason.INVALID_JSON) to R.string.invidious_directory_error_response,
+            ResponseFailure.Invalid(ResponseFailure.Reason.REDIRECT) to R.string.invidious_directory_error_response,
             ResponseFailure.Invalid(ResponseFailure.Reason.TOO_LARGE) to R.string.invidious_directory_error_size
         )
         for ((error, message) in cases) {
