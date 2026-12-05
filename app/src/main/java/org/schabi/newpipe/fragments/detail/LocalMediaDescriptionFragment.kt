@@ -31,6 +31,7 @@ import us.shandian.giga.get.FinishedMission
 
 class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
     private lateinit var item: PlayQueueItem
+    private val metadataEditor = LocalMp3MetadataEditor(this) { item }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +42,17 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                 PlayQueueItem::class.java
             )
         )
+        metadataEditor.restore(savedInstanceState)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        metadataEditor.save(outState)
+    }
+
+    override fun onDestroyView() {
+        metadataEditor.closeDialog()
+        super.onDestroyView()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -56,6 +68,7 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
             val verifiedSource = offline.sourceInfo?.takeIf { offline.verifiedDownload }
             val displayedMetadata = LocalMediaSourceMetadata.withProviderFallback(metadata, verifiedSource)
             populateMetadata(inflater, displayedMetadata)
+            metadataEditor.add(binding.detailMetadataLayout, displayedMetadata, offline.identity, profileId)
             if (!offline.staleDownload) {
                 download?.let { showDownloadMetadata(it, offline.sourceInfo?.serviceId) }
                 verifiedSource?.let { source ->
