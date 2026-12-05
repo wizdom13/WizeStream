@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.security.MessageDigest
 import org.schabi.newpipe.download.artwork.AudioArtworkTags
+import org.schabi.newpipe.download.artwork.DirectMp3Tags
 import org.schabi.newpipe.download.artwork.DownloadArtworkDiagnostics
 import org.schabi.newpipe.download.artwork.DownloadArtworkImages
 import org.schabi.newpipe.streams.io.SharpStream
@@ -17,7 +18,7 @@ object AudioArtworkFinalizer {
     @JvmStatic
     fun captureSourceCover(mission: DownloadMission) {
         val request = mission.artworkRequest ?: return
-        if (request.capturedSourceCover || mission.isCancellationRequested) return
+        if (request.includeArtwork == false || request.capturedSourceCover || mission.isCancellationRequested) return
         request.sourceCover = runCatching {
             openDestination(mission).use { source ->
                 val input = SharpSource(source, mission.offsets.firstOrNull() ?: 0)
@@ -65,6 +66,7 @@ object AudioArtworkFinalizer {
         }
         val original = File(directory, metadata.name + ".original")
         val tagged = File(directory, metadata.name + ".tagged")
+        val musicTagged = File(directory, metadata.name + ".music")
         val journal = File(directory, metadata.name + ".writing")
         try {
             if (mission.deleted && mission.deleteFileOnCancel) throw InterruptedIOException()
@@ -74,25 +76,42 @@ object AudioArtworkFinalizer {
                 if (!journal.delete()) throw IOException("Cannot finish audio artwork recovery")
             }
             if (mission.isCancellationRequested) throw InterruptedIOException()
-            val cover = runCatching { openDestination(mission).use { AudioArtworkTags.readCover(SharpSource(it), request.format) } }
-                .onFailure {
-                    if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("existing_cover_read_failed", it)
-                }.getOrNull()
-            if (cover != null) return
-            val artwork = request.sourceCover ?: DownloadArtworkImages.fetch(request, mission::isCancellationRequested) ?: return
+            val tags = request.musicTags.orEmpty()
+            val needsText = request.format == "mp3" && tags.isNotEmpty() && runCatching {
+                openDestination(mission).use { DirectMp3Tags.needsUpdate(SharpSource(it), tags) }
+            }.onFailure {
+                if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("music_tags_read_failed", it)
+            }.getOrDefault(false)
+            val artwork = if (request.includeArtwork != false) {
+                val cover = runCatching { openDestination(mission).use { AudioArtworkTags.readCover(SharpSource(it), request.format) } }
+                    .onFailure {
+                        if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("existing_cover_read_failed", it)
+                    }.getOrNull()
+                if (cover == null) {
+                    request.sourceCover ?: DownloadArtworkImages.fetch(request, mission::isCancellationRequested)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
             if (mission.isCancellationRequested) throw InterruptedIOException()
+            if (!needsText && artwork == null) return
             val length = mission.storage.length()
             if (length <= 0) {
                 DownloadArtworkDiagnostics.report("audio_file_empty")
                 return
             }
-            if (length > (directory.usableSpace - artwork.bytes.size) / 2) {
+            val copies = if (needsText && artwork != null) 3 else 2
+            val extra = (artwork?.bytes?.size ?: 0).toLong() + DirectMp3Tags.MAX_ADDED_BYTES
+            if (length > (directory.usableSpace - extra) / copies) {
                 DownloadArtworkDiagnostics.report("insufficient_staging_space")
                 return
             }
 
-            // Before touching the destination, stage both a full original and a validated result.
+            // Before touching the destination, stage a full original and a validated result.
             var preparationStage = "original_copy"
+            var preparedFile = original
             val prepared = runCatching {
                 openDestination(mission).use { source ->
                     FileOutputStream(original).use { target ->
@@ -100,25 +119,43 @@ object AudioArtworkFinalizer {
                         target.fd.sync()
                     }
                 }
-                preparationStage = "embedding"
-                if (!AudioArtworkTags.embed(original, tagged, request.format, artwork, mission::isCancellationRequested)) {
-                    if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("embedding_rejected")
-                    return@runCatching false
+                if (needsText) {
+                    val textReady = runCatching {
+                        DirectMp3Tags.fillMissing(original, musicTagged, tags, mission::isCancellationRequested)
+                    }.onFailure {
+                        if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("music_tags_write_failed", it)
+                    }.getOrDefault(false)
+                    if (textReady) preparedFile = musicTagged
                 }
-                preparationStage = "embedded_cover_verification"
-                val writtenCover = java.io.RandomAccessFile(tagged, "r").use { source ->
-                    AudioArtworkTags.readCover(
-                        object : AudioArtworkTags.Source {
-                            override val length: Long get() = source.length()
-                            override fun read(position: Long, size: Int): ByteArray = ByteArray(size).also {
-                                source.seek(position)
-                                source.readFully(it)
-                            }
-                        },
-                        request.format
-                    )
+                if (mission.isCancellationRequested) throw InterruptedIOException()
+                if (artwork != null) {
+                    val coverReady = runCatching {
+                        if (!AudioArtworkTags.embed(preparedFile, tagged, request.format, artwork, mission::isCancellationRequested)) {
+                            return@runCatching false
+                        }
+                        val writtenCover = java.io.RandomAccessFile(tagged, "r").use { source ->
+                            AudioArtworkTags.readCover(
+                                object : AudioArtworkTags.Source {
+                                    override val length: Long get() = source.length()
+                                    override fun read(position: Long, size: Int): ByteArray = ByteArray(size).also {
+                                        source.seek(position)
+                                        source.readFully(it)
+                                    }
+                                },
+                                request.format
+                            )
+                        }
+                        writtenCover?.bytes?.contentEquals(artwork.bytes) == true && writtenCover.mimeType == artwork.mimeType
+                    }.onFailure {
+                        if (!mission.isCancellationRequested) DownloadArtworkDiagnostics.report("embedded_cover_verification_failed", it)
+                    }.getOrDefault(false)
+                    if (coverReady) {
+                        preparedFile = tagged
+                    } else if (!mission.isCancellationRequested) {
+                        DownloadArtworkDiagnostics.report("embedding_rejected")
+                    }
                 }
-                require(writtenCover?.bytes?.contentEquals(artwork.bytes) == true && writtenCover.mimeType == artwork.mimeType)
+                if (preparedFile == original) return@runCatching false
                 preparationStage = "original_file_verification"
                 require(original.length() == length)
                 // A document edited externally while artwork was prepared is left alone.
@@ -146,9 +183,9 @@ object AudioArtworkFinalizer {
                 return
             }
             try {
-                writeDestination(mission, tagged, honourCancellation = true)
+                writeDestination(mission, preparedFile, honourCancellation = true)
                 openDestination(mission).use { source ->
-                    check(digest(source, mission::isCancellationRequested).contentEquals(digest(tagged, mission::isCancellationRequested)))
+                    check(digest(source, mission::isCancellationRequested).contentEquals(digest(preparedFile, mission::isCancellationRequested)))
                 }
                 if (!journal.delete()) throw IOException("Cannot finalize audio artwork")
             } catch (failure: Exception) {
@@ -162,6 +199,7 @@ object AudioArtworkFinalizer {
             if (!journal.exists() || mission.deleted && mission.deleteFileOnCancel) {
                 original.delete()
                 tagged.delete()
+                musicTagged.delete()
                 journal.delete()
             }
         }

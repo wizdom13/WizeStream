@@ -87,10 +87,7 @@ final class Mp3FromAudio extends Postprocessing {
                         AudioFormat.ENCODING_PCM_16BIT);
             }
 
-            Id3MetadataWriter.write(output,
-                    streamInfo == null ? null : streamInfo.getName(),
-                    streamInfo == null ? null : streamInfo.getUploaderName(),
-                    streamInfo == null ? null : streamInfo.getUrl());
+            Mp3DownloadTags.write(output, streamInfo, getMission().offlineMetadata);
 
             decoder = MediaCodec.createDecoderByType(mime);
             decoder.configure(inputFormat, null, null, 0);

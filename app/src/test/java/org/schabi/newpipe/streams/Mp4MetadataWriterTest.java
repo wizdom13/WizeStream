@@ -41,6 +41,18 @@ public class Mp4MetadataWriterTest {
         assertFalse(containsInt(result, 0xA967656E));
     }
 
+    @Test
+    public void preservesExplicitAlbumAndTrackInStandardAtoms() {
+        final byte[] result = Mp4MetadataWriter.makeUdta(new MediaTagMetadata(
+                "Title", "Artist", "Genre", null, null, "Release album", 4));
+        final String binaryText = new String(result, StandardCharsets.ISO_8859_1);
+        assertTrue(binaryText.contains("Release album"));
+        assertTrue(containsInt(result, 0xA9616C62));
+        assertTrue(containsInt(result, 0x74726B6E));
+        assertFalse(containsInt(Mp4MetadataWriter.makeUdta(
+                new MediaTagMetadata("Title", "Artist", null, null, null)), 0x74726B6E));
+    }
+
     private static int readInt(final byte[] source, final int offset) {
         return ByteBuffer.wrap(source, offset, Integer.BYTES).getInt();
     }

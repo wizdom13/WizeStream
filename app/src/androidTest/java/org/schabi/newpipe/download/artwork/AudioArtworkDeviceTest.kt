@@ -256,6 +256,37 @@ class AudioArtworkDeviceTest {
     }
 
     @Test
+    fun directMp3TextFinalizationWorksWithoutArtworkOptIn() {
+        withDirectory { directory ->
+            val original = fixture("tone.mp3")
+            val end = 10 + (6..9).fold(0) { size, index -> (size shl 7) or (original[index].toInt() and 127) }
+            val audio = original.copyOfRange(end, original.size)
+            val output = File(directory, "direct.mp3").apply { writeBytes(audio) }
+            val storage = StoredFileHelper(context, null, Uri.fromFile(output), "audio")
+            val download = mission(directory, storage, "mp3", null).apply {
+                artworkRequest = DownloadArtworkRequest(
+                    "mp3",
+                    arrayListOf(),
+                    false,
+                    linkedMapOf("TIT2" to "Source title", "TALB" to "Source album", "TRCK" to "4")
+                )
+            }
+            AudioArtworkFinalizer.finish(download)
+            assertTrue(download.isFinished)
+            assertArrayEquals(audio, output.readBytes().takeLast(audio.size).toByteArray())
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.path)
+                assertEquals("Source title", reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+                assertEquals("Source album", reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                assertEquals("4", reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER))
+            } finally {
+                reader.release()
+            }
+        }
+    }
+
+    @Test
     fun artworkSelectionUsesActualResolutionAndKeepsOriginalBytesAfterFailures() {
         val small = AudioArtwork(fixture("cover.png"), "image/png")
         val large = AudioArtwork(fixture("cover.jpg"), "image/jpeg")

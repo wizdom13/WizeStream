@@ -30,6 +30,8 @@ import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudParsingHelper;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.Description;
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata;
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadataSource;
 import org.schabi.newpipe.extractor.stream.Stream;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector;
@@ -46,7 +48,8 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class SoundcloudStreamExtractor extends StreamExtractor {
+public class SoundcloudStreamExtractor extends StreamExtractor
+        implements ProviderMusicMetadataSource {
     private JsonObject track;
     private boolean isAvailable = true;
 
@@ -381,6 +384,12 @@ public class SoundcloudStreamExtractor extends StreamExtractor {
     @Override
     public Privacy getPrivacy() {
         return track.getString("sharing").equals("public") ? Privacy.PUBLIC : Privacy.PRIVATE;
+    }
+
+    @Nullable
+    @Override
+    public ProviderMusicMetadata getMusicMetadata() {
+        return SoundcloudTrackMetadata.extract(track);
     }
 
     @Nonnull

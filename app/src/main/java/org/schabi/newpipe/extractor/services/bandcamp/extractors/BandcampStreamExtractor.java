@@ -22,6 +22,8 @@ import org.schabi.newpipe.extractor.localization.DateWrapper;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItemsCollector;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.Description;
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata;
+import org.schabi.newpipe.extractor.stream.ProviderMusicMetadataSource;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.extractor.stream.VideoStream;
@@ -36,7 +38,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-public class BandcampStreamExtractor extends StreamExtractor {
+public class BandcampStreamExtractor extends StreamExtractor
+        implements ProviderMusicMetadataSource {
     private JsonObject albumJson;
     private JsonObject current;
     private Document document;
@@ -194,6 +197,12 @@ public class BandcampStreamExtractor extends StreamExtractor {
                 .forEach(collector::commit);
 
         return collector;
+    }
+
+    @Nullable
+    @Override
+    public ProviderMusicMetadata getMusicMetadata() {
+        return BandcampTrackMetadata.extract(albumJson, document);
     }
 
     @Nonnull
