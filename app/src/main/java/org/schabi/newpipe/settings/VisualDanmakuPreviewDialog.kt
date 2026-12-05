@@ -5,8 +5,10 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
@@ -15,6 +17,12 @@ import org.schabi.newpipe.R
 object VisualDanmakuPreviewDialog {
     @JvmStatic
     fun show(context: Context) {
+        create(context).show()
+    }
+
+    internal fun create(context: Context): AlertDialog {
+        val builder = MaterialAlertDialogBuilder(context)
+        val dialogContext = builder.context
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         fun read(key: Int, default: Int) = preferences.getInt(context.getString(key), default)
         var settings = DanmakuPreviewValues(
@@ -25,15 +33,15 @@ object VisualDanmakuPreviewDialog {
         ).normalized()
         val density = context.resources.displayMetrics.density
         val dp = { v: Int -> (v * density + 0.5f).toInt() }
-        val container = LinearLayout(context).apply {
+        val container = LinearLayout(dialogContext).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
-        val sample = TextView(context).apply {
+        val sample = TextView(dialogContext).apply {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(24, 27, 31))
             setTextColor(Color.WHITE)
-            minHeight = dp(140)
+            minHeight = dp(150)
             setPadding(dp(8), dp(12), dp(8), dp(12))
             contentDescription = context.getString(R.string.danmaku_preview_sample_description)
         }
@@ -41,7 +49,7 @@ object VisualDanmakuPreviewDialog {
             sample,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(150)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
         fun render() {
@@ -65,11 +73,13 @@ object VisualDanmakuPreviewDialog {
             initial: Int,
             change: (Int) -> Unit
         ) {
-            val title = TextView(context).apply {
+            val title = TextView(dialogContext).apply {
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                 text = context.getString(titleRes) + ": " + initial
                 setPadding(0, dp(12), 0, 0)
             }
-            val slider = SeekBar(context).apply {
+            val slider = SeekBar(dialogContext).apply {
+                minimumHeight = dp(48)
                 max = maxValue - minValue
                 progress = initial - minValue
                 contentDescription = context.getString(titleRes)
@@ -107,9 +117,14 @@ object VisualDanmakuPreviewDialog {
         addControl(R.string.danmaku_duration_title, 4, 15, settings.seconds) {
             settings = settings.copy(seconds = it)
         }
-        MaterialAlertDialogBuilder(context)
+        val scroll = ScrollView(dialogContext).apply {
+            isVerticalScrollBarEnabled = true
+            isFillViewport = false
+            addView(container, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        return builder
             .setTitle(R.string.danmaku_preview_title)
-            .setView(container)
+            .setView(scroll)
             .setPositiveButton(R.string.danmaku_preview_apply) { _, _ ->
                 preferences.edit()
                     .putInt(context.getString(R.string.danmaku_opacity_key), settings.opacity)
@@ -119,7 +134,7 @@ object VisualDanmakuPreviewDialog {
                     .apply()
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
     }
 }
 

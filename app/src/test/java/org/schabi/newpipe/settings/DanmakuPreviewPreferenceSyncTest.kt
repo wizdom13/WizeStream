@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -151,6 +152,29 @@ class DanmakuPreviewPreferenceSyncTest {
         settle()
         assertValues(settings.map { it.default })
         settings.forEach { assertFalse(preferences.contains(key(it))) }
+    }
+
+    @Test
+    fun compactViewportKeepsAllFourControlsScrollableAndCancelPreservesSettings() {
+        val dialog = openPreview()
+        val scroll = views(dialog.window!!.decorView).filterIsInstance<ScrollView>()
+            .single { views(it).filterIsInstance<SeekBar>().count() == settings.size }
+        val density = scroll.resources.displayMetrics.density
+        val width = (320 * density).toInt()
+        val height = (180 * density).toInt()
+        scroll.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        scroll.layout(0, 0, width, height)
+        assertTrue(scroll.canScrollVertically(1))
+        scroll.scrollTo(0, Int.MAX_VALUE)
+        assertTrue(scroll.scrollY > 0)
+        assertFalse(scroll.canScrollVertically(1))
+        changePreview(dialog)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        settle()
+        assertValues(settings.map { it.default })
     }
 
     private fun assertValues(expected: List<Int>) = assertEquals(expected, settings.map { control(it).value })
