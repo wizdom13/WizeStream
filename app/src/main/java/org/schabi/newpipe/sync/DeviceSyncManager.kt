@@ -172,7 +172,8 @@ class DeviceSyncManager private constructor(context: Context) {
         val attempts = peers.map { peer ->
             var activePeer = peer
             val retryDiagnostics = linkedMapOf<DeviceSyncLogCategory, String>()
-            val diagnostics = exchangeDiagnostics(activePeer, retryDiagnostics)
+            val (diagnosticPeer, diagnostics) = exchangeDiagnostics(activePeer, retryDiagnostics)
+            activePeer = diagnosticPeer
             val profileAttempt = runSyncStage(
                 activePeer,
                 DeviceSyncLogCategory.PROFILES,
@@ -250,7 +251,8 @@ class DeviceSyncManager private constructor(context: Context) {
             var activePeer = peer
             val transportGate = PeerSyncTransportGate()
             val retryDiagnostics = linkedMapOf<DeviceSyncLogCategory, String>()
-            val diagnostics = exchangeDiagnostics(activePeer, retryDiagnostics)
+            val (diagnosticPeer, diagnostics) = exchangeDiagnostics(activePeer, retryDiagnostics)
+            activePeer = diagnosticPeer
 
             val profileAttempt = runSyncStage(
                 activePeer,
@@ -497,27 +499,37 @@ class DeviceSyncManager private constructor(context: Context) {
     private fun exchangeDiagnostics(
         peer: TrustedPeer,
         retryDiagnostics: MutableMap<DeviceSyncLogCategory, String>
-    ): SyncPeerDiagnostics {
+    ): Pair<TrustedPeer, SyncPeerDiagnostics> {
         val attemptId = UUID.randomUUID().toString()
         val measure = isPerformanceDiagnosticsEnabled()
         val start = if (measure) SystemClock.elapsedRealtime() else 0L
-        val result = runCatching {
-            node.exchangeDiagnostics(peer, attemptId)
+        val attempt = DeviceSyncTransportRecovery.run(
+            peer = peer,
+            refreshPeer = node::refreshPeerAddresses,
+            clock = if (measure) SystemClock::elapsedRealtime else null
+        ) { candidate ->
+            node.exchangeDiagnostics(candidate, attemptId)
         }
+        DeviceSyncTransportRecovery.requireActive(attempt.result.exceptionOrNull())
         if (measure) {
+            val diagnostic = DeviceSyncTransportRecovery.describeStep(
+                "Diagnostics handshake",
+                DeviceSyncTransportRecovery.outcomeLabel(attempt.result.exceptionOrNull()),
+                SystemClock.elapsedRealtime() - start
+            )
             retryDiagnostics[DeviceSyncLogCategory.PROFILES] =
-                DeviceSyncTransportRecovery.describeStep(
-                    "Diagnostics handshake",
-                    DeviceSyncTransportRecovery.outcomeLabel(result.exceptionOrNull()),
-                    SystemClock.elapsedRealtime() - start
-                )
+                SyncStagePerformanceDiagnostics.combine(diagnostic, attempt.transportTrace)
+                    ?: diagnostic
         }
-        return result.getOrElse {
+        val result = attempt.result.getOrElse {
+            // Older peers may not implement this optional protocol. Profile sync still gets
+            // its own authenticated transport recovery, with the most recent candidate addresses.
             SyncPeerDiagnostics(
                 attemptId = attemptId,
                 localAppVersion = localAppVersion
             )
         }
+        return attempt.peer to result
     }
 
     private fun Throwable?.diagnosticMessage(): String? {
@@ -545,6 +557,7 @@ class DeviceSyncManager private constructor(context: Context) {
         transportGate: PeerSyncTransportGate? = null,
         operation: (TrustedPeer) -> T
     ): Pair<TrustedPeer, Result<T>> {
+        DeviceSyncTransportRecovery.requireActive()
         if (transportGate?.isOpen == true) {
             retryDiagnostics[category] = PeerSyncTransportGate.SKIPPED_DIAGNOSTIC
             return peer to Result.failure<T>(
@@ -578,6 +591,7 @@ class DeviceSyncManager private constructor(context: Context) {
         )?.let { diagnostic ->
             retryDiagnostics[category] = diagnostic
         }
+        DeviceSyncTransportRecovery.requireActive(attempt.result.exceptionOrNull())
         transportGate?.record(attempt.result.exceptionOrNull())
         return attempt.peer to attempt.result
     }
