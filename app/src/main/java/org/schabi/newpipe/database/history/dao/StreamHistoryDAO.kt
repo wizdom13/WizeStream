@@ -15,6 +15,7 @@ import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
 import java.time.OffsetDateTime
 import org.schabi.newpipe.database.BasicDAO
+import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.history.model.StreamHistoryEntry
@@ -307,6 +308,24 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         """
     )
     abstract fun countStatisticsForProfile(profileId: String): Single<Long>
+
+    /** Only IDs and timestamps are needed for an unfiltered chronological selection. */
+    @Transaction
+    @Query(
+        """
+        SELECT stream_history.stream_id AS streamId, MAX(access_date) AS latestAccessMillis
+        FROM stream_history
+        INNER JOIN streams ON streams.uid = stream_history.stream_id
+        WHERE stream_history.profile_id = :profileId
+        GROUP BY stream_history.stream_id
+        ORDER BY CASE WHEN :earliest THEN latestAccessMillis END ASC,
+            latestAccessMillis DESC, streamId ASC
+        """
+    )
+    abstract fun getChronologicalIndexForProfile(
+        profileId: String,
+        earliest: Boolean
+    ): Single<List<HistoryChronologicalRow>>
 
     /** A compact selection projection: no artwork, media metadata or UI items are hydrated. */
     @Transaction
