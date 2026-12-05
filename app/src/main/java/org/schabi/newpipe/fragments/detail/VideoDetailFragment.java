@@ -1408,6 +1408,9 @@ public final class VideoDetailFragment
             }
         });
 
+        // Details may be shown before the bound service delivers its player callback.
+        // Size this view without touching a separately owned playback surface.
+        DetailThumbnailLayout.ensureInitialLayout(binding);
         setupBottomPlayer();
         if (!playerHolder.isBound()) {
             setHeightThumbnail();
@@ -2807,7 +2810,7 @@ public final class VideoDetailFragment
                 isPlayerAvailable() && player.videoPlayerSelected(), playerAttached,
                 isFullscreen(), phoneDetailLayout,
                 DeviceUtils.isTv(requireContext()), DeviceUtils.isTablet(requireContext()));
-        final int layoutHeight = binding.detailThumbnailImageView.getLayoutParams().height;
+        final int layoutHeight = DetailThumbnailLayout.ensureInitialLayout(binding);
         final int thumbnailHeight = resolveThumbnailHeight(requestedThumbnailHeight, layoutHeight,
                 binding.detailThumbnailImageView.getHeight());
         final int playerHeight = usePinnedMode ? thumbnailHeight : 0;
@@ -2868,6 +2871,10 @@ public final class VideoDetailFragment
     }
 
     private void showContent() {
+        // Opening a downloaded or local item can reveal its metadata before the main-player
+        // surface is attached. Do not wait for the next scroll/layout callback to set spacing.
+        DetailThumbnailLayout.ensureInitialLayout(binding);
+        updatePinnedPlayerLayout();
         binding.detailContentRootHiding.setVisibility(View.VISIBLE);
     }
 
