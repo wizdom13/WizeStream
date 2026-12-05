@@ -36,13 +36,14 @@ public final class FullscreenOrientationPolicy {
             final int width,
             final int height,
             final float pixelWidthHeightRatio) {
-        if (width <= 0 || height <= 0) {
+        return classifyDisplayedAspectRatio(PlayerVideoGeometry.calculate(
+                width, height, 0, pixelWidthHeightRatio));
+    }
+
+    static VideoContentOrientation classifyDisplayedAspectRatio(final float aspectRatio) {
+        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0.0f) {
             return VideoContentOrientation.UNKNOWN;
         }
-
-        final float pixelRatio = pixelWidthHeightRatio > 0.0f
-                ? pixelWidthHeightRatio : 1.0f;
-        final float aspectRatio = width * pixelRatio / height;
         if (aspectRatio < PORTRAIT_MAX_ASPECT_RATIO) {
             return VideoContentOrientation.PORTRAIT;
         }
