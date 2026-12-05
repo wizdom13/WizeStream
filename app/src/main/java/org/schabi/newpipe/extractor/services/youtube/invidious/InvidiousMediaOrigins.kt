@@ -1,10 +1,17 @@
 package org.schabi.newpipe.extractor.services.youtube.invidious
 
+import java.io.IOException
 import java.net.URI
 
 /** Additional media servers explicitly trusted for one configured instance. Never discovered implicitly. */
 object InvidiousMediaOrigins {
     const val MAX_MEDIA_ORIGINS = 16
+
+    /** A policy denial, not a transient transport failure. The message exposes only the origin. */
+    class BlockedOriginException(uri: URI) : IOException(blockedMessage(uri))
+
+    fun isBlockedOrigin(error: Throwable): Boolean = generateSequence(error) { it.cause }
+        .take(16).any { it is BlockedOriginException }
 
     private data class Policy(val instance: String, val origins: List<String>)
 
