@@ -16,6 +16,23 @@ original installation record, signed archive, publisher pin, service ID and
 profile preference. These are same-build runtime-reset tests, not an APK
 upgrade or a reproduction of the reported failure.
 
+## Automated APK replacement coverage
+
+The dedicated Plugin APK upgrade workflow builds debug hosts from the exact 1.59.0
+and 1.60.0 release commits and the candidate, using one runner's debug signing key
+and the same debug application ID. It builds the native and legacy signed fixtures
+once against the 1.59.0 SDK. On a fresh Android 17 emulator it installs them into
+1.59.0, restarts the host, and uses `adb install -r` for each successive version
+without clearing or uninstalling the application. Each verification checks startup
+registration, both installation records, signature and publisher pin, the active
+profile and persisted plugin preference. The test never reinstalls the plugins on
+the updated host. It stops at the first failing stage and preserves its output.
+
+This is a real package-manager update of debug builds with synthetic plugins, not
+a test of the production-signed APKs or the reporter's actual Dailymotion and
+Internet Archive packages. Results are pending execution of the workflow; the
+original issue remains open until verified on the reported configuration.
+
 ## Real upgrade verification
 
 On a disposable Android 17 device or emulator with compatible signed APKs:
