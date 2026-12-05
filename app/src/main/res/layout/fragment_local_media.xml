@@ -147,6 +147,13 @@
                         android:text="@string/local_media_genres" />
 
                     <com.google.android.material.chip.Chip
+                        android:id="@+id/localMediaAudioMetadataFilters"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/local_media_more_filters" />
+
+                    <com.google.android.material.chip.Chip
                         android:id="@+id/localMediaAudioPlaylists"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
@@ -186,6 +193,13 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/local_media_folders" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/localMediaVideoMetadataFilters"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/local_media_more_filters" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/localMediaVideoPlaylists"
