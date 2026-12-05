@@ -327,6 +327,11 @@ class HistoryHomeNavigationTest {
                     awaitHistory(owner, trace, "History while refresh completes")
                     assertTrue("Refresh did not complete", completed.await(20, TimeUnit.SECONDS))
                     assertTrue("Refresh must persist its episode", database.feedDAO().getMemberships(subscriptionId).isNotEmpty())
+                    await(owner, trace, "History owns toolbar after feed refresh") { activity ->
+                        val actionBar = activity.supportActionBar
+                        actionBar?.title?.toString() == activity.getString(R.string.title_activity_history) &&
+                            actionBar?.customView?.id != R.id.feed_group_toolbar
+                    }
                     assertTrue("Main thread stopped responding: ${trace.summary()}", trace.maximumMainDelayMillis() < 5_000)
                 } catch (failure: Throwable) {
                     trace.dumpThreads(failure.toString())
