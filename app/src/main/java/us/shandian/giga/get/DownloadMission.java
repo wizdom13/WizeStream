@@ -31,7 +31,6 @@ import org.schabi.newpipe.streams.io.SharpStream;
 import org.schabi.newpipe.streams.io.StoredFileHelper;
 import us.shandian.giga.postprocessing.Postprocessing;
 import us.shandian.giga.service.DownloadManagerService;
-import us.shandian.giga.util.Utility;
 
 import static org.schabi.newpipe.BuildConfig.DEBUG;
 
@@ -744,7 +743,7 @@ public class DownloadMission extends Mission {
     void writeThisToFile() {
         synchronized (LOCK) {
             if (metadata == null) return;
-            Utility.writeToFile(metadata, this);
+            MissionMetadataStore.write(metadata, this);
             writingToFile = false;
         }
     }
@@ -967,7 +966,7 @@ public class DownloadMission extends Mission {
             if (metadata == null) {
                 return true;
             }
-            final boolean result = metadata.delete();
+            final boolean result = MissionMetadataStore.delete(metadata);
             metadata = null;
             return result;
         }
