@@ -9,6 +9,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.Normalizer
 import java.util.Locale
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
@@ -16,6 +17,10 @@ import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.profiles.ProfileManager
+
+internal fun normalizeDiscoveryText(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC)
+    .lowercase(Locale.ROOT).replace(Regex("[\\s\\p{Z}]+"), " ").trim()
 
 internal data class DiscoveryRules(
     val interests: List<String> = emptyList(),
@@ -45,17 +50,24 @@ internal data class DiscoveryRules(
             is PlaylistInfoItem -> item.uploaderName
             else -> ""
         }
-        return "${item.name} ${uploader.orEmpty()}".lowercase(Locale.ROOT)
+        return normalizeDiscoveryText("${item.name} ${uploader.orEmpty()}")
     }
 }
 
-class DiscoveryPersonalization private constructor(private val rules: DiscoveryRules, private val watched: Set<String>) {
+class DiscoveryPersonalization private constructor(
+    private val rules: DiscoveryRules,
+    private val watched: Set<String>,
+    private val profileId: String
+) {
     fun <T : InfoItem> apply(items: List<T>): List<T> = rules.apply(items, watched)
+
+    /** Restored and offscreen kiosks may hold settings from before another kiosk edited them. */
+    fun isCurrent(context: Context): Boolean = profileId == ProfileManager.getActiveProfileId(context) && rules == rules(context)
 
     companion object {
         private const val PREFIX = "discovery_"
 
-        private fun terms(text: String): List<String> = text.split(',', '\n').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct().take(100)
+        private fun terms(text: String): List<String> = text.split(',', '\n').map(::normalizeDiscoveryText).filter { it.isNotEmpty() }.distinct().take(100)
 
         private fun rules(context: Context): DiscoveryRules {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
@@ -70,14 +82,15 @@ class DiscoveryPersonalization private constructor(private val rules: DiscoveryR
 
         /** Call on an IO scheduler: history is consulted only when requested. */
         @JvmStatic
-        fun load(context: Context): DiscoveryPersonalization {
+        fun load(context: Context): DiscoveryPersonalization = load(context) { profile ->
+            NewPipeDatabase.getInstance(context).streamHistoryDAO().discoveryWatchedKeysForProfile(profile)
+        }
+
+        internal fun load(context: Context, readWatched: (String) -> List<String>): DiscoveryPersonalization {
             val rules = rules(context)
-            val watched = if (rules.hideWatched) {
-                NewPipeDatabase.getInstance(context).streamHistoryDAO().discoveryWatchedKeys().toSet()
-            } else {
-                emptySet()
-            }
-            return DiscoveryPersonalization(rules, watched)
+            val profile = ProfileManager.getActiveProfileId(context)
+            val watched = if (rules.hideWatched) readWatched(profile).toSet() else emptySet()
+            return DiscoveryPersonalization(rules, watched, profile)
         }
 
         @JvmStatic
