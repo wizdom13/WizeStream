@@ -211,6 +211,12 @@ object DetailRenderingDiagnostics {
                 if (view is SurfaceView) put("surfaceValid", view.holder.surface.isValid)
                 if (view is ImageView) put("drawablePresent", view.drawable != null)
                 if (view is TextView) {
+                    val textLayout = view.layout
+                    put("textLayoutPresent", textLayout != null)
+                    put("textLayoutWidth", textLayout?.width ?: JSONObject.NULL)
+                    put("textLayoutHeight", textLayout?.height ?: JSONObject.NULL)
+                    put("textPaintAlpha", view.paint.alpha)
+                    put("layoutRequested", view.isLayoutRequested)
                     put("textLength", view.text.length)
                     put("textLines", view.lineCount)
                     put("maxLines", view.maxLines)
