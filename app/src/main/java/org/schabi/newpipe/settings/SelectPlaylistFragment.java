@@ -7,7 +7,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -19,7 +18,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.schabi.newpipe.NewPipeDatabase;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.AppDatabase;
-import org.schabi.newpipe.database.LocalItem;
 import org.schabi.newpipe.database.playlist.PlaylistLocalItem;
 import org.schabi.newpipe.database.playlist.PlaylistMetadataEntry;
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity;
@@ -33,7 +31,6 @@ import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.util.image.CoilHelper;
 
 import java.util.List;
-import java.util.Vector;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -42,12 +39,9 @@ public class SelectPlaylistFragment extends DialogFragment {
 
     private OnSelectedListener onSelectedListener = null;
 
-    private ProgressBar progressBar;
-    private TextView emptyView;
-    private RecyclerView recyclerView;
-    private Disposable disposable = null;
-
-    private List<PlaylistLocalItem> playlists = new Vector<>();
+    private SearchableContentPicker<PlaylistLocalItem> picker;
+    private Disposable disposable;
+    private String profileId;
 
     public void setOnSelectedListener(final OnSelectedListener listener) {
         onSelectedListener = listener;
@@ -67,24 +61,34 @@ public class SelectPlaylistFragment extends DialogFragment {
     public View onCreateView(@NonNull final LayoutInflater inflater, final ViewGroup container,
                              final Bundle savedInstanceState) {
         final View v = inflater.inflate(R.layout.select_playlist_fragment, container, false);
-        progressBar = v.findViewById(R.id.progressBar);
-        recyclerView = v.findViewById(R.id.items_list);
-        emptyView = v.findViewById(R.id.empty_state_view);
-
-        recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
-        final SelectPlaylistAdapter playlistAdapter = new SelectPlaylistAdapter();
-        recyclerView.setAdapter(playlistAdapter);
+        final RecyclerView recyclerView = v.findViewById(R.id.items_list);
+        recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        recyclerView.setAdapter(new SelectPlaylistAdapter());
+        picker = new SearchableContentPicker<>(v, item -> {
+            if (item instanceof PlaylistMetadataEntry entry) {
+                return entry.getOrderingName();
+            } else if (item instanceof PlaylistRemoteEntity entry) {
+                return entry.getOrderingName();
+            }
+            return "";
+        }, R.string.no_playlist_bookmarked_yet);
+        profileId = ProfileManager.getActiveProfileId(requireContext());
 
         loadPlaylists();
         return v;
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
+    public void onDestroyView() {
         if (disposable != null) {
             disposable.dispose();
+            disposable = null;
         }
+        if (picker != null) {
+            picker.close();
+            picker = null;
+        }
+        super.onDestroyView();
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -92,15 +96,11 @@ public class SelectPlaylistFragment extends DialogFragment {
     //////////////////////////////////////////////////////////////////////////*/
 
     private void loadPlaylists() {
-        progressBar.setVisibility(View.VISIBLE);
-        recyclerView.setVisibility(View.GONE);
-        emptyView.setVisibility(View.GONE);
-
         final AppDatabase database = NewPipeDatabase.getInstance(requireContext());
         final LocalPlaylistManager localPlaylistManager = new LocalPlaylistManager(database,
-                ProfileManager.getActiveProfileId(requireContext()));
+                profileId);
         final RemotePlaylistManager remotePlaylistManager = new RemotePlaylistManager(database,
-                ProfileManager.getActiveProfileId(requireContext()));
+                profileId);
 
         disposable = getMergedOrderedPlaylists(localPlaylistManager, remotePlaylistManager)
                 .observeOn(AndroidSchedulers.mainThread())
@@ -108,24 +108,31 @@ public class SelectPlaylistFragment extends DialogFragment {
     }
 
     private void displayPlaylists(final List<PlaylistLocalItem> newPlaylists) {
-        playlists = newPlaylists;
-        progressBar.setVisibility(View.GONE);
-        emptyView.setVisibility(newPlaylists.isEmpty() ? View.VISIBLE : View.GONE);
-        recyclerView.setVisibility(newPlaylists.isEmpty() ? View.GONE : View.VISIBLE);
+        if (picker != null && isAdded()
+                && profileId.equals(ProfileManager.getActiveProfileId(requireContext()))) {
+            picker.replace(newPlaylists);
+        }
     }
 
     protected void onError(final Throwable e) {
-        ErrorUtil.showSnackbar(requireActivity(), new ErrorInfo(e,
-                UserAction.UI_ERROR, "Loading playlists"));
+        if (picker != null && isAdded()) {
+            picker.replace(List.of());
+            ErrorUtil.showSnackbar(requireActivity(), new ErrorInfo(e,
+                    UserAction.UI_ERROR, "Loading playlists"));
+        }
     }
 
     /*//////////////////////////////////////////////////////////////////////////
     // Handle actions
     //////////////////////////////////////////////////////////////////////////*/
 
-    private void clickedItem(final int position) {
+    private void clickedItem(final int position, final PlaylistLocalItem selectedItem) {
+        if (picker == null || !isAdded()
+                || !profileId.equals(ProfileManager.getActiveProfileId(requireContext()))
+                || picker.getItemAt(position) != selectedItem) {
+            return;
+        }
         if (onSelectedListener != null) {
-            final LocalItem selectedItem = playlists.get(position);
 
             if (selectedItem instanceof PlaylistMetadataEntry) {
                 final PlaylistMetadataEntry entry = ((PlaylistMetadataEntry) selectedItem);
@@ -163,17 +170,23 @@ public class SelectPlaylistFragment extends DialogFragment {
         @Override
         public void onBindViewHolder(@NonNull final SelectPlaylistItemHolder holder,
                                      final int position) {
-            final PlaylistLocalItem selectedItem = playlists.get(position);
+            final PlaylistLocalItem selectedItem = picker.getItemAt(position);
+            if (selectedItem == null) {
+                holder.view.setOnClickListener(null);
+                return;
+            }
 
             if (selectedItem instanceof PlaylistMetadataEntry entry) {
                 holder.titleView.setText(entry.getOrderingName());
-                holder.view.setOnClickListener(view -> clickedItem(position));
+                holder.view.setOnClickListener(view ->
+                        clickedItem(holder.getBindingAdapterPosition(), selectedItem));
                 CoilHelper.INSTANCE.loadPlaylistThumbnail(holder.thumbnailView,
                         entry.getThumbnailUrl());
 
             } else if (selectedItem instanceof PlaylistRemoteEntity entry) {
                 holder.titleView.setText(entry.getOrderingName());
-                holder.view.setOnClickListener(view -> clickedItem(position));
+                holder.view.setOnClickListener(view ->
+                        clickedItem(holder.getBindingAdapterPosition(), selectedItem));
                 CoilHelper.INSTANCE.loadPlaylistThumbnail(holder.thumbnailView,
                         entry.getThumbnailUrl());
             }
@@ -181,7 +194,7 @@ public class SelectPlaylistFragment extends DialogFragment {
 
         @Override
         public int getItemCount() {
-            return playlists.size();
+            return picker == null ? 0 : picker.getItemCount();
         }
 
         public class SelectPlaylistItemHolder extends RecyclerView.ViewHolder {
