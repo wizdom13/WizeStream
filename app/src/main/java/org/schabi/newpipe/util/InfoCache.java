@@ -129,6 +129,10 @@ public final class InfoCache {
                 ServiceHelper.getCacheExpirationMillis(info.getServiceId()));
         synchronized (LRU_CACHE) {
             final String key = keyOf(serviceId, url, cacheType);
+            if (expirationMillis <= 0) {
+                LRU_CACHE.remove(key);
+                return;
+            }
             final int cost = InfoCacheCost.units(info);
             if (cost > MAX_CACHE_UNITS) {
                 // A single huge extractor result must not displace the entire warm cache.
