@@ -67,6 +67,28 @@ class RealtimeTranslationSessionTest {
     }
 
     @Test
+    fun failedTranslationCanRetryAfterCooldownWithoutEvictingSuccessfulTranslations() {
+        val h = Harness()
+        h.offer("translated source")
+        h.finish("result")
+        h.offer("temporary failure")
+        h.finish(null)
+
+        h.time = RealtimeTranslationSession.FAILURE_CACHE_MS - 1
+        repeat(100) { h.offer("temporary failure") }
+        assertEquals(2, h.reads.size)
+        assertEquals("temporary failure", h.session.displayText("temporary failure"))
+
+        h.time++
+        h.offer("translated source")
+        assertEquals("result", h.session.displayText("translated source"))
+        h.offer("temporary failure")
+        assertEquals(3, h.reads.size)
+        h.finish("recovered")
+        assertEquals("recovered", h.session.displayText("temporary failure"))
+    }
+
+    @Test
     fun cacheIsBoundedAndEvictsOldEntries() {
         val h = Harness()
         repeat(1000) { index ->
