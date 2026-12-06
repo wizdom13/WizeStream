@@ -11,13 +11,15 @@ import org.schabi.newpipe.util.StreamFilterSelection
 class HistorySelectionCriteria(
     selectedStreamFilters: String,
     contextualSearchQuery: String,
-    private val dateFrom: Long,
-    private val dateTo: Long
+    internal val dateFrom: Long,
+    internal val dateTo: Long
 ) {
     private val selection = StreamFilterSelection.parse(selectedStreamFilters)
     private val query = contextualSearchQuery.lowercase(Locale.ROOT)
 
-    fun isUnfiltered(): Boolean = !selection.isActive && query.isEmpty() &&
+    internal fun isDateOnly(): Boolean = !selection.isActive && query.isEmpty()
+
+    fun isUnfiltered(): Boolean = isDateOnly() &&
         dateFrom == Long.MIN_VALUE && dateTo == Long.MAX_VALUE
 
     private fun matchesTextAndDate(title: String, uploader: String, date: OffsetDateTime): Boolean = HistoryViewOptions.inDateRange(date.toLocalDate(), dateFrom, dateTo) &&
