@@ -23,8 +23,8 @@ internal class RadioStationAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val station = getItem(position)
         holder.title.text = station.name
-        holder.details.text = station.details
-        holder.details.isVisible = station.details.isNotBlank()
+        holder.details.text = RadioStationDetails.label(station, holder.itemView.context::getString)
+        holder.details.isVisible = true
         CoilHelper.loadRadioLogo(holder.logo, station.logoUrl)
         holder.actions.contentDescription = holder.itemView.context.getString(R.string.radio_station_actions, station.name)
         holder.actions.setOnClickListener { showActions(station) }
