@@ -64,6 +64,11 @@ public final class ContentBlockingSettingsFragment extends BasePreferenceFragmen
             });
             return true;
         });
+        requirePreference(R.string.blocked_keywords_preview_key)
+                .setOnPreferenceClickListener(preference -> {
+                    BlockedKeywordPreviewDialog.show(requireContext());
+                    return true;
+                });
         blockedChannelsPreference.setOnPreferenceClickListener(preference -> {
             showEntries(false);
             return true;
