@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blocked_keywords_preview_key" translatable="false">blocked_keywords_preview</string>
+    <string name="blocked_keywords_preview_title">Test blocked keywords</string>
+    <string name="blocked_keywords_preview_summary">Check which saved literal keyword matches a video title or uploader name</string>
+    <string name="blocked_keywords_preview_explanation">Literal keywords match any part of the text, ignoring case. Uploader names are checked only when that option is enabled. This preview does not apply regular expressions, channel or video blocks, allowed channels, or other visibility settings. Example text is not saved.</string>
+    <string name="blocked_keywords_preview_video_hint">Example video title</string>
+    <string name="blocked_keywords_preview_uploader_hint">Example uploader name</string>
+    <string name="blocked_keywords_preview_title_match">Title contains: %1$s</string>
+    <string name="blocked_keywords_preview_uploader_match">Uploader contains: %1$s</string>
+    <string name="blocked_keywords_preview_no_match">No matching literal keyword</string>
+</resources>
