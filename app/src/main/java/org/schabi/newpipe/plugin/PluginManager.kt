@@ -724,7 +724,11 @@ object PluginManager {
         val client = downloadClient()
         repeat(6) {
             val request = Request.Builder().url(current).header("User-Agent", DownloaderImpl.USER_AGENT).apply {
-                if (accept != null) header("Accept", accept)
+                if (accept != null) {
+                    header("Accept", accept)
+                    // Revalidate mutable indexes even when the host's shared client has a cache.
+                    header("Cache-Control", "no-cache")
+                }
             }.build()
             client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {

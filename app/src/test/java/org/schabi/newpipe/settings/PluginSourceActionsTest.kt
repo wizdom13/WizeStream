@@ -944,6 +944,7 @@ class PluginSourceActionsTest {
                 val screen = PluginSettingsFragment()
                 mount(screen, "settings")
                 drain()
+                assertTrue(requireNotNull(screen.findPreference<Preference>("plugins_check_installed_updates")).isEnabled)
                 val installedCategory = (0 until screen.preferenceScreen.preferenceCount)
                     .map { screen.preferenceScreen.getPreference(it) }
                     .filterIsInstance<PreferenceGroup>()
@@ -953,6 +954,7 @@ class PluginSourceActionsTest {
                 assertTrue(row.summary.toString().contains(context.getString(R.string.plugin_update) + " 2.0"))
                 row.onPreferenceClickListener!!.onPreferenceClick(row)
                 val menu = latestDialog().listView
+                assertTrue((0 until menu.adapter.count).any { menu.adapter.getItem(it).toString() == context.getString(R.string.plugin_updates_check_now) })
                 val update = (0 until menu.adapter.count).single { menu.adapter.getItem(it).toString() == context.getString(R.string.plugin_update) }
                 menu.performItemClick(menu.adapter.getView(update, null, menu), update, menu.adapter.getItemId(update))
                 shadowOf(Looper.getMainLooper()).idle()
@@ -1095,6 +1097,7 @@ class PluginSourceActionsTest {
         val placeholder = Request.Builder().url(catalogUrl).build()
         Mockito.`when`(client.newCall(Mockito.any(Request::class.java) ?: placeholder)).thenAnswer { invocation ->
             val request = invocation.getArgument<Request>(0)
+            assertEquals("no-cache", request.header("Cache-Control"))
             val catalog = if (request.url.toString() == catalogUrl) {
                 fixture.signed.catalog
             } else {
