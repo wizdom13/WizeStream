@@ -16,6 +16,7 @@ import org.schabi.newpipe.ktx.ViewUtils;
 import org.schabi.newpipe.local.LocalItemBuilder;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.util.DependentPreferenceHelper;
+import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.image.CoilHelper;
@@ -102,7 +103,8 @@ public class LocalStatisticStreamItemHolder extends LocalItemHolder {
         sponsorshipBadge.bind(item.getStreamEntity().getServiceId(),
                 item.getStreamEntity().getUrl());
 
-        itemVideoTitleView.setText(item.getStreamEntity().getTitle());
+        OriginalVideoTitles.bind(itemVideoTitleView, item.getStreamEntity().getServiceId(),
+                item.getStreamEntity().getUrl(), item.getStreamEntity().getTitle());
         itemUploaderView.setText(item.getStreamEntity().getUploader());
         StreamUploaderBinding.bind(itemView, item, itemBuilder);
 
