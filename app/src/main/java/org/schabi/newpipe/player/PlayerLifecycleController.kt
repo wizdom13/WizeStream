@@ -164,20 +164,22 @@ internal class PlayerLifecycleController(
 
     fun destroy() {
         if (Player.DEBUG) Log.d(Player.TAG, "destroy() called")
-        cancelPendingAudioTrackRecoveryRestart()
-        thumbnailController.cancel()
-        localMetadataController.cancel()
-        sleepTimerController.clear()
-        player.saveStreamProgressState()
-        setRecovery()
-        player.stopActivityBinding()
-        destroyPlayer()
-        broadcastController.unregister()
-        historyController.clear()
-        progressController.clear()
-        streamItemDisposable.clear()
-        player.clearLiveResume()
-        player.UIs().destroyAll(Any::class.java)
+        runPlaybackCleanup(
+            { cancelPendingAudioTrackRecoveryRestart() },
+            { thumbnailController.cancel() },
+            { localMetadataController.cancel() },
+            { sleepTimerController.clear() },
+            { player.saveStreamProgressState() },
+            { setRecovery() },
+            { player.stopActivityBinding() },
+            { destroyPlayer() },
+            { broadcastController.unregister() },
+            { historyController.clear() },
+            { progressController.clear() },
+            { streamItemDisposable.clear() },
+            { player.clearLiveResume() },
+            { player.UIs().destroyAll(Any::class.java) }
+        )
     }
 
     fun setRecovery() {
@@ -282,46 +284,33 @@ internal class PlayerLifecycleController(
         resetErrorRecovery: Boolean = true
     ) {
         if (Player.DEBUG) Log.d(Player.TAG, "destroyPlayer() called")
-        if (resetErrorRecovery) {
-            errorController.resetRecovery()
-        }
-        if (!preserveQueue) {
-            playbackParametersController.clearLiveCatchup()
-        }
-        historyController.stopLearningSession()
         val exoPlayer = player.getExoPlayer()
         val trackSelector = player.getTrackSelectorForLifecycle()
         val loadController = player.getLoadControllerForLifecycle()
-        // Stop receiving playback errors before UIs detach their video surfaces. Media3 may report
-        // a surface-detach timeout while the player is deliberately shutting down; surfacing that
-        // expected teardown failure would show an erroneous playback error to the user.
-        player.videoAdjustments.detach()
-        player.radioNowPlayingController.detach()
-        player.playbackInformation.detach()
-        player.abRepeat.detach()
-        exoPlayer?.removeListener(player.subtitleTiming)
-        player.subtitleTiming.setOffset(0)
-        exoPlayer?.removeListener(player)
-        player.UIs().call(PlayerUi::destroyPlayer)
-        audioController.releaseAudioSession()
-        try {
-            try {
-                disposePlayQueueManager()
-            } finally {
-                releasePlaybackEngine(exoPlayer, player::disposeAudioReactorForLifecycle)
-            }
-        } finally {
-            player.clearExoPlayerForLifecycle()
-            if (trackSelector != null) {
-                player.clearTrackSelectorForLifecycle(trackSelector)
-            }
-            if (loadController != null) {
-                player.clearLoadControllerForLifecycle(loadController)
-            }
-            if (player.isProgressLoopRunning) player.stopProgressLoop()
-            if (!preserveQueue) player.playQueue?.dispose()
-            org.schabi.newpipe.player.widget.PlaybackWidget.update(context, null)
-        }
+        // Stop receiving playback errors before UIs detach their video surfaces. Each cleanup
+        // step must still run if an earlier controller, surface or provider throws.
+        runPlaybackCleanup(
+            { if (resetErrorRecovery) errorController.resetRecovery() },
+            { if (!preserveQueue) playbackParametersController.clearLiveCatchup() },
+            { historyController.stopLearningSession() },
+            { player.videoAdjustments.detach() },
+            { player.radioNowPlayingController.detach() },
+            { player.playbackInformation.detach() },
+            { player.abRepeat.detach() },
+            { exoPlayer?.removeListener(player.subtitleTiming) },
+            { player.subtitleTiming.setOffset(0) },
+            { exoPlayer?.removeListener(player) },
+            { player.UIs().call(PlayerUi::destroyPlayer) },
+            { audioController.releaseAudioSession() },
+            { disposePlayQueueManager() },
+            { releasePlaybackEngine(exoPlayer, player::disposeAudioReactorForLifecycle) },
+            { player.clearExoPlayerForLifecycle() },
+            { if (trackSelector != null) player.clearTrackSelectorForLifecycle(trackSelector) },
+            { if (loadController != null) player.clearLoadControllerForLifecycle(loadController) },
+            { if (player.isProgressLoopRunning) player.stopProgressLoop() },
+            { if (!preserveQueue) player.playQueue?.dispose() },
+            { org.schabi.newpipe.player.widget.PlaybackWidget.update(context, null) }
+        )
     }
 
     private fun cancelPendingAudioTrackRecoveryRestart() {
