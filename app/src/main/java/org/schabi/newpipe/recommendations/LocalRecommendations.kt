@@ -70,9 +70,18 @@ object LocalRecommendations {
     @JvmStatic
     @Synchronized
     fun configure(context: Context, values: Map<String, Boolean>, excludedTopics: String) {
-        val editor = prefs(context).edit()
-        values.forEach { (name, value) -> editor.putBoolean(key(context, name), value) }
-        editor.putString(key(context, "topics"), excludedTopics.take(4000)).apply()
+        val preferences = prefs(context)
+        val prefix = "${profile(context)}:"
+        val editor = preferences.edit()
+        // A queued event must not become eligible again after learning is paused or disabled.
+        val learningChanged = values.any { (name, value) ->
+            (name == "enabled" || name == "paused") && preferences.getBoolean(prefix + name, false) != value
+        }
+        if (learningChanged) {
+            editor.putLong(prefix + "generation", System.nanoTime())
+        }
+        values.forEach { (name, value) -> editor.putBoolean(prefix + name, value) }
+        editor.putString(prefix + "topics", excludedTopics.take(4000)).apply()
     }
 
     @JvmStatic
