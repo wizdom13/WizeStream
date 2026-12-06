@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -30,6 +33,8 @@ import org.schabi.newpipe.player.helper.PlayerHolder
 object LiveChatRepository {
     private const val MAX_AUTOMATIC_RETRIES = 3
     private const val RETRY_DELAY_MILLIS = 1_000L
+    private const val HEALTHY_POLLS = 10
+    private const val POLL_DELAY_MILLIS = 1_000L
 
     private data class Feed(
         val scope: CoroutineScope,
@@ -74,39 +79,56 @@ object LiveChatRepository {
     internal fun observe(
         positionProvider: suspend () -> Long? = { null },
         retryDelayMillis: Long = RETRY_DELAY_MILLIS,
+        pollDelayMillis: Long = POLL_DELAY_MILLIS,
         factory: () -> BulletCommentsExtractor
     ): Flow<Result<List<BulletCommentsInfoItem>>> = flow {
+        // The budget is per collection, not shared between different visible chat sources.
         var failures = 0
-        while (currentCoroutineContext().isActive) {
-            var extractor: BulletCommentsExtractor? = null
-            var retry = false
+        val connection = flow<Result<List<BulletCommentsInfoItem>>> connection@{
+            val extractor = factory()
             try {
-                extractor = factory()
                 extractor.fetchPage()
                 if (extractor.isDisabled) {
                     emit(Result.failure(LiveChatUnavailableException()))
-                    return@flow
+                    return@connection
                 }
                 // Set replay position before starting the extractor's asynchronous first poll.
                 positionProvider()?.let(extractor::setCurrentPlayPosition)
                 extractor.initialPage
+                var successfulPolls = 0
                 while (currentCoroutineContext().isActive) {
-                    emit(Result.success(extractor.liveMessages.orEmpty()))
-                    delay(1000)
+                    val messages = extractor.liveMessages.orEmpty()
+                    // An empty initial poll can precede a failed asynchronous network request.
+                    // Require a sustained run of healthy polls before granting a new retry budget.
+                    if (successfulPolls < HEALTHY_POLLS) successfulPolls++
+                    if (successfulPolls == HEALTHY_POLLS) failures = 0
+                    emit(Result.success(messages))
+                    delay(pollDelayMillis)
                     positionProvider()?.let(extractor::setCurrentPlayPosition)
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                emit(Result.failure(error))
-                failures++
-                retry = failures <= MAX_AUTOMATIC_RETRIES
             } finally {
-                extractor?.disconnect()
+                extractor.disconnect()
             }
-            if (!retry) return@flow
-            delay(retryDelayMillis * failures)
         }
+        // retryWhen handles upstream failures only: a cancelled or failed UI collector must
+        // never be mistaken for a broken extractor or cause another network connection.
+        emitAll(
+            connection.retryWhen { error, _ ->
+                if (error is CancellationException || error !is Exception) throw error
+                failures++
+                if (failures > MAX_AUTOMATIC_RETRIES) {
+                    false
+                } else {
+                    emit(Result.failure(error))
+                    delay(retryDelayMillis * failures)
+                    true
+                }
+            }.catch { error ->
+                if (error is CancellationException || error !is Exception) throw error
+                // Deliver the terminal failure once and finish normally, as before.
+                emit(Result.failure(error))
+            }
+        )
     }
 
     /** Media3 player state is main-thread-confined, even while extraction runs on IO. */
