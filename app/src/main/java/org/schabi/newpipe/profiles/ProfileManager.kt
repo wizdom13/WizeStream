@@ -20,6 +20,7 @@ object ProfileManager {
     private const val CREATED_AT_SUFFIX = "_created_at"
     private const val UPDATED_AT_SUFFIX = "_updated_at"
     private const val SYNC_TOMBSTONES_KEY = "wizestream_profile_sync_tombstones"
+    private const val PENDING_LOCAL_CLEANUP_KEY = "wizestream_profile_pending_local_cleanup"
 
     private val lock = Any()
     private val canonicalProfileIdPattern =
@@ -202,22 +203,30 @@ object ProfileManager {
     fun deleteProfile(context: Context, profileId: String): Boolean = prepareProfileDeletion(context, profileId)?.invoke() ?: false
 
     // Capture authorization before deleting Room rows, so relocking cannot interrupt final cleanup.
-    internal fun prepareProfileDeletion(context: Context, profileId: String): (() -> Boolean)? = synchronized(lock) {
+    internal fun prepareProfileDeletion(
+        context: Context,
+        profileId: String,
+        trackCleanup: Boolean = false
+    ): (() -> Boolean)? = synchronized(lock) {
         if (!canDeleteProfile(context, profileId)) return null
         val appContext = context.applicationContext
         return@synchronized {
             // Archive readers take their own monitor before consulting ProfileManager. Never
             // hold the profile lock while waiting for those monitors during deletion.
-            org.schabi.newpipe.local.feed.archive.forgetProfileFeedArchive(appContext, profileId)
-            org.schabi.newpipe.local.comments.CommentArchive.forgetProfile(appContext, profileId)
-            org.schabi.newpipe.player.LiveChatRecorder.forgetProfile(appContext, profileId)
-            val deleted = synchronized(lock) { deleteProfileMetadata(appContext, profileId) }
+            clearProfileArchives(appContext, profileId)
+            val deleted = synchronized(lock) { deleteProfileMetadata(appContext, profileId, trackCleanup) }
             if (deleted) clearDeletedProfilePreferences(appContext, profileId)
             deleted
         }
     }
 
-    private fun deleteProfileMetadata(context: Context, profileId: String): Boolean {
+    private fun clearProfileArchives(context: Context, profileId: String) {
+        org.schabi.newpipe.local.feed.archive.forgetProfileFeedArchive(context, profileId)
+        org.schabi.newpipe.local.comments.CommentArchive.forgetProfile(context, profileId)
+        org.schabi.newpipe.player.LiveChatRecorder.forgetProfile(context, profileId)
+    }
+
+    private fun deleteProfileMetadata(context: Context, profileId: String, trackCleanup: Boolean): Boolean {
         val prefs = preferences(context)
         ensureInitialized(context, prefs)
         val ids = profileIds(prefs).toMutableSet()
@@ -239,10 +248,44 @@ object ProfileManager {
         if (prefs.getString(ACTIVE_PROFILE_ID_PREFERENCE_KEY, DEFAULT_PROFILE_ID) == profileId) {
             editor.putString(ACTIVE_PROFILE_ID_PREFERENCE_KEY, fallbackId(prefs))
         }
+        // Commit the recovery marker together with the local tombstone. If the Room transaction
+        // is interrupted after this commit, recovery can repeat the profile-scoped cleanup.
+        if (trackCleanup) {
+            editor.putStringSet(PENDING_LOCAL_CLEANUP_KEY, pendingCleanupIds(prefs) + profileId)
+        }
         // ProfileDeletionManager holds the Room cleanup transaction until this suppression is
         // durable, so a restart cannot export the removed rows as remote deletions.
         check(editor.commit()) { "Unable to save local profile deletion" }
         return true
+    }
+
+    private fun pendingCleanupIds(prefs: SharedPreferences): Set<String> = prefs.getStringSet(PENDING_LOCAL_CLEANUP_KEY, emptySet()).orEmpty().toSet()
+
+    /** Never resume deletion of a live profile or one lacking a committed local tombstone. */
+    internal fun pendingLocalCleanups(context: Context): Set<String> = synchronized(lock) {
+        val prefs = preferences(context)
+        val pending = pendingCleanupIds(prefs)
+        if (pending.isEmpty()) return@synchronized emptySet()
+        ensureInitialized(context, prefs)
+        val live = profileIds(prefs)
+        val tombstones = syncTombstones(prefs)
+        pending.filterTo(linkedSetOf()) { isCanonicalProfileId(it) && it !in live && it in tombstones }
+    }
+
+    internal fun repeatDeletedProfileCleanup(context: Context, profileId: String) {
+        check(profileId in pendingLocalCleanups(context)) { "No committed local profile cleanup" }
+        clearProfileArchives(context, profileId)
+        clearDeletedProfilePreferences(context, profileId)
+    }
+
+    internal fun completeLocalCleanup(context: Context, profileId: String) = synchronized(lock) {
+        val prefs = preferences(context)
+        val pending = pendingCleanupIds(prefs)
+        if (profileId in pending) {
+            check(prefs.edit().putStringSet(PENDING_LOCAL_CLEANUP_KEY, pending - profileId).commit()) {
+                "Unable to save completed profile cleanup"
+            }
+        }
     }
 
     private fun clearDeletedProfilePreferences(context: Context, profileId: String) {
