@@ -64,6 +64,7 @@ class SettingsToolbarLayoutTest {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val main = categories(activity)
+                main.expandForDestination(LearningSettingsFragment::class.java.name)
                 // Release builds end at Learning Mode rather than the debug-only category.
                 main.findPreference<Preference>(activity.getString(R.string.debug_pref_screen_key))?.let {
                     main.preferenceScreen.removePreference(it)
