@@ -552,16 +552,35 @@ public final class ContentBlockingHelper {
                     || AiSListRepository.isListed(serviceId, aiBlockedChannels, url, name);
         }
 
+        /**
+         * Finds a saved literal match, independent of other blocking and visibility rules.
+         *
+         * @param value example title to match
+         * @return the first matching keyword, or null when none matches
+         */
+        @Nullable
+        public String firstTitleKeyword(@Nullable final String value) {
+            return LiteralKeywordMatcher.first(normalize(value), blockedKeywords);
+        }
+
+        /**
+         * Finds a literal uploader match only when the existing opt-in is enabled.
+         *
+         * @param value example uploader name to match
+         * @return the first matching keyword, or null when disabled or unmatched
+         */
+        @Nullable
+        public String firstUploaderKeyword(@Nullable final String value) {
+            return matchKeywordsInChannelNames ? firstTitleKeyword(value) : null;
+        }
+
         private boolean containsKeyword(@Nullable final String... values) {
             for (final String value : values) {
                 if (regexFilters.matches(value)) {
                     return true;
                 }
-                final String normalized = normalize(value);
-                for (final String keyword : blockedKeywords) {
-                    if (normalized.contains(keyword)) {
-                        return true;
-                    }
+                if (firstTitleKeyword(value) != null) {
+                    return true;
                 }
             }
             return false;
