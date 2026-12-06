@@ -111,9 +111,8 @@ internal class RadioStationStore(context: Context, private val profileId: String
     }
 
     fun delete(): Unit = synchronized(lock) {
-        preferences.edit {
-            remove(profileId)
-            remove("$profileId.sortOrder")
+        check(preferences.edit().remove(profileId).remove("$profileId.sortOrder").commit()) {
+            "Unable to delete saved radio stations"
         }
     }
 
