@@ -20,6 +20,29 @@ class RecentUndoActionsTest {
     }
 
     @Test
+    fun queuedUndoDoesNotExecuteAfterProfileSwitch() {
+        val store = UndoHistory()
+        var calls = 0
+        val id = store.record("one", "Playlist", {
+            calls++
+            true
+        }, now = 1)
+        val operation = requireNotNull(store.claim(id, "one", 2))
+
+        val success = executeRecentUndo("one", { "two" }, operation)
+        store.finish(id, success)
+
+        assertFalse(success)
+        assertEquals(0, calls)
+        assertNull(store.claim(id, "two", 3))
+        val retry = requireNotNull(store.claim(id, "one", 3))
+        assertTrue(executeRecentUndo("one", { "one" }, retry))
+        assertEquals(1, calls)
+        store.finish(id, true)
+        assertTrue(store.snapshot("one", 4).isEmpty())
+    }
+
+    @Test
     fun claimPreventsDoubleUndoAndFailedUndoRemainsAvailable() {
         val store = UndoHistory()
         val id = store.record("one", "Playlist", { true }, now = 1)
