@@ -40,7 +40,8 @@ public final class KioskInfo extends ListInfo<StreamInfoItem> {
     public static ListExtractor.InfoItemsPage<StreamInfoItem> getMoreItems(
             final StreamingService service, final String url, final Page page)
             throws IOException, ExtractionException {
-        return service.getKioskList().getExtractorByUrl(url, page).getPage(page);
+        return KioskBrowsePages.streamsOnly(
+                service.getKioskList().getExtractorByUrl(url, page).getPage(page));
     }
 
     public static KioskInfo getInfo(final String url) throws IOException, ExtractionException {
@@ -65,8 +66,8 @@ public final class KioskInfo extends ListInfo<StreamInfoItem> {
                 extractor.getLinkHandler(),
                 extractor.getName());
 
-        final ListExtractor.InfoItemsPage<StreamInfoItem> itemsPage
-                = ExtractorHelper.getItemsPageOrLogError(info, extractor);
+        final ListExtractor.InfoItemsPage<StreamInfoItem> itemsPage = KioskBrowsePages
+                .streamsOnly(ExtractorHelper.getItemsPageOrLogError(info, extractor));
         info.setRelatedItems(itemsPage.getItems());
         info.setNextPage(itemsPage.getNextPage());
 

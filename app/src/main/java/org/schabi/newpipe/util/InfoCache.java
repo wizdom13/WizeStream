@@ -67,6 +67,7 @@ public final class InfoCache {
         COMMENTS,
         PLAYLIST,
         KIOSK,
+        KIOSK_BROWSE,
     }
 
     public static InfoCache getInstance() {

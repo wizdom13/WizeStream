@@ -47,6 +47,14 @@ class PluginContractTest {
         assertTrue(native.isApiCompatible)
         WizeStreamPluginApi.requireCompatible(native, 1051000)
         assertThrows(PluginException::class.java) { WizeStreamPluginApi.requireCompatible(native, 1050999) }
+        val mixedKiosks = manifest(
+            api = "2.0",
+            extra = mapOf(
+                "host" to "wizestream",
+                "requiredCapabilities" to JsonArray(listOf("mixed-item-kiosks"))
+            )
+        )
+        WizeStreamPluginApi.requireCompatible(mixedKiosks, 1051000)
         val unsupported = manifest(api = "2.0", extra = mapOf("host" to "wizestream", "requiredCapabilities" to JsonArray(listOf("unknown-capability"))))
         assertThrows(PluginException::class.java) { WizeStreamPluginApi.requireCompatible(unsupported, 1051000) }
         assertFalse(manifest(api = "2.1", extra = mapOf("host" to "wizestream")).isApiCompatible)
