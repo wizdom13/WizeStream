@@ -8,13 +8,12 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.util.InfoCache
 import org.schabi.newpipe.util.Localization
 
-/** Apply committed content-country preferences without depending on a settings view lifecycle. */
+/** Apply committed content locale preferences without depending on a settings view lifecycle. */
 object ContentCountryPreferences {
     fun observe(context: Context): SharedPreferences.OnSharedPreferenceChangeListener {
         val app = context.applicationContext
-        val key = app.getString(R.string.content_country_key)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
-            if (changedKey == null || changedKey == key) applyCurrent(app)
+            if (affectsContentLocale(app, changedKey)) applyCurrent(app)
         }
         PreferenceManager.getDefaultSharedPreferences(app).registerOnSharedPreferenceChangeListener(listener)
         applyCurrent(app)
@@ -22,7 +21,15 @@ object ContentCountryPreferences {
     }
 
     @JvmStatic
+    fun affectsContentLocale(context: Context, key: String?): Boolean = key == null ||
+        key == context.getString(R.string.content_country_key) ||
+        key == context.getString(R.string.content_language_key)
+
+    @JvmStatic
     fun applyCurrent(context: Context) {
-        InfoCache.getInstance().updateContentCountry(Localization.getPreferredContentCountry(context))
+        InfoCache.getInstance().updateContentLocale(
+            Localization.getPreferredLocalization(context),
+            Localization.getPreferredContentCountry(context)
+        )
     }
 }
