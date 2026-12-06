@@ -50,7 +50,6 @@ internal class PackageValidator(context: Context) {
     private val context: Context = context.applicationContext
     private val packageManager: PackageManager = this.context.packageManager
     private val platformSignature: String = getSystemSignature()
-    private val callerChecked = mutableMapOf<String, Pair<Int, Boolean>>()
 
     /**
      * Checks whether the caller attempting to connect to a [MediaLibraryService] is known.
@@ -60,33 +59,17 @@ internal class PackageValidator(context: Context) {
      * @return `true` if the caller is known, `false` otherwise.
      */
     fun isKnownCaller(callingPackage: String, callingUid: Int): Boolean {
-        // If the caller has already been checked, return the previous result here.
-        val (checkedUid, checkResult) = callerChecked[callingPackage] ?: Pair(0, false)
-        if (checkedUid == callingUid) {
-            return checkResult
-        }
+        // Recheck authorization: notification listener access can change while the service
+        // is alive, and a package may disappear or be invisible to the package manager.
+        val callerPackageInfo = try {
+            buildCallerInfo(callingPackage)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } ?: return false
 
-        /**
-         * Because some of these checks can be slow, we save the results in [callerChecked] after
-         * this code is run.
-         *
-         * In particular, there's little reason to recompute the calling package's certificate
-         * signature (SHA-256) each call.
-         *
-         * This is safe to do as we know the UID matches the package's UID (from the check above),
-         * and app UIDs are set at install time. Additionally, a package name + UID is guaranteed to
-         * be constant until a reboot. (After a reboot then a previously assigned UID could be
-         * reassigned.)
-         */
-
-        // Build the caller info for the rest of the checks here.
-        val callerPackageInfo = buildCallerInfo(callingPackage)
-            ?: error("Caller wasn't found in the system?")
-
-        // Verify that things aren't ... broken. (This test should always pass.)
-        check(callerPackageInfo.uid == callingUid) {
-            "Caller's package UID doesn't match caller's actual UID?"
-        }
+        if (callerPackageInfo.uid != callingUid) return false
 
         val callerSignature = callerPackageInfo.signature
 
@@ -127,8 +110,6 @@ internal class PackageValidator(context: Context) {
             logUnknownCaller(callerPackageInfo)
         }
 
-        // Save our work for next time.
-        callerChecked[callingPackage] = Pair(callingUid, isCallerKnown)
         return isCallerKnown
     }
 
