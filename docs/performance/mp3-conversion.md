@@ -19,10 +19,16 @@ downloads. Keep the original test input intact between runs. Compare logcat
 overall duration. Verify the output plays to completion with the expected
 duration, bitrate, metadata and artwork. Test cancellation before replacement.
 
-The aggregate timing includes extractor and decoder work, encoding and writes to
-the temporary file. It does not isolate LAME CPU time, and excludes later
-artwork finalization. No content URI, filename or title is logged. These changes
-remove repeated I/O work; an end-to-end speedup has not been measured.
+The successful conversion log also separates `codecAndInput` (extractor reads,
+codec queueing and dequeue waits), `encode` (PCM preparation and Java LAME,
+excluding measured output writes), `tempOutput` (buffered destination writes,
+flush and close, including metadata), and `encoderFinish` (encoder finalization
+excluding output writes). These are wall-clock intervals, not CPU utilization
+or independent measurements of asynchronous decoder execution. Setup, buffer
+release, cleanup and other unclassified time remain in the aggregate transcode
+duration, and later artwork finalization is excluded. No content URI, filename
+or title is logged. Compare the stage measurements before selecting a native
+backend or changing the pipeline; an end-to-end speedup has not been measured.
 
 ## Opt-in host encoder comparison (#1709)
 
