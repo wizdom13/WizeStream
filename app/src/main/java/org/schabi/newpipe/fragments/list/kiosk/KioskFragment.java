@@ -167,6 +167,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     @Override
     public void onPause() {
+        KioskPullToRefresh.finish(getView());
         pluginRefresh.pause();
         cancelPluginRefresh();
         super.onPause();
@@ -174,6 +175,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     @Override
     public void onDestroyView() {
+        KioskPullToRefresh.unbind(getView());
         pluginRefresh.pause();
         cancelPluginRefresh();
         super.onDestroyView();
@@ -262,6 +264,22 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
                              @Nullable final ViewGroup container,
                              @Nullable final Bundle savedInstanceState) {
         return inflater.inflate(R.layout.fragment_kiosk, container, false);
+    }
+
+    @Override
+    protected void initViews(final View rootView, final Bundle savedInstanceState) {
+        super.initViews(rootView, savedInstanceState);
+        KioskPullToRefresh.bind(rootView, itemsList,
+                () -> !TextUtils.isEmpty(kioskId) && !isLoading.get()
+                        && !hasActiveStreamSelection(),
+                this::reloadContent);
+    }
+
+    @Override
+    public void showLoading() {
+        super.showLoading();
+        // Use the existing kiosk loading indicator after the pull gesture.
+        KioskPullToRefresh.finish(getView());
     }
 
     /*//////////////////////////////////////////////////////////////////////////
