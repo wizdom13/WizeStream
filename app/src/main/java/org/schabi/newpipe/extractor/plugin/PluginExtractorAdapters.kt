@@ -49,13 +49,7 @@ object PluginExtractorAdapters {
     private fun <T> readDefault(extractor: InfoItemExtractor, methodName: String, read: () -> T, fallback: () -> T): T = try {
         read()
     } catch (failure: AbstractMethodError) {
-        val declaration = try {
-            extractor.javaClass.getMethod(methodName)
-        } catch (_: NoSuchMethodException) {
-            null
-        }
-        // An error thrown inside an implemented method is a plugin bug, not an absent default.
-        if (declaration != null && !declaration.declaringClass.isInterface) throw failure
+        PluginDefaultMethodCompat.requireMissingDefault(extractor, methodName, failure)
         fallback()
     }
 
