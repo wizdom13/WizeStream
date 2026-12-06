@@ -97,11 +97,36 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
         kioskTranslatedName = KioskTranslator.getTranslatedKioskName(kioskId, activity);
         name = kioskTranslatedName;
-        contentCountry = Localization.getPreferredContentCountry(requireContext());
+        if (savedInstanceState == null) {
+            contentCountry = Localization.getPreferredContentCountry(requireContext());
+        }
+    }
+
+    private boolean countryChanged() {
+        return !Localization.getPreferredContentCountry(requireContext()).equals(contentCountry);
+    }
+
+    private void reloadForCountryChange() {
+        currentNextPage = null;
+        reloadContent();
+    }
+
+    @Override
+    protected void doInitialLoadLogic() {
+        if (countryChanged()) {
+            reloadForCountryChange();
+            return;
+        }
+        super.doInitialLoadLogic();
     }
 
     @Override
     public void onResume() {
+        if (countryChanged()) {
+            // Do not let the base fragment resume a previously cancelled continuation.
+            currentNextPage = null;
+            wasLoading.set(false);
+        }
         super.onResume();
         if ("youtube_shorts".equals(kioskId)) {
             final String settings = LocalRecommendations.configurationToken(requireContext());
@@ -111,8 +136,9 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
             }
             localRecommendationSettings = settings;
         }
-        if (!Localization.getPreferredContentCountry(requireContext()).equals(contentCountry)
-                || (currentInfo != null && personalization == null && !isLoading.get())) {
+        if (countryChanged()) {
+            reloadForCountryChange();
+        } else if (currentInfo != null && personalization == null && !isLoading.get()) {
             reloadContent();
         }
         if (useAsFrontPage && activity != null) {
@@ -130,8 +156,8 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
         if (getView() != null && isResumed()
                 && getString(R.string.content_country_key).equals(key)) {
             ContentCountryPreferences.applyCurrent(requireContext());
-            if (!Localization.getPreferredContentCountry(requireContext()).equals(contentCountry)) {
-                reloadContent();
+            if (countryChanged()) {
+                reloadForCountryChange();
             }
         } else if (getView() != null && "youtube_shorts".equals(kioskId)
                 && IncognitoMode.KEY.equals(key)
@@ -181,6 +207,15 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     }
 
     @Override
+    protected void loadMoreItems() {
+        if (countryChanged()) {
+            reloadForCountryChange();
+            return;
+        }
+        super.loadMoreItems();
+    }
+
+    @Override
     public Single<ListExtractor.InfoItemsPage<StreamInfoItem>> loadMoreItemsLogic() {
         final android.content.Context context = requireContext().getApplicationContext();
         return ExtractorHelper.getMoreKioskItems(serviceId, url, currentNextPage)
@@ -202,7 +237,20 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     }
 
     @Override
+    public void handleNextItems(final ListExtractor.InfoItemsPage<StreamInfoItem> result) {
+        if (countryChanged()) {
+            reloadForCountryChange();
+            return;
+        }
+        super.handleNextItems(result);
+    }
+
+    @Override
     public void handleResult(@NonNull final KioskInfo result) {
+        if (countryChanged()) {
+            reloadForCountryChange();
+            return;
+        }
         super.handleResult(result);
 
         name = kioskTranslatedName;

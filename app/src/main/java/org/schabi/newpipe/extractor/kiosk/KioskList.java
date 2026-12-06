@@ -109,12 +109,7 @@ public class KioskList {
             final KioskExtractor kioskExtractor = ke.extractorFactory.createNewKiosk(service,
                     ke.handlerFactory.fromId(kioskId).getUrl(), kioskId);
 
-            if (forcedLocalization != null) {
-                kioskExtractor.forceLocalization(forcedLocalization);
-            }
-            if (forcedContentCountry != null) {
-                kioskExtractor.forceContentCountry(forcedContentCountry);
-            }
+            KioskLocaleSnapshot.apply(kioskExtractor, forcedLocalization, forcedContentCountry);
 
             return kioskExtractor;
         }
