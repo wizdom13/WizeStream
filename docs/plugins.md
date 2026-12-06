@@ -330,7 +330,8 @@ release with native plugin support. Raise this minimum if your plugin uses host 
 in a later release.
 
 `requiredCapabilities` lets a plugin reject a host that lacks a facility it relies on. Native
-API 2.0 currently advertises `profile-preferences`. Unknown required capabilities, a higher
+API 2.0 advertises `profile-preferences` and, on hosts with mixed discovery support,
+`mixed-item-kiosks`. Unknown required capabilities, a higher
 required host version, or a higher Android minimum cause rejection before code is loaded.
 The generated catalog copies these requirements from the manifest; the installer checks that
 catalog and signed package agree.
@@ -355,6 +356,21 @@ identity used by saved content, independently of installation order.
 Implement URL handling and whichever extractors the provider supports: streams, search, channels,
 playlists, comments, and kiosks. Use the host downloader and result types. Advertise capabilities
 accurately and return the documented unsupported results for unavailable features.
+
+### Mixed-item kiosks
+
+Providers can register a `KioskExtractor<InfoItem>` using the existing
+`KioskList.addKioskEntry` contract. Return ordinary `StreamInfoItem`,
+`PlaylistInfoItem`, and `ChannelInfoItem` values in the provider's intended order.
+Declare `"mixed-item-kiosks"` in the native package's `requiredCapabilities` and
+copy it into the signed catalog; earlier hosts reject that capability before loading
+the plugin. Keep stable kiosk IDs, canonical URLs, and validated continuations.
+
+The host's mixed discovery path renders existing item types with their normal navigation
+and content blocking. Legacy `KioskInfo` APIs remain stream-only and project away
+non-stream rows while retaining the continuation. Existing stream-only plugins do not
+need to change their manifest or implementation. Do not represent an album or archive
+collection as a fictitious playable video.
 
 ### Kiosk country and freshness
 
