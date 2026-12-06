@@ -196,9 +196,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean searchNavigationActive;
     private int lastMainTabPosition;
     private int pendingMainTabPosition = -1;
-    private int defaultToolbarHeight;
-    private int defaultFragmentTopMargin;
-    private int defaultNavigationRailWidth;
+    private MainNavigationChrome navigationChrome;
     /*//////////////////////////////////////////////////////////////////////////
     // Activity's LifeCycle
     //////////////////////////////////////////////////////////////////////////*/
@@ -267,10 +265,7 @@ public class MainActivity extends AppCompatActivity {
         drawerHeaderBinding = DrawerHeaderBinding.bind(drawerLayoutBinding.navigation
                 .getHeaderView(0));
         toolbarLayoutBinding = mainBinding.toolbarLayout;
-        defaultToolbarHeight = toolbarLayoutBinding.toolbar.getLayoutParams().height;
-        defaultFragmentTopMargin = ((ViewGroup.MarginLayoutParams)
-                mainBinding.fragmentHolder.getLayoutParams()).topMargin;
-        defaultNavigationRailWidth = mainBinding.mainNavigationRail.getLayoutParams().width;
+        navigationChrome = new MainNavigationChrome(mainBinding);
         org.schabi.newpipe.local.history.IncognitoToolbarUi.bindContentInset(
                 toolbarLayoutBinding, mainBinding.fragmentHolder);
         applyLargeScreenChrome();
@@ -1380,13 +1375,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void applySearchNavigationContentInsets(final boolean navigationRail) {
-        final int startInset = navigationRail ? getMainNavigationRailWidth() : 0;
-        final int bottomInset = navigationRail
-                ? 0 : org.schabi.newpipe.views.MainNavigationGeometry
-                .occupiedBottomHeight(mainBinding.mainBottomNavigation);
-        setSearchNavigationStartMargin(mainBinding.fragmentHolder, startInset);
-        setSearchNavigationStartMargin(mainBinding.toolbarLayout.getRoot(), startInset);
-        setSearchNavigationBottomMargin(mainBinding.fragmentHolder, bottomInset);
+        navigationChrome.applySearchInsets(navigationRail);
     }
 
     private void onMainNavigationGeometryChanged() {
@@ -1403,35 +1392,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void resetSearchNavigationContentInsets() {
-        setSearchNavigationStartMargin(mainBinding.fragmentHolder, 0);
-        setSearchNavigationStartMargin(mainBinding.toolbarLayout.getRoot(), 0);
-        setSearchNavigationBottomMargin(mainBinding.fragmentHolder, 0);
-    }
-
-    private static void setSearchNavigationStartMargin(@NonNull final View view,
-                                                       final int margin) {
-        if (!(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
-            return;
-        }
-        final ViewGroup.MarginLayoutParams params =
-                (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        if (params.getMarginStart() != margin) {
-            params.setMarginStart(margin);
-            view.setLayoutParams(params);
-        }
-    }
-
-    private static void setSearchNavigationBottomMargin(@NonNull final View view,
-                                                        final int margin) {
-        if (!(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
-            return;
-        }
-        final ViewGroup.MarginLayoutParams params =
-                (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        if (params.bottomMargin != margin) {
-            params.bottomMargin = margin;
-            view.setLayoutParams(params);
-        }
+        navigationChrome.resetSearchInsets();
     }
 
     private void notifySearchNavigationVisibilityChanged() {
@@ -1464,54 +1425,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public int getMainNavigationRailWidth() {
-        final int configuredWidth = mainBinding.mainNavigationRail.getLayoutParams().width;
-        return configuredWidth > 0 ? configuredWidth : defaultNavigationRailWidth;
+        return navigationChrome.getRailWidth();
     }
 
     private void applyLargeScreenChrome() {
-        final boolean compact = isCompactLargeScreenNavigationEnabled();
-        final int toolbarHeight = compact
-                ? getResources().getDimensionPixelSize(R.dimen.main_compact_toolbar_height)
-                : defaultToolbarHeight;
-        final int navigationRailWidth = compact
-                ? getResources().getDimensionPixelSize(
-                        R.dimen.main_compact_navigation_rail_width)
-                : defaultNavigationRailWidth;
-
-        setViewHeight(toolbarLayoutBinding.toolbar, toolbarHeight);
-        toolbarLayoutBinding.toolbar.setMinimumHeight(toolbarHeight);
-        setViewHeight(toolbarLayoutBinding.toolbarSearchContainer.getRoot(), toolbarHeight);
-        setViewHeight(toolbarLayoutBinding.toolbarContextualSearchContainer.getRoot(),
-                toolbarHeight);
-
-        final ViewGroup.MarginLayoutParams fragmentParams =
-                (ViewGroup.MarginLayoutParams) mainBinding.fragmentHolder.getLayoutParams();
-        final int privacyStatusHeight = toolbarLayoutBinding.incognitoStatus.getVisibility()
-                == View.VISIBLE ? toolbarLayoutBinding.incognitoStatus.getHeight() : 0;
-        final int fragmentTopMargin = (compact ? toolbarHeight : defaultFragmentTopMargin)
-                + privacyStatusHeight;
-        if (fragmentParams.topMargin != fragmentTopMargin) {
-            fragmentParams.topMargin = fragmentTopMargin;
-            mainBinding.fragmentHolder.setLayoutParams(fragmentParams);
-        }
-
-        final ViewGroup.LayoutParams navigationParams =
-                mainBinding.mainNavigationRail.getLayoutParams();
-        if (navigationParams.width != navigationRailWidth) {
-            navigationParams.width = navigationRailWidth;
-            mainBinding.mainNavigationRail.setLayoutParams(navigationParams);
-        }
-
+        navigationChrome.apply(isCompactLargeScreenNavigationEnabled());
         if (searchNavigationActive) {
             showMainNavigationForSearch();
-        }
-    }
-
-    private static void setViewHeight(@NonNull final View view, final int height) {
-        final ViewGroup.LayoutParams params = view.getLayoutParams();
-        if (params.height != height) {
-            params.height = height;
-            view.setLayoutParams(params);
         }
     }
 
