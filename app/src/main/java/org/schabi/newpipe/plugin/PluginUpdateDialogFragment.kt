@@ -23,21 +23,22 @@ class PluginUpdateDialogFragment : DialogFragment() {
     private lateinit var status: TextView
     private lateinit var items: LinearLayout
     private val selected = linkedSetOf<String>()
-    private var selectionInitialized = false
+    private val knownOffers = linkedSetOf<String>()
     private var current = PluginUpdateState()
     private var visibleOffers = emptyList<PluginUpdateOffer>()
     private var actionError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        selectionInitialized = savedInstanceState?.getBoolean("selection_initialized") ?: false
         selected += savedInstanceState?.getStringArrayList("selected").orEmpty()
+        knownOffers += savedInstanceState?.getStringArrayList("known_offers").orEmpty()
         PluginUpdateCoordinator.observe(requireContext()).observe(this) { state ->
             current = state
             if (dialog?.isShowing == true) render()
         }
         if (savedInstanceState == null && arguments?.getBoolean("check") == true) {
-            runCatching { PluginUpdateCoordinator.checkNow(requireContext()) }
+            current = PluginUpdateCoordinator.state(requireContext())
+            runCatching { startManualCheck() }
                 .onFailure { actionError = it.message }
         }
     }
@@ -81,7 +82,9 @@ class PluginUpdateDialogFragment : DialogFragment() {
                 if (batch?.finished == true && batch.restartRequired) {
                     PluginUpdateCoordinator.dismissBatch(requireContext(), batch.id)
                     NavigationHelper.restartApp(requireActivity())
-                } else if (batch == null) {
+                } else if (batch == null && visibleOffers.isEmpty()) {
+                    startManualCheck()
+                } else if (batch == null && !current.checking) {
                     val accepted = visibleOffers.filter { it.id in selected }
                     if (accepted.isNotEmpty()) {
                         PluginUpdateCoordinator.acceptUpdates(requireContext(), accepted)
@@ -104,8 +107,7 @@ class PluginUpdateDialogFragment : DialogFragment() {
                 if (batch != null && !batch.finished) {
                     PluginUpdateCoordinator.stopRemainingUpdates(requireContext(), batch.id)
                 } else {
-                    arguments?.putBoolean("automatic", false)
-                    PluginUpdateCoordinator.checkNow(requireContext())
+                    startManualCheck()
                 }
             }.onFailure { actionError = it.message }
             current = PluginUpdateCoordinator.state(requireContext())
@@ -121,7 +123,7 @@ class PluginUpdateDialogFragment : DialogFragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("selection_initialized", selectionInitialized)
+        outState.putStringArrayList("known_offers", ArrayList(knownOffers))
         outState.putStringArrayList("selected", ArrayList(selected))
     }
 
@@ -140,6 +142,14 @@ class PluginUpdateDialogFragment : DialogFragment() {
         }
     }
 
+    private fun startManualCheck() {
+        if (current.checking || current.batch?.finished == false) return
+        current.batch?.takeIf { it.finished }?.let { PluginUpdateCoordinator.dismissBatch(requireContext(), it.id) }
+        arguments?.putBoolean("automatic", false)
+        actionError = null
+        PluginUpdateCoordinator.checkNow(requireContext())
+    }
+
     private fun render() {
         val alert = dialog as? AlertDialog ?: return
         if (!canManage()) {
@@ -150,11 +160,12 @@ class PluginUpdateDialogFragment : DialogFragment() {
         val offered = if (arguments?.getBoolean("automatic") == true) current.promptOffers else current.offers
         val onlyPlugin = arguments?.getString("plugin")
         visibleOffers = offered.filter { onlyPlugin == null || it.installed.pluginId == onlyPlugin }
-        if (!selectionInitialized && visibleOffers.isNotEmpty()) {
-            selected += visibleOffers.map { it.id }
-            selectionInitialized = true
-        }
-        selected.retainAll(visibleOffers.map { it.id }.toSet())
+        val visibleIds = visibleOffers.mapTo(linkedSetOf()) { it.id }
+        // Select newly discovered offers, but retain deliberate deselections for unchanged offers.
+        selected.retainAll(visibleIds)
+        selected += visibleIds - knownOffers
+        knownOffers.clear()
+        knownOffers += visibleIds
         items.removeAllViews()
         status.text = buildString {
             append(
@@ -170,6 +181,9 @@ class PluginUpdateDialogFragment : DialogFragment() {
                 )
             )
             if (batch?.finished == true && batch.restartRequired) append("\n\n" + getString(R.string.plugin_updates_restart_message))
+            if (batch == null && !current.checking && visibleOffers.isEmpty()) {
+                append("\n\n" + getString(R.string.plugin_updates_no_offer_help))
+            }
             if (current.checkFailures.isNotEmpty() && batch == null) {
                 if (visibleOffers.isNotEmpty()) append("\n\n" + getString(R.string.plugin_updates_check_failures))
                 current.checkFailures.forEach { (source, error) -> append("\n\n$source\n${error.take(300)}") }
@@ -182,9 +196,10 @@ class PluginUpdateDialogFragment : DialogFragment() {
                     text = offerLabel(offer)
                     isChecked = offer.id in selected
                     setPadding(0, dp(6), 0, dp(6))
+                    isEnabled = !current.checking
                     setOnCheckedChangeListener { _, checked ->
                         if (checked) selected += offer.id else selected -= offer.id
-                        alert.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = selected.isNotEmpty()
+                        alert.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = !current.checking && selected.isNotEmpty()
                     }
                 }
                 addRow(offer.installed.pluginId, check)
@@ -209,16 +224,22 @@ class PluginUpdateDialogFragment : DialogFragment() {
         }
         alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
             visibility = if (batch == null || batch.finished && batch.restartRequired) View.VISIBLE else View.GONE
-            setText(if (batch == null) R.string.plugin_updates_selected else R.string.plugin_updates_restart_now)
-            isEnabled = batch != null || selected.isNotEmpty()
+            setText(
+                when {
+                    batch != null -> R.string.plugin_updates_restart_now
+                    visibleOffers.isEmpty() -> R.string.plugin_updates_check_now
+                    else -> R.string.plugin_updates_selected
+                }
+            )
+            isEnabled = batch != null || !current.checking && (visibleOffers.isEmpty() || selected.isNotEmpty())
         }
         alert.getButton(AlertDialog.BUTTON_NEGATIVE).setText(
             if (batch?.finished == true && !batch.restartRequired) R.string.ok else R.string.plugin_updates_later
         )
         alert.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
-            visibility = if (batch?.finished == true) View.GONE else View.VISIBLE
-            setText(if (batch == null) R.string.plugin_updates_check_now else R.string.plugin_updates_download_cancel)
-            isEnabled = if (batch == null) !current.checking else !batch.stopRequested
+            visibility = if (batch == null && visibleOffers.isEmpty()) View.GONE else View.VISIBLE
+            setText(if (batch == null || batch.finished) R.string.plugin_updates_check_now else R.string.plugin_updates_download_cancel)
+            isEnabled = if (batch == null || batch.finished) !current.checking else !batch.stopRequested
         }
     }
 
