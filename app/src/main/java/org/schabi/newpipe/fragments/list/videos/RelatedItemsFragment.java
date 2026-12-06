@@ -31,7 +31,6 @@ import org.schabi.newpipe.util.ContentBlockingHelper;
 
 import com.google.android.material.chip.Chip;
 
-import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -40,7 +39,6 @@ import io.reactivex.rxjava3.core.Single;
 
 public class RelatedItemsFragment extends BaseListInfoFragment<InfoItem, RelatedItemsInfo>
         implements SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final String INFO_KEY = "related_info_key";
     private static final String WIDE_DETAIL_LAYOUT_KEY = "wide_detail_layout_key";
 
     private RelatedItemsInfo relatedItemsInfo;
@@ -216,7 +214,10 @@ public class RelatedItemsFragment extends BaseListInfoFragment<InfoItem, Related
 
     @Override
     protected Single<RelatedItemsInfo> loadResult(final boolean forceLoad) {
-        return Single.fromCallable(() -> relatedItemsInfo);
+        return RelatedItemsRecovery.load(relatedItemsInfo,
+                () -> org.schabi.newpipe.util.ExtractorHelper
+                        .getStreamInfo(serviceId, url, forceLoad)
+                        .map(RelatedItemsInfo::new));
     }
 
     @Override
@@ -278,18 +279,17 @@ public class RelatedItemsFragment extends BaseListInfoFragment<InfoItem, Related
     @Override
     public void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putSerializable(INFO_KEY, relatedItemsInfo);
-        outState.putString(TOPIC_KEY, selectedTopic);
+        saveViewState(outState, selectedTopic);
+    }
+
+    static void saveViewState(@NonNull final Bundle outState, @NonNull final String topic) {
+        outState.putString(TOPIC_KEY, topic);
     }
 
     @Override
     protected void onRestoreInstanceState(@NonNull final Bundle savedState) {
         super.onRestoreInstanceState(savedState);
         selectedTopic = savedState.getString(TOPIC_KEY, "");
-        final Serializable serializable = savedState.getSerializable(INFO_KEY);
-        if (serializable instanceof RelatedItemsInfo) {
-            this.relatedItemsInfo = (RelatedItemsInfo) serializable;
-        }
     }
 
     @Override
