@@ -8,6 +8,8 @@ package org.schabi.newpipe.fragments.list.kiosk;
 import org.schabi.newpipe.recommendations.LocalRecommendations;
 
 import android.os.Bundle;
+import android.content.Context;
+import android.util.Pair;
 import android.content.SharedPreferences;
 import org.schabi.newpipe.local.history.IncognitoMode;
 import android.text.TextUtils;
@@ -20,6 +22,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.evernote.android.state.State;
 
@@ -37,6 +40,10 @@ import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.fragments.list.BaseListInfoFragment;
 import org.schabi.newpipe.settings.ContentCountryPreferences;
+import org.schabi.newpipe.player.helper.PlayerHolder;
+import org.schabi.newpipe.profiles.KidsMode;
+import org.schabi.newpipe.profiles.ProfileManager;
+import org.schabi.newpipe.util.ServiceVisibility;
 import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.KioskTranslator;
@@ -45,6 +52,9 @@ import org.schabi.newpipe.util.Localization;
 import java.util.List;
 
 import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInfo> {
     @State
@@ -55,6 +65,10 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     private DiscoveryPersonalization personalization;
     private String localRecommendationSettings;
+    private final PluginKioskRefreshController pluginRefresh = new PluginKioskRefreshController(
+            this::canRefreshPluginKiosk, this::refreshPluginKiosk);
+    private Disposable pluginRefreshWorker;
+    private long pluginRefreshGeneration;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Views
@@ -148,6 +162,83 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
                 showSnackBarError(new ErrorInfo(e, UserAction.UI_ERROR, "Setting kiosk title"));
             }
         }
+        pluginRefresh.resume(serviceId);
+    }
+
+    @Override
+    public void onPause() {
+        pluginRefresh.pause();
+        cancelPluginRefresh();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroyView() {
+        pluginRefresh.pause();
+        cancelPluginRefresh();
+        super.onDestroyView();
+    }
+
+    private void cancelPluginRefresh() {
+        pluginRefreshGeneration++;
+        if (pluginRefreshWorker != null) {
+            pluginRefreshWorker.dispose();
+            pluginRefreshWorker = null;
+        }
+    }
+
+    private boolean canRefreshPluginKiosk() {
+        final View view = getView();
+        final Context context = getContext();
+        return context != null && isResumed() && view != null && view.isShown()
+                && view.hasWindowFocus() && itemsList != null
+                && currentInfo != null && currentInfo.getServiceId() == serviceId
+                && !isLoading.get() && !isErrorPanelVisible()
+                && itemsList.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                && !itemsList.isComputingLayout() && !itemsList.canScrollVertically(-1)
+                && !hasActiveStreamSelection() && !PlayerHolder.getInstance().isPlayerOpen()
+                && pluginRefreshWorker == null && !KidsMode.isEnabled(context)
+                && !TextUtils.isEmpty(url)
+                && Localization.getPreferredContentCountry(context).equals(contentCountry)
+                && ServiceVisibility.isVisible(context, serviceId);
+    }
+
+    private void refreshPluginKiosk() {
+        final Context context = requireContext().getApplicationContext();
+        final int targetService = serviceId;
+        final String targetUrl = url;
+        final ContentCountry targetCountry = contentCountry;
+        final String targetProfile = ProfileManager.getActiveProfileId(context);
+        final View targetView = getView();
+        final long token = ++pluginRefreshGeneration;
+        pluginRefreshWorker = ExtractorHelper.getKioskInfo(targetService, targetUrl, true)
+                .map(info -> new Pair<>(info, DiscoveryPersonalization.load(context)))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(snapshot -> {
+                    if (token != pluginRefreshGeneration) {
+                        return;
+                    }
+                    pluginRefreshWorker = null;
+                    if (!canRefreshPluginKiosk() || getView() != targetView
+                            || serviceId != targetService || !targetUrl.equals(url)
+                            || !targetCountry.equals(contentCountry)
+                            || !targetProfile.equals(ProfileManager.getActiveProfileId(context))
+                            || !snapshot.first.getErrors().isEmpty()
+                            || snapshot.first.getRelatedItems().isEmpty()) {
+                        return;
+                    }
+                    personalization = snapshot.second;
+                    currentInfo = snapshot.first;
+                    currentNextPage = currentInfo.getNextPage();
+                    infoListAdapter.clearStreamItemList();
+                    handleResult(currentInfo);
+                }, error -> {
+                    if (token == pluginRefreshGeneration) {
+                        // An automatic refresh must not replace the existing list with an error.
+                        pluginRefreshWorker = null;
+                    }
+                });
     }
 
     @Override
@@ -199,6 +290,8 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     @Override
     public Single<KioskInfo> loadResult(final boolean forceReload) {
+        cancelPluginRefresh();
+        pluginRefresh.firstPageRequested(serviceId, isResumed());
         ContentCountryPreferences.applyCurrent(requireContext());
         contentCountry = Localization.getPreferredContentCountry(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
@@ -217,6 +310,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
 
     @Override
     public Single<ListExtractor.InfoItemsPage<StreamInfoItem>> loadMoreItemsLogic() {
+        cancelPluginRefresh();
         final android.content.Context context = requireContext().getApplicationContext();
         return ExtractorHelper.getMoreKioskItems(serviceId, url, currentNextPage)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
