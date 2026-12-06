@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_new_title">What’s new in settings</string>
+    <string name="settings_new_count">%1$d new</string>
+    <string name="settings_new_empty">You’re all caught up</string>
+    <string name="settings_new_mark_all">Mark all as seen</string>
+</resources>
