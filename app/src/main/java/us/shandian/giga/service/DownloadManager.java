@@ -21,6 +21,7 @@ import us.shandian.giga.get.DownloadMission;
 import us.shandian.giga.get.FinishedMission;
 import us.shandian.giga.get.MetadataOnlyFinishedMission;
 import us.shandian.giga.get.Mission;
+import us.shandian.giga.get.MissionMetadataStore;
 import us.shandian.giga.get.sqlite.FinishedMissionStore;
 import org.schabi.newpipe.local.search.ContextualSearchHelper;
 import org.schabi.newpipe.streams.io.StoredDirectoryHelper;
@@ -137,7 +138,7 @@ public class DownloadManager {
     }
 
     private void loadPendingMissions(Context ctx) {
-        File[] subs = mPendingMissionsDir.listFiles();
+        File[] subs = MissionMetadataStore.pendingFiles(mPendingMissionsDir);
 
         if (subs == null) {
             Log.e(TAG, "listFiles() returned null");
@@ -154,13 +155,10 @@ public class DownloadManager {
         Log.i(TAG, "using '" + tempDir + "' as temporal directory");
 
         for (File sub : subs) {
-            if (!sub.isFile()) continue;
-            if (sub.getName().equals(".tmp")) continue;
-
-            DownloadMission mis = Utility.readFromFile(sub);
+            DownloadMission mis = MissionMetadataStore.read(sub);
             if (mis == null) {
                 //noinspection ResultOfMethodCallIgnored
-                sub.delete();
+                MissionMetadataStore.delete(sub);
                 continue;
             }
 
@@ -169,7 +167,7 @@ public class DownloadManager {
                 // Move to finished missions instead of deleting
                 setFinished(mis);
                 //noinspection ResultOfMethodCallIgnored
-                sub.delete();
+                MissionMetadataStore.delete(sub);
                 continue;
             }
 
@@ -178,7 +176,7 @@ public class DownloadManager {
                 // Only delete if it's truly unrecoverable (not just progress lost)
                 if (mis.storage == null) {
                     //noinspection ResultOfMethodCallIgnored
-                    sub.delete();
+                    MissionMetadataStore.delete(sub);
                     continue;
                 }
             }
@@ -243,7 +241,7 @@ public class DownloadManager {
             // create metadata file
             while (true) {
                 mission.metadata = new File(mPendingMissionsDir, String.valueOf(mission.timestamp));
-                if (!mission.metadata.isFile() && !mission.metadata.exists()) {
+                if (!MissionMetadataStore.exists(mission.metadata)) {
                     try {
                         if (!mission.metadata.createNewFile())
                             throw new RuntimeException("Cant create download metadata file");
@@ -259,7 +257,11 @@ public class DownloadManager {
             mMissionsPending.add(mission);
 
             // Before continue, save the metadata in case the internet connection is not available
-            Utility.writeToFile(mission.metadata, mission);
+            if (!MissionMetadataStore.write(mission.metadata, mission)) {
+                mission.errCode = DownloadMission.ERROR_FILE_CREATION;
+                mission.errObject = new IOException("Cannot persist download metadata");
+                return;
+            }
 
             if (mission.storage == null) {
                 // noting to do here
