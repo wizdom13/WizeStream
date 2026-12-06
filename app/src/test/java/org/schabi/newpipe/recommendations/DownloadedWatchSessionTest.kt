@@ -160,6 +160,50 @@ class DownloadedWatchSessionTest {
     }
 
     @Test
+    fun pausingAndResumingLearningRetiresAnUnresolvedDownloadedWatch() {
+        current = item()
+        session.start(requireNotNull(current))
+        worker.triggerActions()
+        LocalRecommendations.configure(context, mapOf("paused" to true), "")
+        LocalRecommendations.configure(context, mapOf("paused" to false), "")
+        main.triggerActions()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertFalse(preferences.contains("$profile:model"))
+
+        // Fresh active playback may still contribute after learning resumes.
+        tracker.update(true)
+        repeat(3) {
+            SystemClock.sleep(5000)
+            tracker.update(true)
+        }
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertEquals(0.5, weight(), 0.0)
+    }
+
+    @Test
+    fun disablingAndEnablingLearningRetiresAnUnresolvedDownloadedWatch() {
+        current = item()
+        session.start(requireNotNull(current))
+        worker.triggerActions()
+        LocalRecommendations.configure(context, mapOf("enabled" to false), "")
+        LocalRecommendations.configure(context, mapOf("enabled" to true), "")
+        main.triggerActions()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertFalse(preferences.contains("$profile:model"))
+    }
+
+    @Test
+    fun unchangedLearningSettingsDoNotRetireAnUnresolvedDownloadedWatch() {
+        current = item()
+        session.start(requireNotNull(current))
+        worker.triggerActions()
+        LocalRecommendations.configure(context, mapOf("enabled" to true, "paused" to false, "shorts" to true), "")
+        main.triggerActions()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertEquals(1.0, weight(), 0.0)
+    }
+
+    @Test
     fun onlineQueueUsingDownloadedMediaKeepsOneInitialSignalAcrossMetadataAndEngineResumes() {
         val item = requireNotNull(SinglePlayQueue(source.info()).item)
         assertFalse(item.isLocalMedia)
