@@ -12,7 +12,6 @@ import com.google.android.material.color.MaterialColors
 import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.R
 import org.schabi.newpipe.settings.preferencesearch.PreferenceSearchItem
-import org.schabi.newpipe.settings.preferencesearch.SettingsSearchIndex
 
 /** Stable preference identities, never localized labels or Android resource ID numbers. */
 internal data class NewSettingState(val version: Int, val known: Set<String>, val unseen: Set<String>) {
@@ -28,11 +27,21 @@ internal data class NewSettingState(val version: Int, val known: Set<String>, va
 class NewSettingsTracker(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("new_settings_indicators", Context.MODE_PRIVATE)
-    private val entries = SettingsSearchIndex.build(context).entries.distinctBy(::identity)
+    private val entries = SettingsIndicatorIndex.entries(context)
+    private val entryIds = entries.associateWith(::identity)
+    private var indicatorSnapshot: IndicatorSnapshot? = null
+
+    private data class IndicatorSnapshot(
+        val ids: Set<String>,
+        val items: List<PreferenceSearchItem>,
+        val keys: Map<String, Int>,
+        val fragments: Map<String, Int>,
+        val groups: Map<String, Int>
+    )
 
     init {
         synchronized(LOCK) {
-            val available = entries.map(::identity).toSet()
+            val available = entryIds.values.toSet()
             val previousVersion = prefs.getInt("version", 0)
             val previous = NewSettingState(
                 previousVersion,
@@ -61,9 +70,26 @@ class NewSettingsTracker(context: Context) {
 
     private fun unseenIds(): Set<String> = prefs.getStringSet("unseen", emptySet()).orEmpty()
 
-    fun unseen(): List<PreferenceSearchItem> {
+    fun unseen(): List<PreferenceSearchItem> = indicators().items
+
+    private fun indicators(): IndicatorSnapshot {
         val ids = unseenIds()
-        return entries.filter { identity(it) in ids }.sortedWith(compareBy({ it.breadcrumbs }, { it.title }))
+        indicatorSnapshot?.let { if (it.ids == ids) return it }
+        val items = entries.filter { entryIds.getValue(it) in ids }.sortedWith(compareBy({ it.breadcrumbs }, { it.title }))
+        val keys = mutableMapOf<String, Int>()
+        val fragments = mutableMapOf<String, Int>()
+        val groups = mutableMapOf<String, Int>()
+        fun increment(counts: MutableMap<String, Int>, key: String) {
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+        for (item in items) {
+            increment(keys, item.key)
+            val destination = destination(item) ?: continue
+            increment(fragments, destination)
+            nestedParent(destination)?.let { increment(fragments, it) }
+            ExpandableSettingsGroups.groupFor(destination)?.let { increment(groups, it) }
+        }
+        return IndicatorSnapshot(ids.toSet(), items, keys, fragments, groups).also { indicatorSnapshot = it }
     }
 
     fun acknowledge(item: PreferenceSearchItem): Boolean = synchronized(LOCK) {
@@ -83,22 +109,14 @@ class NewSettingsTracker(context: Context) {
 
     fun decorate(preference: Preference, title: TextView?) {
         if (title == null) return
-        val items = unseen()
+        val indicators = indicators()
         val key = preference.key
         val fragment = preference.fragment
         val count = when {
-            key?.startsWith("settings_group_") == true -> items.count {
-                val destination = destination(it) ?: return@count false
-                ExpandableSettingsGroups.groupFor(destination) == key.removePrefix("settings_group_")
-            }
-
-            fragment != null -> items.count {
-                val destination = destination(it) ?: return@count false
-                destination == fragment || nestedParent(destination) == fragment
-            }
-
-            else -> items.count { it.key == key }
-        }
+            key?.startsWith("settings_group_") == true -> indicators.groups[key.removePrefix("settings_group_")]
+            fragment != null -> indicators.fragments[fragment]
+            else -> key?.let { indicators.keys[it] }
+        } ?: 0
         if (count == 0) return
         val suffix = if (fragment != null || key?.startsWith("settings_group_") == true) {
             "  " + app.getString(R.string.settings_new_count, count)

@@ -23,8 +23,24 @@ public final class SettingsSearchIndex {
     }
 
     public static PreferenceSearcher build(final Context context) {
+        return build(context, true);
+    }
+
+    /**
+     * Builds stable labels for new-setting indicators without current preference values.
+     *
+     * @param context context supplying the current resources
+     * @return the indicator-only index
+     */
+    public static PreferenceSearcher buildForIndicators(final Context context) {
+        return build(context, false);
+    }
+
+    private static PreferenceSearcher build(final Context context,
+                                            final boolean includePreferenceValues) {
         final PreferenceSearchConfiguration configuration = new PreferenceSearchConfiguration();
-        final PreferenceParser parser = new PreferenceParser(context, configuration);
+        final PreferenceParser parser = new PreferenceParser(context, configuration,
+                includePreferenceValues);
         final PreferenceSearcher searcher = new PreferenceSearcher(configuration);
         for (final SettingsResourceRegistry.SettingRegistryEntry entry
                 : SettingsResourceRegistry.getInstance().getAllEntries()) {
