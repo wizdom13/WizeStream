@@ -3,4 +3,6 @@
     <exclude domain="sharedpref" path="local_recommendations.xml" />
     <exclude domain="sharedpref" path="offline_library_ownership.xml" />
     <exclude domain="sharedpref" path="launcher_shortcuts.xml" />
+    <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml" />
+    <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />
 </full-backup-content>
