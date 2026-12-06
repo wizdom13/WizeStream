@@ -55,6 +55,48 @@ Set `ANDROID_HOME`, or put `sdk.dir=/absolute/path/android-sdk` in a local, untr
 Use `-PpluginSigningKey=/private/path/key.pk8` and
 `-PpluginPublicKey=/private/path/public.der` if keys are stored elsewhere.
 
+## Kiosk freshness and localization
+
+The sample intentionally advertises no kiosk until you implement a real provider listing.
+For a discovery extractor, use a stable kiosk ID and a fresh extractor on each first-page
+request. Advertise only supported countries and languages with
+`getSupportedCountries()` and `getSupportedLocalizations()`; the host resolves unsupported
+preferences to the service defaults. Capture `extractorLocalization` and
+`extractorContentCountry` in the extractor when it is first used, after the host's forced
+overrides are applied. Use the provider's documented country/locale parameter where available.
+
+[`ExampleKioskLocale.kt`](src/main/kotlin/org/example/wizestream/demo/ExampleKioskLocale.kt)
+provides a validated language header and a locale scope for URL-based pagination. For example,
+inside your own `KioskExtractor`:
+
+```kotlin
+private val locale by lazy {
+    ExampleKioskLocale.capture(extractorLocalization, extractorContentCountry)
+}
+// Use locale.acceptLanguage for an HTTP language hint if supported by the provider.
+// After validating a provider next URL, use locale.nextPage(nextUrl).
+// In getPage(), call locale.requireMatching(page) before validating the URL and fetching it.
+```
+
+The helper's `Page.id` example applies only when that field is not already a provider cursor.
+For other pagination schemes, include locale and query identity in a provider-specific token;
+preserve existing cursor/ID state. Never request an unvalidated continuation. Language headers
+do not guarantee regional ranking or change actual geographic access restrictions. Do not
+introduce browser cookies or bypass verification to imitate a homepage.
+
+Hosts with the new freshness policy cap plugin kiosk cache lifetime at 60 seconds (or a shorter
+provider lifetime) and revalidate an idle, visible kiosk approximately every two minutes.
+Do not implement an independent background timer in a plugin. Retain provider ordering, honor
+host cancellation, and return bounded results. Stream metadata cache lifetime remains separate.
+These patterns use existing API 2.0 methods; no new required capability or host-version bump is
+needed merely to adopt them. Older hosts will not provide the new automatic refresh behavior.
+
+Run the offline locale and continuation tests with:
+
+```bash
+./gradlew -p plugin-template test
+```
+
 ## Give the service its own icon
 
 Replace `src/main/resources/icon.png` with your service's **square, single-color PNG

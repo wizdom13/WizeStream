@@ -45,6 +45,11 @@ val sdkJar = file(
 )
 val desugarConfig by configurations.creating
 
+// Exercise the real host SDK in tests without bundling host classes in the plugin.
+configurations.testImplementation {
+    extendsFrom(configurations.compileOnly.get())
+}
+
 dependencies {
     // The app supplies these classes. Keep them out of the plugin archive and DEX.
     compileOnly(files(sdkJar))
@@ -53,6 +58,7 @@ dependencies {
     compileOnly("org.jsoup:jsoup:${property("jsoupVersion")}")
     compileOnly("org.apache.commons:commons-lang3:${property("lang3Version")}")
     compileOnly("com.github.spotbugs:spotbugs-annotations:${property("spotbugsVersion")}")
+    testImplementation("junit:junit:4.13.2")
     desugarConfig("com.android.tools:desugar_jdk_libs_configuration_nio:${property("desugarJdkLibsVersion")}")
 }
 
@@ -76,6 +82,10 @@ val verifySdk by tasks.registering {
 }
 tasks.named("compileKotlin") { dependsOn(verifySdk) }
 tasks.named("compileJava") { dependsOn(verifySdk) }
+tasks.test {
+    useJUnit()
+    maxParallelForks = 1
+}
 
 tasks.withType<Jar>().configureEach {
     isPreserveFileTimestamps = false
