@@ -117,6 +117,10 @@ class ExpandableSettingsGroups(private val screen: PreferenceScreen) {
             )
         )
 
+        internal fun groupFor(destination: String): String? = groups.firstOrNull { group ->
+            group.destinations.any { it.name == destination }
+        }?.key ?: nestedDestinations[destination]
+
         private val nestedDestinations = mapOf(
             ThemePackSettingsFragment::class.java.name to "appearance",
             ManageServicesFragment::class.java.name to "content",
