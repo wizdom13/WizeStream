@@ -9,6 +9,7 @@ import android.app.Application
 import android.content.Context
 import androidx.preference.PreferenceManager
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -16,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -29,6 +31,26 @@ class RecommendationWorkDispatcherObservationTest {
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
         context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
             .edit().clear().commit()
+    }
+
+    @Test
+    fun largeExtractorListIsNotMaterializedBeforeSelectingTheBoundedPrefix() {
+        var reads = 0
+        val item = StreamInfoItem(0, "https://example.org/large", "Large list item", StreamType.VIDEO_STREAM)
+        val items = object : AbstractList<InfoItem>() {
+            override val size: Int = 100_000
+            override fun get(index: Int): InfoItem {
+                check(index < 200) { "Observation read beyond the bounded prefix" }
+                reads++
+                return item
+            }
+        }
+
+        val selected = RecommendationWorkDispatcher.selectObservations(items)
+
+        assertEquals(200, selected.size)
+        assertEquals(200, reads)
+        assertTrue(selected.all { it === item })
     }
 
     @Test
