@@ -107,6 +107,7 @@ class SettingsViewportTest {
 
         fun assertLearningModeReachable() {
             val categories = categories()
+            categories.expandForDestination(LearningSettingsFragment::class.java.name)
             // Learning Mode is the final category in releases; debug builds append Debug.
             categories.findPreference<Preference>(activity.getString(R.string.debug_pref_screen_key))?.let {
                 categories.preferenceScreen.removePreference(it)
