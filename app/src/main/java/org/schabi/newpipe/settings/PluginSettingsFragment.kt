@@ -129,10 +129,10 @@ class PluginSettingsFragment : BasePreferenceFragment() {
 
     override fun onResume() {
         super.onResume()
+        updates = PluginUpdateCoordinator.state(requireContext())
         rebuild()
         if (PluginManager.isRestartRequired(requireContext())) showRestartHint()
         if (repositories.isEmpty() && !refreshing) refreshRepositories()
-        updates = PluginUpdateCoordinator.state(requireContext())
         val intent = requireActivity().intent
         if (intent.getBooleanExtra(PluginUpdateNotifications.EXTRA_REVIEW, false) &&
             PluginManager.isEnabled(requireContext()) && PluginManager.canManage(requireContext())
@@ -221,6 +221,9 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         if (sourceActions.isBusy) sources.addPreference(info(getString(R.string.plugins_source_loading)))
         addUpdatePreferences()
         val installedCategory = category(R.string.plugins_installed)
+        if (installed.isNotEmpty()) {
+            installedCategory.addPreference(manualUpdatePreference("plugins_check_installed_updates"))
+        }
         if (installed.isEmpty()) {
             installedCategory.addPreference(info(getString(R.string.plugins_none_installed)))
         }
@@ -408,25 +411,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                 }
             }
         )
-        category.addPreference(
-            Preference(context).apply {
-                key = "plugins_check_updates"
-                isIconSpaceReserved = false
-                isSingleLineTitle = false
-                setTitle(if (updates.checking) R.string.plugin_updates_checking else R.string.plugin_updates_check_now)
-                if (updates.lastCheckedAt > 0) {
-                    summary = getString(
-                        R.string.plugin_updates_last_check,
-                        DateUtils.getRelativeTimeSpanString(updates.lastCheckedAt)
-                    )
-                }
-                isEnabled = !busy && !updates.checking && updates.batch?.finished != false
-                setOnPreferenceClickListener {
-                    PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = true)
-                    true
-                }
-            }
-        )
+        category.addPreference(manualUpdatePreference("plugins_check_updates"))
         if (updates.offers.isNotEmpty() || updates.batch != null) {
             category.addPreference(
                 Preference(context).apply {
@@ -446,6 +431,26 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                     }
                 }
             )
+        }
+    }
+
+    private fun manualUpdatePreference(preferenceKey: String) = Preference(requireContext()).apply {
+        key = preferenceKey
+        isIconSpaceReserved = false
+        isSingleLineTitle = false
+        setTitle(if (updates.checking) R.string.plugin_updates_checking else R.string.plugin_updates_check_now)
+        if (updates.lastCheckedAt > 0) {
+            summary = getString(
+                R.string.plugin_updates_last_check,
+                DateUtils.getRelativeTimeSpanString(updates.lastCheckedAt)
+            )
+        }
+        isEnabled = !busy && updates.batch?.finished != false
+        setOnPreferenceClickListener {
+            // A pending check is reviewable; a completed check is refreshed on demand.
+            PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = !updates.checking)
+            refreshRepositories()
+            true
         }
     }
 
@@ -621,6 +626,10 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                     PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = true, pluginId = plugin.pluginId)
                 }
             }
+        }
+        actions += getString(R.string.plugin_updates_check_now) to {
+            PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = !updates.checking, pluginId = plugin.pluginId)
+            refreshRepositories()
         }
         actions += getString(R.string.plugin_updates_sources) to { sourceActions.showUpdateSources(plugin) }
         val serviceId = PluginManager.getInstalled(requireContext())

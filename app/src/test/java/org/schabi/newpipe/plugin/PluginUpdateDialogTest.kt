@@ -143,6 +143,32 @@ class PluginUpdateDialogTest {
     }
 
     @Test
+    fun refreshedOffersAreSelectedWithoutOverridingAnUnchangedDeselection() {
+        store.write(store.read().copy(offers = listOf(offers.first())))
+        val dialog = showReview()
+        checkboxes(dialog).single().performClick()
+        assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        store.write(store.read().copy(offers = offers))
+        PluginUpdateCoordinator.refresh(context)
+        assertEquals(listOf(false, true), checkboxes(dialog).map { it.isChecked })
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        assertNull(store.read().batch)
+        Mockito.verifyNoInteractions(workManager)
+    }
+
+    @Test
+    fun emptyReviewProvidesAnEnabledManualCheckInsteadOfAnUnusableUpdateAction() {
+        store.write(store.read().copy(offers = emptyList(), automaticChecks = false))
+        val dialog = showReview()
+        val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(context.getString(R.string.plugin_updates_check_now), action.text.toString())
+        assertTrue(action.isEnabled)
+        assertTrue(checkboxes(dialog).isEmpty())
+        assertNull(store.read().batch)
+        Mockito.verifyNoInteractions(workManager)
+    }
+
+    @Test
     fun recreationPreservesAnUncheckedOfferWithoutAcceptingOrSchedulingUpdates() {
         val original = showReview()
         checkboxes(original).first().performClick()
@@ -234,7 +260,8 @@ class PluginUpdateDialogTest {
         PluginManager.removeRepository(context, CATALOG)
         click(dialog, AlertDialog.BUTTON_POSITIVE)
         assertNull(store.read().batch)
-        assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        assertEquals(context.getString(R.string.plugin_updates_check_now), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
         assertTrue(PluginUpdateCoordinator.state(context).offers.isEmpty())
         assertEquals(listOf(1, 1), PluginManager.getInstalled(context).map { it.versionCode })
         Mockito.verifyNoInteractions(workManager)
