@@ -15,7 +15,8 @@ object RecentActionsDialog {
     fun show(fragment: Fragment) {
         if (!fragment.isAdded) return
         val context = fragment.requireContext()
-        val profile = ProfileManager.getActiveProfileId(context)
+        val appContext = context.applicationContext
+        val profile = ProfileManager.getActiveProfileId(appContext)
         val entries = RecentUndoActions.snapshot(profile)
         if (entries.isEmpty()) {
             MaterialAlertDialogBuilder(context)
@@ -28,9 +29,16 @@ object RecentActionsDialog {
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.recent_actions_title)
             .setItems(entries.map { fragment.getString(R.string.recent_action_undo, it.title) }.toTypedArray()) { _, which ->
+                if (!fragment.isAdded || ProfileManager.getActiveProfileId(appContext) != profile) {
+                    return@setItems
+                }
                 val action = entries[which]
                 val undo = RecentUndoActions.claim(action.id, profile) ?: return@setItems
-                Single.fromCallable { runCatching { undo() }.getOrDefault(false) }
+                Single.fromCallable {
+                    runCatching {
+                        executeRecentUndo(profile, { ProfileManager.getActiveProfileId(appContext) }, undo)
+                    }.getOrDefault(false)
+                }
                     .subscribeOn(Schedulers.io())
                     .observeOn(AndroidSchedulers.mainThread())
                     .subscribe({ success ->

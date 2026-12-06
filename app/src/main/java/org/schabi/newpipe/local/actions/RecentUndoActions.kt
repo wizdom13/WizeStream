@@ -72,3 +72,6 @@ internal object RecentUndoActions {
     @JvmStatic
     fun finish(id: Long, success: Boolean) = store.finish(id, success)
 }
+
+/** Recheck the active profile on the worker, not just when the dialog claims an action. */
+internal fun executeRecentUndo(expectedProfile: String, activeProfile: () -> String, undo: () -> Boolean): Boolean = activeProfile() == expectedProfile && undo()
