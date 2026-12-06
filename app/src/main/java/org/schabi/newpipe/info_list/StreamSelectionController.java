@@ -83,6 +83,10 @@ public final class StreamSelectionController implements ActionMode.Callback {
         refresh();
     }
 
+    public boolean isActive() {
+        return actionMode != null;
+    }
+
     public boolean toggleIfActive(final StreamInfoItem item) {
         if (actionMode == null) {
             return false;

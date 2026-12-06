@@ -650,6 +650,10 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
 
     private StreamSelectionController streamSelection;
 
+    protected boolean hasActiveStreamSelection() {
+        return streamSelection != null && streamSelection.isActive();
+    }
+
     @Override
     public void onDestroyView() {
         if (streamSelection != null) {
