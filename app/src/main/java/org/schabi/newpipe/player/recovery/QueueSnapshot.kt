@@ -86,9 +86,12 @@ internal data class QueueSnapshot(val session: String, val savedAt: Long, val en
     companion object {
         const val MAX_ITEMS = 1000
         fun capture(queue: PlayQueue, session: String, position: Long, now: Long): QueueSnapshot? {
-            val items = queue.streams.toList()
+            val size = queue.size()
             val index = queue.index
-            if (items.isEmpty() || items.size > MAX_ITEMS || index !in items.indices) return null
+            // Oversized queues are not recoverable by this format; do not hydrate them first.
+            if (size !in 1..MAX_ITEMS || index !in 0 until size) return null
+            val items = queue.streams.toList()
+            if (items.size != size) return null
             if (items.any { it.isRadio || it.isLiveTv }) return null
             return QueueSnapshot(session, now, items.map(QueueEntry::from), index, position.coerceAtLeast(0))
         }
