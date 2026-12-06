@@ -223,6 +223,10 @@ class MediaBrowserPlaybackPreparer(
 
                 ID_HISTORY -> extractPlayQueueFromHistoryMediaId(profileId, mediaId, path)
 
+                ID_WHATS_NEW -> CarSubscriptionFeed(context).resolve(profileId, mediaIdUri)
+                    .flatMap { stream -> ExtractorHelper.getStreamInfo(stream.serviceId, stream.url, false) }
+                    .map { SinglePlayQueue(it) as PlayQueue }
+
                 ID_INFO_ITEM -> extractPlayQueueFromInfoItemMediaId(
                     mediaId,
                     path,

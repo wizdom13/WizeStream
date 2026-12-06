@@ -67,11 +67,14 @@ class MediaBrowserImpl(
     private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
     private var disposables = CompositeDisposable()
     private var profileDisposables = CompositeDisposable()
+    private val subscriptionFeed = CarSubscriptionFeed(context)
     private val profilePreferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY) {
                 bindProfileObservers()
                 notifyProfileCollectionsChanged()
+            } else if (subscriptionFeed.affectsVisibility(key)) {
+                notifyChildrenChanged.accept(ID_WHATS_NEW)
             }
         }
 
@@ -94,6 +97,13 @@ class MediaBrowserImpl(
                 { throwable -> Log.e(TAG, "History observation failed", throwable) }
             )
         )
+        profileDisposables.add(
+            subscriptionFeed.observeChanges(profileId)
+                .subscribe(
+                    { if (ProfileManager.getActiveProfileId(context) == profileId) notifyChildrenChanged.accept(ID_WHATS_NEW) },
+                    { Log.w(TAG, "Subscription feed observation failed") }
+                )
+        )
     }
 
     private fun notifyHistoryCollectionsChanged() {
@@ -104,6 +114,7 @@ class MediaBrowserImpl(
 
     private fun notifyProfileCollectionsChanged() {
         notifyChildrenChanged.accept(ID_BOOKMARKS)
+        notifyChildrenChanged.accept(ID_WHATS_NEW)
         notifyHistoryCollectionsChanged()
     }
 
@@ -173,14 +184,19 @@ class MediaBrowserImpl(
             Log.d(TAG, "onGetChildren($parentId, $page, $pageSize)")
         }
 
+        val profileId = ProfileManager.getActiveProfileId(context)
         val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
         disposables.add(
-            loadChildren(parentId)
+            loadChildren(parentId, profileId)
                 .timeout(CarBrowsePolicy.LOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .subscribeOn(Schedulers.io())
                 .subscribe(
                     { items ->
-                        future.set(LibraryResult.ofItemList(paginate(items, page, pageSize), params))
+                        if (ProfileManager.getActiveProfileId(context) == profileId) {
+                            future.set(LibraryResult.ofItemList(paginate(items, page, pageSize), params))
+                        } else {
+                            future.set(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+                        }
                     },
                     { throwable ->
                         future.set(LibraryResult.ofError(SessionError.ERROR_UNKNOWN))
@@ -191,7 +207,7 @@ class MediaBrowserImpl(
         return future
     }
 
-    private fun loadChildren(parentId: String): Single<List<MediaItem>> {
+    private fun loadChildren(parentId: String, profileId: String): Single<List<MediaItem>> {
         try {
             val parentIdUri = parentId.toUri()
             val path = ArrayList(parentIdUri.pathSegments)
@@ -212,6 +228,11 @@ class MediaBrowserImpl(
                         createRootMediaItem(
                             ID_HISTORY,
                             context.resources.getString(R.string.action_history),
+                            R.drawable.ic_history_white
+                        ),
+                        createRootMediaItem(
+                            ID_WHATS_NEW,
+                            context.getString(R.string.car_whats_new),
                             R.drawable.ic_history_white
                         )
                     )
@@ -234,6 +255,11 @@ class MediaBrowserImpl(
                     }
                     Log.w(TAG, "Unknown playlist URI: $parentId")
                     throw parseError(parentId)
+                }
+
+                ID_WHATS_NEW -> {
+                    if (path.isNotEmpty()) throw parseError(parentId)
+                    return populateSubscriptionFeed(profileId)
                 }
 
                 ID_HISTORY -> return populateHistory(CarBrowsePolicy.MAX_BROWSE_ITEMS)
@@ -384,6 +410,19 @@ class MediaBrowserImpl(
 
     private fun createMediaIdForInfoItem(item: InfoItem): String {
         return buildInfoItemMediaId(item).build().toString()
+    }
+
+    private fun populateSubscriptionFeed(profileId: String): Single<List<MediaItem>> = subscriptionFeed.load(profileId).map { streams ->
+        streams.map { stream ->
+            libraryItem(
+                CarSubscriptionFeed.mediaId(profileId, stream.uid),
+                MediaMetadata.Builder()
+                    .setTitle(stream.title)
+                    .setArtist(stream.uploader)
+                    .setArtworkUri(imageUriOrNullIfDisabled(stream.thumbnailUrl)),
+                browsable = false
+            )
+        }
     }
 
     private fun populateHistory(limit: Int): Single<List<MediaItem>> {
