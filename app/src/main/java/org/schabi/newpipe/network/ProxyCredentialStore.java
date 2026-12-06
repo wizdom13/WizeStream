@@ -27,8 +27,6 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class ProxyCredentialStore {
     private static final String TAG = ProxyCredentialStore.class.getSimpleName();
     private static final String ANDROID_KEY_STORE = "AndroidKeyStore";
-    private static final String KEY_ALIAS = "wizestream_proxy_password_v1";
-    private static final String FILE_NAME = "proxy_password_v1";
     private static final String CIPHER_TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int FILE_VERSION = 1;
     private static final int MIN_IV_BYTES = 12;
@@ -37,9 +35,19 @@ public final class ProxyCredentialStore {
 
     @NonNull
     private final AtomicFile passwordFile;
+    @NonNull
+    private final String keyAlias;
 
     public ProxyCredentialStore(@NonNull final Context context) {
-        passwordFile = new AtomicFile(new File(context.getNoBackupFilesDir(), FILE_NAME));
+        this(context, null);
+    }
+
+    public ProxyCredentialStore(@NonNull final Context context,
+                                @Nullable final String endpointId) {
+        final ProxyCredentialSlot slot = ProxyCredentialSlot.forEndpoint(endpointId);
+        passwordFile = new AtomicFile(new File(context.getNoBackupFilesDir(),
+                slot.getFileName()));
+        keyAlias = slot.getKeyAlias();
     }
 
     public synchronized boolean savePassword(@NonNull final String password) {
@@ -125,7 +133,7 @@ public final class ProxyCredentialStore {
     private SecretKey getOrCreateEncryptionKey() throws Exception {
         final KeyStore keyStore = KeyStore.getInstance(ANDROID_KEY_STORE);
         keyStore.load(null);
-        final SecretKey existingKey = (SecretKey) keyStore.getKey(KEY_ALIAS, null);
+        final SecretKey existingKey = (SecretKey) keyStore.getKey(keyAlias, null);
         if (existingKey != null) {
             return existingKey;
         }
@@ -133,7 +141,7 @@ public final class ProxyCredentialStore {
         final KeyGenerator keyGenerator = KeyGenerator.getInstance(
                 KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE);
         keyGenerator.init(new KeyGenParameterSpec.Builder(
-                KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                keyAlias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
