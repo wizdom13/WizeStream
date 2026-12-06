@@ -15,6 +15,7 @@ import org.xmlpull.v1.XmlPullParser;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -36,8 +37,18 @@ public class PreferenceParser {
             final Context context,
             final PreferenceSearchConfiguration searchConfiguration
     ) {
+        this(context, searchConfiguration, true);
+    }
+
+    PreferenceParser(
+            final Context context,
+            final PreferenceSearchConfiguration searchConfiguration,
+            final boolean includePreferenceValues
+    ) {
         this.context = context;
-        this.allPreferences = PreferenceManager.getDefaultSharedPreferences(context).getAll();
+        this.allPreferences = includePreferenceValues
+                ? PreferenceManager.getDefaultSharedPreferences(context).getAll()
+                : Collections.emptyMap();
         this.searchConfiguration = searchConfiguration;
     }
 
