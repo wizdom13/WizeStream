@@ -28,6 +28,10 @@ public class PreferenceSearcher {
                 .collect(Collectors.toList());
     }
 
+    public List<PreferenceSearchItem> getEntries() {
+        return new ArrayList<>(allEntries);
+    }
+
     public void clear() {
         allEntries.clear();
     }

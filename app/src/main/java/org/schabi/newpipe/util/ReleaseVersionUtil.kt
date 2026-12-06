@@ -1,5 +1,6 @@
 package org.schabi.newpipe.util
 
+import android.content.Context
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -16,9 +17,11 @@ object ReleaseVersionUtil {
      * identity instead: non-debug builds using the release application id.
      */
     val isReleaseApk by lazy {
-        val app = App.instance
-        !BuildConfig.DEBUG && app.packageName == BuildConfig.APPLICATION_ID
+        !BuildConfig.DEBUG && isReleaseApk(App.instance)
     }
+
+    /** The settings index has a context already; it need not initialize the App singleton. */
+    fun isReleaseApk(context: Context): Boolean = !BuildConfig.DEBUG && context.packageName == BuildConfig.APPLICATION_ID
 
     fun isLastUpdateCheckExpired(expiry: Long): Boolean {
         return Instant.ofEpochSecond(expiry) < Instant.now()

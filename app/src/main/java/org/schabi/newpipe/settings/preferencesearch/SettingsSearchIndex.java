@@ -32,7 +32,7 @@ public final class SettingsSearchIndex {
             final boolean debug = xml == R.xml.debug_settings && MainActivity.DEBUG;
             if ((!entry.isSearchable() && !debug)
                     || (xml == R.xml.update_settings
-                        && !ReleaseVersionUtil.INSTANCE.isReleaseApk())) {
+                        && !ReleaseVersionUtil.INSTANCE.isReleaseApk(context))) {
                 continue;
             }
             searcher.add(parser.parse(xml).stream().filter(item -> isAvailable(context, item))
