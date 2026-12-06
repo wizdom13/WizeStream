@@ -41,6 +41,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionCommands;
+import androidx.media3.session.SessionError;
 import androidx.media3.session.SessionResult;
 
 import org.schabi.newpipe.ktx.BundleKt;
@@ -419,8 +420,10 @@ public final class PlayerService extends MediaLibraryService {
                                         .DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                                 : MediaSession.ConnectionResult
                                         .DEFAULT_UNTRUSTED_SESSION_AND_LIBRARY_COMMANDS).commands);
-                for (final String action : MediaSessionActionProvider.supportedActions()) {
-                    commands.add(MediaSessionActionProvider.commandFor(action));
+                if (mediaBrowserImpl.canUseCustomActions(controller)) {
+                    for (final String action : MediaSessionActionProvider.supportedActions()) {
+                        commands.add(MediaSessionActionProvider.commandFor(action));
+                    }
                 }
                 return new MediaSession.ConnectionResult.AcceptedResultBuilder(
                         session, controller)
@@ -451,6 +454,10 @@ public final class PlayerService extends MediaLibraryService {
                     @NonNull final MediaSession.ControllerInfo controller,
                     @NonNull final SessionCommand command,
                     @NonNull final Bundle args) {
+                if (!mediaBrowserImpl.canUseCustomActions(controller)) {
+                    return Futures.immediateFuture(
+                            new SessionResult(SessionError.ERROR_PERMISSION_DENIED));
+                }
                 if (!MediaSessionActionProvider.isSupported(command)) {
                     return Futures.immediateFuture(
                             new SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED));
@@ -465,6 +472,10 @@ public final class PlayerService extends MediaLibraryService {
                     @NonNull final MediaSession session,
                     @NonNull final MediaSession.ControllerInfo controller,
                     @NonNull final List<MediaItem> mediaItems) {
+                if (!mediaBrowserImpl.canBrowse(controller)) {
+                    return Futures.immediateFailedFuture(
+                            new SecurityException("Media library access denied"));
+                }
                 // MediaBrowserPlayer resolves these IDs into WizeStream PlayQueues.
                 return Futures.immediateFuture(mediaItems);
             }
@@ -487,6 +498,10 @@ public final class PlayerService extends MediaLibraryService {
                     final int page,
                     final int pageSize,
                     @Nullable final LibraryParams params) {
+                if (!mediaBrowserImpl.canBrowse(browser)) {
+                    return Futures.immediateFuture(
+                            LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED));
+                }
                 return mediaBrowserImpl.onGetChildren(parentId, page, pageSize, params);
             }
 
@@ -497,6 +512,10 @@ public final class PlayerService extends MediaLibraryService {
                     @NonNull final MediaSession.ControllerInfo browser,
                     @NonNull final String parentId,
                     @Nullable final LibraryParams params) {
+                if (!mediaBrowserImpl.canBrowse(browser)) {
+                    return Futures.immediateFuture(
+                            LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED));
+                }
                 session.notifyChildrenChanged(browser, parentId, Integer.MAX_VALUE, params);
                 return Futures.immediateFuture(LibraryResult.ofVoid(params));
             }
@@ -508,6 +527,10 @@ public final class PlayerService extends MediaLibraryService {
                     @NonNull final MediaSession.ControllerInfo browser,
                     @NonNull final String query,
                     @Nullable final LibraryParams params) {
+                if (!mediaBrowserImpl.canBrowse(browser)) {
+                    return Futures.immediateFuture(
+                            LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED));
+                }
                 return mediaBrowserImpl.onSearch(session, browser, query, params);
             }
 
@@ -520,6 +543,10 @@ public final class PlayerService extends MediaLibraryService {
                     final int page,
                     final int pageSize,
                     @Nullable final LibraryParams params) {
+                if (!mediaBrowserImpl.canBrowse(browser)) {
+                    return Futures.immediateFuture(
+                            LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED));
+                }
                 return mediaBrowserImpl.onGetSearchResult(query, page, pageSize, params);
             }
         };

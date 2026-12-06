@@ -62,7 +62,7 @@ class MediaBrowserImpl(
     // parentId
     private val notifyChildrenChanged: Consumer<String>
 ) {
-    private val packageValidator = PackageValidator(context)
+    private val controllerAccess = MediaControllerAccess(PackageValidator(context)::isKnownCaller)
     private val database = NewPipeDatabase.getInstance(context)
     private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
     private var disposables = CompositeDisposable()
@@ -126,6 +126,15 @@ class MediaBrowserImpl(
     }
     //endregion
 
+    // Check the current caller at every private-library entry point, not just the root.
+    fun canBrowse(browser: ControllerInfo): Boolean = controllerAccess.canBrowse(browser.packageName, browser.uid)
+
+    fun canUseCustomActions(controller: ControllerInfo): Boolean = controllerAccess.canUseCustomActions(
+        controller.packageName,
+        controller.uid,
+        controller.isTrusted
+    )
+
     //region Library root
     fun onGetLibraryRoot(
         browser: ControllerInfo,
@@ -135,7 +144,7 @@ class MediaBrowserImpl(
             Log.d(TAG, "onGetLibraryRoot($browser, $params)")
         }
 
-        if (!packageValidator.isKnownCaller(browser.packageName, browser.uid)) {
+        if (!canBrowse(browser)) {
             return immediateResult(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         }
 
