@@ -47,7 +47,9 @@ import org.schabi.newpipe.sync.DeviceSyncBackgroundScheduler
 import org.schabi.newpipe.sync.DeviceSyncManager
 import org.schabi.newpipe.util.AiSListSyncWorker
 import org.schabi.newpipe.util.BridgeStateSaverInitializer
+import org.schabi.newpipe.util.InfoCache
 import org.schabi.newpipe.util.Localization
+import org.schabi.newpipe.util.MemoryPressureCachePolicy
 import org.schabi.newpipe.util.ServiceHelper
 import org.schabi.newpipe.util.StateSaver
 import org.schabi.newpipe.util.ThemeHelper
@@ -193,6 +195,23 @@ open class App :
             }
         } else {
             Log.i(TAG, "Crash recovery mode is active; background startup work is disabled")
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Do not initialize the extractor cache in the ACRA or restart helper process.
+        if (::contentCountryListener.isInitialized) {
+            MemoryPressureCachePolicy.apply(level, InfoCache.getInstance())
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::contentCountryListener.isInitialized) {
+            InfoCache.getInstance().clearCache()
         }
     }
 
