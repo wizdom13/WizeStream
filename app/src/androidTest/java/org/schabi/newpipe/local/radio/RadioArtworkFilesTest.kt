@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -65,6 +66,46 @@ class RadioArtworkFilesTest {
         val stored = root.listFiles()!!.single().listFiles()!!.single()
         stored.writeBytes(ByteArray(RadioArtworkNormalizer.MAX_OUTPUT_BYTES + 1))
         assertThrows(IOException::class.java) { store.read(station) }
+    }
+
+    @Test
+    fun fileCountLimitAllowsReplacementButRejectsNewArtworkUntilSpaceIsFreed() {
+        val store = RadioArtworkFiles(root, "profile")
+        val another = "https://radio.example/another"
+        store.replace(station, png(Color.RED).inputStream())
+        val directory = root.listFiles()!!.single()
+        val fillers = (1..511).map { index ->
+            File(directory, "%064x.png".format(index)).also { assertTrue(it.createNewFile()) }
+        }
+        assertThrows(IOException::class.java) {
+            store.replace(another, png(Color.BLUE).inputStream())
+        }
+        assertNull(store.read(another))
+        store.replace(station, png(Color.GREEN).inputStream())
+        assertEquals(Color.GREEN, pixel(store.read(station)!!))
+        assertTrue(fillers.first().delete())
+        store.replace(another, png(Color.BLUE).inputStream())
+        assertEquals(Color.BLUE, pixel(store.read(another)!!))
+    }
+
+    @Test
+    fun byteQuotaRejectsReplacementWithoutDestroyingExistingArtwork() {
+        val store = RadioArtworkFiles(root, "profile")
+        store.replace(station, png(Color.RED).inputStream())
+        val original = store.read(station)
+        val directory = root.listFiles()!!.single()
+        val filler = File(directory, "f".repeat(64) + ".png")
+        RandomAccessFile(filler, "rw").use { it.setLength(32L * 1024 * 1024) }
+        assertThrows(IOException::class.java) {
+            store.replace(station, png(Color.GREEN).inputStream())
+        }
+        assertArrayEquals(original, store.read(station))
+        val otherProfile = RadioArtworkFiles(root, "other-profile")
+        otherProfile.replace(station, png(Color.BLUE).inputStream())
+        assertEquals(Color.BLUE, pixel(otherProfile.read(station)!!))
+        assertTrue(filler.delete())
+        store.replace(station, png(Color.GREEN).inputStream())
+        assertEquals(Color.GREEN, pixel(store.read(station)!!))
     }
 
     private fun png(color: Int): ByteArray {
