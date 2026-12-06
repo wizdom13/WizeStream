@@ -12,9 +12,10 @@ import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
+import org.schabi.newpipe.player.playqueue.LazyQueueItems
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
-import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.player.playqueue.QueueItemSeed
 
 /** Stable ordered IDs and dates only; no StreamEntity, thumbnail, or filter projection is retained. */
 internal class HistorySelectionIndex private constructor(
@@ -96,7 +97,7 @@ internal class HistoryIndexedReader(
             .subscribeOn(Schedulers.io())
     }
 
-    /** Explicit playback owns a full queue, but does not retain display rows between batches. */
+    /** Snapshot ordered playback metadata on IO; materialize item objects only on demand. */
     fun readQueue(index: HistorySelectionIndex, start: Int): Single<PlayQueue> {
         require(start in 0 until index.size)
         val pageSize = HistoryPageReader.MAX_PAGE_SIZE
@@ -104,11 +105,11 @@ internal class HistoryIndexedReader(
         return Flowable.range(0, pageCount)
             .concatMapSingle { page ->
                 readWindow(index, page * pageSize, pageSize).map { rows ->
-                    rows.map(StreamStatisticsEntry::toPlayQueueItem)
+                    rows.map { QueueItemSeed.from(it.streamEntity) }
                 }
             }
-            .collect({ ArrayList<PlayQueueItem>(index.size) }, { queue, page -> queue.addAll(page) })
-            .map<PlayQueue> { LocalMediaPlayQueue(it, start) }
+            .collect({ ArrayList<QueueItemSeed>(index.size) }, { queue, page -> queue.addAll(page) })
+            .map<PlayQueue> { LocalMediaPlayQueue(LazyQueueItems.fromSeeds(it), start) }
             .subscribeOn(Schedulers.io())
     }
 
