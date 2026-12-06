@@ -92,3 +92,10 @@ If the symptom consistently requires a valid player surface, investigate the pla
 surface / detail-panel composition boundary in a controlled debug-only experiment.
 If it also occurs with the player stopped and its surface removed, investigate the
 detail panel drawing path independently. Neither branch is a confirmed diagnosis yet.
+
+## Android 10 instrumentation coverage
+
+The CI matrix includes a targeted API 29 emulator job exercising the inflated detail layout,
+software-layer scope across SurfaceView and TextureView replacement, and related detail/player
+UI regressions. The emulator checks view behavior, not the affected Motorola GPU's actual
+pixels; the issue remains dependent on affected-device evidence.
