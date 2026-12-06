@@ -34,7 +34,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
 import org.schabi.newpipe.DownloaderImpl
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.streams.io.StoredFileHelper
 import us.shandian.giga.get.AudioArtworkFinalizer
 import us.shandian.giga.get.DownloadMission
@@ -80,6 +83,52 @@ class DownloadArtworkDiagnosticsTest {
         DownloaderImpl::class.java.getDeclaredField("instance").apply { isAccessible = true }
             .set(null, previousDownloader)
         InvidiousBackend.configure(previousInvidious, previousInstance)
+    }
+
+    @Test
+    fun youtubeProbesMaxresWithoutDiscardingTheAdvertisedFallbackOrTrustingItsResolution() {
+        val id = "abcdefghijk"
+        val advertised = url("valid")
+        val maxres = "https://i.ytimg.com/vi/$id/maxresdefault.jpg"
+        val info = StreamInfo(ServiceList.YouTube.serviceId, id, "https://www.youtube.com/watch?v=$id", "Video").apply {
+            thumbnails = listOf(Image(advertised, 480, 640, Image.ResolutionLevel.MEDIUM))
+        }
+        val candidates = DownloadArtworkRequest.candidateUrls(info)
+        assertEquals(listOf(advertised, maxres), candidates)
+        val request = DownloadArtworkRequest("mp3", ArrayList(candidates))
+
+        // A maxres URL can return a small placeholder; keep the larger advertised image.
+        responses["/vi/$id/maxresdefault.jpg"] = webp(120, 90) to "image/webp"
+        assertArrayEquals(fixture("cover.jpg"), DownloadArtworkImages.fetch(request) { false }!!.bytes)
+
+        // A real larger result wins based on its decoded dimensions.
+        responses["/vi/$id/maxresdefault.jpg"] = webp(1800, 1000) to "image/webp"
+        val selected = DownloadArtworkImages.fetch(request) { false }!!
+        assertEquals(1800 to 1000, DownloadArtworkImages.dimensions(selected))
+    }
+
+    @Test
+    fun maxresProbeIsBoundedDeduplicatedAndRestrictedToValidYoutubeIds() {
+        val id = "abcdefghijk"
+        val maxres = "https://i.ytimg.com/vi/$id/maxresdefault.jpg"
+        val images = listOf(Image(maxres, 720, 1280, Image.ResolutionLevel.HIGH)) +
+            (1..8).map { Image(url("image$it"), 480, 640, Image.ResolutionLevel.MEDIUM) }
+        val youtube = StreamInfo(ServiceList.YouTube.serviceId, id, "https://www.youtube.com/watch?v=$id", "Video").apply {
+            thumbnails = images
+        }
+        val candidates = DownloadArtworkRequest.candidateUrls(youtube)
+        assertEquals(6, candidates.size)
+        assertEquals(1, candidates.count { it == maxres })
+        val fallback = Image(url("valid"), 480, 640, Image.ResolutionLevel.MEDIUM)
+        val other = StreamInfo(ServiceList.SoundCloud.serviceId, id, url("audio"), "Audio").apply {
+            thumbnails = listOf(fallback)
+        }
+        val invalid = StreamInfo(ServiceList.YouTube.serviceId, "invalid/id?", url("video"), "Video").apply {
+            thumbnails = listOf(fallback)
+        }
+        assertEquals(listOf(fallback.url), DownloadArtworkRequest.candidateUrls(other))
+        assertEquals(listOf(fallback.url), DownloadArtworkRequest.candidateUrls(invalid))
+        assertEquals("https://instance.example/vi/$id/maxres.jpg", InvidiousBackend.routeImage(maxres, "https://instance.example"))
     }
 
     @Test
