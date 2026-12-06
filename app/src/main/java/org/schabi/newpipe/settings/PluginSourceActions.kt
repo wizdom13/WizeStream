@@ -8,7 +8,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
-import android.widget.LinearLayout
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -134,12 +135,22 @@ internal class PluginSourceActions(
         if (!PluginManager.isLocalRepository(plugin.repositoryUrl)) binding.dialogEditText.setText(plugin.repositoryUrl)
         val dialog = MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(R.string.plugin_updates_add_source)
-            .setMessage(R.string.plugin_updates_source_help)
-            .setView(binding.root)
+            .setView(PluginSourceDialogContent.urlInput(fragment.requireContext(), R.string.plugin_updates_source_help, binding.root))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.plugins_source_continue, null)
             .create()
         dialog.setOnShowListener {
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            binding.dialogEditText.setSingleLine(true)
+            binding.dialogEditText.imeOptions = EditorInfo.IME_ACTION_GO
+            binding.dialogEditText.setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_GO) {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                    true
+                } else {
+                    false
+                }
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!canAct()) return@setOnClickListener
                 val url = binding.dialogEditText.text.toString().trim()
@@ -240,8 +251,13 @@ internal class PluginSourceActions(
         binding.dialogEditText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         val builder = MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(if (addRepository) R.string.plugins_add_repository else R.string.plugins_install_project)
-            .setMessage(if (addRepository) R.string.plugins_add_repository_help else R.string.plugins_install_project_help)
-            .setView(binding.root)
+            .setView(
+                PluginSourceDialogContent.urlInput(
+                    fragment.requireContext(),
+                    if (addRepository) R.string.plugins_add_repository_help else R.string.plugins_install_project_help,
+                    binding.root
+                )
+            )
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.plugins_source_continue, null)
         if (addRepository) {
@@ -251,6 +267,17 @@ internal class PluginSourceActions(
         }
         val dialog = builder.create()
         dialog.setOnShowListener {
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            binding.dialogEditText.setSingleLine(true)
+            binding.dialogEditText.imeOptions = EditorInfo.IME_ACTION_GO
+            binding.dialogEditText.setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_GO) {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                    true
+                } else {
+                    false
+                }
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!canAct()) {
                     dialog.dismiss()
@@ -342,26 +369,20 @@ internal class PluginSourceActions(
     ) {
         if (!canChoose(entry)) return
         val context = fragment.requireContext()
-        val padding = (24 * context.resources.displayMetrics.density).toInt()
         val follow = MaterialCheckBox(context).apply {
             id = R.id.plugin_update_source_follow
             setText(R.string.plugin_updates_source_follow)
             isChecked = true
         }
-        val content = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padding, 0, padding, 0)
-            addView(follow)
-            addView(
-                TextView(context).apply {
-                    text = context.getString(R.string.plugin_updates_source, source.projectUrl ?: source.catalogUrl)
-                }
-            )
-        }
+        val content = PluginSourceDialogContent.confirmation(
+            context,
+            fragment.getString(R.string.plugins_direct_install_warning, entryLabel(entry), label),
+            follow,
+            context.getString(R.string.plugin_updates_source, source.projectUrl ?: source.catalogUrl)
+        )
         show(
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.plugins_direct_install_title)
-                .setMessage(fragment.getString(R.string.plugins_direct_install_warning, entryLabel(entry), label))
                 .setView(content)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.install) { _, _ ->
