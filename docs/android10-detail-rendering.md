@@ -44,3 +44,51 @@ screen is blank, investigate drawing/composition with new affected-device eviden
 state itself changes, follow the binding or ancestor-layout path represented in the report.
 The real-layout tests cover the diagnostic data and its lifecycle, not the Motorola GPU
 failure. This feature is diagnostic support and must not be described as a flicker fix.
+
+## Reporter capture analysis (December 2026)
+
+The [reported capture](https://github.com/wizdom13/WizeStream/issues/1032#issuecomment-7194458892)
+was collected on SDK 29, version 1.52.2, with System font and no theme pack, glass or skin.
+The later repost contains the same five retained frame groups and sample counts; it is
+not an independent reproduction. The report contains 54 samples, of which 53 are
+represented by the retained groups (one earlier frame group was omitted).
+
+| Observation | Retained samples |
+| --- | --- |
+| Title shown, attached, visible, alpha 1; 90 characters and one line with END ellipsis | 53/53 |
+| Title bounds unchanged at 647 × 71, window position (21, 460), white text | 53/53 |
+| Detail panel software layer (type 1), shown, alpha 1 | 53/53 |
+| Video surface present and valid during later captured playback | 38/53 |
+
+The channel/uploader labels become populated after loading and the detail panel height
+changes from 382 to 309 px. The title geometry and text metrics do not change across
+that transition. The video surface appears in the group beginning at 11,221 ms, in a
+separate region immediately above the detail panel. Its observed bounds do not overlap
+the title. This does not establish that surface composition is correct: the diagnostic
+records view state, not the pixels actually displayed on the screen.
+
+These data make clearing the title, changing its alpha or ordinary layout clipping
+less likely explanations for the sampled states. They also show that the existing
+software-layer workaround was active, not simply missing from the tested build.
+Do not infer a GPU fault or disable hardware acceleration globally from this report:
+the 500 ms sampling interval can miss transient changes, the omitted group is unknown,
+and the report does not identify precisely when the reporter saw the blank title.
+
+The next diagnostic build additionally records whether the title has a text layout,
+its layout dimensions, current text-paint alpha and pending layout requests. These
+are sampled numeric/boolean state, not actual draw events or text contents.
+
+### Next controlled device comparison
+
+On the affected Android 10 device, collect separate captures using the same video,
+opaque theme and System font: before starting playback, during paused playback, and
+during active playback. Record whether the title disappears in each condition and
+approximately when relative to capture start. If possible, use an external recording
+of the screen rather than relying solely on Android screen recording, which may
+change compositor behavior. Keep the video and settings unchanged between conditions.
+Do not share media text or device identifiers beyond what is needed for the report.
+
+If the symptom consistently requires a valid player surface, investigate the player
+surface / detail-panel composition boundary in a controlled debug-only experiment.
+If it also occurs with the player stopped and its surface removed, investigate the
+detail panel drawing path independently. Neither branch is a confirmed diagnosis yet.
