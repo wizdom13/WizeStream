@@ -143,6 +143,7 @@ import org.schabi.newpipe.player.ui.StartFullscreenRequest;
 import org.schabi.newpipe.player.ui.TvFullscreenFocusGuard;
 import org.schabi.newpipe.player.ui.VideoPlayerUi;
 import org.schabi.newpipe.util.AiSListContentHelper;
+import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.Constants;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.EdgeToEdgeHelper;
@@ -951,6 +952,9 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        if (binding != null) {
+            OriginalVideoTitles.clear(binding.detailVideoTitleView);
+        }
         if (fullscreenViewportSynchronizer != null) {
             fullscreenViewportSynchronizer.close();
             fullscreenViewportSynchronizer = null;
@@ -1696,6 +1700,7 @@ public final class VideoDetailFragment
             binding.relatedItemsLayout.setVisibility(View.GONE);
         }
 
+        OriginalVideoTitles.clear(binding.detailVideoTitleView);
         binding.detailVideoTitleView.setText(item.getTitle());
         applyTitleDisplayPolicy(false);
         binding.detailToggleSecondaryControlsView.setVisibility(View.GONE);
@@ -3093,6 +3098,7 @@ public final class VideoDetailFragment
         binding.detailPositionView.setVisibility(View.GONE);
         binding.positionView.setVisibility(View.GONE);
 
+        OriginalVideoTitles.clear(binding.detailVideoTitleView);
         binding.detailVideoTitleView.setText(title);
 
         applyTitleDisplayPolicy(false);
@@ -3170,7 +3176,8 @@ public final class VideoDetailFragment
         updateTabs(info);
 
         animate(binding.detailThumbnailPlayButton, !info.isUpcoming(), 200);
-        binding.detailVideoTitleView.setText(title);
+        OriginalVideoTitles.bind(binding.detailVideoTitleView, info.getServiceId(),
+                info.getUrl(), title);
 
         if (sponsorshipBadge == null) {
             sponsorshipBadge = new org.schabi.newpipe.sponsorblock.FullVideoLabelBadge(

@@ -38,6 +38,14 @@
         app:iconSpaceReserved="false"
         app:useSimpleSummaryProvider="true" />
 
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="@string/prefer_original_video_titles_key"
+        android:title="@string/prefer_original_video_titles"
+        android:summary="@string/prefer_original_video_titles_summary"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
     <ListPreference
         android:defaultValue="@string/default_localization_key"
         android:entries="@array/country_names"
