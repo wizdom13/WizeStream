@@ -92,6 +92,54 @@ class DeviceSyncTransportRecoveryTest {
     }
 
     @Test
+    fun securityFailuresInsideTransportWrappersNeverTriggerDiscovery() {
+        val failure = IllegalStateException("Could not reach peer", SecurityException("Wrong key"))
+        val attempt = DeviceSyncTransportRecovery.run<String>(
+            peer,
+            refreshPeer = { error("Unexpected discovery") },
+            clock = { 0L }
+        ) { throw failure }
+        assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(failure))
+        assertEquals(failure, attempt.result.exceptionOrNull())
+        assertEquals("Initial request: security check failed (0 ms)", attempt.transportTrace)
+        assertFalse(attempt.retried)
+    }
+
+    @Test
+    fun missingAddressCanRecoverThroughRediscovery() {
+        val missing = peer.copy(addresses = emptyList())
+        val dialled = mutableListOf<TrustedPeer>()
+        val result = DeviceSyncTransportRecovery.run(missing, refreshPeer = { peer }) {
+            dialled += it
+            if (it.addresses.isEmpty()) throw TrustedPeerAddressUnavailableException()
+            "ok"
+        }
+        assertEquals(listOf(missing, peer), dialled)
+        assertTrue(result.rediscovered)
+        assertEquals("ok", result.result.getOrThrow())
+    }
+
+    @Test
+    fun rediscoveryCannotChangeThePairedIdentityOrRetryAfterSecurityFailure() {
+        val alternatives: List<(TrustedPeer) -> TrustedPeer?> = listOf(
+            { it.copy(peerId = "different") },
+            { it.copy(publicKey = "different") },
+            { throw SecurityException("Invalid discovery identity") }
+        )
+        alternatives.forEach { refresh ->
+            var requests = 0
+            val attempt = DeviceSyncTransportRecovery.run<String>(peer, refreshPeer = refresh) {
+                requests++
+                throw java.nio.channels.ClosedChannelException()
+            }
+            assertEquals(1, requests)
+            assertEquals(peer, attempt.peer)
+            assertFalse(attempt.retried)
+            assertTrue(attempt.result.exceptionOrNull() is SecurityException)
+        }
+    }
+
+    @Test
     fun cancellationInsideConnectionErrorDoesNotRetry() {
         val cancelled = IllegalStateException("Could not reach peer", InterruptedException())
         assertFalse(DeviceSyncTransportRecovery.shouldRetryTransportFailure(cancelled))
