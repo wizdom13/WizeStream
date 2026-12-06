@@ -46,6 +46,24 @@ abstract class FeedDAO {
     abstract fun deleteAllLastUpdatedForProfile(profileId: String): Int
 
     /**
+     * Observe cached feed invalidations without reading stream metadata. Do not deduplicate
+     * equal values: feed membership, metadata and playback state may change independently.
+     */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM feed f
+            INNER JOIN subscriptions sub ON sub.uid = f.subscription_id
+            INNER JOIN streams s ON s.uid = f.stream_id
+            LEFT JOIN stream_state sst ON s.uid = sst.stream_id AND sst.profile_id = :profileId
+            LEFT JOIN stream_history sh ON s.uid = sh.stream_id AND sh.profile_id = :profileId
+            WHERE sub.profile_id = :profileId
+        )
+        """
+    )
+    abstract fun observeCarFeedChanges(profileId: String): Flowable<Boolean>
+
+    /**
      * Publication ordering prioritizes source-dated items before applying the 500-item limit.
      * Undated uploads and synthetic first-seen timestamps must not displace published videos.
      * Undated live/upcoming entries retain their existing priority. Ordinary undated uploads
