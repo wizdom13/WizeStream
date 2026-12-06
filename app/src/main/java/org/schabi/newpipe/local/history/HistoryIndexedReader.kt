@@ -77,6 +77,9 @@ internal class HistoryIndexedReader(
         ) {
             dao.getChronologicalIndexForProfile(profileId, sortMode == "EARLIEST_PLAYED")
                 .map { HistorySelectionIndex.chronological(it) }
+        } else if (criteria.isDateOnly() && sortMode != "TITLE") {
+            dao.getCompactSelectionIndexForProfile(profileId, sortMode, criteria.dateFrom, criteria.dateTo)
+                .map { HistorySelectionIndex.chronological(it) }
         } else {
             dao.getStatisticsIndexForProfile(profileId)
                 .map { HistorySelectionIndex.build(it, criteria, sortMode) }

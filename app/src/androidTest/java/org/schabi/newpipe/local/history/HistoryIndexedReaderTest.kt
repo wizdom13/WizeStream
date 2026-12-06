@@ -84,6 +84,46 @@ class HistoryIndexedReaderTest {
     }
 
     @Test
+    fun compactDateSelectionUsesLatestVisitAndFloorsNegativeUtcTimestamps() {
+        val dao = database.streamHistoryDAO()
+        val profile = "date-profile"
+        val before = OffsetDateTime.parse("1969-12-31T23:59:59.999Z")
+        val epoch = OffsetDateTime.parse("1970-01-01T00:00:00Z")
+        val ids = (1..4).map { number ->
+            database.streamDAO().insert(
+                StreamEntity(
+                    serviceId = 0,
+                    url = "https://example.org/date/$number",
+                    title = "Date stream $number",
+                    streamType = StreamType.VIDEO_STREAM,
+                    duration = 120,
+                    uploader = "Channel",
+                    thumbnailUrl = ""
+                )
+            )
+        }
+        dao.insert(StreamHistoryEntity(ids[0], before, 4, profile))
+        dao.insert(StreamHistoryEntity(ids[1], before, 1, profile))
+        dao.insert(StreamHistoryEntity(ids[1], epoch, 1, profile))
+        dao.insert(StreamHistoryEntity(ids[2], before, 4, profile))
+        dao.insert(StreamHistoryEntity(ids[2], epoch, 100, "other-profile"))
+        dao.insert(StreamHistoryEntity(ids[3], before.minusDays(1), 2, profile))
+
+        val reader = HistoryIndexedReader(dao, profile)
+        val full = dao.getStatisticsForProfile(profile).blockingFirst()
+        for (day in listOf(-2L, -1L, 0L)) {
+            val selection = HistorySelectionCriteria("", "", day, day)
+            for (mode in listOf("LAST_PLAYED", "EARLIEST_PLAYED", "MOST_PLAYED", "LEAST_PLAYED")) {
+                val expected = HistoryViewOptions.sort(full.filter(selection::matches), mode)
+                val index = reader.readIndex(selection, mode).blockingGet()
+                assertEquals(expected.map { it.streamId }, index.windowIds(0, 10))
+            }
+        }
+        val negative = HistorySelectionCriteria("", "", -1L, -1L)
+        assertEquals(listOf(ids[0], ids[2]), reader.readIndex(negative, "MOST_PLAYED").blockingGet().windowIds(0, 10))
+    }
+
+    @Test
     fun chronologicalProjectionKeepsLatestVisitTiesAndProfileBoundaries() {
         val dao = database.streamHistoryDAO()
         val profile = "chronological-profile"
