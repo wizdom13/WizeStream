@@ -1,5 +1,7 @@
 package org.schabi.newpipe.local.playlist;
 
+import android.content.Context;
+
 import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.database.AppDatabase;
@@ -149,11 +151,21 @@ public class LocalPlaylistManager {
 
     public Flowable<List<PlaylistStreamEntry>> getPlaylistStreams(final long playlistId) {
         return playlistStreamTable.getOrderedStreamsOfForProfile(profileId, playlistId)
-                .concatMapSingle(streams -> LocalPlaylistUploaderAvatarBackfill
-                        .backfill(database, streams)
-                        .toSingleDefault(streams)
-                        .onErrorReturnItem(streams))
                 .subscribeOn(Schedulers.io());
+    }
+
+    /**
+     * Artwork repair is optional UI work, never a prerequisite for reading playlist rows.
+     * @param context context for optional artwork repair
+     * @param playlistId local playlist identifier
+     * @return observable playlist rows
+     */
+    public Flowable<List<PlaylistStreamEntry>> getPlaylistStreamsWithArtwork(
+            final Context context, final long playlistId) {
+        final Context appContext = context.getApplicationContext();
+        return getPlaylistStreams(playlistId).doAfterNext(streams ->
+                LocalPlaylistUploaderAvatarBackfill.enqueue(
+                        appContext, database, profileId, streams));
     }
 
     public Maybe<Integer> renamePlaylist(final long playlistId, final String name) {
