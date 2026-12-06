@@ -50,6 +50,7 @@ import org.schabi.newpipe.util.BridgeStateSaverInitializer
 import org.schabi.newpipe.util.InfoCache
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.MemoryPressureCachePolicy
+import org.schabi.newpipe.util.ProcessCacheBudget
 import org.schabi.newpipe.util.ServiceHelper
 import org.schabi.newpipe.util.StateSaver
 import org.schabi.newpipe.util.ThemeHelper
@@ -148,6 +149,7 @@ open class App :
             Localization.getPreferredLocalization(this),
             Localization.getPreferredContentCountry(this)
         )
+        InfoCache.getInstance().configureBudget(ProcessCacheBudget.extractorUnits(getSystemService<ActivityManager>()?.isLowRamDevice == true))
         contentCountryListener = ContentCountryPreferences.observe(this)
         // Register installed services before restoring state or scheduling provider work.
         // Recovery mode leaves external code unloaded so plugin settings remain reachable.
@@ -418,7 +420,7 @@ open class App :
         private val TAG = App::class.java.toString()
 
         internal fun imageMemoryCachePercent(isLowRamDevice: Boolean): Double {
-            return if (isLowRamDevice) 0.10 else 0.20
+            return ProcessCacheBudget.imageMemoryFraction(isLowRamDevice)
         }
 
         @JvmStatic
