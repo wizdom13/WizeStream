@@ -219,7 +219,7 @@ class FullscreenCommentsSidebarIntegrationTest {
         try {
             val orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
             onActivity(scenario) { it.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-            waitFor(scenario) { it.resources.configuration.orientation == orientation }
+            waitFor(scenario, "requested orientation $orientation") { it.resources.configuration.orientation == orientation }
             lateinit var binding: PlayerBinding
             val clicks = AtomicInteger()
             onActivity(scenario) { activity ->
@@ -238,7 +238,7 @@ class FullscreenCommentsSidebarIntegrationTest {
                 }
                 activity.supportFragmentManager.executePendingTransactions()
             }
-            waitFor(scenario) { activity ->
+            waitFor(scenario, "initial panel layout and window focus (landscape=$landscape, tv=$tv, chat=$chat)") { activity ->
                 val window = sidebar(activity)?.dialog?.window
                 val margins = binding.playerVideoContent.layoutParams as ViewGroup.MarginLayoutParams
                 window?.decorView?.hasWindowFocus() == true && window.attributes.width > 0 &&
@@ -278,7 +278,9 @@ class FullscreenCommentsSidebarIntegrationTest {
             target.set(bounds)
         }
         pointerGesture(target.get().exactCenterX(), target.get().exactCenterY())
-        waitFor(scenario) { clicks.get() == before + 1 }
+        waitFor(scenario, "playback touch at ${target.get()}, expected click count ${before + 1}") {
+            clicks.get() == before + 1
+        }
     }
 
     private fun screenBounds(view: View): Rect {
@@ -346,14 +348,47 @@ class FullscreenCommentsSidebarIntegrationTest {
         }
     }
 
-    private fun waitFor(scenario: ActivityScenario<AboutActivity>, condition: (AboutActivity) -> Boolean) {
+    private fun waitFor(
+        scenario: ActivityScenario<AboutActivity>,
+        description: String = "comments panel state",
+        condition: (AboutActivity) -> Boolean
+    ) {
         repeat(100) {
             var ready = false
             onActivity(scenario) { ready = condition(it) }
             if (ready) return
             Thread.sleep(50)
         }
-        throw AssertionError("Comments panel did not reach its expected state")
+        var state = ""
+        onActivity(scenario) { activity ->
+            val panel = sidebar(activity)
+            val window = panel?.dialog?.window
+            val attributes = window?.attributes
+            val video = activity.findViewById<View>(R.id.playerVideoContent)
+            val margins = video?.layoutParams as? ViewGroup.MarginLayoutParams
+            state = buildString {
+                append("orientation=${activity.resources.configuration.orientation}")
+                append(", activityFocus=${activity.hasWindowFocus()}, panelShowing=${panel?.dialog?.isShowing}")
+                append(", windowFocus=${window?.decorView?.hasWindowFocus()}")
+                append(", windowSize=${attributes?.width}x${attributes?.height}")
+                append(", gravity=${attributes?.gravity}, flags=${attributes?.flags}")
+                append(", panel=${describeView(panel?.view)}")
+                append(", decor=${describeView(window?.decorView)}")
+                append(", video=${describeView(video)}, parent=${describeView(video?.parent as? View)}")
+                append(", margins=${margins?.marginEnd}/${margins?.bottomMargin}")
+            }
+        }
+        throw AssertionError("Timed out waiting for $description; $state")
+    }
+
+    private fun describeView(view: View?): String {
+        if (view == null) return "missing"
+        val location = IntArray(2)
+        val visible = Rect()
+        view.getLocationOnScreen(location)
+        val isVisible = view.getGlobalVisibleRect(visible)
+        return "${view.width}x${view.height}@${location[0]},${location[1]}" +
+            " visible=$isVisible/$visible attached=${view.isAttachedToWindow}"
     }
 
     private fun onActivity(scenario: ActivityScenario<AboutActivity>, action: (AboutActivity) -> Unit) {
