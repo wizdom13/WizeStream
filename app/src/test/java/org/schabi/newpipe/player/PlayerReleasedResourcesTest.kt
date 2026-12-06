@@ -6,6 +6,7 @@ package org.schabi.newpipe.player
 
 import android.app.Application
 import androidx.media3.exoplayer.ExoPlayer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
@@ -78,6 +79,51 @@ class PlayerReleasedResourcesTest {
 
         inOrder(reactor, engine).apply {
             verify(reactor).dispose()
+            verify(engine).stop()
+            verify(engine).release()
+        }
+    }
+
+    @Test
+    fun teardownRetainsTheFirstFailureAndAttemptsAllRemainingSteps() {
+        val first = IllegalStateException("UI detach failed")
+        val second = IllegalStateException("queue disposal failed")
+        val visited = mutableListOf<String>()
+        try {
+            runPlaybackCleanup(
+                {
+                    visited += "detach"
+                    throw first
+                },
+                {
+                    visited += "queue"
+                    throw second
+                },
+                { visited += "release" },
+                { visited += "clear" }
+            )
+            fail("Expected teardown failure")
+        } catch (error: IllegalStateException) {
+            assertSame(first, error)
+            assertEquals(listOf(second), error.suppressed.toList())
+        }
+        assertEquals(listOf("detach", "queue", "release", "clear"), visited)
+    }
+
+    @Test
+    fun focusAndStopFailuresDoNotSkipReleaseOrMaskTheFirstFailure() {
+        val engine = mock(ExoPlayer::class.java)
+        val first = IllegalStateException("focus teardown failed")
+        val second = IllegalStateException("stop failed")
+        doThrow(second).`when`(engine).stop()
+        try {
+            releasePlaybackEngine(engine) { throw first }
+            fail("Expected teardown failure")
+        } catch (error: IllegalStateException) {
+            assertSame(first, error)
+            assertEquals(listOf(second), error.suppressed.toList())
+        }
+        inOrder(engine).apply {
             verify(engine).stop()
             verify(engine).release()
         }
