@@ -155,7 +155,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         }
         if (countryChanged()) {
             reloadForCountryChange();
-        } else if (currentInfo != null && personalization == null && !isLoading.get()) {
+        } else if (currentInfo != null && !isLoading.get()
+                && (personalization == null || !personalization.isCurrent(requireContext()))) {
             reloadContent();
         }
         if (useAsFrontPage && activity != null) {
