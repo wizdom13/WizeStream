@@ -27,8 +27,10 @@ internal class RealtimeTranslationSession(
         var timeout: Disposable? = null
     }
 
+    private data class CacheEntry(val translation: String?, val failedAt: Long)
+
     private val pending = LinkedHashMap<String, Long>()
-    private val cache = LinkedHashMap<String, String?>(MAX_CACHE, 0.75f, true)
+    private val cache = LinkedHashMap<String, CacheEntry>(MAX_CACHE, 0.75f, true)
     private var active: Work? = null
     private var target = targetKey()
     private var closed = false
@@ -40,7 +42,7 @@ internal class RealtimeTranslationSession(
     /** Cache-only lookup for rendering; never schedules work. */
     fun displayText(text: String): String {
         refreshTarget()
-        return if (closed) text else cache[text] ?: text
+        return if (closed) text else cache[text]?.translation ?: text
     }
 
     /**
@@ -51,7 +53,10 @@ internal class RealtimeTranslationSession(
         refreshTarget()
         val currentTime = now()
         if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= currentTime) return
-        if (cache.containsKey(text)) return
+        cache[text]?.let { cached ->
+            if (cached.translation != null || currentTime - cached.failedAt < FAILURE_CACHE_MS) return
+            cache.remove(text)
+        }
         val running = active
         if (running?.text == text) {
             running.deadline = maxOf(running.deadline, deadline)
@@ -104,9 +109,10 @@ internal class RealtimeTranslationSession(
             refreshTarget()
             return
         }
-        if (now() < work.deadline) {
+        val completedAt = now()
+        if (completedAt < work.deadline) {
             val translated = translation?.takeIf { it.isNotBlank() && it.length <= MAX_OUTPUT && it != work.text }
-            cache[work.text] = translated
+            cache[work.text] = CacheEntry(translated, completedAt)
             while (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
             if (translated != null) onChanged.run()
         }
@@ -138,6 +144,7 @@ internal class RealtimeTranslationSession(
         const val MAX_INPUT = 1024
         const val MAX_OUTPUT = 2048
         const val MAX_REQUEST_MS = 2000L
+        const val FAILURE_CACHE_MS = 30_000L
 
         fun create(context: Context, onChanged: Runnable): RealtimeTranslationSession {
             val appContext = context.applicationContext
