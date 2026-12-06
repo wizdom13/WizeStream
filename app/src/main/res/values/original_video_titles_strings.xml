@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prefer_original_video_titles_key" translatable="false">prefer_original_video_titles</string>
+    <string name="prefer_original_video_titles">Prefer original video titles</string>
+    <string name="prefer_original_video_titles_summary">Restore original YouTube titles when available. Makes additional requests to YouTube; keeps the supplied title if unavailable. DeArrow title replacement takes priority.</string>
+    <item name="original_video_title_binding" type="id" />
+</resources>

@@ -157,6 +157,7 @@ class FullscreenCallbackIntegrationTest {
         `when`(resources.configuration).thenReturn(configuration)
         `when`(activity.resources).thenReturn(resources)
         `when`(activity.getString(R.string.play)).thenReturn("Play")
+        `when`(activity.getString(R.string.prefer_original_video_titles_key)).thenReturn("prefer_original_video_titles")
         `when`(activity.requestedOrientation).thenAnswer { requestedOrientation }
         doAnswer {
             requestedOrientation = it.getArgument(0)
@@ -175,6 +176,7 @@ class FullscreenCallbackIntegrationTest {
         rotation.`when`<PlayerRotationMode> { PlayerRotationMode.get(activity) }.thenReturn(PlayerRotationMode.FIXED)
         preferences = mock(SharedPreferences::class.java)
         `when`(preferences.getString("fullscreen_orientation_preference", "auto")).thenReturn("auto")
+        `when`(preferences.getBoolean("prefer_original_video_titles", false)).thenReturn(false)
         preferenceManager.`when`<SharedPreferences> { PreferenceManager.getDefaultSharedPreferences(activity) }.thenReturn(preferences)
 
         val root = mock(FrameLayout::class.java)
@@ -214,6 +216,8 @@ class FullscreenCallbackIntegrationTest {
             "titleTextView", "channelTextView", "channelAvatarView", "playWithKodi",
             "openInBrowser", "learningNoteButton"
         ).forEach { mockField(PlayerBinding::class.java, playerBinding, it) }
+        // Title binding now reads the optional title-restoration preference from the view context.
+        `when`(playerBinding.titleTextView.context).thenReturn(activity)
         setField(PlayerUi::class.java, ui, "player", player)
         setField(PlayerUi::class.java, ui, "context", activity)
         setField(VideoPlayerUi::class.java, ui, "binding", playerBinding)

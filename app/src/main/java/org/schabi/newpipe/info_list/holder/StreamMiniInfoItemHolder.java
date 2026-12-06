@@ -18,6 +18,7 @@ import org.schabi.newpipe.info_list.StreamUploaderBinding;
 import org.schabi.newpipe.ktx.ViewUtils;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.util.AiSListContentHelper;
+import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.DependentPreferenceHelper;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.ShortsThumbnailPolicy;
@@ -102,7 +103,8 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
         sponsorshipBadge.bind(item.getServiceId(), item.getUrl());
         DownloadedBadgeBinder.bind(itemThumbnailView, item.getServiceId(), item.getUrl());
 
-        itemVideoTitleView.setText(item.getName());
+        OriginalVideoTitles.bind(itemVideoTitleView, item.getServiceId(),
+                item.getUrl(), item.getName());
         itemUploaderView.setText(item.getUploaderName());
         final boolean possibleAi = AiSListContentHelper.shouldLabel(
                 itemBuilder.getContext(),
@@ -243,6 +245,7 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
 
     @Override
     public void recycle() {
+        OriginalVideoTitles.clear(itemVideoTitleView);
         org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(itemThumbnailView);
         StreamUploaderBinding.clear(itemView);
         sponsorshipBadge.clear();
