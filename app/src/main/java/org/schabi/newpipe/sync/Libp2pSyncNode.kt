@@ -187,7 +187,11 @@ class Libp2pSyncNode(
         val discoveredAddresses = runCatching {
             peerAddressResolver(peer)
         }.getOrElse { error ->
-            if (DeviceSyncTransportRecovery.isCancellation(error)) throw error
+            if (DeviceSyncTransportRecovery.isCancellation(error) ||
+                DeviceSyncTransportRecovery.isSecurityFailure(error)
+            ) {
+                throw error
+            }
             emptyList()
         }
         if (discoveredAddresses.isEmpty()) {
@@ -1129,8 +1133,14 @@ class Libp2pSyncNode(
         remotePeerId: PeerId,
         addresses: List<String>
     ): Array<Multiaddr> {
-        if (addresses.isEmpty() || addresses.size > MAX_PAIRING_ADDRESSES) {
-            throw SubscriptionSyncException("The trusted device has no valid network address")
+        if (addresses.isEmpty()) {
+            throw SubscriptionSyncException(
+                "The trusted device has no valid network address",
+                TrustedPeerAddressUnavailableException()
+            )
+        }
+        if (addresses.size > MAX_PAIRING_ADDRESSES) {
+            throw SubscriptionSyncException("The trusted device has too many network addresses")
         }
         return try {
             addresses.map(::Multiaddr)
