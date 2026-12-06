@@ -8,14 +8,17 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.bulletComments.BulletCommentsExtractor
+import org.schabi.newpipe.extractor.bulletComments.BulletCommentsInfoItem
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -119,6 +122,64 @@ class LiveChatRepositoryTest {
         assertEquals(4, results.size)
         assertTrue(results.all { it.exceptionOrNull() is ParsingException })
         opened.forEach { verify(it).disconnect() }
+    }
+
+    @Test
+    fun recoveredChatRegainsRetryBudgetOnlyAfterSustainedPolling() = runBlocking {
+        var attempts = 0
+        val opened = mutableListOf<BulletCommentsExtractor>()
+        val results = LiveChatRepository.observe(retryDelayMillis = 0L, pollDelayMillis = 0L) {
+            attempts++
+            if (attempts <= 3 || attempts in 5..6) throw IOException("Temporary connection failure")
+            mock(BulletCommentsExtractor::class.java).also { extractor ->
+                var polls = 0
+                doAnswer {
+                    if (++polls > 10) throw ParsingException("Later continuation failure")
+                    emptyList<BulletCommentsInfoItem>()
+                }.`when`(extractor).liveMessages
+                opened += extractor
+            }
+        }.take(17).toList()
+
+        assertEquals(7, attempts)
+        assertEquals(6, results.count { it.isFailure })
+        assertEquals(11, results.count { it.isSuccess })
+        opened.forEach { verify(it).disconnect() }
+    }
+
+    @Test
+    fun briefStartupSuccessDoesNotResetPersistentFailureBudget() = runBlocking {
+        var attempts = 0
+        val results = LiveChatRepository.observe(retryDelayMillis = 0L, pollDelayMillis = 0L) {
+            attempts++
+            mock(BulletCommentsExtractor::class.java).also {
+                `when`(it.liveMessages).thenReturn(emptyList()).thenThrow(ParsingException("Polling failed"))
+            }
+        }.toList()
+
+        assertEquals(4, attempts)
+        assertEquals(4, results.count { it.isFailure })
+        assertEquals(4, results.count { it.isSuccess })
+    }
+
+    @Test
+    fun downstreamFailureDoesNotStartAnotherConnection() = runBlocking {
+        val extractor = mock(BulletCommentsExtractor::class.java)
+        `when`(extractor.liveMessages).thenReturn(emptyList())
+        val expected = IllegalStateException("Collector retired")
+        var attempts = 0
+        val error = try {
+            LiveChatRepository.observe(retryDelayMillis = 0L) {
+                attempts++
+                extractor
+            }.collect { throw expected }
+            null
+        } catch (failure: IllegalStateException) {
+            failure
+        }
+        assertSame(expected, error)
+        assertEquals(1, attempts)
+        verify(extractor).disconnect()
     }
 
     @Test
