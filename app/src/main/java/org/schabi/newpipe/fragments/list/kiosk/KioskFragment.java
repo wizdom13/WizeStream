@@ -29,12 +29,13 @@ import com.evernote.android.state.State;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.error.ErrorInfo;
 import org.schabi.newpipe.error.UserAction;
+import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.ListExtractor;
+import org.schabi.newpipe.extractor.ListInfo;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
-import org.schabi.newpipe.extractor.kiosk.KioskInfo;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandlerFactory;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
@@ -49,14 +50,16 @@ import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.KioskTranslator;
 import org.schabi.newpipe.util.Localization;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
-public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInfo> {
+public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoItem>> {
     @State
     String kioskId = "";
     String kioskTranslatedName;
@@ -211,7 +214,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
         final String targetProfile = ProfileManager.getActiveProfileId(context);
         final View targetView = getView();
         final long token = ++pluginRefreshGeneration;
-        pluginRefreshWorker = ExtractorHelper.getKioskInfo(targetService, targetUrl, true)
+        pluginRefreshWorker = ExtractorHelper.getKioskBrowseInfo(targetService, targetUrl, true)
                 .map(info -> new Pair<>(info, DiscoveryPersonalization.load(context)))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
@@ -289,13 +292,13 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     //////////////////////////////////////////////////////////////////////////*/
 
     @Override
-    public Single<KioskInfo> loadResult(final boolean forceReload) {
+    public Single<ListInfo<InfoItem>> loadResult(final boolean forceReload) {
         cancelPluginRefresh();
         pluginRefresh.firstPageRequested(serviceId, isResumed());
         ContentCountryPreferences.applyCurrent(requireContext());
         contentCountry = Localization.getPreferredContentCountry(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
-        return ExtractorHelper.getKioskInfo(serviceId, url, forceReload)
+        return ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
     }
 
@@ -309,10 +312,10 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     }
 
     @Override
-    public Single<ListExtractor.InfoItemsPage<StreamInfoItem>> loadMoreItemsLogic() {
+    public Single<ListExtractor.InfoItemsPage<InfoItem>> loadMoreItemsLogic() {
         cancelPluginRefresh();
         final android.content.Context context = requireContext().getApplicationContext();
-        return ExtractorHelper.getMoreKioskItems(serviceId, url, currentNextPage)
+        return ExtractorHelper.getMoreKioskBrowseItems(serviceId, url, currentNextPage)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
     }
 
@@ -321,17 +324,22 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     //////////////////////////////////////////////////////////////////////////*/
 
     @Override
-    protected List<StreamInfoItem> getDisplayItems(final List<StreamInfoItem> items) {
+    protected List<InfoItem> getDisplayItems(final List<InfoItem> items) {
         super.getDisplayItems(items);
-        final List<StreamInfoItem> filtered = personalization == null
+        final List<InfoItem> filtered = personalization == null
                 ? items : personalization.apply(items);
-        return "youtube_shorts".equals(kioskId)
-                ? LocalRecommendations.shorts(requireContext(), filtered)
-                : filtered;
+        if (ServiceList.YouTube.getServiceId() == serviceId && "youtube_shorts".equals(kioskId)) {
+            final List<StreamInfoItem> streams = filtered.stream()
+                    .filter(StreamInfoItem.class::isInstance)
+                    .map(StreamInfoItem.class::cast)
+                    .collect(Collectors.toList());
+            return new ArrayList<>(LocalRecommendations.shorts(requireContext(), streams));
+        }
+        return filtered;
     }
 
     @Override
-    public void handleNextItems(final ListExtractor.InfoItemsPage<StreamInfoItem> result) {
+    public void handleNextItems(final ListExtractor.InfoItemsPage<InfoItem> result) {
         if (countryChanged()) {
             reloadForCountryChange();
             return;
@@ -340,7 +348,7 @@ public class KioskFragment extends BaseListInfoFragment<StreamInfoItem, KioskInf
     }
 
     @Override
-    public void handleResult(@NonNull final KioskInfo result) {
+    public void handleResult(@NonNull final ListInfo<InfoItem> result) {
         if (countryChanged()) {
             reloadForCountryChange();
             return;

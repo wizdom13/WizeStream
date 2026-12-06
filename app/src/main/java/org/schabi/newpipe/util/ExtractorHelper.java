@@ -38,6 +38,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.Info;
 import org.schabi.newpipe.extractor.InfoItem;
+import org.schabi.newpipe.extractor.ListInfo;
 import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage;
 import org.schabi.newpipe.extractor.MetaInfo;
 import org.schabi.newpipe.extractor.NewPipe;
@@ -51,6 +52,7 @@ import org.schabi.newpipe.extractor.comments.CommentSortOrder;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.kiosk.KioskInfo;
+import org.schabi.newpipe.extractor.kiosk.KioskBrowseInfo;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandlerFactory;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo;
@@ -608,6 +610,21 @@ public final class ExtractorHelper {
                                                  final boolean forceLoad) {
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.KIOSK,
                 Single.fromCallable(() -> KioskInfo.getInfo(NewPipe.getService(serviceId), url)));
+    }
+
+    // Mixed discovery uses a separate cache entry; legacy KioskInfo callers stay stream-only.
+    public static Single<ListInfo<InfoItem>> getKioskBrowseInfo(final int serviceId,
+                                                                final String url,
+                                                                final boolean forceLoad) {
+        return checkCache(forceLoad, serviceId, url, InfoCache.Type.KIOSK_BROWSE,
+                Single.fromCallable(() ->
+                        KioskBrowseInfo.getInfo(NewPipe.getService(serviceId), url)));
+    }
+
+    public static Single<InfoItemsPage<InfoItem>> getMoreKioskBrowseItems(
+            final int serviceId, final String url, final Page nextPage) {
+        return Single.fromCallable(() ->
+                KioskBrowseInfo.getMoreItems(NewPipe.getService(serviceId), url, nextPage));
     }
 
     public static Single<InfoItemsPage<StreamInfoItem>> getMoreKioskItems(final int serviceId,

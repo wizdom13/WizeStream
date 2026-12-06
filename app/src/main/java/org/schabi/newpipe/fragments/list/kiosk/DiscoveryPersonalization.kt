@@ -12,6 +12,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -22,20 +24,33 @@ internal data class DiscoveryRules(
     val hideShorts: Boolean = false,
     val hideLive: Boolean = false
 ) {
-    fun apply(items: List<StreamInfoItem>, watched: Set<String>): List<StreamInfoItem> = items.filter { item ->
-        val text = "${item.name} ${item.uploaderName}".lowercase(Locale.ROOT)
-        hidden.none { text.contains(it) } &&
+    fun <T : InfoItem> apply(items: List<T>, watched: Set<String>): List<T> = items.filter { item ->
+        val text = searchableText(item)
+        val visibleStream = if (item is StreamInfoItem) {
             (!hideWatched || "${item.serviceId}:${item.url}" !in watched) &&
-            (!hideShorts || !item.isShortFormContent) &&
-            (!hideLive || item.streamType !in setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM))
+                (!hideShorts || !item.isShortFormContent) &&
+                (!hideLive || item.streamType !in setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM))
+        } else {
+            true
+        }
+        hidden.none { text.contains(it) } && visibleStream
     }.sortedByDescending { item ->
-        val text = "${item.name} ${item.uploaderName}".lowercase(Locale.ROOT)
+        val text = searchableText(item)
         interests.count { text.contains(it) }
+    }
+
+    private fun searchableText(item: InfoItem): String {
+        val uploader = when (item) {
+            is StreamInfoItem -> item.uploaderName
+            is PlaylistInfoItem -> item.uploaderName
+            else -> ""
+        }
+        return "${item.name} ${uploader.orEmpty()}".lowercase(Locale.ROOT)
     }
 }
 
 class DiscoveryPersonalization private constructor(private val rules: DiscoveryRules, private val watched: Set<String>) {
-    fun apply(items: List<StreamInfoItem>): List<StreamInfoItem> = rules.apply(items, watched)
+    fun <T : InfoItem> apply(items: List<T>): List<T> = rules.apply(items, watched)
 
     companion object {
         private const val PREFIX = "discovery_"
