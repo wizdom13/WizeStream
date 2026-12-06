@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_custom_station_details">Custom station</string>
+    <string name="radio_generic_station_details">Radio station</string>
+    <string name="radio_history_play_station">Play station</string>
+    <string name="radio_history_search_song">Search song</string>
+</resources>
