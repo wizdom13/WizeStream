@@ -186,6 +186,7 @@ open class App :
         }
         configureRxJavaErrorHandler()
         if (!safeModeActive) {
+            org.schabi.newpipe.profiles.ProfileCleanupWorker.scheduleIfPending(this)
             initializeDeviceSyncScheduling()
             org.schabi.newpipe.local.feed.service.BackgroundFeedRefreshWorker.initialize(this)
             runCatching {

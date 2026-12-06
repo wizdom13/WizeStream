@@ -89,6 +89,7 @@ internal class TvPlaylistStore(context: Context, private val profile: String) {
 
     fun delete(): Unit = synchronized(lock) {
         file.delete()
+        check(!file.baseFile.exists()) { "Unable to delete saved TV library" }
         updates.tryEmit(profile)
     }
 

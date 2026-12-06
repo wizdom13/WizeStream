@@ -291,6 +291,39 @@ class LocalProfileDeletionSyncTest {
         assertEquals(remoteData, profileData(tablet.database, removedProfile))
     }
 
+    @Test
+    fun committedTombstoneWithInterruptedRoomCleanupResumesWithoutRemoteDeletion() {
+        val remoteData = profileData(tablet.database, removedProfile)
+        val keptData = profileData(phone.database, retainedProfile)
+        val journals = journalSizes(phone.database)
+        // Model a process interruption after the durable metadata commit and before Room commits.
+        val finish = requireNotNull(ProfileManager.prepareProfileDeletion(phone.context, removedProfile, trackCleanup = true))
+        assertTrue(finish())
+        assertTrue(removedProfile in ProfileManager.pendingLocalCleanups(phone.context))
+        assertFalse(profileData(phone.database, removedProfile).isEmpty())
+
+        phone.database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_resume_cleanup BEFORE DELETE ON subscriptions " +
+                "BEGIN SELECT RAISE(ABORT, 'injected cleanup failure'); END"
+        )
+        assertThrows(SQLiteConstraintException::class.java) {
+            ProfileDeletionManager.resumePending(phone.context).blockingAwait()
+        }
+        assertTrue(removedProfile in ProfileManager.pendingLocalCleanups(phone.context))
+
+        phone.database.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_resume_cleanup")
+        ProfileDeletionManager.resumePending(phone.context).blockingAwait()
+        ProfileDeletionManager.resumePending(phone.context).blockingAwait()
+        assertTrue(ProfileManager.pendingLocalCleanups(phone.context).isEmpty())
+        assertLocallyRemoved()
+        assertEquals(keptData, profileData(phone.database, retainedProfile))
+        assertEquals(journals, journalSizes(phone.database))
+        exchange(phone, tablet)
+        exchange(tablet, phone)
+        assertEquals(remoteData, profileData(tablet.database, removedProfile))
+        assertLocallyRemoved()
+    }
+
     private fun assertLocallyRemoved() {
         assertNull(ProfileManager.getProfile(phone.context, removedProfile))
         assertTrue(ProfileManager.isProfileSyncTombstoned(phone.context, removedProfile))
