@@ -65,6 +65,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     String kioskTranslatedName;
     @State
     ContentCountry contentCountry;
+    @State
+    org.schabi.newpipe.extractor.localization.Localization contentLocalization;
 
     private DiscoveryPersonalization personalization;
     private String localRecommendationSettings;
@@ -116,22 +118,25 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         name = kioskTranslatedName;
         if (savedInstanceState == null) {
             contentCountry = Localization.getPreferredContentCountry(requireContext());
+            contentLocalization = Localization.getPreferredLocalization(requireContext());
         }
     }
 
-    private boolean countryChanged() {
-        return !Localization.getPreferredContentCountry(requireContext()).equals(contentCountry);
+    private boolean contentLocaleChanged() {
+        return !Localization.getPreferredContentCountry(requireContext()).equals(contentCountry)
+                || !Localization.getPreferredLocalization(requireContext())
+                        .equals(contentLocalization);
     }
 
-    private void reloadForCountryChange() {
+    private void reloadForLocaleChange() {
         currentNextPage = null;
         reloadContent();
     }
 
     @Override
     protected void doInitialLoadLogic() {
-        if (countryChanged()) {
-            reloadForCountryChange();
+        if (contentLocaleChanged()) {
+            reloadForLocaleChange();
             return;
         }
         super.doInitialLoadLogic();
@@ -139,7 +144,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void onResume() {
-        if (countryChanged()) {
+        if (contentLocaleChanged()) {
             // Do not let the base fragment resume a previously cancelled continuation.
             currentNextPage = null;
             wasLoading.set(false);
@@ -153,8 +158,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
             }
             localRecommendationSettings = settings;
         }
-        if (countryChanged()) {
-            reloadForCountryChange();
+        if (contentLocaleChanged()) {
+            reloadForLocaleChange();
         } else if (currentInfo != null && personalization == null && !isLoading.get()) {
             reloadContent();
         }
@@ -204,7 +209,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
                 && !hasActiveStreamSelection() && !PlayerHolder.getInstance().isPlayerOpen()
                 && pluginRefreshWorker == null && !KidsMode.isEnabled(context)
                 && !TextUtils.isEmpty(url)
-                && Localization.getPreferredContentCountry(context).equals(contentCountry)
+                && !contentLocaleChanged()
                 && ServiceVisibility.isVisible(context, serviceId);
     }
 
@@ -213,6 +218,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         final int targetService = serviceId;
         final String targetUrl = url;
         final ContentCountry targetCountry = contentCountry;
+        final org.schabi.newpipe.extractor.localization.Localization targetLocalization =
+                contentLocalization;
         final String targetProfile = ProfileManager.getActiveProfileId(context);
         final View targetView = getView();
         final long token = ++pluginRefreshGeneration;
@@ -228,6 +235,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
                     if (!canRefreshPluginKiosk() || getView() != targetView
                             || serviceId != targetService || !targetUrl.equals(url)
                             || !targetCountry.equals(contentCountry)
+                            || !java.util.Objects.equals(targetLocalization, contentLocalization)
                             || !targetProfile.equals(ProfileManager.getActiveProfileId(context))
                             || !snapshot.first.getErrors().isEmpty()
                             || snapshot.first.getRelatedItems().isEmpty()) {
@@ -250,10 +258,10 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     public void onSharedPreferenceChanged(final SharedPreferences preferences, final String key) {
         super.onSharedPreferenceChanged(preferences, key);
         if (getView() != null && isResumed()
-                && getString(R.string.content_country_key).equals(key)) {
+                && ContentCountryPreferences.affectsContentLocale(requireContext(), key)) {
             ContentCountryPreferences.applyCurrent(requireContext());
-            if (countryChanged()) {
-                reloadForCountryChange();
+            if (contentLocaleChanged()) {
+                reloadForLocaleChange();
             }
         } else if (getView() != null && "youtube_shorts".equals(kioskId)
                 && IncognitoMode.KEY.equals(key)
@@ -315,6 +323,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         pluginRefresh.firstPageRequested(serviceId, isResumed());
         ContentCountryPreferences.applyCurrent(requireContext());
         contentCountry = Localization.getPreferredContentCountry(requireContext());
+        contentLocalization = Localization.getPreferredLocalization(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
         return ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
@@ -322,8 +331,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     protected void loadMoreItems() {
-        if (countryChanged()) {
-            reloadForCountryChange();
+        if (contentLocaleChanged()) {
+            reloadForLocaleChange();
             return;
         }
         super.loadMoreItems();
@@ -358,8 +367,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void handleNextItems(final ListExtractor.InfoItemsPage<InfoItem> result) {
-        if (countryChanged()) {
-            reloadForCountryChange();
+        if (contentLocaleChanged()) {
+            reloadForLocaleChange();
             return;
         }
         super.handleNextItems(result);
@@ -367,8 +376,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void handleResult(@NonNull final ListInfo<InfoItem> result) {
-        if (countryChanged()) {
-            reloadForCountryChange();
+        if (contentLocaleChanged()) {
+            reloadForLocaleChange();
             return;
         }
         super.handleResult(result);

@@ -29,6 +29,7 @@ import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.extractor.Info;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
+import org.schabi.newpipe.extractor.localization.Localization;
 
 import java.util.Map;
 
@@ -183,6 +184,24 @@ public final class InfoCache {
         synchronized (LRU_CACHE) {
             if (!country.equals(NewPipe.getPreferredContentCountry())) {
                 NewPipe.setPreferredContentCountry(country);
+                generation++;
+                LRU_CACHE.evictAll();
+            }
+        }
+    }
+
+    /**
+     * Apply language and country together and retire cached or in-flight extraction results
+     * whenever either content preference changes.
+     * @param localization the selected content language
+     * @param country the selected content country
+     */
+    public void updateContentLocale(@NonNull final Localization localization,
+                                    @NonNull final ContentCountry country) {
+        synchronized (LRU_CACHE) {
+            if (!localization.equals(NewPipe.getPreferredLocalization())
+                    || !country.equals(NewPipe.getPreferredContentCountry())) {
+                NewPipe.setupLocalization(localization, country);
                 generation++;
                 LRU_CACHE.evictAll();
             }
