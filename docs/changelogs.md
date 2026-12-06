@@ -4,6 +4,32 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.63.0 (`1063000`)
+
+### Settings and plugins
+
+- Organize settings into expandable sections, highlight newly available settings across app updates, and provide a What's new in settings destination. Add an optional preference for original YouTube video titles when available.
+- Keep plugin installation dialog actions accessible, add manual update checks for installed plugins, refresh update offers, and preserve compatibility, source consent, signature and publisher checks.
+- Support mixed stream, playlist and channel items in plugin discovery kiosks; add pull-to-refresh, bounded idle refresh and locale-aware cache invalidation. Update the plugin development template for locale-aware kiosks.
+- Refresh discovery personalization when preferences or profiles change, normalize matching text, and scope watched-history filtering to the active profile.
+- Preview literal blocked-keyword matches and add bounded saved proxy endpoint and isolated credential storage foundations.
+
+### Local media, radio and Android Auto
+
+- Load local playlists without waiting for uploader artwork repair; run bounded artwork work independently. Add searchable custom channel and playlist pickers.
+- Clarify saved radio station metadata and expose distinct Play station and Search song actions in song history. Add bounded local radio artwork decoding and profile-scoped storage foundations; local image-picker and backup integration are not included.
+- Expose the cached What's New subscription feed in Android Auto, loading bounded feed rows on demand. Physical head-unit verification remains outstanding.
+- Probe high-resolution YouTube download artwork, preserve independently available storyboard qualities and retry preferred storyboard quality on another page.
+- Extend Android regression coverage for safe MP3 metadata copies and radio artwork storage quotas; measure MP3 conversion stages separately without replacing the production encoder.
+
+### Playback, memory and reliability
+
+- Recover live chat after sustained healthy polling and improve trusted paired-device address recovery without retrying security failures.
+- Release disposable extractor results under memory pressure, bound recommendation observation allocation, and retire queued recommendation learning across playback lifecycle changes.
+- Avoid oversized related-item fragment state and recover missing related items through extraction. Install the restored fragment host before profile-triggered restart.
+- Guard Recent Actions undo against stale profile selections. Extend fullscreen panel and Android 10 title-rendering diagnostics.
+- Physical-device memory, synchronization, rendering and playback reports still require verification. Actual on-device translation latency and native Android MP3 acceleration are not established.
+
 ## WizeStream 1.62.0 (`1062000`)
 
 ### Local and downloaded media
