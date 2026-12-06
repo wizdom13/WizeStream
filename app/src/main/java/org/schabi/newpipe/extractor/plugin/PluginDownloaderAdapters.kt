@@ -20,13 +20,7 @@ object PluginDownloaderAdapters {
             try {
                 delegate.onError(error)
             } catch (failure: AbstractMethodError) {
-                val declaration = try {
-                    delegate.javaClass.getMethod("onError", Exception::class.java)
-                } catch (_: NoSuchMethodException) {
-                    null
-                }
-                // A concrete plugin method can fail internally; retain that failure.
-                if (declaration != null && !declaration.declaringClass.isInterface) throw failure
+                PluginDefaultMethodCompat.requireMissingDefault(delegate, "onError", failure, Exception::class.java)
                 super<Downloader.AsyncCallback>.onError(error)
             }
         }
