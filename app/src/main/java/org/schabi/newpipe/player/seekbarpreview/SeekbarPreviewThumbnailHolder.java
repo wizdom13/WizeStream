@@ -34,6 +34,7 @@ public class SeekbarPreviewThumbnailHolder {
     private Frameset frameset;
     private List<Frameset> fallbackFramesets = List.of();
     private int activeFramesetIndex;
+    private final StoryboardFallbackScope fallbackScope = new StoryboardFallbackScope();
     private Disposable request;
     private long generation;
     private int pendingPage = -1;
@@ -88,6 +89,13 @@ public class SeekbarPreviewThumbnailHolder {
             return;
         }
         positionMs = Math.max(0, positionInMs);
+        if (activeFramesetIndex > 0
+                && fallbackScope.shouldRestore(fallbackFramesets.get(0), positionMs)) {
+            cancelRequest();
+            activeFramesetIndex = 0;
+            frameset = fallbackFramesets.get(0);
+            pages.evictAll();
+        }
         final int page = boundsAt(positionMs)[0];
         if (page < 0 || page >= frameset.getUrls().size()
                 || frameset.getUrls().get(page).isBlank()) {
@@ -154,6 +162,9 @@ public class SeekbarPreviewThumbnailHolder {
         // A missing page or invalid crop should try the other advertised quality,
         // not leave an otherwise usable preview permanently blank.
         if (activeFramesetIndex + 1 < fallbackFramesets.size()) {
+            if (activeFramesetIndex == 0) {
+                fallbackScope.recordFailure(frameset, positionMs);
+            }
             activeFramesetIndex++;
             frameset = fallbackFramesets.get(activeFramesetIndex);
             pages.evictAll();
@@ -164,10 +175,7 @@ public class SeekbarPreviewThumbnailHolder {
     }
 
     private int[] boundsAt(final int position) {
-        // Frameset's endpoint is inclusive; clamp to the last actual frame instead.
-        final long lastFrameMs = (long) (frameset.getTotalCount() - 1)
-                * frameset.getDurationPerFrame();
-        return frameset.getFrameBoundsAt(Math.min(position, lastFrameMs));
+        return StoryboardFallbackScope.boundsAt(frameset, position);
     }
 
     @Nullable
@@ -207,6 +215,7 @@ public class SeekbarPreviewThumbnailHolder {
         frameset = null;
         fallbackFramesets = List.of();
         activeFramesetIndex = 0;
+        fallbackScope.clear();
         context = null;
         // Coil owns the page bitmaps. Drop references without recycling shared images.
         pages.evictAll();
