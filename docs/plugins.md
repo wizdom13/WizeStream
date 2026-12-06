@@ -356,6 +356,23 @@ Implement URL handling and whichever extractors the provider supports: streams, 
 playlists, comments, and kiosks. Use the host downloader and result types. Advertise capabilities
 accurately and return the documented unsupported results for unavailable features.
 
+### Kiosk country and freshness
+
+Use `StreamingService.getSupportedCountries()` and `getSupportedLocalizations()` to
+advertise the countries and languages the provider actually supports. The default
+service implementation falls back to the default country/localization if the user's
+preference is not supported. Read the resolved `getExtractorContentCountry()` and
+`getExtractorLocalization()` for each kiosk extraction; do not freeze these values in
+a long-lived service constructor. Apply them only to documented, supported provider
+parameters or language headers, and keep a continuation within its original listing
+context. A language header is not a guarantee of a regional feed.
+
+Keep kiosk IDs and saved URLs stable across countries. Host country changes retire
+previous extraction-cache entries and restart the listing rather than reuse its
+continuation. Provider-specific regional support, homepage ordering, and pagination
+must still be implemented and tested in each provider repository. Do not impersonate
+an IP location or bypass provider access restrictions to claim country support.
+
 `WizeStreamPluginContext` provides `getHostVersionCode()`, `getHostVersionName()`, and
 `getProfileId()` in addition to the inherited plugin identity and preferences. The profile ID
 is an opaque UUID **string**, not a numeric database key. Use `getPreferences()` for persisted
