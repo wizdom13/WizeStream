@@ -50,14 +50,19 @@ object RecommendationWorkDispatcher {
         val items: LinkedHashMap<String, StreamInfoItem> = linkedMapOf()
     )
 
+    internal fun selectObservations(items: List<InfoItem>): List<StreamInfoItem> {
+        return items.asSequence().filterIsInstance<StreamInfoItem>().take(MAX_PENDING_ITEMS).toList()
+    }
+
     @JvmStatic
     fun observe(context: Context, items: List<InfoItem>) {
-        val selected = items.filterIsInstance<StreamInfoItem>().take(MAX_PENDING_ITEMS)
-        if (selected.isEmpty()) return
         val app = context.applicationContext
         if (IncognitoMode.isEnabled(app)) return
         val profileId = ProfileManager.getActiveProfileId(app)
         val generation = generation(app, profileId)
+        if (!LocalRecommendations.enabled(app) || LocalRecommendations.setting(app, "paused")) return
+        val selected = selectObservations(items)
+        if (selected.isEmpty()) return
         synchronized(pendingLock) {
             val batch = pending[profileId]?.takeIf { it.generation == generation }
                 ?: PendingObservations(app, profileId, generation).also { pending[profileId] = it }
