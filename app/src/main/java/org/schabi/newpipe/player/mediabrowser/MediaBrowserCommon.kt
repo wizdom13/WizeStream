@@ -11,6 +11,7 @@ internal const val ID_HISTORY = "history"
 internal const val ID_CONTINUE = "continue"
 internal const val ID_RECENT = "recent"
 internal const val ID_INFO_ITEM = "item"
+internal const val ID_WHATS_NEW = "whats-new"
 
 internal const val ID_LOCAL = "local"
 internal const val ID_REMOTE = "remote"
