@@ -46,6 +46,7 @@ import org.schabi.newpipe.info_list.dialog.InfoItemDialog;
 import org.schabi.newpipe.info_list.dialog.StreamDialogDefaultEntry;
 import org.schabi.newpipe.local.BaseLocalListFragment;
 import org.schabi.newpipe.local.LocalUploaderNavigation;
+import org.schabi.newpipe.local.radio.RadioHistoryActions;
 import org.schabi.newpipe.local.search.ContextualSearchHelper;
 import org.schabi.newpipe.local.search.ContextualSearchable;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
@@ -1089,8 +1090,17 @@ public class StatisticsPlaylistFragment
     }
 
     private void showInfoItemDialog(final StreamStatisticsEntry item) {
-        if (item.getStreamEntity().isLocalMedia() || item.getStreamEntity().isRadio()
-                || item.getStreamEntity().isLiveTv()) {
+        if (item.getStreamEntity().isRadio()) {
+            if (!isCurrentIndexedProfile()) {
+                return;
+            }
+            RadioHistoryActions.show(this, getFM(), recordManager.getProfileId(),
+                    item.getStreamEntity().getTitle(),
+                    () -> playHistoryItem(item.getStreamId(), true, false),
+                    () -> confirmDeleteEntry(item));
+            return;
+        }
+        if (item.getStreamEntity().isLocalMedia() || item.getStreamEntity().isLiveTv()) {
             final String[] actions = {
                     getString(R.string.play),
                     getString(R.string.local_media_play_background),
@@ -1099,9 +1109,7 @@ public class StatisticsPlaylistFragment
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(item.getStreamEntity().getTitle())
                     .setItems(actions, (dialog, which) -> {
-                        if (which == 0 && item.getStreamEntity().isRadio()) {
-                            playHistoryItem(item.getStreamId(), true, false);
-                        } else if (which == 0) {
+                        if (which == 0) {
                             playHistoryItem(item.getStreamId(), false, false);
                         } else if (which == 1) {
                             playHistoryItem(item.getStreamId(), true,
