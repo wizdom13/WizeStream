@@ -34,6 +34,28 @@ class MemoryPressureCachePolicyTest {
     }
 
     @Test
+    fun changingDeviceBudgetRetiresOldWritesAndUsesTheNewPressureLimit() {
+        val cache = InfoCache.getInstance()
+        val originalBudget = cache.budgetUnits
+        try {
+            cache.configureBudget(ProcessCacheBudget.DEFAULT_EXTRACTOR_UNITS)
+            val before = cache.generation
+            val lowBudget = ProcessCacheBudget.extractorUnits(true)
+            cache.configureBudget(lowBudget)
+            assertEquals(30, cache.budgetUnits)
+            assertEquals(before + 1, cache.generation)
+            cache.configureBudget(lowBudget)
+            assertEquals(before + 1, cache.generation)
+            assertEquals(15, ProcessCacheBudget.trimmedExtractorUnits(cache.budgetUnits))
+            MemoryPressureCachePolicy.apply(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, cache)
+            assertEquals(before + 2, cache.generation)
+        } finally {
+            cache.configureBudget(originalBudget)
+            cache.clearCache()
+        }
+    }
+
+    @Test
     fun pressureRetiresInflightCacheGenerationsWithoutTouchingModerateRunningRequests() {
         val cache = InfoCache.getInstance()
         val before = cache.generation
