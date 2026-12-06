@@ -9,6 +9,7 @@ import java.io.Serializable
 import java.util.concurrent.TimeUnit
 import okhttp3.Request
 import org.schabi.newpipe.DownloaderImpl
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.util.image.ExtractorImageCompat
 
@@ -33,6 +34,8 @@ class DownloadArtworkRequest @JvmOverloads constructor(
     companion object {
         const val PREFERENCE = "download_embed_audio_artwork"
         private const val serialVersionUID = 1L
+        private const val MAX_CANDIDATES = 6
+        private val youtubeId = Regex("[A-Za-z0-9_-]{11}")
 
         @JvmStatic
         fun create(context: Context, kind: Char, filename: String?, info: StreamInfo): DownloadArtworkRequest? {
@@ -44,13 +47,25 @@ class DownloadArtworkRequest @JvmOverloads constructor(
             if (!artwork && tags.isEmpty()) return null
             // Do not fetch or retain cover candidates when artwork embedding is disabled.
             val images = if (artwork) {
-                ExtractorImageCompat.thumbnailImages(info)
-                    .sortedByDescending { image -> image.width.coerceAtLeast(0).toLong() * image.height.coerceAtLeast(0) }
-                    .map { it.url }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(6)
+                candidateUrls(info)
             } else {
                 emptyList()
             }
             return DownloadArtworkRequest(format, ArrayList(images), artwork, tags.takeIf { it.isNotEmpty() })
+        }
+
+        internal fun candidateUrls(info: StreamInfo): List<String> {
+            val advertised = ExtractorImageCompat.thumbnailImages(info)
+                .sortedByDescending { image -> image.width.coerceAtLeast(0).toLong() * image.height.coerceAtLeast(0) }
+                .map { it.url }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct()
+            val id = info.id
+            if (info.serviceId != ServiceList.YouTube.serviceId || id == null || !youtubeId.matches(id)) {
+                return advertised.take(MAX_CANDIDATES)
+            }
+            // Preserve the first advertised fallback before probing a possibly unavailable maxres.
+            // Use the normal DownloaderImpl client: its Invidious interceptor routes ytimg requests.
+            val maxres = "https://i.ytimg.com/vi/$id/maxresdefault.jpg"
+            return (advertised.take(1) + maxres + advertised.drop(1)).distinct().take(MAX_CANDIDATES)
         }
     }
 }
