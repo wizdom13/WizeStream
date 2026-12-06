@@ -374,7 +374,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                 }, error -> showError(new ErrorInfo(error,
                         UserAction.REQUESTED_BOOKMARK, "Loading playlist notes"))));
 
-        playlistManager.getPlaylistStreams(playlistId)
+        playlistManager.getPlaylistStreamsWithArtwork(requireContext(), playlistId)
                 .onBackpressureLatest()
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(getPlaylistObserver());

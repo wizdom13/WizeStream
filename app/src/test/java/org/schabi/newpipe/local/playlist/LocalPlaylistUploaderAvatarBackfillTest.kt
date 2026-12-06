@@ -43,6 +43,13 @@ class LocalPlaylistUploaderAvatarBackfillTest {
     }
 
     @Test
+    fun candidateCollectionStopsAtItsRequestedBound() {
+        val entries = List(100) { entry("row-$it", youtubeServiceId, "https://youtube.com/channel/$it", null) }
+        assertEquals(33, missingUploaderKeys(entries, 33).size)
+        assertEquals(0, missingUploaderKeys(entries, 0).size)
+    }
+
+    @Test
     fun networkLookupRequiresExactlyOneYoutubeUploader() {
         val youtube = LocalPlaylistUploaderKey(
             youtubeServiceId,
