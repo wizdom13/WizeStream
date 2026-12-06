@@ -204,6 +204,18 @@ public final class InfoCache {
         }
     }
 
+    /**
+     * Trim disposable extraction results and invalidate in-flight cache writes from
+     * the old generation. The result can still be delivered to its original caller.
+     */
+    public void trimForMemoryPressure() {
+        synchronized (LRU_CACHE) {
+            generation++;
+            removeStaleCache();
+            LRU_CACHE.trimToSize(TRIM_CACHE_TO);
+        }
+    }
+
     public long getSize() {
         synchronized (LRU_CACHE) {
             return LRU_CACHE.snapshot().size();
