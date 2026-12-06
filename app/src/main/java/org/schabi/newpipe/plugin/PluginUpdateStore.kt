@@ -32,8 +32,24 @@ internal interface PluginUpdateStorage {
 internal class PluginUpdateStore(context: Context) : PluginUpdateStorage {
     private val preferences = context.applicationContext.getSharedPreferences("plugin_updates", Context.MODE_PRIVATE)
 
-    override fun read(): PluginUpdateRecord = preferences.getString("state", null)?.let(PluginUpdateCodec::decode) ?: PluginUpdateRecord()
+    private var decoded: DecodedRecord? = null
 
+    private data class DecodedRecord(val text: String?, val record: PluginUpdateRecord)
+
+    // Launch initialization, recovery and the settings UI read the same persisted offers many
+    // times. Reuse the immutable decoded snapshot, but always compare the actual stored value:
+    // another store instance or a restore can replace it without going through this object.
+    @Synchronized
+    override fun read(): PluginUpdateRecord {
+        val text = preferences.getString("state", null)
+        decoded?.let { if (it.text == text) return it.record }
+        decoded = null
+        val record = text?.let(PluginUpdateCodec::decode) ?: PluginUpdateRecord()
+        decoded = DecodedRecord(text, record)
+        return record
+    }
+
+    @Synchronized
     override fun write(record: PluginUpdateRecord) {
         if (!preferences.edit().putString("state", PluginUpdateCodec.encode(record)).commit()) {
             throw IOException("Cannot save plugin update state")
