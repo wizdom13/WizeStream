@@ -204,11 +204,17 @@ public class EdgeToEdgeIntegrationTest {
         final String detailSource = Files.readString(mainDirectory.resolve(
                 "java/org/schabi/newpipe/fragments/detail/VideoDetailFragment.java"));
 
-        assertTrue(detailSource.contains("WindowInsetsCompat.Type.navigationBars()"));
-        assertTrue(detailSource.contains("WindowInsetsCompat.Type.displayCutout()"));
+        final String insetSource = Files.readString(mainDirectory.resolve(
+                "java/org/schabi/newpipe/fragments/detail/DetailLayoutInsets.kt"));
+
         assertTrue(detailSource.contains(
-                "detailNavigationBaseBottomMargin + bottomInset"));
-        assertTrue(detailSource.contains("viewPagerBaseBottomMargin + bottomInset"));
-        assertTrue(detailSource.contains("binding.relatedItemsLayout != null"));
+                "DetailLayoutInsets.applyBottom(binding, detailNavigation,"));
+        assertTrue(detailSource.contains(
+                "detailNavigationBaseBottomMargin, viewPagerBaseBottomMargin, isFullscreen()"));
+        assertTrue(insetSource.contains("WindowInsetsCompat.Type.navigationBars()"));
+        assertTrue(insetSource.contains("WindowInsetsCompat.Type.displayCutout()"));
+        assertTrue(insetSource.contains("setBottomMargin(navigation, navigationBase + bottom)"));
+        assertTrue(insetSource.contains("setBottomMargin(pager, pagerBase + bottom)"));
+        assertTrue(insetSource.contains("binding.relatedItemsLayout != null"));
     }
 }

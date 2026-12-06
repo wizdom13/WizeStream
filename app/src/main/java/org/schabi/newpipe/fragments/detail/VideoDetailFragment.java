@@ -51,10 +51,8 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.PreferenceManager;
@@ -2714,12 +2712,12 @@ public final class VideoDetailFragment
 
     static int getDetailContentTopMargin(final boolean fullscreen,
                                          final int statusBarInset) {
-        return fullscreen ? 0 : Math.max(statusBarInset, 0);
+        return DetailLayoutInsets.topMargin(fullscreen, statusBarInset);
     }
 
     static int getDetailContentStartMargin(final boolean fullscreen,
                                            final int baseStartMargin) {
-        return fullscreen ? 0 : Math.max(baseStartMargin, 0);
+        return DetailLayoutInsets.topMargin(fullscreen, baseStartMargin);
     }
 
     static int getPlayerPlaceholderBackgroundColor(final boolean fullscreen) {
@@ -2730,86 +2728,28 @@ public final class VideoDetailFragment
                                               final boolean wideDetailLayout,
                                               final int navigationBarInset,
                                               final int displayCutoutInset) {
-        if (fullscreen || wideDetailLayout) {
-            return 0;
-        }
-        return Math.max(Math.max(navigationBarInset, displayCutoutInset), 0);
+        return DetailLayoutInsets.bottomInset(fullscreen, wideDetailLayout,
+                navigationBarInset, displayCutoutInset);
     }
 
     private void updateDetailNavigationBottomInset() {
         if (binding == null || detailNavigation == null) {
             return;
         }
-
-        Insets navigationBarInsets = Insets.NONE;
-        Insets displayCutoutInsets = Insets.NONE;
-        final WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(binding.getRoot());
-        if (rootInsets != null) {
-            navigationBarInsets = rootInsets.getInsets(
-                    WindowInsetsCompat.Type.navigationBars());
-            displayCutoutInsets = rootInsets.getInsets(
-                    WindowInsetsCompat.Type.displayCutout());
-        }
-        final int bottomInset = getDetailNavigationBottomInset(
-                isFullscreen(), binding.relatedItemsLayout != null,
-                navigationBarInsets.bottom, displayCutoutInsets.bottom);
-
-        final ViewGroup.MarginLayoutParams navigationParams =
-                (ViewGroup.MarginLayoutParams) detailNavigation.getLayoutParams();
-        final int desiredNavigationBottomMargin = detailNavigationBaseBottomMargin + bottomInset;
-        if (navigationParams.bottomMargin != desiredNavigationBottomMargin) {
-            navigationParams.bottomMargin = desiredNavigationBottomMargin;
-            detailNavigation.setLayoutParams(navigationParams);
-        }
-
-        final ViewGroup.MarginLayoutParams pagerParams =
-                (ViewGroup.MarginLayoutParams) binding.viewPager.getLayoutParams();
-        final int desiredPagerBottomMargin = viewPagerBaseBottomMargin + bottomInset;
-        if (pagerParams.bottomMargin != desiredPagerBottomMargin) {
-            pagerParams.bottomMargin = desiredPagerBottomMargin;
-            binding.viewPager.setLayoutParams(pagerParams);
-        }
-        final ViewGroup.MarginLayoutParams directParams = (ViewGroup.MarginLayoutParams)
-                binding.directStreamDetails.getRoot().getLayoutParams();
-        if (directParams.bottomMargin != bottomInset) {
-            directParams.bottomMargin = bottomInset;
-            binding.directStreamDetails.getRoot().setLayoutParams(directParams);
-        }
+        DetailLayoutInsets.applyBottom(binding, detailNavigation,
+                detailNavigationBaseBottomMargin, viewPagerBaseBottomMargin, isFullscreen());
     }
 
     private void updateDetailContentTopMargin(final boolean fullscreen) {
         if (binding == null || activityToolbarLayout == null) {
             return;
         }
-        final int desiredTopMargin = getDetailContentTopMargin(
-                fullscreen, activityStatusBarInset);
-        final ViewGroup.MarginLayoutParams params =
-                (ViewGroup.MarginLayoutParams) binding.detailMainContent.getLayoutParams();
-        if (params.topMargin != desiredTopMargin) {
-            params.topMargin = desiredTopMargin;
-            binding.detailMainContent.setLayoutParams(params);
-        }
+        DetailLayoutInsets.applyTop(binding, fullscreen, activityStatusBarInset);
     }
 
     private void updateDetailContentStartMargins(final boolean fullscreen) {
-        if (binding == null) {
-            return;
-        }
-        setStartMargin(binding.appBarLayout,
-                getDetailContentStartMargin(fullscreen, appBarBaseStartMargin));
-        setStartMargin(binding.viewPager,
-                getDetailContentStartMargin(fullscreen, viewPagerBaseStartMargin));
-        setStartMargin(binding.directStreamDetails.getRoot(),
-                getDetailContentStartMargin(fullscreen, viewPagerBaseStartMargin));
-    }
-
-    private static void setStartMargin(@NonNull final View view, final int startMargin) {
-        final ViewGroup.MarginLayoutParams params =
-                (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        if (params.getMarginStart() != startMargin) {
-            params.setMarginStart(startMargin);
-            view.setLayoutParams(params);
-        }
+        DetailLayoutInsets.applyStart(binding, fullscreen, appBarBaseStartMargin,
+                viewPagerBaseStartMargin);
     }
 
     private void updatePinnedPlayerLayout() {
