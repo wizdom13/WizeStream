@@ -7,6 +7,7 @@ import android.content.res.TypedArray;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.widget.TextView;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -97,8 +98,19 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
     }
 
     @Override
+    public boolean onPreferenceTreeClick(@NonNull final Preference preference) {
+        if (NewSettingsTracker.acknowledge(this, preference)) {
+            getListView().getAdapter().notifyDataSetChanged();
+        }
+        return super.onPreferenceTreeClick(preference);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        if (getListView().getAdapter() != null) {
+            getListView().getAdapter().notifyDataSetChanged();
+        }
         ThemeHelper.setTitleToAppCompatActivity(getActivity(), getPreferenceScreen().getTitle());
         updateSettingsTitle();
     }
@@ -119,6 +131,7 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
     }
 
     private static final class CardPreferenceGroupAdapter extends PreferenceGroupAdapter {
+        private final NewSettingsTracker newSettings;
         private final int cardColor;
         private final int rippleColor;
         private final int horizontalMargin;
@@ -129,6 +142,7 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
         CardPreferenceGroupAdapter(@NonNull final PreferenceScreen preferenceScreen) {
             super(preferenceScreen);
             final Context context = preferenceScreen.getContext();
+            newSettings = new NewSettingsTracker(context);
             cardColor = resolveThemeColor(context, R.attr.card_item_background_color);
             rippleColor = resolveThemeColor(context,
                     androidx.appcompat.R.attr.colorControlHighlight);
@@ -148,6 +162,8 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
             super.onBindViewHolder(holder, position);
 
             final Preference preference = getItem(position);
+            final TextView title = holder.itemView.findViewById(android.R.id.title);
+            newSettings.decorate(preference, title);
             if (isCategory(preference)) {
                 holder.itemView.setBackground(null);
                 updateMargins(holder.itemView, 0, 0, 0, 0);
