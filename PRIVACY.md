@@ -1,6 +1,6 @@
 # WizeStream Privacy Policy
 
-Last updated: September 21, 2026
+Last updated: December 6, 2026
 
 WizeStream is an independently maintained, open-source Android streaming application. It does not require a WizeStream account and does not include advertising, analytics, or tracking SDKs.
 
@@ -23,17 +23,34 @@ public YouTube identifier to the community-operated DeArrow endpoints at `sponso
 requests do not include a WizeStream account identifier or advertising identifier. The service and
 your network provider receive ordinary connection information such as your IP address.
 
-## On-device comment translation
+SponsorBlock playback uses the configured community service to look up public video identifiers.
+Contributions require separate opt-in. Explicit submissions and votes send the public contribution
+or vote and a private, persistent contribution identifier to the service. Contributions may become
+public; do not include the private identifier in reports. The identifier is excluded from
+WizeStream portable backups and, in builds containing the updated Android backup rules, from
+Android cloud backup and device transfer.
+
+## Translation
 
 On Android 12 and newer, WizeStream can translate a comment when you explicitly select
-**Translate**. WizeStream uses Android's on-device translation framework only when the requested
-language pair is already present and ready on the device. WizeStream does not request a translation
-model download and does not provide a cloud translation fallback.
+**Translate**. Optional continuous translation of supported danmaku, live chat and caption text
+can also use Android's on-device translation framework when the requested language pair is
+already present and ready. WizeStream does not request a translation model download or provide a
+remote fallback for that on-device backend.
 
 Language detection is handled by Android's text-classification service. Depending on the device,
 that service can be provided by Android or the device manufacturer and can run in a separate local
-process. WizeStream does not send comment text to its own server or to a remote translation API,
-and translated comment text is not persisted by WizeStream.
+process. On-device translated display text is held in bounded memory, not substituted for the
+stored original content. Separately, YouTube's provider-supplied translated captions are requested
+from YouTube's caption endpoints using the selected target language.
+
+## Optional executable plugins
+
+Optional service plugins execute in WizeStream's process with its permissions. Package signatures
+and pinned publisher keys verify integrity and publisher identity, not code safety. Plugins can
+make their own network requests and access app data; profile-specific preferences are not a
+sandbox. Install only publishers you trust. Repository resolution, installation and approved
+update checks contact the selected sources. See [plugin documentation](docs/plugins.md).
 
 ## Device synchronization
 
@@ -77,10 +94,22 @@ Email providers and GitHub process information according to their own privacy po
 ## Data stored on your device
 
 Subscriptions, playlists, history, settings, cookies, content-blocking rules, downloads, and backups
-are stored locally on your device or in a location you select. WizeStream only exports data when you
-choose an export action. Supported downloaded media can contain the public title, uploader, genre,
-upload date, and original source URL as embedded file metadata. Removing the app or clearing its
-storage removes app-private data, subject to Android and your backup provider's behavior.
+are stored locally on your device or in a location you select. Portable WizeStream exports run when
+you request them or enable scheduled backups to a selected directory. These archives can contain
+personal library information and settings; they are ZIP archives, not an encrypted vault. The app
+stores proxy passwords, Vimeo API tokens and Device Sync identity in device-local encrypted
+storage outside normal Android backups.
+
+Android's own backup and device-transfer mechanisms are separate from WizeStream portable exports.
+They are enabled by the app manifest and may include eligible app-private data, depending on your
+Android settings, provider and device. Existing exclusions protect selected local stores; plugin
+packages and profile-specific plugin preferences are not universally excluded by the current
+platform rules. Review Android backup settings and do not assume an app-private file is ineligible
+for platform backup. See [backup privacy audit](docs/security/backup-privacy-audit.md).
+
+Supported downloaded media can contain the public title, uploader, genre, upload date, and original
+source URL as embedded file metadata. Removing the app or clearing its storage removes app-private
+data, subject to Android and your backup provider's behavior.
 
 ## Permissions
 
