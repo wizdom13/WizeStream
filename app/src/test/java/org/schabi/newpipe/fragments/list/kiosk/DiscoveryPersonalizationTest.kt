@@ -2,6 +2,8 @@ package org.schabi.newpipe.fragments.list.kiosk
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -15,6 +17,20 @@ class DiscoveryPersonalizationTest {
         assertEquals(listOf("Space science", "Science today", "Music", "News"), result.map { it.name })
         assertEquals("Music", original.first().name)
         assertEquals(original, DiscoveryRules().apply(original, emptySet()))
+    }
+
+    @Test
+    fun mixedItemsRetainProviderOrderAndOnlyStreamsUseWatchAndLiveFilters() {
+        val album = PlaylistInfoItem(0, "album", "Album").apply { uploaderName = "Composer" }
+        val hidden = PlaylistInfoItem(0, "hidden", "Hidden").apply { uploaderName = "Spam" }
+        val stream = item("Watched", "watched")
+        val items = listOf<InfoItem>(album, stream, hidden, item("Keep"))
+        assertEquals(items, DiscoveryRules().apply(items, emptySet()))
+        assertEquals(
+            listOf("Album", "Keep"),
+            DiscoveryRules(hidden = listOf("spam"), hideWatched = true, hideLive = true)
+                .apply(items, setOf("0:watched", "0:album")).map { it.name }
+        )
     }
 
     @Test
