@@ -7,6 +7,7 @@
     <string name="plugin_updates_check_now">Check for updates now</string>
     <string name="plugin_updates_checking">Checking for plugin updates…</string>
     <string name="plugin_updates_none">No compatible plugin updates found</string>
+    <string name="plugin_updates_no_offer_help">Check again to refresh approved sources. If a directly installed plugin is missing from those sources, open its Installed entry and choose Manage update sources.</string>
     <string name="plugin_updates_review">Review available updates</string>
     <string name="plugin_updates_prompt">Select the plugins to download and update.</string>
     <string name="plugin_updates_selected">Update selected</string>
