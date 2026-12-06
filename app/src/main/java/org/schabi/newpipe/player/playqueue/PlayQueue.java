@@ -68,7 +68,8 @@ public abstract class PlayQueue implements Serializable {
     private transient boolean disposed = false;
 
     PlayQueue(final int index, final List<PlayQueueItem> startWith) {
-        streams = new ArrayList<>(startWith);
+        streams = startWith instanceof LazyQueueItems lazy
+                ? lazy.copyForQueue() : new ArrayList<>(startWith);
 
         if (streams.size() > index) {
             history.add(streams.get(index));
@@ -484,7 +485,8 @@ public abstract class PlayQueue implements Serializable {
         // Note: The backup-list has to be created at all cost (even when size <= 2).
         // Otherwise it's not possible to enter shuffle-mode!
         if (backup == null) {
-            backup = new ArrayList<>(streams);
+            backup = streams instanceof LazyQueueItems lazy
+                    ? lazy.copyForQueue() : new ArrayList<>(streams);
         }
         // Can't shuffle a list that's empty or only has one element
         if (size() <= 2) {
@@ -494,7 +496,11 @@ public abstract class PlayQueue implements Serializable {
         final int originalIndex = getIndex();
         final PlayQueueItem currentItem = getItem();
 
-        Collections.shuffle(streams);
+        if (streams instanceof LazyQueueItems lazy) {
+            lazy.shuffleSlots();
+        } else {
+            Collections.shuffle(streams);
+        }
 
         // Move currentItem to the head of the queue
         streams.remove(currentItem);
@@ -517,11 +523,16 @@ public abstract class PlayQueue implements Serializable {
         }
 
         if (backup == null) {
-            backup = new ArrayList<>(streams);
+            backup = streams instanceof LazyQueueItems lazy
+                    ? lazy.copyForQueue() : new ArrayList<>(streams);
         }
 
         final int originalIndex = getIndex();
-        Collections.shuffle(streams);
+        if (streams instanceof LazyQueueItems lazy) {
+            lazy.shuffleSlots();
+        } else {
+            Collections.shuffle(streams);
+        }
         queueIndex.set(0);
 
         history.clear();
@@ -591,6 +602,9 @@ public abstract class PlayQueue implements Serializable {
      * VideoDetailFragment without duplicating items from two identical queues
      */
     public boolean equalStreams(@Nullable final PlayQueue other) {
+        if (other == this) {
+            return true;
+        }
         if (other == null) {
             return false;
         }
