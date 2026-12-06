@@ -17,11 +17,56 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.Info
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.util.InfoCache
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class ContentCountryPreferencesTest {
+    @Test
+    fun changingLanguageAlsoRetiresCachedAndInFlightResultsWithoutChangingCountry() {
+        val context = RuntimeEnvironment.getApplication()
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val countryKey = context.getString(R.string.content_country_key)
+        val languageKey = context.getString(R.string.content_language_key)
+        val previousCountry = preferences.getString(countryKey, null)
+        val previousLanguage = preferences.getString(languageKey, null)
+        val originalCountry = NewPipe.getPreferredContentCountry()
+        val originalLocalization = NewPipe.getPreferredLocalization()
+        val cache = InfoCache.getInstance()
+        val url = "https://example.com/kiosk"
+        val result = object : Info(0, "fixture", url, url, "Fixture") {}
+        preferences.edit().putString(countryKey, "CA").putString(languageKey, "en-US").commit()
+        val listener = ContentCountryPreferences.observe(context)
+        try {
+            assertEquals("en", NewPipe.getPreferredLocalization().languageCode)
+            assertEquals(ContentCountry("CA"), NewPipe.getPreferredContentCountry())
+            val oldGeneration = cache.generation
+            cache.putInfoIfGeneration(oldGeneration, 0, url, result, InfoCache.Type.KIOSK)
+            assertSame(result, cache.getFromKey(0, url, InfoCache.Type.KIOSK))
+
+            preferences.edit().putString(languageKey, "fr-CA").commit()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(Localization("fr", "CA"), NewPipe.getPreferredLocalization())
+            assertEquals(ContentCountry("CA"), NewPipe.getPreferredContentCountry())
+            assertNull(cache.getFromKey(0, url, InfoCache.Type.KIOSK))
+            cache.putInfoIfGeneration(oldGeneration, 0, url, result, InfoCache.Type.KIOSK)
+            assertNull(cache.getFromKey(0, url, InfoCache.Type.KIOSK))
+
+            val generation = cache.generation
+            ContentCountryPreferences.applyCurrent(context)
+            assertEquals(generation, cache.generation)
+        } finally {
+            preferences.unregisterOnSharedPreferenceChangeListener(listener)
+            preferences.edit().apply {
+                if (previousCountry == null) remove(countryKey) else putString(countryKey, previousCountry)
+                if (previousLanguage == null) remove(languageKey) else putString(languageKey, previousLanguage)
+            }.commit()
+            cache.updateContentLocale(originalLocalization, originalCountry)
+            cache.clearCache()
+        }
+    }
+
     @Test
     fun committedCountryUpdatesExtractorAndRejectsRetiredCacheWrites() {
         val context = RuntimeEnvironment.getApplication()
@@ -29,6 +74,7 @@ class ContentCountryPreferencesTest {
         val key = context.getString(R.string.content_country_key)
         val originalPreference = preferences.getString(key, null)
         val originalCountry = NewPipe.getPreferredContentCountry()
+        val originalLocalization = NewPipe.getPreferredLocalization()
         val cache = InfoCache.getInstance()
         val url = "https://example.com/kiosk"
         val first = object : Info(0, "old", url, url, "Old") {}
@@ -60,7 +106,7 @@ class ContentCountryPreferencesTest {
             preferences.edit().apply {
                 if (originalPreference == null) remove(key) else putString(key, originalPreference)
             }.commit()
-            cache.updateContentCountry(originalCountry)
+            cache.updateContentLocale(originalLocalization, originalCountry)
             cache.clearCache()
         }
     }
