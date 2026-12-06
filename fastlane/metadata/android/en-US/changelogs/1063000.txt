@@ -1,0 +1,1 @@
+Expandable settings and new-setting indicators, optional original YouTube titles, manual plugin update checks and mixed-item discovery. Faster local playlists, radio song history actions and cached Android Auto subscriptions. Improve kiosk locale refresh, storyboard and download artwork, live-chat recovery, Device Sync, restoration and memory management.
