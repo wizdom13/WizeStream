@@ -18,6 +18,7 @@ import org.schabi.newpipe.local.LocalItemBuilder;
 import org.schabi.newpipe.local.LocalUploaderNavigation;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.util.DependentPreferenceHelper;
+import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.StreamTypeUtil;
@@ -75,7 +76,8 @@ public class LocalPlaylistStreamItemHolder extends LocalItemHolder {
         sponsorshipBadge.bind(item.getStreamEntity().getServiceId(),
                 item.getStreamEntity().getUrl());
 
-        itemVideoTitleView.setText(item.getStreamEntity().getTitle());
+        OriginalVideoTitles.bind(itemVideoTitleView, item.getStreamEntity().getServiceId(),
+                item.getStreamEntity().getUrl(), item.getStreamEntity().getTitle());
         itemUploaderView.setText(item.getStreamEntity().getUploader());
         itemMembersOnlyView.setVisibility(item.getStreamEntity().getRequiresMembership()
                 ? View.VISIBLE : View.GONE);

@@ -1,12 +1,12 @@
 package org.schabi.newpipe.player.playqueue;
 
 import android.content.Context;
-import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
 
 import org.schabi.newpipe.local.media.LocalMediaThumbnailLoader;
 import org.schabi.newpipe.util.Localization;
+import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.image.CoilHelper;
 import org.schabi.newpipe.util.image.ExtractorImageCompat;
@@ -23,9 +23,8 @@ public class PlayQueueItemBuilder {
     }
 
     public void buildStreamInfoItem(final PlayQueueItemHolder holder, final PlayQueueItem item) {
-        if (!TextUtils.isEmpty(item.getTitle())) {
-            holder.itemVideoTitleView.setText(item.getTitle());
-        }
+        OriginalVideoTitles.bind(holder.itemVideoTitleView, item.getServiceId(),
+                item.getUrl(), item.getTitle());
         final String sourceName;
         if (item.isLiveTv()) {
             sourceName = holder.itemView.getContext().getString(
