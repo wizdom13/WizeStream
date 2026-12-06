@@ -25,13 +25,32 @@
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
             android:textColor="?attr/colorOnSurface" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/items_list"
+        <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            tools:listitem="@layout/list_playlist_mini_item">
+            android:layout_marginBottom="8dp"
+            android:hint="@string/search">
 
-        </androidx.recyclerview.widget.RecyclerView>
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/content_picker_search"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone"
+                android:inputType="text"
+                android:singleLine="true" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/items_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="vertical"
+                tools:listitem="@layout/list_playlist_mini_item" />
+        </FrameLayout>
 
 
         <org.schabi.newpipe.views.NewPipeTextView
