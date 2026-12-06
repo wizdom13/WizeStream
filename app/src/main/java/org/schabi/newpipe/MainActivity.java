@@ -248,6 +248,11 @@ public class MainActivity extends AppCompatActivity {
 
         LearningReminders.selectProfile(this, getIntent());
         super.onCreate(savedInstanceState);
+
+        // A restored fragment can be moved back to a view state while this activity is
+        // finishing for a profile-triggered process restart. Install its container first so
+        // FragmentManager never has to restore into a content-less activity.
+        mainBinding = installMainContentView(this);
         if (org.schabi.newpipe.util.PluginProfileSession.restartIfChanged(this)) {
             return;
         }
@@ -258,7 +263,6 @@ public class MainActivity extends AppCompatActivity {
         activeProfileId = ProfileManager.getActiveProfileId(this);
         activeKidsMode = KidsMode.isEnabled(this);
 
-        mainBinding = ActivityMainBinding.inflate(getLayoutInflater());
         drawerLayoutBinding = mainBinding.drawerLayout;
         drawerHeaderBinding = DrawerHeaderBinding.bind(drawerLayoutBinding.navigation
                 .getHeaderView(0));
@@ -270,7 +274,6 @@ public class MainActivity extends AppCompatActivity {
         org.schabi.newpipe.local.history.IncognitoToolbarUi.bindContentInset(
                 toolbarLayoutBinding, mainBinding.fragmentHolder);
         applyLargeScreenChrome();
-        setContentView(mainBinding.getRoot());
         org.schabi.newpipe.themes.ThemeChrome.apply(mainBinding);
         mainBinding.mainBottomNavigation.setOnOccupiedHeightChanged(
                 this::onMainNavigationGeometryChanged);
@@ -328,6 +331,13 @@ public class MainActivity extends AppCompatActivity {
                 new org.schabi.newpipe.support.CommunityReviewPromptController(this);
         pluginUpdatePromptController =
                 new org.schabi.newpipe.plugin.PluginUpdatePromptController(this);
+    }
+
+    static ActivityMainBinding installMainContentView(final AppCompatActivity activity) {
+        final ActivityMainBinding binding = ActivityMainBinding.inflate(
+                activity.getLayoutInflater());
+        activity.setContentView(binding.getRoot());
+        return binding;
     }
 
     @Override
