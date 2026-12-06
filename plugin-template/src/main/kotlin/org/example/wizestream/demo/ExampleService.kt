@@ -63,6 +63,8 @@ class ExampleService(
     override fun getCommentsLHFactory(): ListLinkHandlerFactory? = null
     override fun getSuggestionExtractor(): SuggestionExtractor? = null
     override fun getSubscriptionExtractor(): SubscriptionExtractor? = null
+    // Register a kiosk only after implementing its actual provider listing and URL handler.
+    // See ExampleKioskLocale for per-request locale and URL-based continuation scoping.
     override fun getKioskList(): KioskList = KioskList(this)
     override fun getChannelExtractor(linkHandler: ListLinkHandler): ChannelExtractor = throw ExtractionException("Channels are not implemented")
     override fun getChannelTabExtractor(linkHandler: ListLinkHandler): ChannelTabExtractor = throw ExtractionException("Channel tabs are not implemented")
