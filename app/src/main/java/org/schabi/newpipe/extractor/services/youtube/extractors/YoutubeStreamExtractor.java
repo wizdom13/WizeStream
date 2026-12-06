@@ -2640,54 +2640,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     @Nonnull
     @Override
     public List<Frameset> getFrames() throws ExtractionException {
-        try {
-            String storyboard = storyboardSpec(playerResponse);
-            if (storyboard == null) {
-                storyboard = webStoryboardSpec;
-            }
-            if (storyboard == null) {
-                return Collections.emptyList();
-            }
-
-            final String[] spec = storyboard.split("\\|");
-            final String url = spec[0];
-            final List<Frameset> result = new ArrayList<>(spec.length - 1);
-
-            for (int i = 1; i < spec.length; ++i) {
-                final String[] parts = spec[i].split("#");
-                if (parts.length != 8 || Integer.parseInt(parts[5]) == 0) {
-                    continue;
-                }
-                final int totalCount = Integer.parseInt(parts[2]);
-                final int framesPerPageX = Integer.parseInt(parts[3]);
-                final int framesPerPageY = Integer.parseInt(parts[4]);
-                final String baseUrl = url.replace("$L", String.valueOf(i - 1))
-                        .replace("$N", parts[6]) + "&sigh=" + parts[7];
-                final List<String> urls;
-                if (baseUrl.contains("$M")) {
-                    final int totalPages = (int) Math.ceil(totalCount / (double)
-                            (framesPerPageX * framesPerPageY));
-                    urls = new ArrayList<>(totalPages);
-                    for (int j = 0; j < totalPages; j++) {
-                        urls.add(baseUrl.replace("$M", String.valueOf(j)));
-                    }
-                } else {
-                    urls = Collections.singletonList(baseUrl);
-                }
-                result.add(new Frameset(
-                        urls,
-                        /*frameWidth=*/Integer.parseInt(parts[0]),
-                        /*frameHeight=*/Integer.parseInt(parts[1]),
-                        totalCount,
-                        /*durationPerFrame=*/Integer.parseInt(parts[5]),
-                        framesPerPageX,
-                        framesPerPageY
-                ));
-            }
-            return result;
-        } catch (final Exception e) {
-            throw new ExtractionException("Could not get frames", e);
-        }
+        return YoutubeStoryboardParser.select(storyboardSpec(playerResponse), webStoryboardSpec);
     }
 
     @Nonnull
