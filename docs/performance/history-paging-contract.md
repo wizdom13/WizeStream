@@ -40,9 +40,11 @@ not full display entries. It preserves Kotlin Unicode matching, inclusive date r
 existing watch/content filter rules, and all five sort modes. Its retained index uses
 only two primitive long arrays (stream IDs and UTC access times). For unfiltered latest
 and earliest order, Room reads only the stream IDs and latest-access epoch milliseconds,
-with stable ID ordering for equal timestamps. Filtered and other sort modes still read
-the metadata projection to preserve their selection rules. Both paths materialize an
-O(N) compact projection during construction; neither is a constant-memory index build. A window hydrates at most 200 requested IDs in the selected order. Consumers
+with stable ID ordering for equal timestamps. Date-only filters and most/least-played sorting also use an ID-and-timestamp
+projection with SQL aggregation, UTC date filtering and stable ordering. Text searches,
+title sorting and content/watch filters still read the metadata projection to preserve
+their Unicode and classification semantics. These paths materialize an O(N) projection
+during construction; none is a constant-memory index build. A window hydrates at most 200 requested IDs in the selected order. Consumers
 must invalidate the entire index and loaded windows on any change; window reads are not
 part of the index's original transaction. Missing rows require a fresh index.
 
@@ -54,6 +56,6 @@ requests. Profile/view/filter changes retire obsolete work. Explicit Play All, p
 background and append actions build the complete selected queue on IO in bounded
 metadata batches; the resulting playback queue itself is necessarily proportional to
 the selected result. The old eager preview path is retained for synthetic regression
-fixtures only. The unfiltered chronological path avoids transient title, URL, progress,
-and date-object allocations per stream. Other index modes still have transient O(N)
-metadata cost. No measured end-to-end memory-fix claim is made.
+fixtures only. The compact SQL paths avoid transient title, URL, progress and date-object allocations
+per stream. Text, title and content/watch-filter modes still have transient O(N) metadata
+cost. No measured end-to-end memory-fix claim is made.

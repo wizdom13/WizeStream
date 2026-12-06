@@ -327,6 +327,38 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         earliest: Boolean
     ): Single<List<HistoryChronologicalRow>>
 
+    /**
+     * Date-only and watch-count selections need only ordered IDs and timestamps. Filter the
+     * latest visit, not individual visits, and use floor division for pre-1970 UTC dates.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT history.streamId, history.latestAccessMillis
+        FROM (
+            SELECT stream_history.stream_id AS streamId,
+                MAX(access_date) AS latestAccessMillis, SUM(repeat_count) AS watchCount
+            FROM stream_history
+            INNER JOIN streams ON streams.uid = stream_history.stream_id
+            WHERE stream_history.profile_id = :profileId
+            GROUP BY stream_history.stream_id
+        ) AS history
+        WHERE (CASE WHEN latestAccessMillis < 0
+            THEN (latestAccessMillis + 1) / 86400000 - 1
+            ELSE latestAccessMillis / 86400000 END) BETWEEN :dateFrom AND :dateTo
+        ORDER BY CASE WHEN :sortMode = 'EARLIEST_PLAYED' THEN latestAccessMillis END ASC,
+            CASE WHEN :sortMode = 'MOST_PLAYED' THEN watchCount END DESC,
+            CASE WHEN :sortMode = 'LEAST_PLAYED' THEN watchCount END ASC,
+            latestAccessMillis DESC, streamId ASC
+        """
+    )
+    abstract fun getCompactSelectionIndexForProfile(
+        profileId: String,
+        sortMode: String,
+        dateFrom: Long,
+        dateTo: Long
+    ): Single<List<HistoryChronologicalRow>>
+
     /** A compact selection projection: no artwork, media metadata or UI items are hydrated. */
     @Transaction
     @Query(
