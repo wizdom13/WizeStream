@@ -404,6 +404,11 @@ public class SettingsActivity extends AppCompatActivity implements
         if (destination == null) {
             return;
         }
+        final Fragment navigation = getSupportFragmentManager()
+                .findFragmentById(R.id.settings_navigation_holder);
+        if (navigation instanceof MainSettingsFragment) {
+            ((MainSettingsFragment) navigation).expandForDestination(destination.getName());
+        }
         KeyboardUtil.hideKeyboard(this, searchEditText);
         final Fragment fragment = instantiateFragment(destination.getName());
         final Bundle arguments = new Bundle();

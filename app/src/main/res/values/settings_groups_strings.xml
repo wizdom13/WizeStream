@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_essential">Essential settings</string>
+    <string name="settings_group_playback">Playback &amp; media</string>
+    <string name="settings_group_appearance">Appearance &amp; customization</string>
+    <string name="settings_group_content">Content &amp; services</string>
+    <string name="settings_group_advanced">Privacy &amp; advanced</string>
+    <string name="settings_group_expanded">%1$d sections · Expanded</string>
+    <string name="settings_group_collapsed">%1$d sections · Collapsed</string>
+</resources>
