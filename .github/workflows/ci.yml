@@ -145,7 +145,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
 
       - name: Build the documented WizeStream plugin template
-        run: ./gradlew -p plugin-template generateSigningKey repositoryIndex --stacktrace --max-workers=2
+        run: ./gradlew -p plugin-template test generateSigningKey repositoryIndex --stacktrace --max-workers=2
 
       - name: Build generic plugin compatibility fixtures
         run: ./gradlew -p plugin-test-fixtures prepareFixtures --stacktrace --max-workers=2
