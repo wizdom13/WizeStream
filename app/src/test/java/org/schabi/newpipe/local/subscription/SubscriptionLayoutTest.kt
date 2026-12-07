@@ -30,6 +30,28 @@ class SubscriptionLayoutTest {
     }
 
     @Test
+    fun serviceScopePreservesHeadingsForVisibleSectionsWithoutChangingSavedLayout() {
+        val first = Entry("separator:first", "First")
+        val hidden = Entry("separator:hidden", "Hidden")
+        val last = Entry("separator:last", "Last")
+        val empty = Entry("separator:empty", "Empty")
+        val entries = listOf(Entry("a"), first, Entry("b"), Entry("c"), hidden, Entry("d"), last, Entry("e"), empty)
+        val visible = setOf("a", "c", "e")
+
+        assertEquals(
+            listOf(Entry("a"), first, Entry("c"), last, Entry("e")),
+            SubscriptionLayout.visibleEntries(entries, visible, searching = false, serviceScoped = true)
+        )
+        assertEquals(
+            listOf(Entry("a"), Entry("c"), Entry("e")),
+            SubscriptionLayout.visibleEntries(entries, visible, searching = true, serviceScoped = true)
+        )
+        assertEquals(entries, SubscriptionLayout.visibleEntries(entries, setOf("a", "b", "c", "d", "e"), false, false))
+        assertEquals(emptyList<Entry>(), SubscriptionLayout.visibleEntries(entries, emptySet(), false, true))
+        assertEquals(9, entries.size)
+    }
+
+    @Test
     fun profileLayoutsAreIsolatedAndChangesAreObserved() {
         val context = RuntimeEnvironment.getApplication()
         val first = SubscriptionLayout(context, "first-profile")
