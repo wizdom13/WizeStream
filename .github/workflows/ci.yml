@@ -200,6 +200,10 @@ jobs:
           - api-level: 29
             target: default
             arch: x86_64
+            # Quick-boot restores pass the tests but repeatedly hang in emulator shutdown.
+            # Use a fresh AVD and disable snapshot I/O while retaining the full API 29 suite.
+            cold-boot: true
+            extra-emulator-options: -no-snapshot
             test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.views.DetailPanelRenderingDeviceTest,org.schabi.newpipe.fragments.detail.RadioDetailPresentationTest,org.schabi.newpipe.player.video.VideoAdjustmentLifecycleTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest
           - api-level: 35
             target: default
@@ -267,6 +271,7 @@ jobs:
           path: app/build/generated/plugin-test-assets
 
       - name: Cache Android emulator
+        if: matrix.cold-boot != true
         id: avd-cache
         uses: actions/cache@v5
         with:
@@ -276,7 +281,7 @@ jobs:
           key: avd-${{ runner.os }}-${{ matrix.api-level }}-${{ matrix.target }}-${{ matrix.arch }}-${{ matrix.avd-cache-version || 'v1' }}
 
       - name: Generate Android emulator snapshot
-        if: steps.avd-cache.outputs.cache-hit != 'true'
+        if: matrix.cold-boot != true && steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
