@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sidebar_customize">Customize sidebar</string>
+    <string name="sidebar_show_all">Show all</string>
+    <string name="sidebar_save_failed">Could not save sidebar preferences</string>
+</resources>
