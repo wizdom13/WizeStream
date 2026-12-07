@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -13,8 +14,9 @@ import kotlin.math.roundToInt
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.DialogRadioVolumeBinding
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.boost.VolumeBoostController
 
-/** Adjusts the same volume path as player gestures, without changing playback or its temporary gains. */
+/** Adjusts device/player volume and the existing shared player volume boost. */
 internal class RadioVolumeDialog(
     private val context: Context,
     private val player: Player,
@@ -26,6 +28,7 @@ internal class RadioVolumeDialog(
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: AlertDialog? = null
     private var dragging = false
+    private var boostDragging = false
     private var refresh: Runnable? = null
 
     val isShowing: Boolean get() = dialog?.isShowing == true
@@ -40,10 +43,26 @@ internal class RadioVolumeDialog(
         slider.contentDescription = label
         slider.valueTo = maximum.toFloat()
         slider.setLabelFormatter { percent(it) }
+        val boost = binding.radioBoostSlider
+        val gains = VolumeBoostController.supportedGainsMb
+        boost.valueTo = gains.lastIndex.toFloat()
+        fun boostLabel(gain: Int): String = if (gain == 0) {
+            context.getString(R.string.off)
+        } else {
+            context.getString(R.string.volume_boost_level, gain / 100)
+        }
+        boost.setLabelFormatter { boostLabel(gains[it.roundToInt().coerceIn(gains.indices)]) }
+        fun updateBoost() {
+            binding.radioBoostControls.visibility = if (player.isVolumeBoostAvailable) View.VISIBLE else View.GONE
+            val index = gains.indexOf(player.volumeBoostGainMb).coerceAtLeast(0)
+            if (!boostDragging) boost.value = index.toFloat()
+            binding.radioBoostValue.text = boostLabel(gains[index])
+        }
         fun update() {
             val current = volume()
             if (!dragging) slider.value = current.toFloat()
             binding.radioVolumeValue.text = percent(current.toFloat())
+            updateBoost()
         }
         update()
         slider.addOnChangeListener { _, value, fromUser ->
@@ -72,6 +91,25 @@ internal class RadioVolumeDialog(
             override fun onStopTrackingTouch(slider: Slider) {
                 dragging = false
                 if (available()) update() else close()
+            }
+        })
+        boost.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            if (!available() || !player.isVolumeBoostAvailable) {
+                close()
+                return@addOnChangeListener
+            }
+            player.volumeBoostGainMb = gains[value.roundToInt().coerceIn(gains.indices)]
+            updateBoost()
+        }
+        boost.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                boostDragging = true
+            }
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                boostDragging = false
+                if (available()) updateBoost() else close()
             }
         })
         val opened = builder

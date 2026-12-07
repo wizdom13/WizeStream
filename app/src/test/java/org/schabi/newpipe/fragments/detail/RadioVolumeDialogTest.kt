@@ -4,6 +4,7 @@ package org.schabi.newpipe.fragments.detail
 import android.app.Application
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -159,6 +160,40 @@ class RadioVolumeDialogTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
         assertFalse(dialog.isShowing)
         assertEquals(4f, slider.value, 0f)
+    }
+
+    @Test
+    fun boostUsesExistingPlayerGainWithoutChangingDeviceVolumeAndRejectsStaleInput() {
+        var gain = 300
+        `when`(player.isVolumeBoostAvailable).thenReturn(true)
+        `when`(player.volumeBoostGainMb).thenAnswer { gain }
+        doAnswer { invocation ->
+            gain = invocation.getArgument(0)
+            null
+        }.`when`(player).volumeBoostGainMb = anyInt()
+        val dialog = show()
+        val boost = requireNotNull(dialog.findViewById<Slider>(R.id.radio_boost_slider))
+        assertEquals(View.VISIBLE, dialog.findViewById<View>(R.id.radio_boost_controls)!!.visibility)
+        assertEquals(1f, boost.value, 0f)
+        press(boost, KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(600, gain)
+        assertEquals("+6 dB", dialog.findViewById<TextView>(R.id.radio_boost_value)!!.text.toString())
+        verify(reactor, never()).setVolume(anyInt())
+        verify(player, never()).playPause()
+
+        gain = 1200
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals(4f, boost.value, 0f)
+        current = false
+        press(boost, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertFalse(dialog.isShowing)
+        assertEquals(1200, gain)
+    }
+
+    @Test
+    fun unavailableBoostDoesNotExposeAnInertControl() {
+        val dialog = show()
+        assertEquals(View.GONE, dialog.findViewById<View>(R.id.radio_boost_controls)!!.visibility)
     }
 
     private fun show(): AlertDialog {
