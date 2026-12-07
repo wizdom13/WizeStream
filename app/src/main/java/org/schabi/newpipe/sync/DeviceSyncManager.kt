@@ -72,6 +72,7 @@ class DeviceSyncManager private constructor(context: Context) {
             peerAddressResolver = { peer ->
                 peerDiscovery.addressesFor(peer)
             },
+            pairingAddressResolver = peerDiscovery::addressesForInvitation,
             profileSyncEngine = profileSyncEngine,
             subscriptionSyncEngine = subscriptionSyncEngine,
             listenAddress = "/ip4/0.0.0.0/tcp/$listenPort",
