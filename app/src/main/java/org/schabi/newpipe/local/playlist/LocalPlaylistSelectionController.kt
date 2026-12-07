@@ -444,6 +444,7 @@ class LocalPlaylistSelectionController(
     }
 
     private fun moveToPlaylist(selection: PlaylistSelectionSnapshot, destination: PlaylistTransferDestination) {
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(activity)) return
         if (writing || !ensureCurrent()) return
         val sourceIndices = java.util.IdentityHashMap<PlaylistStreamEntry, Int>()
         source.forEachIndexed { index, entry -> sourceIndices[entry] = index }

@@ -64,6 +64,10 @@ public final class PlaylistCreationDialog extends PlaylistDialog {
                 .setCancelable(true)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.create, (dialogInterface, i) -> {
+                    if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                            .allowUserSave(themedContext)) {
+                        return;
+                    }
                     final String name = dialogBinding.dialogEditText.getText().toString();
                     final LocalPlaylistManager playlistManager =
                             new LocalPlaylistManager(

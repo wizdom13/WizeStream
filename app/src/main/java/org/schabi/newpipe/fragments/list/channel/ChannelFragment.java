@@ -527,7 +527,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 .subscribe(onComplete, onError));
     }
 
-    private Disposable monitorSubscribeButton(final Function<Object, Object> action) {
+    private Disposable monitorSubscribeButton(final Function<Object, Object> action,
+                                              final boolean saving) {
         final Consumer<Object> onNext = (@NonNull final Object o) -> {
             if (DEBUG) {
                 Log.d(TAG, "Changed subscription status to this channel!");
@@ -540,6 +541,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
 
         /* Emit clicks from main thread unto io thread */
         return RxView.clicks(binding.channelSubscribeButton)
+                .filter(ignored -> !saving || org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                        .allowUserSave(requireContext()))
                 .subscribeOn(AndroidSchedulers.mainThread())
                 .observeOn(Schedulers.io())
                 .debounce(BUTTON_DEBOUNCE_INTERVAL, TimeUnit.MILLISECONDS) // Ignore rapid clicks
@@ -580,7 +583,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 }
                 channelSubscription = null;
                 updateNotifyButton(null);
-                viewWork.replaceSubscribeButton(monitorSubscribeButton(mapOnSubscribe(channel)));
+                viewWork.replaceSubscribeButton(
+                        monitorSubscribeButton(mapOnSubscribe(channel), true));
             } else {
                 if (DEBUG) {
                     Log.d(TAG, "Found subscription to this channel!");
@@ -588,7 +592,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 channelSubscription = subscriptionEntities.get(0);
                 updateNotifyButton(channelSubscription);
                 viewWork.replaceSubscribeButton(
-                        monitorSubscribeButton(mapOnUnsubscribe(channelSubscription)));
+                        monitorSubscribeButton(mapOnUnsubscribe(channelSubscription), false));
             }
         };
     }
@@ -710,6 +714,10 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     private void applyChannelGroups(
             @NonNull final GroupPickerData data,
             @NonNull final Set<Long> selectedGroupIds) {
+        if (!selectedGroupIds.isEmpty() && !org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                .allowUserSave(requireContext())) {
+            return;
+        }
         final ChannelInfo info = currentInfo;
         if (info == null) {
             return;
@@ -793,6 +801,10 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     }
 
     private void subscribeToProfile(@NonNull final ProfileRecord profile) {
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                .allowUserSave(requireContext())) {
+            return;
+        }
         final ChannelInfo info = currentInfo;
         if (info == null) {
             return;
