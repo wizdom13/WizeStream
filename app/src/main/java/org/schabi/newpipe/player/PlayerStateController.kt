@@ -83,8 +83,7 @@ internal class PlayerStateController(
         if (currentState == Player.STATE_BLOCKED) {
             changeState(Player.STATE_BUFFERING)
         }
-        player.exoPlayer.setMediaSource(mediaSource, false)
-        player.exoPlayer.prepare()
+        prepareQueueMediaSource(player.exoPlayer, mediaSource, player.playQueue)
     }
 
     fun changeState(state: Int) {
