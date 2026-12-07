@@ -614,6 +614,12 @@ public abstract class PlayQueue implements Serializable {
         if (size() != other.size()) {
             return false;
         }
+        if (streams instanceof LazyQueueItems lazy) {
+            return lazy.sameStreams(other.streams);
+        }
+        if (other.streams instanceof LazyQueueItems lazy) {
+            return lazy.sameStreams(streams);
+        }
         for (int i = 0; i < size(); i++) {
             final PlayQueueItem stream = streams.get(i);
             final PlayQueueItem otherStream = other.streams.get(i);

@@ -39,6 +39,39 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun comparingDistinctLargeQueuesDoesNotMaterializeDormantItems() {
+        val first = seeds(10_000)
+        val second = seeds(10_000)
+        val firstQueue = LocalMediaPlayQueue(first, 5_000)
+        val secondQueue = LocalMediaPlayQueue(second, 2_000)
+        assertTrue(firstQueue.equalStreams(secondQueue))
+        assertTrue(secondQueue.equalStreams(firstQueue))
+        assertFalse(firstQueue.equalStreamsAndIndex(secondQueue))
+        assertEquals(1, first.materializedCount())
+        assertEquals(1, second.materializedCount())
+        secondQueue.move(2_000, 2_001)
+        assertFalse(firstQueue.equalStreams(secondQueue))
+        assertEquals(1, first.materializedCount())
+        assertEquals(1, second.materializedCount())
+    }
+
+    @Test
+    fun compactIdentitiesMatchMaterializedDirectMediaAndRemoteItems() {
+        val rows = listOf(
+            StreamEntity(serviceId = 0, url = "https://fixture.example/video", title = "Video", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel"),
+            StreamEntity(serviceId = 0, url = "content://media/1", title = "Local", streamType = StreamType.AUDIO_STREAM, duration = 120, uploader = "Artist", sourceType = StreamEntity.SOURCE_TYPE_LOCAL),
+            StreamEntity(serviceId = 0, url = "https://fixture.example/radio#station", title = "Radio", streamType = StreamType.AUDIO_LIVE_STREAM, duration = -1, uploader = "Radio", sourceType = StreamEntity.SOURCE_TYPE_RADIO),
+            StreamEntity(serviceId = 0, url = "https://fixture.example/tv", title = "TV", streamType = StreamType.LIVE_STREAM, duration = -1, uploader = "TV", sourceType = StreamEntity.SOURCE_TYPE_LIVE_TV)
+        )
+        val lazyItems = LazyQueueItems.fromSeeds(rows.map { QueueItemSeed.from(it) })
+        val lazyQueue = LocalMediaPlayQueue(lazyItems, 0)
+        val eagerQueue = LocalMediaPlayQueue(rows.map { it.toPlayQueueItem() }, 0)
+        assertTrue(lazyQueue.equalStreams(eagerQueue))
+        assertTrue(eagerQueue.equalStreams(lazyQueue))
+        assertEquals(1, lazyItems.materializedCount())
+    }
+
+    @Test
     fun editsKeepMaterializedItemStateAndOriginalSelectionSnapshot() {
         val items = seeds(300)
         val queue = LocalMediaPlayQueue(items, 100)
