@@ -130,6 +130,25 @@ class PlayerLiveResumeControllerTest {
         verify(engine, never()).seekToDefaultPosition()
     }
 
+    @Test fun canonicalizedSourceRestoresTheCheckpointOnlyForItsExactOriginalUrl() {
+        val info = StreamInfo(item.serviceId, "live", "https://example.org/canonical", "Live").apply {
+            streamType = StreamType.LIVE_STREAM
+            originalUrl = "https://example.org/unrelated"
+        }
+        `when`(tag.streamUrl).thenReturn(info.url)
+        `when`(tag.maybeStreamInfo).thenReturn(java.util.Optional.of(info))
+        `when`(engine.currentMediaItem).thenReturn(MediaItem.fromUri(info.url).buildUpon().setTag(tag).build())
+        prepare()
+        controller.update()
+        verify(engine, never()).seekTo(anyLong())
+        verify(engine, never()).seekToDefaultPosition()
+
+        info.originalUrl = item.url
+        controller.update()
+        verify(engine).seekTo(30_000L)
+        verify(engine, never()).seekToDefaultPosition()
+    }
+
     @Test fun placeholderTimelinesWaitForBroadcastAnchors() {
         prepare()
         window.isPlaceholder = true
