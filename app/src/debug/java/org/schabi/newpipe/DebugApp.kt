@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 class DebugApp : App() {
     override fun onCreate() {
         super.onCreate()
+        if (isIsolatedRuntime()) return
         initStetho()
 
         LeakCanary.config = LeakCanary.config.copy(

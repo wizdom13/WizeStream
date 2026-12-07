@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="isolated_plugin_probe_enabled">false</bool>
+</resources>
