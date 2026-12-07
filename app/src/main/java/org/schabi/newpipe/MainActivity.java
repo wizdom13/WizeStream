@@ -91,6 +91,7 @@ import org.schabi.newpipe.local.feed.notifications.NotificationWorker;
 import org.schabi.newpipe.learning.LearningMode;
 import org.schabi.newpipe.learning.LearningReminders;
 import org.schabi.newpipe.player.Player;
+import org.schabi.newpipe.player.RadioPlayerNavigation;
 import org.schabi.newpipe.player.gesture.CustomBottomSheetBehavior;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
 import org.schabi.newpipe.player.helper.PlayerHolder;
@@ -288,6 +289,7 @@ public class MainActivity extends AppCompatActivity {
                         nativePipController.updatePictureInPictureParams());
 
         if (getSupportFragmentManager().getBackStackEntryCount() == 0
+                || RadioPlayerNavigation.isRequest(getIntent())
                 || getIntent().hasExtra(LearningReminders.EXTRA_PROFILE_ID)
                 || org.schabi.newpipe.shortcuts.LauncherShortcuts
                         .isShortcutIntent(getIntent())) {
@@ -1139,6 +1141,7 @@ public class MainActivity extends AppCompatActivity {
         StateSaver.clearStateFiles();
         if (getIntent() != null && (getIntent().hasExtra(Constants.KEY_LINK_TYPE)
                 || getIntent().getBooleanExtra(KEY_OPEN_LOCAL_MEDIA_AUDIO, false)
+                || RadioPlayerNavigation.isRequest(getIntent())
                 || getIntent().hasExtra(LearningReminders.EXTRA_PROFILE_ID)
                 || getIntent().hasExtra(TvRemoteKeyDispatcher.EXTRA_DESTINATION)
                 || org.schabi.newpipe.shortcuts.LauncherShortcuts
@@ -1437,7 +1440,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleIntent(final Intent intent) {
         try {
-            if (org.schabi.newpipe.shortcuts.LauncherShortcuts.handleIntent(this, intent)) {
+            if (org.schabi.newpipe.shortcuts.LauncherShortcuts.handleIntent(this, intent)
+                    || RadioPlayerNavigation.handleIntent(this, intent)) {
                 return;
             }
             if (DEBUG) {
