@@ -2,7 +2,9 @@
 package org.schabi.newpipe.fragments.list.kiosk
 
 import android.content.Context
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
+import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage
 import org.schabi.newpipe.extractor.ListInfo
@@ -20,6 +22,8 @@ internal class KioskFilterController(
     private var scope: KioskFilterScope? = null
     private var selections: Map<String, List<String>> = emptyMap()
     private var session: KioskFilteredBrowseSession? = null
+    private var rememberedOwner: KioskFilterScope? = null
+    private var remembered = false
 
     fun isAvailable(): Boolean = KioskFilterScope.capture(app, serviceId, kioskId) != null
 
@@ -33,19 +37,45 @@ internal class KioskFilterController(
         val owner = KioskFilterScope.capture(app, serviceId, kioskId) ?: return
         editor?.dismiss()
         val initial = selections.takeIf { isAuthorized() }.orEmpty()
-        editor = KioskFilterDialog(context, owner, initial) { applied ->
+        val initialRemembered = remembered && rememberedOwner?.isCurrent() == true && owner.canRemember()
+        editor = KioskFilterDialog(context, owner, initial, initialRemembered) { applied, remember ->
             if (owner.isCurrent()) {
                 retire()
                 selections = applied
                 scope = owner.takeIf { applied.isNotEmpty() }
+                rememberedOwner = owner
+                remembered = remember
                 onChanged.run()
             }
         }.also { it.show() }
     }
 
-    fun firstPage(): Single<ListInfo<InfoItem>>? {
-        if (!hasFilters()) return null
+    fun firstPage(fallback: Single<ListInfo<InfoItem>>): Single<ListInfo<InfoItem>> {
+        if (hasFilters() || rememberedOwner?.isCurrent() == true) return selectedPage(fallback)
+        val owner = KioskFilterScope.capture(app, serviceId, kioskId) ?: return fallback
+        if (!owner.canRemember()) return fallback
+        // Restore before displaying a first page, on IO. Only the owning main-thread callback
+        // can install a selection. The fragment disposes this request on pause or replacement.
+        return Single.fromCallable { owner.readRemembered().orEmpty() }
+            .subscribeOn(Schedulers.io())
+            .observeOn(AndroidSchedulers.mainThread())
+            .flatMap { saved ->
+                if (!owner.isCurrent()) {
+                    Single.error(failure())
+                } else {
+                    rememberedOwner = owner
+                    remembered = saved.isNotEmpty()
+                    selections = saved
+                    scope = owner.takeIf { saved.isNotEmpty() }
+                    selectedPage(fallback).subscribeOn(Schedulers.io())
+                }
+            }
+    }
+
+    private fun selectedPage(fallback: Single<ListInfo<InfoItem>>): Single<ListInfo<InfoItem>> {
+        if (!hasFilters()) return fallback
         val owner = scope ?: return Single.error(failure())
+        if (!owner.isCurrent()) return Single.error(failure())
         retire()
         val next = owner.session(selections)
         session = next
