@@ -101,6 +101,7 @@ import org.schabi.newpipe.profiles.KidsMode;
 import org.schabi.newpipe.profiles.KidsModeDialogs;
 import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.profiles.ProfileRecord;
+import org.schabi.newpipe.profiles.QuickProfileToolbar;
 import org.schabi.newpipe.settings.ManageServicesFragment;
 import org.schabi.newpipe.settings.UpdateSettingsFragment;
 import org.schabi.newpipe.settings.tabs.DrawerServiceSectionsPolicy;
@@ -156,6 +157,7 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean servicesShown = false;
     private boolean contextualSearchToolbarActive;
+    private boolean quickProfileToolbarEnabled;
     private boolean activityStarted;
 
     private BroadcastReceiver broadcastReceiver;
@@ -826,6 +828,11 @@ public class MainActivity extends AppCompatActivity {
         }
         ServiceVisibility.reconcileSelection(this);
         applyLargeScreenChrome();
+        final boolean showQuickProfile = QuickProfileToolbar.enabled(this);
+        if (quickProfileToolbarEnabled != showQuickProfile) {
+            quickProfileToolbarEnabled = showQuickProfile;
+            invalidateOptionsMenu();
+        }
         LearningReminders.initialize(this);
 
         final String currentProfileId = ProfileManager.getActiveProfileId(this);
@@ -1102,6 +1109,9 @@ public class MainActivity extends AppCompatActivity {
         org.schabi.newpipe.player.recovery.QueueRecoveryUi.prepareMenu(this, menu);
         org.schabi.newpipe.local.history.IncognitoToolbarUi.prepareMenu(
                 this, menu, toolbarLayoutBinding.incognitoStatus);
+        QuickProfileToolbar.prepareMenu(this, menu, getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder) instanceof MainFragment,
+                contextualSearchToolbarActive);
         return result;
     }
 
@@ -1111,6 +1121,14 @@ public class MainActivity extends AppCompatActivity {
             Log.d(TAG, "onOptionsItemSelected() called with: item = [" + item + "]");
         }
 
+        if (item.getItemId() == R.id.action_quick_profile_selector) {
+            if (QuickProfileToolbar.available(this, getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment_holder) instanceof MainFragment,
+                    contextualSearchToolbarActive)) {
+                showProfileSwitcher();
+            }
+            return true;
+        }
         if (item.getItemId() == R.id.action_recover_queue) {
             org.schabi.newpipe.player.recovery.QueueRecoveryUi.show(this);
             return true;
