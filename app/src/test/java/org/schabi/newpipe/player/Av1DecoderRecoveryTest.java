@@ -3,6 +3,7 @@ package org.schabi.newpipe.player;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import androidx.media3.common.C;
 import androidx.media3.common.PlaybackException;
 
 import org.junit.Test;
@@ -12,7 +13,7 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
 
 public class Av1DecoderRecoveryTest {
     @Test
-    public void decoderInitRecoveryAppliesOnlyToAv1VideoStreams() throws Exception {
+    public void decoderInitRecoveryAppliesToKnownVideoCodecs() throws Exception {
         final VideoStream av1 = new VideoStream.Builder()
                 .setId("398")
                 .setContent("https://media.example.com/video", true)
@@ -34,14 +35,14 @@ public class Av1DecoderRecoveryTest {
                 .setItagItem(ItagItem.getItag(136))
                 .build();
 
-        assertTrue(PlayerHttpErrorRecovery.isRecoverableAv1DecoderInitFailure(
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, av1));
-        assertFalse(PlayerHttpErrorRecovery.isRecoverableAv1DecoderInitFailure(
-                PlaybackException.ERROR_CODE_TIMEOUT, av1));
-        assertFalse(PlayerHttpErrorRecovery.isRecoverableAv1DecoderInitFailure(
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, avc));
-        assertFalse(PlayerHttpErrorRecovery.isRecoverableAv1DecoderInitFailure(
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null));
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableVideoDecoderFailure(
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, C.TRACK_TYPE_VIDEO, av1));
+        assertFalse(PlayerHttpErrorRecovery.isRecoverableVideoDecoderFailure(
+                PlaybackException.ERROR_CODE_TIMEOUT, C.TRACK_TYPE_VIDEO, av1));
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableVideoDecoderFailure(
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, C.TRACK_TYPE_VIDEO, avc));
+        assertFalse(PlayerHttpErrorRecovery.isRecoverableVideoDecoderFailure(
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, C.TRACK_TYPE_VIDEO, null));
     }
 
     @Test

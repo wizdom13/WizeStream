@@ -151,16 +151,19 @@ final class PlayerHttpErrorRecovery {
         return false;
     }
 
-    static boolean isRecoverableAv1DecoderInitFailure(
+    static boolean isRecoverableVideoDecoderFailure(
             final int errorCode,
+            final int rendererType,
             @Nullable final VideoStream stream) {
-        if (errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || stream == null) {
+        if ((errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                && errorCode != PlaybackException.ERROR_CODE_DECODING_FAILED)
+                || rendererType != androidx.media3.common.C.TRACK_TYPE_VIDEO
+                || stream == null) {
             return false;
         }
 
         final String codec = stream.getCodec();
-        final String normalizedCodec = codec == null ? "" : codec.toLowerCase(Locale.ROOT);
-        return normalizedCodec.contains("av01") || normalizedCodec.contains("av1");
+        return codec != null && !codec.isBlank();
     }
 
     static boolean isRecoverableYouTubeMediaUrlFailure(@NonNull final Throwable error,
