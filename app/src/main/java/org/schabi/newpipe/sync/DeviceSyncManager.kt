@@ -76,10 +76,7 @@ class DeviceSyncManager private constructor(context: Context) {
             profileSyncEngine = profileSyncEngine,
             subscriptionSyncEngine = subscriptionSyncEngine,
             listenAddress = "/ip4/0.0.0.0/tcp/$listenPort",
-            onListenPortSelected = { port ->
-                stateRepository.saveListenPort(port)
-                peerDiscovery.start(peerId, port)
-            },
+            onListenPortSelected = stateRepository::saveListenPort,
             playlistSyncEngine = playlistSyncEngine,
             historySyncEngine = historySyncEngine,
             structuredPreferenceSyncEngine = structuredPreferenceSyncEngine,
@@ -722,6 +719,9 @@ class DeviceSyncManager private constructor(context: Context) {
         operationGate.requireActive()
         try {
             node.start(allowEphemeralFallback = true)
+            // A running host may survive an NSD registration/discovery failure. start() is
+            // idempotent and retries only the failed discovery components for this port.
+            stateRepository.getListenPort()?.let { port -> peerDiscovery.start(peerId, port) }
         } catch (error: LinkageError) {
             if (isUnsupportedCompletableFutureError(Build.VERSION.SDK_INT, error)) {
                 throw IllegalStateException(
