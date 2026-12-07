@@ -10,7 +10,6 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeStreamLinkHandlerFactory
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.history.LiveResumeRepository
-import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
@@ -130,17 +129,7 @@ internal class PlayerLiveResumeController(
 
     private fun matchingWindow(item: PlayQueueItem): Timeline.Window? {
         val engine = player.getExoPlayer() ?: return null
-        val selected = player.playQueue ?: return null
-        if (selected.item !== item || engine.currentMediaItemIndex != selected.index) return null
-        // Queue synchronization performs its initial default seek after selecting the item.
-        // A timeline that arrives first must not consume the pending checkpoint too early.
-        if (player.currentItem !== item) return null
-        val tag = MediaItemTag.from(engine.currentMediaItem).orElse(null) ?: return null
-        if (tag.serviceId != item.serviceId || tag.streamUrl != item.url) return null
-        val timeline = engine.currentTimeline
-        val index = engine.currentMediaItemIndex
-        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return null
-        return timeline.getWindow(index, Timeline.Window())
+        return LivePlaybackWindow.matching(player, engine, item)
     }
 
     private fun profileMatches(profile: String): Boolean = profile == ProfileManager.getActiveProfileId(player.context)

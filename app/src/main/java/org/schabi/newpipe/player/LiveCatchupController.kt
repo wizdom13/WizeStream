@@ -8,7 +8,6 @@ package org.schabi.newpipe.player
 import androidx.media3.common.Player as Media3Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
-import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 
 /** Finishes accelerated DVR playback at the safe live position without saving a speed preference. */
@@ -89,15 +88,7 @@ internal class LiveCatchupController(private val player: Player) {
 
     private fun matchingWindow(engine: ExoPlayer): Timeline.Window? {
         val item = currentItem ?: return null
-        val playingItem = player.currentItem ?: player.playQueue?.item
-        if (playingItem !== item) return null
-        val tag = MediaItemTag.from(engine.currentMediaItem).orElse(null) ?: return null
-        // Queue synchronization applies profiles before Media3 has necessarily switched items.
-        if (tag.serviceId != item.serviceId || tag.streamUrl != item.url) return null
-        val timeline = engine.currentTimeline
-        val index = engine.currentMediaItemIndex
-        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return null
-        val window = timeline.getWindow(index, Timeline.Window())
+        val window = LivePlaybackWindow.matching(player, engine, item) ?: return null
         if (window.isPlaceholder ||
             window.durationMs <= 0 || window.defaultPositionMs < 0 ||
             window.defaultPositionMs > window.durationMs
