@@ -96,6 +96,8 @@ class PreviousPlaybackViewModelTest {
         assertFalse(restored.playWhenReady)
         assertEquals(REPEAT_MODE_ALL, restored.repeatMode)
         assertNotSame(original.item, restored.queue.item)
+        // A detail-side checkpoint can touch the still mutable queue while preparing playback.
+        restored.queue.setRecovery(restored.queue.index, 0L)
         val intent = restored.playerIntent(application)!!
         assertTrue(intent.getBooleanExtra(QueueRecovery.RESTORE_EXTRA, false))
         assertFalse(intent.getBooleanExtra(Player.PLAY_WHEN_READY, true))
@@ -182,6 +184,7 @@ class PreviousPlaybackViewModelTest {
         model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/3")
         val first = model.takePrevious()!!
         assertFalse(model.canReturn())
+        first.queue.setRecovery(first.queue.index, 0L)
         model.cancelRestoration()
         assertTrue(model.canReturn())
         val retry = model.takePrevious()!!
