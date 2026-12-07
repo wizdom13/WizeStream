@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.Process
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -91,12 +93,15 @@ open class App :
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
-        initACRA()
+        if (!isIsolatedRuntime()) initACRA()
     }
+
+    protected fun isIsolatedRuntime(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && Process.isIsolated()
 
     override fun onCreate() {
         super.onCreate()
 
+        if (isIsolatedRuntime()) return
         instance = this
 
         // ACRA starts a separate process to deliver reports. WorkManager is only

@@ -93,3 +93,15 @@ security or performance results.
 
 - https://developer.android.com/guide/topics/manifest/service-element
 - https://developer.android.com/reference/dalvik/system/InMemoryDexClassLoader
+
+## Debug fixture
+
+The debug-only `IsolatedPluginProbeService` is enabled on API 28 and later. Its
+instrumentation test checks isolated UID, skipped application initialization,
+denied host-private fixture file access, denied INTERNET permission, denied
+loopback connection to a test-owned listener, and reading a deliberately granted
+read-only file descriptor. No third-party code, arbitrary path or external network
+request is accepted. This is a boundary experiment, not a production sandbox;
+DEX loading, DTO validation, broker authorization and performance are still open.
+
+Android process identity: https://developer.android.com/reference/android/os/Process#isIsolated()
