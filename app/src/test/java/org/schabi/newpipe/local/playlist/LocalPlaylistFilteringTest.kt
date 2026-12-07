@@ -70,6 +70,24 @@ class LocalPlaylistFilteringTest {
     }
 
     @Test
+    fun unfilteredFastPathStillReturnsAnIndependentOrderedSnapshot() {
+        val first = entry(1)
+        val duplicate = first.copy(joinIndex = 1)
+        val source = mutableListOf(first, duplicate, entry(3))
+        val displayed = LocalPlaylistFiltering.itemsForDisplay(
+            source,
+            "NONE,REMOVED_FILTER",
+            "  ",
+            emptyMap(),
+            LocalPlaylistSortMode.PLAYLIST_ORDER
+        )
+        source.clear()
+        assertEquals(3, displayed.size)
+        assertSame(first, displayed[0])
+        assertSame(duplicate, displayed[1])
+    }
+
+    @Test
     fun onlyRecognizedFiltersOrNonBlankSearchLimitTheDisplayedPlaylist() {
         assertFalse(LocalPlaylistFiltering.isActive(" ", "NONE,REMOVED_FILTER"))
         assertTrue(LocalPlaylistFiltering.isActive("", "LIVE"))

@@ -173,22 +173,15 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
-        INNER JOIN (
-            SELECT psj.stream_id, psj.join_index
-            FROM playlist_stream_join psj
-            INNER JOIN playlists p ON p.uid = psj.playlist_id
-            WHERE p.profile_id = :profileId
-            AND psj.playlist_id = :playlistId
-        )
-        ON uid = stream_id
-        LEFT JOIN (
-            SELECT stream_id AS stream_id_alias, progress_time
-            FROM stream_state
-            WHERE profile_id = :profileId
-        )
-        ON uid = stream_id_alias
-        ORDER BY join_index ASC
+        SELECT streams.*, psj.stream_id, psj.join_index,
+            COALESCE(state.progress_time, 0) AS progress_time
+        FROM playlist_stream_join psj
+        INNER JOIN playlists p ON p.uid = psj.playlist_id
+        INNER JOIN streams ON streams.uid = psj.stream_id
+        LEFT JOIN stream_state AS state
+            ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        WHERE p.profile_id = :profileId AND psj.playlist_id = :playlistId
+        ORDER BY psj.join_index ASC
         """
     )
     fun getOrderedStreamsOfForProfile(
@@ -280,23 +273,16 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
     @Transaction
     @Query(
         """
-        SELECT *, MIN(join_index) FROM streams
-        INNER JOIN (
-            SELECT psj.stream_id, psj.join_index
-            FROM playlist_stream_join psj
-            INNER JOIN playlists p ON p.uid = psj.playlist_id
-            WHERE p.profile_id = :profileId
-            AND psj.playlist_id = :playlistId
-        )
-        ON uid = stream_id
-        LEFT JOIN (
-            SELECT stream_id AS stream_id_alias, progress_time
-            FROM stream_state
-            WHERE profile_id = :profileId
-        )
-        ON uid = stream_id_alias
-        GROUP BY uid
-        ORDER BY MIN(join_index) ASC
+        SELECT streams.*, psj.stream_id, MIN(psj.join_index) AS join_index,
+            COALESCE(state.progress_time, 0) AS progress_time
+        FROM playlist_stream_join psj
+        INNER JOIN playlists p ON p.uid = psj.playlist_id
+        INNER JOIN streams ON streams.uid = psj.stream_id
+        LEFT JOIN stream_state AS state
+            ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        WHERE p.profile_id = :profileId AND psj.playlist_id = :playlistId
+        GROUP BY streams.uid
+        ORDER BY MIN(psj.join_index) ASC
         """
     )
     fun getStreamsWithoutDuplicatesForProfile(

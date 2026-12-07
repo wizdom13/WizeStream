@@ -1,11 +1,16 @@
 package org.schabi.newpipe.local.playlist
 
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.playlist.model.PlaylistEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.testUtil.TestDatabase
 import org.schabi.newpipe.testUtil.TrampolineSchedulerRule
@@ -27,6 +32,76 @@ class LocalPlaylistManagerTest {
     @After
     fun cleanUp() {
         TestDatabase.closeReplacingNewPipeDatabase(database)
+    }
+
+    @Test
+    fun orderedAndDistinctPlaylistReadsKeepDuplicateOccurrencesAndProfileProgress() {
+        val profile = "playlist-reader-profile"
+        val other = "playlist-reader-other"
+        val first = database.streamDAO().insert(
+            StreamEntity(
+                serviceId = 0,
+                url = "https://example.org/first",
+                title = "First",
+                streamType = StreamType.VIDEO_STREAM,
+                duration = 60,
+                uploader = "Channel"
+            )
+        )
+        val second = database.streamDAO().insert(
+            StreamEntity(
+                serviceId = 0,
+                url = "https://example.org/second",
+                title = "Second",
+                streamType = StreamType.VIDEO_STREAM,
+                duration = 90,
+                uploader = "Channel"
+            )
+        )
+        val playlist = database.playlistDAO().insert(
+            PlaylistEntity(
+                name = "Playlist",
+                isThumbnailPermanent = false,
+                thumbnailStreamId = first,
+                displayIndex = 0,
+                profileId = profile
+            )
+        )
+        val otherPlaylist = database.playlistDAO().insert(
+            PlaylistEntity(
+                name = "Other",
+                isThumbnailPermanent = false,
+                thumbnailStreamId = first,
+                displayIndex = 0,
+                profileId = other
+            )
+        )
+        val dao = database.playlistStreamDAO()
+        dao.insertAllForProfile(
+            profile,
+            playlist,
+            listOf(
+                PlaylistStreamEntity(playlist, second, 5),
+                PlaylistStreamEntity(playlist, first, 1),
+                PlaylistStreamEntity(playlist, first, 9)
+            )
+        )
+        dao.insertAllForProfile(other, otherPlaylist, listOf(PlaylistStreamEntity(otherPlaylist, first, 0)))
+        database.streamStateDAO().insert(StreamStateEntity(first, 10_000L, profile))
+        database.streamStateDAO().insert(StreamStateEntity(first, 44_000L, other))
+        database.streamStateDAO().insert(StreamStateEntity(second, 55_000L, other))
+
+        val rows = dao.getOrderedStreamsOfForProfile(profile, playlist).blockingFirst()
+        assertEquals(listOf(first, second, first), rows.map { it.streamId })
+        assertEquals(listOf(1, 5, 9), rows.map { it.joinIndex })
+        assertEquals(listOf(10_000L, 0L, 10_000L), rows.map { it.progressMillis })
+        val distinct = dao.getStreamsWithoutDuplicatesForProfile(profile, playlist).blockingFirst()
+        assertEquals(listOf(first, second), distinct.map { it.streamId })
+        assertEquals(listOf(1, 5), distinct.map { it.joinIndex })
+        assertEquals(listOf(10_000L, 0L), distinct.map { it.progressMillis })
+        assertTrue(dao.getOrderedStreamsOfForProfile(other, playlist).blockingFirst().isEmpty())
+        assertTrue(dao.getStreamsWithoutDuplicatesForProfile(other, playlist).blockingFirst().isEmpty())
+        assertEquals(44_000L, dao.getOrderedStreamsOfForProfile(other, otherPlaylist).blockingFirst().single().progressMillis)
     }
 
     @Test
