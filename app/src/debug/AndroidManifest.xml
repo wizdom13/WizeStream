@@ -5,6 +5,13 @@
     <application
         android:name=".DebugApp"
         tools:replace="android:name">
+        <service
+            android:name=".plugin.IsolatedPluginProbeService"
+            android:enabled="@bool/isolated_plugin_probe_enabled"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":isolated_plugin_probe"
+            tools:targetApi="28" />
         <activity
             android:name=".util.FilePickerTestActivity"
             android:exported="false" />
