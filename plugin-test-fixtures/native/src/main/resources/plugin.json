@@ -8,7 +8,10 @@
   "icon": "icon.png",
   "minHostVersionCode": 1052000,
   "minAndroidSdk": 24,
-  "requiredCapabilities": ["profile-preferences"],
+  "requiredCapabilities": [
+    "profile-preferences",
+    "kiosk-filters"
+  ],
   "author": "WizeStream test suite",
   "entryClass": "org.example.fixture.NativeFixturePlugin",
   "description": "Generic native compatibility test fixture."
