@@ -1,46 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <LinearLayout
-        android:id="@+id/channel_tab_controls"
+    <org.schabi.newpipe.views.CollapsibleListHeader
+        android:id="@+id/list_controls_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
         android:background="?attr/colorSurface"
-        android:gravity="center_vertical"
-        android:minHeight="48dp"
-        android:orientation="horizontal"
-        android:paddingEnd="4dp">
+        app:elevation="0dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/channel_video_sort_button"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginStart="8dp"
-            android:minWidth="0dp"
-            android:text="@string/channel_video_sort_latest"
-            app:icon="@drawable/ic_sort"
-            app:iconPadding="6dp"
-            app:iconSize="20dp" />
-
-        <include
-            android:id="@+id/stream_filter_chips"
-            layout="@layout/list_stream_filter_chips"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:id="@+id/channel_tab_controls"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
-    </LinearLayout>
+            android:background="?attr/colorSurface"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:paddingEnd="4dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/channel_video_sort_button"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:text="@string/channel_video_sort_latest"
+                app:icon="@drawable/ic_sort"
+                app:iconPadding="6dp"
+                app:iconSize="20dp" />
+
+            <include
+                android:id="@+id/stream_filter_chips"
+                layout="@layout/list_stream_filter_chips"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </org.schabi.newpipe.views.CollapsibleListHeader>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/channel_tab_refresh"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/channel_tab_controls">
+        app:layout_behavior="org.schabi.newpipe.views.ListHeaderViewportBehavior">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/items_list"
@@ -55,7 +62,7 @@
         style="@style/MaterialStateProgressIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
+        android:layout_gravity="center"
         android:indeterminate="true"
         android:visibility="gone"
         tools:visibility="visible" />
@@ -65,7 +72,7 @@
         layout="@layout/list_empty_view"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
+        android:layout_gravity="center"
         android:gravity="center"
         android:visibility="gone"
         tools:visibility="visible" />
@@ -76,7 +83,7 @@
         layout="@layout/error_panel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
+        android:layout_gravity="center"
         android:layout_marginTop="50dp"
         android:visibility="gone"
         tools:visibility="visible" />
@@ -84,7 +91,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="4dp"
-        android:layout_alignParentTop="true"
+        android:layout_gravity="top"
         android:background="?attr/toolbar_shadow" />
 
-</RelativeLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
