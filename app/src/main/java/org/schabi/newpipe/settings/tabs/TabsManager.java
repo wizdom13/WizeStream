@@ -64,6 +64,7 @@ public final class TabsManager {
         // Restore the first Home section as the startup destination as well.
         // Otherwise a previously customized startup tab can survive Restore Defaults.
         HomeStartupTab.save(context, null);
+        HomeTabPresentation.resetActiveProfile(context);
     }
 
     public List<Tab> getDefaultTabs() {

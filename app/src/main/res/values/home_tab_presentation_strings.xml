@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab_rename_title">Rename home tab</string>
+    <string name="home_tab_rename_description">Rename tab: %1$s</string>
+    <string name="home_tab_label_hint">Custom tab name</string>
+    <string name="home_tab_original_name">Original name: %1$s</string>
+    <string name="home_tab_use_default_name">Use default name</string>
+    <string name="home_tab_display_title">Home tab display</string>
+    <string name="home_tab_display_default">Use existing navigation settings</string>
+    <string name="home_tab_display_icons">Icons only</string>
+    <string name="home_tab_display_text">Text only</string>
+    <string name="home_tab_display_icons_text">Icons and text</string>
+    <string name="home_tab_customization_help">Tap a section name to rename it. Tap its icon to customize the icon. Choose Home tab display in the menu to change how labels appear.</string>
+    <item name="home_tab_original_icon_size" type="id" />
+</resources>
