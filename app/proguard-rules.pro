@@ -106,6 +106,11 @@
     private void readObject(java.io.ObjectInputStream);
 }
 
+## Preserve the legacy persistent queue representation, including in minified builds.
+-keepclassmembers class org.schabi.newpipe.player.playqueue.LazyQueueItems {
+    private java.lang.Object writeReplace();
+}
+
 ## For some reason NotificationModeConfigFragment wasn't kept (only referenced in a preference xml)
 -keep class org.schabi.newpipe.settings.notifications.** { *; }
 
