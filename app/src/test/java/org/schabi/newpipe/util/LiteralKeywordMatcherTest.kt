@@ -35,6 +35,26 @@ class LiteralKeywordMatcherTest {
     }
 
     @Test
+    fun wholeWordModeAvoidsPartialMatchesButKeepsLaterExactOccurrences() {
+        assertNull(LiteralKeywordMatcher.first("ski lesson", listOf("ki"), true))
+        assertEquals("ki", LiteralKeywordMatcher.first("ski and ki!", listOf("ki"), true))
+        assertEquals("spoiler", LiteralKeywordMatcher.first("spoiler-warning", listOf("spoiler"), true))
+        assertNull(LiteralKeywordMatcher.first("ski_ki2", listOf("ki"), true))
+        assertEquals("world news", LiteralKeywordMatcher.first("today: world news.", listOf("world news"), true))
+    }
+
+    @Test
+    fun unicodeLettersAndCombiningMarksAreNotArtificialWordBoundaries() {
+        assertNull(LiteralKeywordMatcher.first("éditions", listOf("édition"), true))
+        assertNull(LiteralKeywordMatcher.first("cafe\u0301", listOf("cafe"), true))
+        assertNull(LiteralKeywordMatcher.first("𐐨news", listOf("news"), true))
+        assertEquals("news", LiteralKeywordMatcher.first("𐐨 news", listOf("news"), true))
+        assertEquals("خبر", LiteralKeywordMatcher.first("خبر عاجل", listOf("خبر"), true))
+        assertNull(LiteralKeywordMatcher.first("أخبار", listOf("بار"), true))
+        assertEquals("ki", LiteralKeywordMatcher.first("ski lesson", listOf("ki")))
+    }
+
+    @Test
     fun previewCanExplainSavedRulesEvenWhenBlockingIsDisabled() {
         val rules = ContentBlockingHelper.Rules.create(false, emptySet(), emptySet(), "spoiler")
         val item = StreamInfoItem(0, "https://example.test/video", "Spoiler warning", StreamType.VIDEO_STREAM)
