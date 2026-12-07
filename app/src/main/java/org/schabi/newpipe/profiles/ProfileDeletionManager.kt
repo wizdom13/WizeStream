@@ -74,6 +74,7 @@ object ProfileDeletionManager {
         }
         org.schabi.newpipe.local.tv.TvPlaylistStore(context, profileId).delete()
         org.schabi.newpipe.local.radio.RadioStationStore(context, profileId).delete()
+        org.schabi.newpipe.local.radio.RadioArtworkFiles(context, profileId).delete()
         database.streamDAO().deleteOrphans()
         LearningReminders.cancelNotification(context, profileId)
         LearningReminders.initialize(context)

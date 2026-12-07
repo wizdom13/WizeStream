@@ -56,6 +56,13 @@ internal class RadioArtworkFiles internal constructor(root: File, profileId: Str
         }
     }
 
+    /** Remove only this profile's files. Missing directories are already clean. */
+    fun delete(): Unit = synchronized(lock) {
+        if (directory.exists() && (!directory.deleteRecursively() || directory.exists())) {
+            throw IOException("Could not remove profile radio artwork")
+        }
+    }
+
     private fun file(stationUrl: String): File {
         val canonical = requireNotNull(secureRadioUrl(stationUrl))
         return File(directory, key(canonical) + ".png")
