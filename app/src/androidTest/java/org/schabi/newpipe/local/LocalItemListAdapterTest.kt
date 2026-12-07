@@ -232,6 +232,44 @@ class LocalItemListAdapterTest {
     }
 
     @Test
+    fun replacingEditableItemsBuildsOnlyTheNewSeparatorRowsAndPublishesOnce() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val adapter = LocalItemListAdapter(context)
+            val previous = playlistEntry(0)
+            val first = playlistEntry(1)
+            val duplicate = playlistEntry(2)
+            val newItems = listOf(first, duplicate)
+            adapter.addItems(listOf(previous))
+            adapter.setHeaderSupplier { View(context) }
+            var changes = 0
+            var rebuilds = 0
+            adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+                override fun onChanged() {
+                    changes++
+                    assertEquals(newItems, adapter.itemsList)
+                }
+            })
+            adapter.replaceItemsAndSeparators(newItems, { items ->
+                rebuilds++
+                assertEquals(newItems, items)
+                mapOf(0 to "Section")
+            }) { }
+            assertEquals(1, changes)
+            assertEquals(1, rebuilds)
+            assertEquals(4, adapter.itemCount)
+            assertEquals(-1, adapter.getItemIndex(1))
+            assertEquals(0, adapter.getItemIndex(2))
+            assertEquals(1, adapter.getItemIndex(3))
+            assertSame(duplicate, adapter.itemsList[1])
+            adapter.replaceItemsAndSeparators(newItems, null, null)
+            assertEquals(2, changes)
+            assertEquals(1, rebuilds)
+            assertEquals(3, adapter.itemCount)
+        }
+    }
+
+    @Test
     fun separatorsStayOutOfPlaybackOrderAndSupportReorderRemovalUndoAndSearch() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
