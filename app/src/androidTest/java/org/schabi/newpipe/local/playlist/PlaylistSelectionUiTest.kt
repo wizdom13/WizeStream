@@ -466,14 +466,28 @@ class PlaylistSelectionUiTest {
             position = adapter(fragment).getAdapterPositionForItemIndex(itemIndex)
             (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
         }
-        waitFor {
-            var visible = false
-            scenario.onActivity {
-                val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
-                val row = recycler.findViewHolderForAdapterPosition(position)?.itemView
-                visible = row != null && !row.isLayoutRequested && isDisplayingAtLeast(90).matches(row)
+        var geometry = ""
+        try {
+            waitFor {
+                var visible = false
+                scenario.onActivity {
+                    val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+                    val row = recycler.findViewHolderForAdapterPosition(position)?.itemView
+                    visible = row != null && !row.isLayoutRequested && isDisplayingAtLeast(90).matches(row)
+                    if (!visible) {
+                        val manager = recycler.layoutManager as LinearLayoutManager
+                        geometry = "position=$position count=${recycler.adapter?.itemCount} " +
+                            "first=${manager.findFirstVisibleItemPosition()} last=${manager.findLastVisibleItemPosition()} " +
+                            "pending=${recycler.hasPendingAdapterUpdates()} " +
+                            "row=${row?.let(::describeBounds)} " +
+                            "list=${describeBounds(recycler)} " +
+                            "ancestors=${generateSequence(recycler.parent as? View) { it.parent as? View }.take(8).joinToString { describeBounds(it) }}"
+                    }
+                }
+                visible
             }
-            visible
+        } catch (error: AssertionError) {
+            throw AssertionError("Playlist row did not become visible: $geometry", error)
         }
         onView(object : TypeSafeMatcher<View>() {
             override fun describeTo(description: Description) {
@@ -484,6 +498,14 @@ class PlaylistSelectionUiTest {
                 return parent.id == R.id.items_list && parent.getChildAdapterPosition(view) == position
             }
         }).perform(if (longPress) longClick() else click())
+    }
+
+    private fun describeBounds(view: View): String {
+        val rect = android.graphics.Rect()
+        val visible = view.getGlobalVisibleRect(rect)
+        return "${view.javaClass.simpleName}(${view.left},${view.top},${view.right},${view.bottom};" +
+            " measured=${view.measuredWidth}x${view.measuredHeight};" +
+            " visible=$visible:$rect; requested=${view.isLayoutRequested})"
     }
 
     private fun moveFirstTwoRows(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, accepted: Boolean = true) {
