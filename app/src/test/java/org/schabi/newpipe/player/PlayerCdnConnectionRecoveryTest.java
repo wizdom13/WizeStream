@@ -9,6 +9,7 @@ import android.net.Uri;
 
 import androidx.media3.common.PlaybackException;
 import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.HttpDataSource.HttpDataSourceException;
 
 import org.junit.Test;
@@ -30,7 +31,7 @@ public class PlayerCdnConnectionRecoveryTest {
                 "https://rr1---sn-f58xn2xxq-aj5s.googlevideo.com/segment.ts",
                 new ConnectException("Failed to connect"), HttpDataSourceException.TYPE_OPEN));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error));
-        assertTrue(PlayerHttpErrorRecovery.isRecoverableYouTubeMediaUrlFailure(
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(
                 error, queueItem(ServiceList.YouTube.getServiceId())));
     }
 
@@ -42,7 +43,7 @@ public class PlayerCdnConnectionRecoveryTest {
                 HttpDataSourceException.TYPE_OPEN));
 
         assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error));
-        assertTrue(PlayerHttpErrorRecovery.isRecoverableYouTubeMediaUrlFailure(
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(
                 error, queueItem(ServiceList.YouTube.getServiceId())));
     }
 
@@ -54,7 +55,7 @@ public class PlayerCdnConnectionRecoveryTest {
                 HttpDataSourceException.TYPE_OPEN));
 
         assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error));
-        assertTrue(PlayerHttpErrorRecovery.isRecoverableYouTubeMediaUrlFailure(
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(
                 error, queueItem(ServiceList.YouTube.getServiceId())));
     }
 
@@ -85,12 +86,22 @@ public class PlayerCdnConnectionRecoveryTest {
     }
 
     @Test
-    public void otherServicesAndMissingQueueItemsCannotUseYouTubeRecovery() {
+    public void otherServicesAndMissingQueueItemsCannotUseYouTubeCdnRecovery() {
         final Throwable error = connectionFailure("https://cdn.googlevideo.com/segment.ts",
                 new ConnectException(), HttpDataSourceException.TYPE_OPEN);
-        assertFalse(PlayerHttpErrorRecovery.isRecoverableYouTubeMediaUrlFailure(error, null));
-        assertFalse(PlayerHttpErrorRecovery.isRecoverableYouTubeMediaUrlFailure(
+        assertFalse(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error, null));
+        assertFalse(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(
                 error, queueItem(ServiceList.SoundCloud.getServiceId())));
+    }
+
+    @Test
+    public void unauthorizedMediaRefreshWorksAcrossServicesWithCurrentItem() {
+        final PlayQueueItem item = queueItem(ServiceList.SoundCloud.getServiceId());
+        final Throwable error = new HttpDataSource.InvalidResponseCodeException(
+                401, "HTTP error", new IOException("HTTP error"),
+                java.util.Collections.emptyMap(), null, new byte[0]);
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error, item));
+        assertFalse(PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error, null));
     }
 
     private static Throwable connectionFailure(final String url, final IOException cause,
