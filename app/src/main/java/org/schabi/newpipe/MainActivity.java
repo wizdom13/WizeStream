@@ -108,6 +108,7 @@ import org.schabi.newpipe.settings.tabs.DrawerServiceSectionsPolicy;
 import org.schabi.newpipe.settings.tabs.HomeDestinationKey;
 import org.schabi.newpipe.settings.tabs.HomeDestinationResolver;
 import org.schabi.newpipe.settings.tabs.HomeDrawerPolicy;
+import org.schabi.newpipe.settings.tabs.SidebarVisibility;
 import org.schabi.newpipe.settings.tabs.HomeNavigationMode;
 import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.Tab;
@@ -162,6 +163,7 @@ public class MainActivity extends AppCompatActivity {
 
     private BroadcastReceiver broadcastReceiver;
     private final Map<Integer, HomeDrawerPolicy.KioskTarget> drawerKioskTargets = new HashMap<>();
+    private final Map<Integer, String> drawerVisibilityKeys = new HashMap<>();
 
     private static final int ITEM_ID_SUBSCRIPTIONS = -1;
     private static final int ITEM_ID_FEED = -2;
@@ -176,6 +178,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int ITEM_ID_CHANGELOG = 1;
     private static final int ITEM_ID_ABOUT = 2;
     private static final int ITEM_ID_PROFILES = 3;
+    private static final int ITEM_ID_CUSTOMIZE_SIDEBAR = 4;
     private static final int ITEM_ID_KIOSK_BASE = 100;
     private static final int ITEM_ID_YOUTUBE_MUSIC = 10_000;
 
@@ -455,6 +458,7 @@ public class MainActivity extends AppCompatActivity {
         menu.removeGroup(R.id.menu_kiosks_group);
         menu.removeGroup(R.id.menu_options_about_group);
         drawerKioskTargets.clear();
+        drawerVisibilityKeys.clear();
 
         final Set<HomeDestinationKey> homeDestinations = HomeDestinationResolver.fromTabs(this,
                 TabsManager.getManager(this).getVisibleTabs());
@@ -473,8 +477,12 @@ public class MainActivity extends AppCompatActivity {
                 .setIcon(R.drawable.ic_radio);
         menu.add(R.id.menu_tabs_group, ITEM_ID_LIVE_TV, ORDER, R.string.live_tv)
                 .setIcon(R.drawable.ic_tv);
-        addDrawerTabIfUnconfigured(homeDestinations, HomeDestinationKey.HISTORY,
-                ITEM_ID_HISTORY, R.string.action_history, R.drawable.ic_history);
+        drawerVisibilityKeys.put(ITEM_ID_LIVE_RADIO, "LIVE_RADIO");
+        drawerVisibilityKeys.put(ITEM_ID_LIVE_TV, "LIVE_TV");
+        if (sharedPreferences.getBoolean(getString(R.string.enable_watch_history_key), true)) {
+            addDrawerTabIfUnconfigured(homeDestinations, HomeDestinationKey.HISTORY,
+                    ITEM_ID_HISTORY, R.string.action_history, R.drawable.ic_history);
+        }
         if (LearningMode.isEnabled(this)) {
             addDrawerTabIfUnconfigured(homeDestinations, HomeDestinationKey.LEARNING,
                     ITEM_ID_LEARNING, R.string.learning_dashboard_title, R.drawable.ic_school);
@@ -489,6 +497,7 @@ public class MainActivity extends AppCompatActivity {
             ErrorUtil.showUiErrorSnackbar(this, "Loading drawer kiosks", e);
         } finally {
             addDrawerUtilityItems();
+            SidebarVisibility.apply(this, menu, drawerVisibilityKeys);
         }
     }
 
@@ -509,6 +518,12 @@ public class MainActivity extends AppCompatActivity {
                 .setIcon(R.drawable.ic_description_outline);
         menu.add(R.id.menu_options_about_group, ITEM_ID_ABOUT, ORDER, R.string.tab_about)
                 .setIcon(R.drawable.ic_info_outline);
+        drawerVisibilityKeys.put(ITEM_ID_CHANGELOG, "CHANGELOG");
+        drawerVisibilityKeys.put(ITEM_ID_ABOUT, "ABOUT");
+        if (!KidsMode.requiresParentAccess(this)) {
+            menu.add(R.id.menu_options_about_group, ITEM_ID_CUSTOMIZE_SIDEBAR,
+                    ORDER, R.string.sidebar_customize).setIcon(R.drawable.ic_settings);
+        }
     }
 
     private void addDrawerKiosks(final Set<HomeDestinationKey> homeDestinations)
@@ -523,6 +538,10 @@ public class MainActivity extends AppCompatActivity {
         for (final Map.Entry<Integer, HomeDrawerPolicy.KioskTarget> entry
                 : kioskTargets.entrySet()) {
             final String kioskId = entry.getValue().getKioskId();
+            final String visibilityKey = SidebarVisibility.kioskKey(currentServiceId, kioskId);
+            if (visibilityKey != null) {
+                drawerVisibilityKeys.put(entry.getKey(), visibilityKey);
+            }
             menu.add(R.id.menu_kiosks_group, entry.getKey(), ORDER,
                     KioskTranslator.getTranslatedKioskName(kioskId, this))
                     .setIcon(KioskTranslator.getKioskIcon(kioskId));
@@ -538,6 +557,7 @@ public class MainActivity extends AppCompatActivity {
             drawerLayoutBinding.navigation.getMenu()
                     .add(R.id.menu_tabs_group, itemId, ORDER, titleRes)
                     .setIcon(iconRes);
+            drawerVisibilityKeys.put(itemId, key.getType().name());
         }
     }
 
@@ -660,6 +680,18 @@ public class MainActivity extends AppCompatActivity {
             case ITEM_ID_ABOUT:
                 nativePipController.prepareForInternalActivityNavigation();
                 NavigationHelper.openAbout(this);
+                break;
+            case ITEM_ID_CUSTOMIZE_SIDEBAR:
+                SidebarVisibility.show(this, drawerLayoutBinding.navigation.getMenu(),
+                        drawerVisibilityKeys, () -> {
+                            if (!servicesShown) {
+                                try {
+                                    addDrawerMenuForCurrentService();
+                                } catch (final Exception e) {
+                                    ErrorUtil.showUiErrorSnackbar(this, "Refreshing drawer", e);
+                                }
+                            }
+                        });
                 break;
         }
     }
@@ -889,13 +921,6 @@ public class MainActivity extends AppCompatActivity {
             showServices();
         }
 
-        final boolean isHistoryEnabled = sharedPreferences.getBoolean(
-                getString(R.string.enable_watch_history_key), true);
-        final MenuItem historyItem = drawerLayoutBinding.navigation.getMenu()
-                .findItem(ITEM_ID_HISTORY);
-        if (historyItem != null) {
-            historyItem.setVisible(isHistoryEnabled);
-        }
     }
 
     @Override
