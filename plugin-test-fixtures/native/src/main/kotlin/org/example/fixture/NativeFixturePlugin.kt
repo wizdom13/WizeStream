@@ -15,7 +15,7 @@ import org.schabi.newpipe.extractor.plugin.WizeStreamPlugin
 import org.schabi.newpipe.extractor.plugin.WizeStreamPluginContext
 
 class NativeFixturePlugin : WizeStreamPlugin {
-    override fun createService(serviceId: Int, context: WizeStreamPluginContext): StreamingService = FixtureService(serviceId, "Native fixture", FixtureData.NATIVE_BASE)
+    override fun createService(serviceId: Int, context: WizeStreamPluginContext): StreamingService = NativeFilteredFixtureService(serviceId)
 }
 
 /** Deliberately inherit getThumbnailUrl and the stream metadata defaults through API-23 D8. */
