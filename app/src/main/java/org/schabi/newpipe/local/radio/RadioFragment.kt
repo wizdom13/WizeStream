@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
 import org.schabi.newpipe.player.playqueue.DirectStreamDescriptor
+import org.schabi.newpipe.player.playqueue.RadioBrowseOrigin
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ThemeHelper
@@ -53,6 +54,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     private lateinit var filterPreferences: RadioFilterPreferences
     private var profileId = ""
     private var directoryResults: List<RadioStation>? = null
+    private var findTarget: RadioStationFinder.Target? = null
     private val savedListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == profileId && savedOnly && view != null) loadSaved(resetScroll = false)
     }
@@ -65,6 +67,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         filterPreferences = RadioFilterPreferences(context)
         filters = filterPreferences.read(profileId).copy(name = savedInstanceState?.getString("name").orEmpty())
         savedOnly = savedInstanceState?.getBoolean("savedOnly") == true
+        findTarget = findTarget?.takeIf { it.profileId == profileId }
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
@@ -83,6 +86,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
             doAfterTextChanged {
                 search.isVisible = !it.isNullOrBlank()
                 if (it.isNullOrBlank() && this@RadioFragment.filters.name.isNotEmpty()) {
+                    findTarget = null
                     this@RadioFragment.filters = this@RadioFragment.filters.copy(name = "")
                     if (savedOnly) directoryResults = null else loadDirectory()
                 }
@@ -113,7 +117,13 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         }
         libraryManagement.onViewCreated()
         preferences.registerOnSharedPreferenceChangeListener(savedListener)
-        if (savedOnly) showSaved() else loadDirectory()
+        if (findTarget != null) {
+            loadTarget()
+        } else if (savedOnly) {
+            showSaved()
+        } else {
+            loadDirectory()
+        }
     }
 
     override fun onResume() {
@@ -123,6 +133,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         ThemeHelper.setTitleToAppCompatActivity(activity, getString(R.string.live_radio))
         val active = ProfileManager.getActiveProfileId(requireContext())
         if (active != profileId) {
+            findTarget = null
             profileId = active
             filters = filterPreferences.read(active)
             directoryResults = null
@@ -131,6 +142,8 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
             if (savedOnly) showSaved() else loadDirectory()
             return
         }
+        // A station reveal is temporary, not a synchronized preference update.
+        if (findTarget != null) return
         val synced = filterPreferences.read(profileId).copy(name = filters.name)
         if (synced != filters) {
             filters = synced
@@ -152,8 +165,10 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         playlistTransfer.onSaveInstanceState(outState)
-        outState.putString("name", filters.name)
-        outState.putString("nameDraft", if (::nameInput.isInitialized) nameInput.text.toString() else filters.name)
+        if (findTarget == null) {
+            outState.putString("name", filters.name)
+            outState.putString("nameDraft", if (::nameInput.isInitialized) nameInput.text.toString() else filters.name)
+        }
         outState.putBoolean("savedOnly", savedOnly)
     }
 
@@ -164,6 +179,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     }
 
     private fun applyFilters(query: RadioFilters) {
+        findTarget = null
         if (query.copy(name = filters.name) != filters) {
             filterPreferences.save(profileId, query)
         }
@@ -175,6 +191,54 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     private fun updateFilterControls() {
         clearFilters.isEnabled = filters.country.isNotBlank() || filters.language.isNotBlank() || filters.genre.isNotBlank()
+    }
+
+    private fun loadTarget() {
+        val target = findTarget ?: return
+        searchJob?.cancel()
+        directoryResults = null
+        progress.isVisible = true
+        showStations(emptyList(), R.string.radio_loading)
+        val context = requireContext().applicationContext
+        searchJob = viewLifecycleOwner.lifecycleScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    if (ProfileManager.getActiveProfileId(context) != target.profileId) return@withContext null
+                    val store = RadioStationStore(context, target.profileId)
+                    val order = store.sortOrder()
+                    RadioStationFinder.locate(target, order.arrange(store.read()), order) { query ->
+                        if (ProfileManager.getActiveProfileId(context) != target.profileId) throw IOException("Profile changed")
+                        RadioDirectory.search(query)
+                    }
+                }
+            } catch (_: IOException) {
+                null
+            }
+            if (findTarget !== target || profileId != target.profileId ||
+                ProfileManager.getActiveProfileId(context) != target.profileId
+            ) {
+                return@launch
+            }
+            progress.isVisible = false
+            if (result == null) {
+                showStations(emptyList(), R.string.radio_directory_failed)
+                return@launch
+            }
+            savedOnly = result.saved
+            result.query?.let { filters = it }
+            nameInput.setText(filters.name)
+            updateFilterControls()
+            savedButton.setText(if (savedOnly) R.string.radio_directory else R.string.radio_saved)
+            (requireActivity() as MenuHost).invalidateMenu()
+            directoryResults = result.stations.takeUnless { savedOnly }
+            val message = when {
+                target.indexIn(result.stations) < 0 -> R.string.radio_find_station_missing
+                result.order == RadioSavedSortOrder.NAME -> R.string.radio_saved_sorted_hint
+                savedOnly -> R.string.radio_saved_station_hint
+                else -> R.string.radio_station_hint
+            }
+            showStations(result.stations, message)
+        }
     }
 
     private fun loadDirectory() {
@@ -202,6 +266,12 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     }
 
     private fun toggleSaved() {
+        val wasFinding = findTarget != null
+        findTarget = null
+        if (wasFinding) {
+            searchJob?.cancel()
+            directoryResults = null
+        }
         if (savedOnly) {
             savedOnly = false
             val results = directoryResults
@@ -251,9 +321,29 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     private fun showStations(items: List<RadioStation>, message: Int, resetScroll: Boolean = true) {
         status.setText(message)
         val canRetry = message == R.string.radio_directory_failed
-        status.setOnClickListener(if (canRetry) View.OnClickListener { loadDirectory() } else null)
+        status.setOnClickListener(
+            if (canRetry) {
+                View.OnClickListener {
+                    if (findTarget != null) loadTarget() else loadDirectory()
+                }
+            } else {
+                null
+            }
+        )
         status.isClickable = canRetry
-        stations.submitList(items) { if (resetScroll && view != null) stationList.scrollToPosition(0) }
+        val reveal = findTarget
+        stations.submitList(items) {
+            if (view != null && findTarget === reveal &&
+                ProfileManager.getActiveProfileId(requireContext()) == profileId
+            ) {
+                val position = reveal?.indexIn(stations.currentList) ?: -1
+                if (position >= 0) {
+                    stationList.scrollToPosition(position)
+                } else if (resetScroll) {
+                    stationList.scrollToPosition(0)
+                }
+            }
+        }
         if (resetScroll) header.setExpanded(true, false)
     }
 
@@ -408,7 +498,14 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
 
     private fun play(station: RadioStation) {
         if (ProfileManager.getActiveProfileId(requireContext()) != profileId) return
-        val queue = RadioPlaybackQueue.create(stations.currentList, station, profileId) ?: return
+        val origin = if (savedOnly) null else RadioBrowseOrigin(filters.country, filters.language, filters.genre)
+        val queue = RadioPlaybackQueue.create(stations.currentList, station, profileId, origin) ?: return
         NavigationHelper.playOnBackgroundPlayer(requireContext(), queue, false)
+    }
+
+    companion object {
+        internal fun forStation(target: RadioStationFinder.Target): RadioFragment = RadioFragment().apply {
+            findTarget = target
+        }
     }
 }

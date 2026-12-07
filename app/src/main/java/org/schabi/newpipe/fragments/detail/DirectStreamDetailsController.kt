@@ -22,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.DirectStreamDetailsBinding
+import org.schabi.newpipe.local.radio.RadioStationFinder
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.helper.SleepTimerDialog
 import org.schabi.newpipe.player.pip.NativePipController
@@ -81,6 +82,13 @@ class DirectStreamDetailsController(
         binding.directStreamCopyDetails.setOnClickListener {
             item?.takeIf { inCurrentProfile() }?.let {
                 ShareUtils.copyToClipboard(activity, "${it.title}\n${binding.directStreamSummary.text}")
+            }
+        }
+        binding.radioFindStation.setOnClickListener {
+            if (!visible) return@setOnClickListener
+            val active = activePlayer() ?: return@setOnClickListener
+            if (active.service.player === active) {
+                active.playQueue?.item?.let { RadioStationFinder.open(activity, it) }
             }
         }
     }
@@ -210,6 +218,8 @@ class DirectStreamDetailsController(
         )
         binding.directStreamCopyDetails.isEnabled = allowed
         binding.directStreamCopyId.isEnabled = allowed
+        binding.radioFindStation.isVisible = current.isRadio
+        binding.radioFindStation.isEnabled = allowed && active != null
     }
 
     private fun navigate(offset: Int) {
