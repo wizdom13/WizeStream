@@ -180,7 +180,10 @@ public final class PlayQueueActivity extends AppCompatActivity
             final PlayQueueItem currentItem = player.getPlayQueue() == null
                     ? null : player.getPlayQueue().getItem();
             final boolean radio = currentItem != null && currentItem.isRadio();
-            menu.findItem(R.id.action_switch_main).setVisible(!radio);
+            menu.findItem(R.id.action_switch_main)
+                    .setTitle(radio ? R.string.radio_switch_to_player : R.string.switch_to_main)
+                    .setVisible(currentItem != null
+                            && (!radio || RadioPlayerNavigation.canOpen(player)));
             menu.findItem(R.id.action_switch_popup)
                     .setVisible(!radio && !player.popupPlayerSelected());
             menu.findItem(R.id.action_browse_local_media)
@@ -232,8 +235,17 @@ public final class PlayQueueActivity extends AppCompatActivity
             openLocalMediaBrowser();
             return true;
         } else if (itemId == R.id.action_switch_main) {
-            this.player.setRecovery();
-            NavigationHelper.playOnMainPlayer(this, player.getPlayQueue(), true);
+            final Player activePlayer = player;
+            final PlayQueue activeQueue = activePlayer == null ? null : activePlayer.getPlayQueue();
+            final PlayQueueItem activeItem = activeQueue == null ? null : activeQueue.getItem();
+            if (activeItem != null) {
+                if (activeItem.isRadio()) {
+                    RadioPlayerNavigation.open(this, activePlayer);
+                } else {
+                    activePlayer.setRecovery();
+                    NavigationHelper.playOnMainPlayer(this, activeQueue, true);
+                }
+            }
             return true;
         } else if (itemId == R.id.action_switch_popup) {
             if (PermissionHelper.isPopupEnabledElseAsk(this)) {
