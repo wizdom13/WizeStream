@@ -12,6 +12,7 @@ import java.time.OffsetDateTime
 import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
+import org.schabi.newpipe.database.feed.model.GroupWatchCandidate
 import org.schabi.newpipe.database.stream.StreamWithState
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
@@ -198,6 +199,53 @@ abstract class FeedDAO {
         excludedSubscriptions: List<Long> = listOf(-1L),
         sortByViews: Boolean = false
     ): Flowable<List<StreamWithState>>
+
+    /**
+     * Capture only distinct, cached video identities, independently of the visible feed page.
+     * A real group and every subscription must belong to the requested profile. Unknown
+     * durations remain candidates for later resolution, but live and upcoming items do not.
+     */
+    @Query(
+        """
+        SELECT DISTINCT s.uid AS streamId, s.duration AS durationSeconds
+        FROM streams s
+        INNER JOIN feed f ON s.uid = f.stream_id
+        INNER JOIN subscriptions sub ON sub.uid = f.subscription_id
+        INNER JOIN feed_group_subscription_join membership ON membership.subscription_id = sub.uid
+        INNER JOIN feed_group g ON g.uid = membership.group_id
+        LEFT JOIN stream_state state ON state.stream_id = s.uid AND state.profile_id = :profileId
+        WHERE g.uid = :groupId AND g.profile_id = :profileId AND sub.profile_id = :profileId
+        AND f.first_discovered_at <= :cutoffMillis
+        AND (:serviceId = -1 OR sub.service_id = :serviceId)
+        AND (:serviceId <> 0 OR (sub.youtube_mode_mask & :youtubeModeMask) <> 0)
+        AND (:serviceId <> 0 OR (f.youtube_mode_mask & :youtubeModeMask) <> 0)
+        AND s.source_type = 'REMOTE'
+        AND s.stream_type IN ('VIDEO_STREAM', 'POST_LIVE_STREAM')
+        AND (s.upcoming_status = 0 OR (s.upcoming_status IS NULL
+            AND (s.upload_date IS NULL OR s.upload_date <= :cutoffMillis)))
+        AND (
+            s.duration <= 0
+            OR state.progress_time IS NULL
+            OR state.progress_time < s.duration * 1000 - ${StreamStateEntity.PLAYBACK_FINISHED_END_MILLISECONDS}
+            OR state.progress_time < s.duration * 1000 * 3 / 4
+            OR NOT EXISTS (
+                SELECT 1 FROM stream_history history
+                WHERE history.stream_id = s.uid AND history.profile_id = :profileId
+            )
+        )
+        AND (:restrictIds = 0 OR s.uid IN (:streamIds))
+        ORDER BY s.uid
+        """
+    )
+    abstract fun getGroupWatchCandidates(
+        profileId: String,
+        groupId: Long,
+        cutoffMillis: Long,
+        serviceId: Int,
+        youtubeModeMask: Int,
+        restrictIds: Boolean = false,
+        streamIds: List<Long> = listOf(-1L)
+    ): List<GroupWatchCandidate>
 
     fun getStreams(
         profileId: String,
