@@ -19,6 +19,7 @@ import org.schabi.newpipe.extractor.downloader.CancellableCall;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
@@ -89,6 +90,24 @@ public class NiconicoPlaybackAuthorizationTest {
         ServiceList.NicoNico.setTokens(previousTokens);
         NewPipe.init(previousDownloader, NewPipe.getPreferredLocalization(),
                 NewPipe.getPreferredContentCountry());
+    }
+
+    @Test
+    public void unavailableDomandAudioReportsAPlaybackAvailabilityError() throws Exception {
+        final ContentNotAvailableException error = assertThrows(
+                ContentNotAvailableException.class,
+                () -> NiconicoStreamExtractor.requireAvailableDomandAudioId(
+                        JsonParser.array().from("[{\"id\":\"audio-aac\",\"isAvailable\":false}]")));
+        assertTrue(error.getMessage().contains("No playable NicoNico audio track"));
+    }
+
+    @Test
+    public void livePlaybackUsesTheNegotiatedManifestInsteadOfTheWatchPage() throws Exception {
+        assertEquals("https://live.example/master.m3u8",
+                NiconicoStreamExtractor.requireLiveStreamUrl(
+                        "https://live.example/master.m3u8"));
+        assertThrows(ParsingException.class,
+                () -> NiconicoStreamExtractor.requireLiveStreamUrl(null));
     }
 
     @Test
