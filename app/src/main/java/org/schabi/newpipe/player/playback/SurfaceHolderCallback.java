@@ -3,6 +3,8 @@ package org.schabi.newpipe.player.playback;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.SurfaceHolder;
 
 import androidx.media3.common.C;
@@ -33,6 +35,7 @@ public final class SurfaceHolderCallback implements SurfaceHolder.Callback {
     private final Context context;
     private final Player player;
     private PlaceholderSurface placeholderSurface;
+    private Handler mainHandler;
     private boolean released;
 
     public SurfaceHolderCallback(final Context context, final Player player) {
@@ -66,6 +69,8 @@ public final class SurfaceHolderCallback implements SurfaceHolder.Callback {
 
     private void bindVideoSurface(final SurfaceHolder holder) {
         if (!released) {
+            // A newer surface binding supersedes an Android 7 deferred destruction.
+            cancelDeferredSurfaceSwitch();
             player.setVideoSurface(holder.getSurface());
             final Rect frame = holder.getSurfaceFrame();
             if (frame != null) {
@@ -112,6 +117,33 @@ public final class SurfaceHolderCallback implements SurfaceHolder.Callback {
         if (released) {
             return;
         }
+        if (shouldDeferSurfaceDestroyedSwitch(Build.VERSION.SDK_INT)) {
+            // Android 7 can detach the SurfaceView window reentrantly when Media3 switches output
+            // inside this framework callback. Let SurfaceView finish performDeferredDestroy first.
+            if (mainHandler == null) {
+                mainHandler = new Handler(Looper.getMainLooper());
+            }
+            cancelDeferredSurfaceSwitch();
+            mainHandler.post(this::switchToPlaceholderSurface);
+        } else {
+            switchToPlaceholderSurface();
+        }
+    }
+
+    static boolean shouldDeferSurfaceDestroyedSwitch(final int sdkInt) {
+        return sdkInt == Build.VERSION_CODES.N || sdkInt == Build.VERSION_CODES.N_MR1;
+    }
+
+    private void cancelDeferredSurfaceSwitch() {
+        if (mainHandler != null) {
+            mainHandler.removeCallbacksAndMessages(null);
+        }
+    }
+
+    private void switchToPlaceholderSurface() {
+        if (released) {
+            return;
+        }
         if (placeholderSurface == null) {
             placeholderSurface = PlaceholderSurface.newInstanceV17(context, false);
         }
@@ -124,6 +156,8 @@ public final class SurfaceHolderCallback implements SurfaceHolder.Callback {
             return;
         }
         released = true;
+        cancelDeferredSurfaceSwitch();
+        mainHandler = null;
         // Disconnect decoder output before releasing the surface it may still be using.
         try {
             player.clearVideoSurface();
