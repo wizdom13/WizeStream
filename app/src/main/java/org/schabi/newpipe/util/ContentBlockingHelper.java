@@ -52,6 +52,8 @@ public final class ContentBlockingHelper {
                         R.string.blocked_keywords_channel_names_key), false),
                 aiBlockedChannels,
                 copySet(preferences, context.getString(R.string.allowed_channels_key)));
+        rules.matchWholeKeywords = preferences.getBoolean(context.getString(
+                R.string.blocked_keywords_whole_words_key), false);
         rules.regexFilters = RegexFilterRules.fromStored(preferences.getString(
                 context.getString(R.string.content_regex_rules_key), ""));
         rules.commentFilters = new CommentFilterRules(
@@ -175,6 +177,7 @@ public final class ContentBlockingHelper {
         }
         if (context.getString(R.string.content_regex_rules_key).equals(key)
                 || context.getString(R.string.blocked_keywords_key).equals(key)
+                || context.getString(R.string.blocked_keywords_whole_words_key).equals(key)
                 || context.getString(R.string.comment_filter_keywords_key).equals(key)
                 || context.getString(R.string.comment_filter_authors_key).equals(key)
                 || context.getString(R.string.comment_filter_min_likes_key).equals(key)) {
@@ -382,6 +385,7 @@ public final class ContentBlockingHelper {
         @NonNull
         private final List<String> blockedKeywords;
         private final boolean matchKeywordsInChannelNames;
+        private boolean matchWholeKeywords;
         @NonNull
         private final Set<String> aiBlockedChannels;
         private Set<String> allowedChannelKeys = Collections.emptySet();
@@ -560,7 +564,8 @@ public final class ContentBlockingHelper {
          */
         @Nullable
         public String firstTitleKeyword(@Nullable final String value) {
-            return LiteralKeywordMatcher.first(normalize(value), blockedKeywords);
+            return LiteralKeywordMatcher.first(normalize(value), blockedKeywords,
+                    matchWholeKeywords);
         }
 
         /**

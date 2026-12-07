@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="blocked_keywords_whole_words_key" translatable="false">blocked_keywords_whole_words</string>
+    <string name="blocked_keywords_whole_words_title">Match whole keywords</string>
+    <string name="blocked_keywords_whole_words_summary">Avoid matches inside longer words. Applies to literal keyword rules on this device; regular expressions are unchanged.</string>
+</resources>
