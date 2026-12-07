@@ -777,6 +777,29 @@ class FeedDAOTest {
         assertEquals(listOf(9L), ids(service = -1, limit = 1))
     }
 
+    @Test
+    fun completedProgressWithoutHistoryObeysWatchedFilter() {
+        clearAndFillTables()
+        val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
+        fun visible() = feedDAO.getStreams(
+            profile,
+            FeedGroupEntity.GROUP_ALL_ID,
+            false,
+            true,
+            null,
+            serviceId,
+            SubscriptionEntity.YOUTUBE_MODE_REGULAR
+        ).blockingGet()!!.map { it.stream.uid }
+
+        assertTrue(1L in visible())
+        db.streamStateDAO().upsert(StreamStateEntity(1, 1_000_000, profile))
+        assertFalse(1L in visible())
+        assertNull(db.streamHistoryDAO().getLatestEntryForProfile(profile, 1))
+        assertTrue(1L in feedIds())
+        db.streamStateDAO().deleteStateForProfile(profile, 1)
+        assertTrue(1L in visible())
+    }
+
     private fun feedIds(
         sortByDiscovery: Boolean = false,
         limit: Int = 500,
