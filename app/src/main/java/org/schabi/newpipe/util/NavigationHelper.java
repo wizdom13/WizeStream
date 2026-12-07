@@ -710,8 +710,13 @@ public final class NavigationHelper {
     }
 
     public static void openRadioFragment(final FragmentManager fragmentManager) {
+        openRadioFragment(fragmentManager, new RadioFragment());
+    }
+
+    public static void openRadioFragment(final FragmentManager fragmentManager,
+                                         @NonNull final RadioFragment fragment) {
         defaultTransaction(fragmentManager)
-                .replace(R.id.fragment_holder, new RadioFragment())
+                .replace(R.id.fragment_holder, fragment)
                 .addToBackStack(null)
                 .commit();
     }
