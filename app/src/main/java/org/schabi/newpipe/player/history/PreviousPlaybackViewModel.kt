@@ -161,7 +161,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
         restoring = null
         history.push(
             pending.queue,
-            pending.queue.item!!.recoveryPosition,
+            pending.positionMillis,
             pending.playWhenReady,
             pending.repeatMode
         )

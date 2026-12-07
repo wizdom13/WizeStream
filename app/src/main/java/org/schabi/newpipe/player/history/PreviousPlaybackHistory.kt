@@ -25,11 +25,18 @@ import org.schabi.newpipe.util.SerializedCache
 class PreviousPlayback internal constructor(
     val queue: PlayQueue,
     val playWhenReady: Boolean,
-    val repeatMode: Int
+    val repeatMode: Int,
+    internal val positionMillis: Long = queue.item?.recoveryPosition?.takeIf { it >= 0 } ?: 0
 ) {
+    private val selectedIndex = queue.index
+    private val selectedItem = queue.item
     private var dispatchedQueue: PlayQueue? = null
 
     fun playerIntent(context: Context): Intent? {
+        // The detail screen may attach or prepare this queue before handing it to the service.
+        // Reapply the captured immutable position rather than serializing a provisional zero.
+        if (queue.index != selectedIndex || queue.item !== selectedItem || selectedItem == null) return null
+        queue.setRecovery(selectedIndex, positionMillis)
         val intent = NavigationHelper.getPlayerIntent(
             context,
             PlayerService::class.java,
@@ -99,7 +106,7 @@ internal class PreviousPlaybackHistory {
                 it.readObject() as PlayQueue
             }
             queue.setRecovery(queue.index, entry.position)
-            PreviousPlayback(queue, entry.playWhenReady, entry.repeatMode)
+            PreviousPlayback(queue, entry.playWhenReady, entry.repeatMode, entry.position)
         } catch (_: IOException) {
             clear()
             null
