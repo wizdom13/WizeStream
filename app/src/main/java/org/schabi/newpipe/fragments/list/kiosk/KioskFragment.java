@@ -276,6 +276,9 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     private void cancelPluginRefresh() {
         pluginRefreshGeneration++;
+        if (kioskFilters != null) {
+            kioskFilters.cancelRefresh();
+        }
         if (pluginRefreshWorker != null) {
             pluginRefreshWorker.dispose();
             pluginRefreshWorker = null;
@@ -285,7 +288,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     private boolean canRefreshPluginKiosk() {
         final View view = getView();
         final Context context = getContext();
-        return !hasKioskFilters() && context != null && isResumed()
+        return context != null && isResumed()
+                && (kioskFilters == null || kioskFilters.canAutoRefresh())
                 && view != null && view.isShown()
                 && view.hasWindowFocus() && itemsList != null
                 && currentInfo != null && currentInfo.getServiceId() == serviceId
@@ -309,7 +313,11 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         final String targetProfile = ProfileManager.getActiveProfileId(context);
         final View targetView = getView();
         final long token = ++pluginRefreshGeneration;
-        pluginRefreshWorker = ExtractorHelper.getKioskBrowseInfo(targetService, targetUrl, true)
+        final Single<ListInfo<InfoItem>> filtered = kioskFilters == null
+                ? null : kioskFilters.refreshPage();
+        final Single<ListInfo<InfoItem>> request = filtered == null
+                ? ExtractorHelper.getKioskBrowseInfo(targetService, targetUrl, true) : filtered;
+        pluginRefreshWorker = request
                 .map(info -> new Pair<>(info, DiscoveryPersonalization.load(context)))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
@@ -325,6 +333,12 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
                             || !targetProfile.equals(ProfileManager.getActiveProfileId(context))
                             || !snapshot.first.getErrors().isEmpty()
                             || snapshot.first.getRelatedItems().isEmpty()) {
+                        if (kioskFilters != null) {
+                            kioskFilters.cancelRefresh();
+                        }
+                        return;
+                    }
+                    if (filtered != null && !kioskFilters.commitRefresh()) {
                         return;
                     }
                     personalization = snapshot.second;
@@ -336,6 +350,9 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
                     if (token == pluginRefreshGeneration) {
                         // An automatic refresh must not replace the existing list with an error.
                         pluginRefreshWorker = null;
+                        if (kioskFilters != null) {
+                            kioskFilters.cancelRefresh();
+                        }
                     }
                 });
     }

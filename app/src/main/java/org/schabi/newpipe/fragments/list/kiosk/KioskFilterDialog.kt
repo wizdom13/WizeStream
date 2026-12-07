@@ -63,6 +63,8 @@ internal class KioskFilterDialog(
         groups()
     }
 
+    fun isShowing(): Boolean = dialog.isShowing
+
     fun dismiss() {
         dialog.dismiss()
         work.dispose()

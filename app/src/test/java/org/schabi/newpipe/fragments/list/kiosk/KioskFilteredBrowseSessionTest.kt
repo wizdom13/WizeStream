@@ -73,6 +73,98 @@ class KioskFilteredBrowseSessionTest {
     }
 
     @Test
+    fun abandonedAutomaticRefreshKeepsTheDisplayedContinuation() {
+        val fixture = Fixture()
+        val selected = request(mapOf("sort" to listOf("latest")))
+        val sessions = KioskRefreshSessions<KioskFilteredBrowseSession>(
+            KioskFilteredBrowseSession::isCurrent,
+            KioskFilteredBrowseSession::retire
+        )
+        val shown = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.replace(shown)
+        val shownPage = shown.firstPage().nextPage
+        val candidate = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.stage(candidate)
+        candidate.firstPage()
+        sessions.cancel()
+        assertSame(shown, sessions.active)
+        assertFalse(candidate.isCurrent())
+        assertEquals("Next", shown.more(shownPage).items.single().name)
+    }
+
+    @Test
+    fun acceptedAutomaticRefreshReplacesOnlyItsOwnContinuation() {
+        val fixture = Fixture()
+        val selected = request(mapOf("sort" to listOf("popular")))
+        val sessions = KioskRefreshSessions<KioskFilteredBrowseSession>(
+            KioskFilteredBrowseSession::isCurrent,
+            KioskFilteredBrowseSession::retire
+        )
+        val shown = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.replace(shown)
+        val old = shown.firstPage().nextPage
+        val candidate = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.stage(candidate)
+        val fresh = candidate.firstPage().nextPage
+        assertSame(shown, sessions.active)
+        org.junit.Assert.assertTrue(sessions.commit())
+        assertFalse(shown.isCurrent())
+        assertSame(candidate, sessions.active)
+        assertThrows(IllegalStateException::class.java) { candidate.more(old) }
+        assertEquals("Next", candidate.more(fresh).items.single().name)
+        assertSame(selected, fixture.requests.last())
+    }
+
+    @Test
+    fun retiredScopeCannotPublishAnAutomaticRefresh() {
+        val fixture = Fixture()
+        var current = true
+        val selected = request(mapOf("sort" to listOf("latest")))
+        val sessions = KioskRefreshSessions<KioskFilteredBrowseSession>(
+            KioskFilteredBrowseSession::isCurrent,
+            KioskFilteredBrowseSession::retire
+        )
+        val shown = KioskFilteredBrowseSession(service, fixture, selected) { current }
+        sessions.replace(shown)
+        shown.firstPage()
+        val candidate = KioskFilteredBrowseSession(service, fixture, selected) { current }
+        sessions.stage(candidate)
+        candidate.firstPage()
+        current = false
+        assertFalse(sessions.commit())
+        assertSame(shown, sessions.active)
+        assertFalse(candidate.isCurrent())
+    }
+
+    @Test
+    fun supersededRefreshAndViewRetirementNeverRetainExtraSessions() {
+        val fixture = Fixture()
+        val selected = request(mapOf("sort" to listOf("latest")))
+        val sessions = KioskRefreshSessions<KioskFilteredBrowseSession>(
+            KioskFilteredBrowseSession::isCurrent,
+            KioskFilteredBrowseSession::retire
+        )
+        val shown = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.replace(shown)
+        val page = shown.firstPage().nextPage
+        val superseded = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.stage(superseded)
+        superseded.firstPage()
+        val replacement = KioskFilteredBrowseSession(service, fixture, selected) { true }
+        sessions.stage(replacement)
+        assertFalse(superseded.isCurrent())
+        assertSame(shown, sessions.active)
+        assertEquals("Next", shown.more(page).items.single().name)
+
+        replacement.firstPage()
+        sessions.clear()
+        assertFalse(shown.isCurrent())
+        assertFalse(replacement.isCurrent())
+        org.junit.Assert.assertNull(sessions.active)
+        assertFalse(sessions.commit())
+    }
+
+    @Test
     fun dynamicMetadataUsesExactSelectionAndRejectsUnboundedOrRepeatedCursor() {
         val fixture = Fixture()
         val selected = request(mapOf("tag" to listOf("music")))
