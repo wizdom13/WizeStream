@@ -142,6 +142,10 @@ public class ChooseTabsFragment extends Fragment {
             restoreDefaults();
             return true;
         });
+        menu.findItem(R.id.menu_item_home_tab_display).setOnMenuItemClickListener(item -> {
+            HomeTabPresentation.showDisplayDialog(requireContext());
+            return true;
+        });
         menu.findItem(R.id.menu_item_startup_tab).setOnMenuItemClickListener(item -> {
             chooseStartupTab();
             return true;
@@ -535,7 +539,17 @@ public class ChooseTabsFragment extends Fragment {
                     return;
                 }
 
-                tabNameView.setText(getTabName(type, tab));
+                final String customLabel = HomeTabPresentation.customLabel(requireContext(), tab);
+                tabNameView.setText(customLabel == null ? getTabName(type, tab) : customLabel);
+                tabNameView.setContentDescription(getString(R.string.home_tab_rename_description,
+                        tabNameView.getText()));
+                tabNameView.setOnClickListener(v -> HomeTabPresentation.showLabelDialog(
+                        requireContext(), tab, () -> {
+                            if (isAdded() && getView() != null) {
+                                selectedTabsAdapter.notifyDataSetChanged();
+                            }
+                        }));
+                tabNameView.setFocusable(true);
                 tabIconView.setImageResource(tab.getTabIconRes(requireContext()));
                 tabIconView.setContentDescription(getString(R.string.customize_tab_icon));
                 tabIconView.setOnClickListener(v -> HomeTabIconPicker.show(
