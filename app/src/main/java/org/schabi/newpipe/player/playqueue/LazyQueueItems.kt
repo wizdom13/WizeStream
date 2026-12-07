@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.player.playqueue
 
+import java.io.ObjectOutputStream
 import java.io.Serializable
 import java.util.Collections
 import java.util.RandomAccess
@@ -11,7 +12,14 @@ import java.util.RandomAccess
  * mutable playback state survive either order. No slot performs database or network I/O.
  */
 class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : AbstractMutableList<PlayQueueItem>(), RandomAccess, Serializable {
-    private class Slot(private var seed: QueueItemSeed?, private var item: PlayQueueItem?) {
+    private class Slot(private var seed: QueueItemSeed?, private var item: PlayQueueItem?) : Serializable {
+        @Suppress("unused")
+        @Synchronized
+        private fun writeObject(output: ObjectOutputStream) {
+            // Do not serialize a half-materialized slot if another thread reads it.
+            output.defaultWriteObject()
+        }
+
         @Synchronized
         fun get(): PlayQueueItem {
             item?.let { return it }
@@ -68,11 +76,25 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
     internal fun materializedCount(): Int = slots.count { it.isMaterialized() }
 
-    /** Keep the existing serialized ArrayList of PlayQueueItem objects on the wire. */
+    /** Persistent serialization retains the existing ArrayList wire format. */
     @Suppress("unused")
-    private fun writeReplace(): Any = ArrayList(this)
+    private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else ArrayList(this)
 
     companion object {
+        private val compactCacheCopy = ThreadLocal<Boolean>()
+
+        /** Only SerializedCache's process-local deep copy may keep unmaterialized seeds. */
+        @JvmStatic
+        fun writeForMemoryCache(output: ObjectOutputStream, value: Serializable) {
+            val previous = compactCacheCopy.get()
+            compactCacheCopy.set(true)
+            try {
+                output.writeObject(value)
+            } finally {
+                if (previous == null) compactCacheCopy.remove() else compactCacheCopy.set(previous)
+            }
+        }
+
         internal fun fromSeeds(seeds: List<QueueItemSeed>): LazyQueueItems = LazyQueueItems(
             ArrayList<Slot>(seeds.size).apply { seeds.forEach { add(Slot(it, null)) } }
         )

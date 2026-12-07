@@ -20,7 +20,7 @@ internal class QueueItemSeed private constructor(
     private val album: String?,
     private val folder: String?,
     private val shortForm: Boolean
-) {
+) : java.io.Serializable {
     fun materialize(): PlayQueueItem = StreamEntity(
         serviceId = serviceId,
         url = url,
