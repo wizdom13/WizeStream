@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.collection.LruCache;
 
 import org.schabi.newpipe.MainActivity;
+import org.schabi.newpipe.player.playqueue.LazyQueueItems;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -99,7 +100,7 @@ public final class SerializedCache {
                                              @NonNull final Class<T> type) throws Exception {
         final ByteArrayOutputStream bytesOutput = new ByteArrayOutputStream();
         try (ObjectOutputStream objectOutput = new ObjectOutputStream(bytesOutput)) {
-            objectOutput.writeObject(item);
+            LazyQueueItems.writeForMemoryCache(objectOutput, item);
             objectOutput.flush();
         }
         final Object clone = new PluginObjectInputStream(
