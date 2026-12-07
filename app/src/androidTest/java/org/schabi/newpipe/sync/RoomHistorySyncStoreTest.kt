@@ -15,6 +15,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,6 +28,7 @@ import org.schabi.newpipe.database.learning.model.LearningNoteEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.profiles.ProfileManager
 
 @RunWith(AndroidJUnit4::class)
 class RoomHistorySyncStoreTest {
@@ -401,6 +403,114 @@ class RoomHistorySyncStoreTest {
 
         assertTrue(phoneDatabase.learningNoteDAO().getAllDirect().isEmpty())
         assertTrue(tabletDatabase.learningNoteDAO().getAllDirect().isEmpty())
+    }
+
+    @Test
+    fun guardedCompletionUndoRestoresPriorProgressOnBothPeersWithoutDeletingHistory() {
+        val phoneStore = RoomHistorySyncStore(phoneDatabase, newPeerId())
+        val tabletStore = RoomHistorySyncStore(tabletDatabase, newPeerId())
+        val phone = HistorySyncEngine(phoneStore)
+        val tablet = HistorySyncEngine(tabletStore)
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val streamId = phoneDatabase.streamDAO().upsert(testStream())
+        val history = StreamHistoryEntity(streamId, dateTime(1000), 2, profile)
+        phoneDatabase.streamHistoryDAO().insert(history)
+        phoneDatabase.streamStateDAO().upsert(StreamStateEntity(streamId, 24_000, profile))
+
+        val token = checkNotNull(phoneStore.markWatchedProgressWithUndo(profile, streamId, 2000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertEquals(180_000L, tabletDatabase.streamStateDAO().getAllDirect().single().progressMillis)
+
+        assertTrue(phoneStore.undoWatchedProgress(token, 3000))
+        assertFalse(phoneStore.undoWatchedProgress(token, 4000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertEquals(history, phoneDatabase.streamHistoryDAO().getAllDirect().single())
+        val peerHistory = tabletDatabase.streamHistoryDAO().getAllDirect().single()
+        assertEquals(history.repeatCount, peerHistory.repeatCount)
+        assertEquals(history.accessDate, peerHistory.accessDate)
+        assertEquals(24_000L, phoneDatabase.streamStateDAO().getAllDirect().single().progressMillis)
+        assertEquals(24_000L, tabletDatabase.streamStateDAO().getAllDirect().single().progressMillis)
+    }
+
+    @Test
+    fun missingPriorProgressIsRestoredWithoutRemovingExistingWatchEvent() {
+        val phoneStore = RoomHistorySyncStore(phoneDatabase, newPeerId())
+        val tabletStore = RoomHistorySyncStore(tabletDatabase, newPeerId())
+        val phone = HistorySyncEngine(phoneStore)
+        val tablet = HistorySyncEngine(tabletStore)
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val streamId = phoneDatabase.streamDAO().upsert(testStream())
+        val history = StreamHistoryEntity(streamId, dateTime(1000), 1, profile)
+        phoneDatabase.streamHistoryDAO().insert(history)
+
+        val token = checkNotNull(phoneStore.markWatchedProgressWithUndo(profile, streamId, 2000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertTrue(phoneStore.undoWatchedProgress(token, 3000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertTrue(phoneDatabase.streamStateDAO().getAllDirect().isEmpty())
+        assertTrue(tabletDatabase.streamStateDAO().getAllDirect().isEmpty())
+        assertEquals(history, phoneDatabase.streamHistoryDAO().getAllDirect().single())
+        assertEquals(1L, tabletDatabase.streamHistoryDAO().getAllDirect().single().repeatCount)
+    }
+
+    @Test
+    fun firstCompletionAndUndoSynchronizeWithoutInventingAWatchHistoryVisit() {
+        val phoneStore = RoomHistorySyncStore(phoneDatabase, newPeerId())
+        val tabletStore = RoomHistorySyncStore(tabletDatabase, newPeerId())
+        val phone = HistorySyncEngine(phoneStore)
+        val tablet = HistorySyncEngine(tabletStore)
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val streamId = phoneDatabase.streamDAO().upsert(testStream())
+
+        val token = checkNotNull(phoneStore.markWatchedProgressWithUndo(profile, streamId, 2000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertTrue(phoneDatabase.streamHistoryDAO().getAllDirect().isEmpty())
+        assertTrue(tabletDatabase.streamHistoryDAO().getAllDirect().isEmpty())
+        assertEquals(180_000L, tabletDatabase.streamStateDAO().getAllDirect().single().progressMillis)
+        assertTrue(phoneStore.undoWatchedProgress(token, 3000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertTrue(phoneDatabase.streamStateDAO().getAllDirect().isEmpty())
+        assertTrue(tabletDatabase.streamStateDAO().getAllDirect().isEmpty())
+        assertTrue(tabletDatabase.streamHistoryDAO().getAllDirect().isEmpty())
+    }
+
+    @Test
+    fun firstCompletionUndoDoesNotDeleteAnIndependentWatchEvent() {
+        val phoneStore = RoomHistorySyncStore(phoneDatabase, newPeerId())
+        val tabletStore = RoomHistorySyncStore(tabletDatabase, newPeerId())
+        val phone = HistorySyncEngine(phoneStore)
+        val tablet = HistorySyncEngine(tabletStore)
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val streamId = phoneDatabase.streamDAO().upsert(testStream())
+        val tabletStreamId = tabletDatabase.streamDAO().upsert(testStream())
+        val token = checkNotNull(phoneStore.markWatchedProgressWithUndo(profile, streamId, 2000))
+        tabletStore.recordWatchEvent(profile, tabletStreamId, 2500, 1)
+        tabletDatabase.streamHistoryDAO().insert(StreamHistoryEntity(tabletStreamId, dateTime(2500), 1, profile))
+
+        // Even a watch event not known to the undoing device must survive synchronization.
+        assertTrue(phoneStore.undoWatchedProgress(token, 3000))
+        synchronize(HistorySyncCategory.WATCH, phone, phoneStore, tablet, tabletStore)
+        assertEquals(1L, phoneDatabase.streamHistoryDAO().getAllDirect().single().repeatCount)
+        assertEquals(1L, tabletDatabase.streamHistoryDAO().getAllDirect().single().repeatCount)
+        assertTrue(phoneDatabase.streamStateDAO().getAllDirect().isEmpty())
+        assertTrue(tabletDatabase.streamStateDAO().getAllDirect().isEmpty())
+    }
+
+    @Test
+    fun completionUndoRefusesLaterPlaybackEvenIfThePositionReturnsToTheSameValue() {
+        val store = RoomHistorySyncStore(phoneDatabase, newPeerId())
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val streamId = phoneDatabase.streamDAO().upsert(testStream())
+        phoneDatabase.streamHistoryDAO().insert(StreamHistoryEntity(streamId, dateTime(1000), 1, profile))
+        phoneDatabase.streamStateDAO().upsert(StreamStateEntity(streamId, 20_000, profile))
+        val token = checkNotNull(store.markWatchedProgressWithUndo(profile, streamId, 2000))
+        store.recordProgress(profile, streamId, 10_000, 3000)
+        phoneDatabase.streamStateDAO().upsert(StreamStateEntity(streamId, 10_000, profile))
+        store.recordProgress(profile, streamId, 180_000, 4000)
+        phoneDatabase.streamStateDAO().upsert(StreamStateEntity(streamId, 180_000, profile))
+
+        assertFalse(store.undoWatchedProgress(token, 5000))
+        assertEquals(180_000L, phoneDatabase.streamStateDAO().getAllDirect().single().progressMillis)
     }
 
     private fun synchronize(

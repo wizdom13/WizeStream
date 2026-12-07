@@ -134,7 +134,7 @@ abstract class FeedDAO {
         )
         AND (
             :includePlayed
-            OR sh.stream_id IS NULL
+            -- A synchronized completion can exist without a synthetic History visit.
             OR sst.stream_id IS NULL
             OR sst.progress_time < s.duration * 1000 - ${StreamStateEntity.PLAYBACK_FINISHED_END_MILLISECONDS}
             OR sst.progress_time < s.duration * 1000 * 3 / 4
