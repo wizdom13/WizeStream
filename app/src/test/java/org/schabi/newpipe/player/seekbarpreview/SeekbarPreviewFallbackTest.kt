@@ -131,6 +131,39 @@ class SeekbarPreviewFallbackTest {
     }
 
     @Test
+    fun overflowingProviderGeometryIsRejectedBeforeSelectingAQuality() {
+        val urls = mutableListOf<String>()
+        val callbacks = mutableListOf<java.util.function.Consumer<Bitmap>>()
+        val holder = SeekbarPreviewThumbnailHolder { _, url, callback ->
+            urls.add(url)
+            callbacks.add(callback)
+            mock(Disposable::class.java)
+        }
+        val invalid = listOf(
+            Frameset(listOf("overflow-grid"), 4, 4, 2, 1000, 65536, 65536),
+            Frameset(listOf("overflow-width"), Int.MAX_VALUE, 4, 2, 1000, 2, 1),
+            Frameset(listOf("overflow-height"), 4, Int.MAX_VALUE, 2, 1000, 1, 2)
+        )
+        val valid = Frameset(listOf("valid"), 2, 2, 2, 1000, 2, 1)
+        holder.resetFrom(RuntimeEnvironment.getApplication(), invalid + valid, 0)
+        val result = AtomicReference<Bitmap>()
+        holder.requestBitmapAt(1000) { result.set(it) }
+        assertEquals(listOf("valid"), urls)
+        callbacks.single().accept(Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888))
+        assertEquals(2, result.get().width)
+    }
+
+    @Test
+    fun maximumFrameCountDoesNotWrapBackToTheFirstFrame() {
+        val frameset = Frameset(listOf("first", "second"), 2, 2, Int.MAX_VALUE, 1000, 2, 1)
+        org.junit.Assert.assertTrue(StoryboardFallbackScope.isValid(frameset))
+        org.junit.Assert.assertArrayEquals(
+            intArrayOf(1, 2, 0, 4, 2),
+            StoryboardFallbackScope.boundsAt(frameset, 3000)
+        )
+    }
+
+    @Test
     fun synchronousFailureDoesNotReplacePendingFallbackHandle() {
         val first = mock(Disposable::class.java)
         val fallback = mock(Disposable::class.java)

@@ -61,7 +61,7 @@ public class SeekbarPreviewThumbnailHolder {
             final Comparator<Frameset> quality = Comparator.comparingLong(
                     fs -> (long) fs.getFrameHeight() * fs.getFrameWidth());
             fallbackFramesets = framesets.stream()
-                    .filter(SeekbarPreviewThumbnailHolder::isValid)
+                    .filter(StoryboardFallbackScope::isValid)
                     .sorted(type == SeekbarPreviewThumbnailType.HIGH_QUALITY
                             ? quality.reversed() : quality)
                     .toList();
@@ -69,13 +69,6 @@ public class SeekbarPreviewThumbnailHolder {
                 frameset = fallbackFramesets.get(0);
             }
         }
-    }
-
-    private static boolean isValid(final Frameset value) {
-        return value.getDurationPerFrame() > 0 && value.getTotalCount() > 0
-                && value.getFrameWidth() > 0 && value.getFrameHeight() > 0
-                && value.getFramesPerPageX() > 0 && value.getFramesPerPageY() > 0
-                && !value.getUrls().isEmpty();
     }
 
     /**
