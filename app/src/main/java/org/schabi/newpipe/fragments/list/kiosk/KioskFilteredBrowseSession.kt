@@ -76,6 +76,11 @@ internal class KioskFilteredBrowseSession(
         return result
     }
 
+    /** Creating the extractor validates provider-owned opaque option IDs without fetching a page. */
+    fun validateSelection() {
+        extractor()
+    }
+
     private fun extractor(): KioskExtractor<*> {
         groups()
         requireCurrent()
