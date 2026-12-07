@@ -371,6 +371,13 @@ public final class PlayerHolder {
                 }
 
                 @Override
+                public void onReverseLandscapeRequested() {
+                    if (listener != null) {
+                        listener.onReverseLandscapeRequested();
+                    }
+                }
+
+                @Override
                 public void onVideoContentOrientationChanged() {
                     if (listener != null) {
                         listener.onVideoContentOrientationChanged();

@@ -11,7 +11,10 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.net.Uri
 import android.util.Log
+import android.view.Display
+import android.view.Surface
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -210,7 +213,8 @@ class FullscreenCallbackIntegrationTest {
         val playerBinding = mock(PlayerBinding::class.java)
         `when`(playerBinding.root).thenReturn(playerRoot)
         listOf(
-            "surfaceView", "screenRotationButton", "videoSurfaceContainer", "playbackSeekBar",
+            "surfaceView", "screenRotationButton", "reverseLandscapeButton", "videoSurfaceContainer",
+            "playbackSeekBar",
             "loadingPanel", "currentDisplaySeek", "playPauseButton", "touchLockButton", "touchLockOverlay",
             "commentsButton", "playbackControlRoot", "metadataView", "playerCloseButton", "qualityTextView",
             "titleTextView", "channelTextView", "channelAvatarView", "playWithKodi",
@@ -259,6 +263,37 @@ class FullscreenCallbackIntegrationTest {
     @After
     fun tearDown() {
         staticMocks.asReversed().forEach { it.close() }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun reverseLandscapeRequestPassesThroughHolderAndKeepsFullscreen() {
+        val windowManager = mock(WindowManager::class.java)
+        val display = mock(Display::class.java)
+        `when`(activity.windowManager).thenReturn(windowManager)
+        `when`(windowManager.defaultDisplay).thenReturn(display)
+        `when`(display.rotation).thenReturn(Surface.ROTATION_90)
+
+        forwarding.onReverseLandscapeRequested()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, requestedOrientation)
+
+        ui.toggleFullscreenWithOrientation()
+        rotate(Configuration.ORIENTATION_LANDSCAPE)
+        assertTrue(ui.isFullscreen)
+
+        forwarding.onReverseLandscapeRequested()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE, requestedOrientation)
+        assertTrue(ui.isFullscreen)
+        assertNoPendingTransition()
+
+        `when`(display.rotation).thenReturn(Surface.ROTATION_270)
+        forwarding.onReverseLandscapeRequested()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
+        assertTrue(ui.isFullscreen)
+
+        ui.toggleFullscreenWithOrientation()
+        assertFalse(ui.isFullscreen)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, requestedOrientation)
     }
 
     @Test

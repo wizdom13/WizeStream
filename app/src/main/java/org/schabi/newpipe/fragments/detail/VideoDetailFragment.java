@@ -348,6 +348,7 @@ public final class VideoDetailFragment
     @Nullable
     private PendingFullscreenTransition.ItemIdentity pendingFullscreenItem;
     private boolean playerOwnsFullscreenOrientation;
+    private boolean manualLandscapeDirection;
     private boolean userExitedFullscreenInLandscape;
 
     @Nullable
@@ -3692,6 +3693,21 @@ public final class VideoDetailFragment
     }
 
     @Override
+    public void onReverseLandscapeRequested() {
+        if (activity == null || !isAdded() || binding == null || !isPlayerAvailable()
+                || !player.videoPlayerSelected() || player.isAudioOnly() || nativePipPrepared
+                || bottomSheetBehavior == null
+                || bottomSheetBehavior.getState() != BottomSheetBehavior.STATE_EXPANDED) {
+            return;
+        }
+        if (org.schabi.newpipe.player.ui.ReverseLandscapeOrientation.request(activity)) {
+            clearPendingFullscreenTransition();
+            playerOwnsFullscreenOrientation = true;
+            manualLandscapeDirection = true;
+        }
+    }
+
+    @Override
     public void onVideoContentOrientationChanged() {
         if (player == null || !isAdded() || activity == null) {
             return;
@@ -3730,6 +3746,7 @@ public final class VideoDetailFragment
         }
 
         if (!fullscreen) {
+            manualLandscapeDirection = false;
             // Stop forcing portrait when the user leaves fullscreen on a landscape phone.
             // Releasing our sensor/landscape lock lets Android keep its current orientation
             // according to the user's system auto-rotate setting.
@@ -3769,14 +3786,18 @@ public final class VideoDetailFragment
         // away from the new target yet. Do not acquire a new landscape lock when Android
         // is already landscape and the player did not own the previous orientation.
         if (targetOrientation == Configuration.ORIENTATION_PORTRAIT) {
+            manualLandscapeDirection = false;
             if (activity.getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
                 activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             }
             playerOwnsFullscreenOrientation = true;
         } else if (currentOrientation != targetOrientation || playerOwnsFullscreenOrientation) {
-            final int requestedOrientation =
-                    FullscreenOrientationPolicy.requestedLandscapeOrientation(
-                            PlayerRotationMode.get(activity));
+            final int requestedOrientation = org.schabi.newpipe.player.ui
+                    .ReverseLandscapeOrientation.keepManualDirection(
+                            manualLandscapeDirection && playerOwnsFullscreenOrientation,
+                            activity.getRequestedOrientation(),
+                            FullscreenOrientationPolicy.requestedLandscapeOrientation(
+                                    PlayerRotationMode.get(activity)));
             if (activity.getRequestedOrientation() != requestedOrientation) {
                 activity.setRequestedOrientation(requestedOrientation);
             }
