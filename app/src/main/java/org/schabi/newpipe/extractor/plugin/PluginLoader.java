@@ -108,6 +108,12 @@ public final class PluginLoader {
             throw new PluginException("Plugin " + manifest.getPluginId()
                     + " service name does not match plugin.json");
         }
+        if (nativePlugin
+                && manifest.getRequiredCapabilities().contains(WizeStreamPluginApi.KIOSK_FILTERS)
+                && !(service instanceof KioskFilterProvider)) {
+            throw new PluginException("Plugin " + manifest.getPluginId()
+                    + " declares kiosk filters without implementing the provider contract");
+        }
         return service;
     }
 }

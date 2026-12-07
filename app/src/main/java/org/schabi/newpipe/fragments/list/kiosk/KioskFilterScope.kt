@@ -53,14 +53,11 @@ internal class KioskFilterScope private constructor(
     )
 
     companion object {
-        // The manifest gate is intentionally dormant until packaged SDK compatibility passes.
-        const val CAPABILITY = "kiosk-filters"
-
         @JvmStatic
         fun hasContract(serviceId: Int): Boolean {
             val manifest = PluginManager.getLoadedManifest(serviceId) ?: return false
             return manifest.host == WizeStreamPluginApi.HOST &&
-                CAPABILITY in manifest.requiredCapabilities &&
+                WizeStreamPluginApi.KIOSK_FILTERS in manifest.requiredCapabilities &&
                 ServiceList.getById(serviceId) is KioskFilterProvider
         }
 

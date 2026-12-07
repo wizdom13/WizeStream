@@ -56,10 +56,16 @@ import org.schabi.newpipe.extractor.downloader.CancellableCall
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.kiosk.KioskBrowseInfo
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItemExtractor
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItemsCollector
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
+import org.schabi.newpipe.extractor.plugin.KioskFilterKind
+import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
 import org.schabi.newpipe.extractor.plugin.PluginContext
 import org.schabi.newpipe.extractor.plugin.PluginException
 import org.schabi.newpipe.extractor.plugin.PluginLoader
@@ -67,6 +73,7 @@ import org.schabi.newpipe.extractor.plugin.PluginManifest
 import org.schabi.newpipe.extractor.plugin.PluginPackage
 import org.schabi.newpipe.extractor.plugin.PluginPreferences
 import org.schabi.newpipe.extractor.plugin.PluginRepository
+import org.schabi.newpipe.extractor.plugin.WizeStreamPluginApi
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -146,6 +153,7 @@ class PluginPackageCompatibilityTest {
         val fixture = loadLegacy()
         assertEquals(161_026_463, fixture.service.serviceId)
         assertEquals("Legacy fixture", fixture.service.serviceInfo.name)
+        assertFalse(fixture.service is KioskFilterProvider)
         assertTrue(fixture.service.javaClass.classLoader is DexClassLoader)
         assertEquals("live", fixture.service.kioskList.defaultKioskId)
         assertTrue(fixture.service.streamLHFactory.acceptUrl(LEGACY_STREAM_URL))
@@ -370,6 +378,44 @@ class PluginPackageCompatibilityTest {
         assertFalse(extractor.isUploaderVerified)
         assertFalse(extractor.requiresMembership())
         assertTrue(offline.requests.isEmpty())
+    }
+
+    @Test
+    fun nativePackageNegotiatesKioskFiltersAndReturnsScopedFixturePages() {
+        val fixture = loadNative()
+        assertTrue(WizeStreamPluginApi.KIOSK_FILTERS in fixture.manifest.requiredCapabilities)
+        assertTrue(WizeStreamPluginApi.KIOSK_FILTERS in WizeStreamPluginApi.getSupportedCapabilities())
+        assertEquals("live", fixture.service.kioskList.defaultKioskId)
+        val provider = fixture.service as KioskFilterProvider
+        val request = KioskBrowseRequest(
+            "live",
+            Localization("fr", "FR"),
+            ContentCountry("CA"),
+            mapOf("sort" to listOf("popular"), "period" to listOf("month"), "tag" to listOf("science"))
+        )
+        assertEquals(
+            setOf(KioskFilterKind.SORT, KioskFilterKind.PERIOD, KioskFilterKind.CATEGORY, KioskFilterKind.TAG),
+            provider.describeKiosk(request).map { it.kind }.toSet()
+        )
+        val options = provider.searchKioskOptions(request, "tag", "", null)
+        assertEquals(listOf("music", "science"), options.options.map { it.id })
+        val moreOptions = provider.searchKioskOptions(request, "tag", "", requireNotNull(options.nextCursor))
+        assertEquals(listOf("nature"), moreOptions.options.map { it.id })
+        assertNull(moreOptions.nextCursor)
+        val extractor = provider.createFilteredKiosk(request)
+        assertEquals("live", extractor.id)
+        assertEquals(fixture.service.serviceId, extractor.serviceId)
+        extractor.fetchPage()
+        val result = KioskBrowseInfo.getInfo(extractor)
+        assertEquals(listOf("popular/month/science"), result.relatedItems.map { it.name })
+        val continuation = requireNotNull(result.nextPage)
+        assertEquals(listOf("Next popular/month/science"), extractor.getPage(continuation).items.map { it.name })
+        val different = KioskBrowseRequest("live", request.localization, request.contentCountry, mapOf("sort" to listOf("recent")))
+        assertThrows(IllegalArgumentException::class.java) {
+            provider.createFilteredKiosk(different).getPage(continuation)
+        }
+        assertTrue(offline.requests.isEmpty())
+        assertTrue(offline.asynchronousRequests.isEmpty())
     }
 
     @Test
