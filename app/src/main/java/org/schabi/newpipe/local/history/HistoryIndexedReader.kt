@@ -107,8 +107,13 @@ internal class HistoryIndexedReader(
         val pageCount = (index.size - 1) / pageSize + 1
         return Flowable.range(0, pageCount)
             .concatMapSingle { page ->
-                readWindow(index, page * pageSize, pageSize).map { rows ->
-                    rows.map { QueueItemSeed.from(it.streamEntity) }
+                val ids = index.windowIds(page * pageSize, pageSize)
+                dao.getQueueWindowForProfile(profileId, ids).map { rows ->
+                    val byId = rows.associateBy { it.streamId }
+                    check(byId.size == ids.size) { "History selection changed; reload the index" }
+                    ids.map { id ->
+                        QueueItemSeed.from(checkNotNull(byId[id]) { "History selection changed; reload the index" })
+                    }
                 }
             }
             .collect({ ArrayList<QueueItemSeed>(index.size) }, { queue, page -> queue.addAll(page) })

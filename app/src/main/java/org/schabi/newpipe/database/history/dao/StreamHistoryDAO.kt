@@ -17,6 +17,7 @@ import java.time.OffsetDateTime
 import org.schabi.newpipe.database.BasicDAO
 import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
+import org.schabi.newpipe.database.history.model.HistoryQueueRow
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.history.model.StreamHistoryEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
@@ -405,6 +406,28 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         profileId: String,
         streamIds: List<Long>
     ): Single<List<StreamStatisticsEntry>>
+
+    /** Queue construction needs only playback metadata, not visit aggregates or progress. */
+    @Transaction
+    @Query(
+        """
+        SELECT streams.uid AS streamId, streams.service_id AS serviceId, streams.url, streams.title,
+            streams.stream_type AS streamType, streams.duration, streams.uploader,
+            streams.uploader_url AS uploaderUrl, streams.thumbnail_url AS thumbnailUrl,
+            streams.source_type AS sourceType, streams.mime_type AS mimeType,
+            streams.local_media_id AS localMediaId, streams.local_album AS localAlbum,
+            streams.local_folder AS localFolder, streams.is_short_form_content AS shortFormContent
+        FROM streams
+        WHERE streams.uid IN (:streamIds) AND EXISTS (
+            SELECT 1 FROM stream_history
+            WHERE stream_history.stream_id = streams.uid AND stream_history.profile_id = :profileId
+        )
+        """
+    )
+    abstract fun getQueueWindowForProfile(
+        profileId: String,
+        streamIds: List<Long>
+    ): Single<List<HistoryQueueRow>>
 
     /** Deliberately do not distinctUntilChanged: equal results still invalidate a page. */
     @Query(
