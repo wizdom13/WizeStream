@@ -15,8 +15,10 @@ import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
+import org.schabi.newpipe.local.subscription.GroupColorPreferences
 import org.schabi.newpipe.local.subscription.SubscriptionManager
 import org.schabi.newpipe.local.subscription.item.PickerSubscriptionItem
+import org.schabi.newpipe.profiles.ProfileManager
 
 class FeedGroupDialogViewModel(
     applicationContext: Context,
@@ -25,7 +27,9 @@ class FeedGroupDialogViewModel(
     initialShowOnlyUngrouped: Boolean = false
 ) : ViewModel() {
 
-    private var feedDatabaseManager: FeedDatabaseManager = FeedDatabaseManager(applicationContext)
+    private val profileId = ProfileManager.getActiveProfileId(applicationContext)
+    private val groupColors = GroupColorPreferences(applicationContext, profileId)
+    private var feedDatabaseManager: FeedDatabaseManager = FeedDatabaseManager(applicationContext, profileId)
     private var subscriptionManager = SubscriptionManager(applicationContext)
 
     private var filterSubscriptions = BehaviorProcessor.create<String>()
@@ -70,19 +74,32 @@ class FeedGroupDialogViewModel(
         feedGroupDisposable.dispose()
     }
 
-    fun createGroup(name: String, selectedIcon: FeedGroupIcon, selectedSubscriptions: Set<Long>) {
+    fun groupColor(): Int? = groupColors.get(groupId)
+
+    @JvmOverloads
+    fun createGroup(name: String, selectedIcon: FeedGroupIcon, selectedSubscriptions: Set<Long>, color: Int? = null) {
         doAction(
             feedDatabaseManager.createGroup(name, selectedIcon)
                 .flatMapCompletable {
                     feedDatabaseManager.updateSubscriptionsForGroup(it, selectedSubscriptions.toList())
+                        .andThen(if (color != null) feedDatabaseManager.updateGroupColor(it, color) else Completable.complete())
                 }
         )
     }
 
-    fun updateGroup(name: String, selectedIcon: FeedGroupIcon, selectedSubscriptions: Set<Long>, sortOrder: Long) {
+    @JvmOverloads
+    fun updateGroup(
+        name: String,
+        selectedIcon: FeedGroupIcon,
+        selectedSubscriptions: Set<Long>,
+        sortOrder: Long,
+        colorEdited: Boolean = false,
+        color: Int? = null
+    ) {
         doAction(
             feedDatabaseManager.updateSubscriptionsForGroup(groupId, selectedSubscriptions.toList())
                 .andThen(feedDatabaseManager.updateGroup(FeedGroupEntity(groupId, name, selectedIcon, sortOrder)))
+                .andThen(if (colorEdited) feedDatabaseManager.updateGroupColor(groupId, color) else Completable.complete())
         )
     }
 

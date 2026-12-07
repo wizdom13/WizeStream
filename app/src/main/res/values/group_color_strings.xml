@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_group_color_title">Group color</string>
+    <string name="feed_group_color_value">Group color: %1$s</string>
+    <string name="accent_color_title">Choose color</string>
+    <string name="accent_color_default">Theme default</string>
+    <string name="accent_color_custom">Custom color</string>
+    <string name="accent_color_hex_hint">Hex color (RRGGBB)</string>
+    <string name="accent_color_invalid">Enter a six-digit hexadecimal color</string>
+    <string name="accent_color_blue">Blue</string>
+    <string name="accent_color_green">Green</string>
+    <string name="accent_color_yellow">Yellow</string>
+    <string name="accent_color_red">Red</string>
+    <string name="accent_color_purple">Purple</string>
+    <string name="accent_color_teal">Teal</string>
+    <string name="accent_color_orange">Orange</string>
+</resources>

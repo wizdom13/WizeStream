@@ -22,6 +22,7 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
+import org.schabi.newpipe.local.subscription.GroupColorPreferences
 import org.schabi.newpipe.profiles.ProfileManager
 
 class FeedDatabaseManager @JvmOverloads constructor(
@@ -378,9 +379,19 @@ class FeedDatabaseManager @JvmOverloads constructor(
             .observeOn(AndroidSchedulers.mainThread())
     }
 
+    /** Presentation preferences remain device-local and never alter the feed database schema. */
+    fun updateGroupColor(groupId: Long, color: Int?): Completable = Completable.fromAction {
+        if (feedGroupTable.getGroupDirectForProfile(activeProfileId, groupId) != null) {
+            GroupColorPreferences(appContext, activeProfileId).set(groupId, color)
+        }
+    }.subscribeOn(Schedulers.io())
+        .observeOn(AndroidSchedulers.mainThread())
+
     fun deleteGroup(groupId: Long): Completable {
         return Completable.fromCallable {
-            feedGroupTable.deleteForProfile(activeProfileId, groupId)
+            if (feedGroupTable.deleteForProfile(activeProfileId, groupId) > 0) {
+                GroupColorPreferences(appContext, activeProfileId).forget(groupId)
+            }
         }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
