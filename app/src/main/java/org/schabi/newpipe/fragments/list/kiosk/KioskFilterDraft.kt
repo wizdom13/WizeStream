@@ -4,7 +4,11 @@ package org.schabi.newpipe.fragments.list.kiosk
 import org.schabi.newpipe.extractor.plugin.KioskFilterGroup
 
 /** A dialog owns its draft; closing it must not mutate the active listing. */
-internal class KioskFilterDraft(initial: Map<String, List<String>>) {
+internal class KioskFilterDraft(
+    initial: Map<String, List<String>>,
+    private val initialRemembered: Boolean = false
+) {
+    var remember = initialRemembered
     private val selected = initial.mapValuesTo(linkedMapOf()) { (_, ids) -> ids.toMutableList() }
 
     fun snapshot(): Map<String, List<String>> = selected.mapValues { (_, ids) -> ids.toList() }
@@ -32,4 +36,17 @@ internal class KioskFilterDraft(initial: Map<String, List<String>>) {
     fun clearAll() {
         selected.clear()
     }
+
+    fun rememberAction(allowed: Boolean): KioskRememberAction = when {
+        !allowed -> KioskRememberAction.NONE
+        remember && selected.isNotEmpty() -> KioskRememberAction.SAVE
+        initialRemembered -> KioskRememberAction.FORGET
+        else -> KioskRememberAction.NONE
+    }
+}
+
+internal enum class KioskRememberAction {
+    NONE,
+    SAVE,
+    FORGET
 }

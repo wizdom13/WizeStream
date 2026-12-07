@@ -27,9 +27,10 @@ internal class KioskFilterDialog(
     private val context: Context,
     private val scope: KioskFilterScope,
     initial: Map<String, List<String>>,
-    private val onApply: (Map<String, List<String>>) -> Unit
+    initialRemembered: Boolean,
+    private val onApply: (Map<String, List<String>>, Boolean) -> Unit
 ) {
-    private val draft = KioskFilterDraft(initial)
+    private val draft = KioskFilterDraft(initial, initialRemembered)
     private val work = SerialDisposable()
     private val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -56,6 +57,7 @@ internal class KioskFilterDialog(
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { apply() }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             draft.clearAll()
+            draft.remember = false
             groups()
         }
         groups()
@@ -75,6 +77,16 @@ internal class KioskFilterDialog(
         load({ scope.session(snapshot).groups() }, { groups ->
             content.removeAllViews()
             buttons(apply = true, reset = true)
+            if (scope.canRemember()) {
+                val remember = MaterialCheckBox(context).apply {
+                    setText(R.string.kiosk_filter_remember)
+                    isChecked = draft.remember
+                    isSaveEnabled = false
+                    setOnCheckedChangeListener { _, checked -> draft.remember = checked }
+                }
+                content.addView(remember)
+                label(context.getString(R.string.kiosk_filter_remember_help))
+            }
             if (groups.isEmpty()) label(context.getString(R.string.kiosk_filter_no_options))
             for (group in groups) {
                 button(context.getString(R.string.kiosk_filter_group_count, group.label, draft.count(group.id))) {
@@ -145,12 +157,24 @@ internal class KioskFilterDialog(
     private fun apply() {
         buttons(apply = false, reset = false)
         val snapshot = draft.snapshot()
-        load({ scope.session(snapshot).groups() }, {
+        val action = draft.rememberAction(scope.canRemember())
+        val remembered = action == KioskRememberAction.SAVE
+        content.removeAllViews()
+        busy()
+        load({
+            val session = scope.session(snapshot)
+            if (snapshot.isNotEmpty()) {
+                session.validateSelection()
+            } else {
+                session.groups()
+            }
+            check(scope.persistRemembered(action, snapshot))
+        }, {
             if (!scope.isCurrent()) {
                 dismiss()
             } else {
                 dismiss()
-                onApply(snapshot)
+                onApply(snapshot, remembered)
             }
         }, ::groupError)
     }

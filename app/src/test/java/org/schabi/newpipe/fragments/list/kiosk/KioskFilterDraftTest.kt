@@ -39,6 +39,29 @@ class KioskFilterDraftTest {
     }
 
     @Test
+    fun rememberingRequiresExplicitConsentAndAnAuthorizedScope() {
+        val selected = mapOf("sort" to listOf("popular"))
+        val draft = KioskFilterDraft(selected)
+        assertEquals(KioskRememberAction.NONE, draft.rememberAction(true))
+        draft.remember = true
+        assertEquals(KioskRememberAction.SAVE, draft.rememberAction(true))
+        assertEquals(KioskRememberAction.NONE, draft.rememberAction(false))
+        assertEquals(selected, draft.snapshot())
+    }
+
+    @Test
+    fun uncheckOrResetForgetsOnlyAnExistingRememberedSelection() {
+        val draft = KioskFilterDraft(mapOf("sort" to listOf("popular")), true)
+        assertEquals(KioskRememberAction.SAVE, draft.rememberAction(true))
+        draft.remember = false
+        assertEquals(KioskRememberAction.FORGET, draft.rememberAction(true))
+        assertEquals(KioskRememberAction.NONE, draft.rememberAction(false))
+        draft.remember = true
+        draft.clearAll()
+        assertEquals(KioskRememberAction.FORGET, draft.rememberAction(true))
+    }
+
+    @Test
     fun providerRankingKeepsItsOrderWhileLocalExclusionsStillApply() {
         val items = listOf(
             StreamInfoItem(0, "https://example.invalid/one", "First", StreamType.VIDEO_STREAM),

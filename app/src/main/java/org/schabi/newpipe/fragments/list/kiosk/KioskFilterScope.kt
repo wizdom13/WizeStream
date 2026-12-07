@@ -52,6 +52,28 @@ internal class KioskFilterScope private constructor(
         ::isCurrent
     )
 
+    fun canRemember(): Boolean = !incognito && isCurrent()
+
+    private fun preferences() = KioskBrowsePreferences(app, profile, manifest.pluginId, kioskId)
+
+    /** Worker only. Never read stored selections in incognito or an obsolete scope. */
+    fun readRemembered(): Map<String, List<String>>? {
+        if (!canRemember()) return null
+        return preferences().read()?.takeIf { canRemember() }
+    }
+
+    /** Apply is the only writer; a reset or uncheck explicitly forgets a previous selection. */
+    fun persistRemembered(action: KioskRememberAction, selections: Map<String, List<String>>): Boolean {
+        if (!isCurrent()) return false
+        if (action == KioskRememberAction.NONE) return true
+        if (!canRemember() || Thread.currentThread().isInterrupted) return false
+        return when (action) {
+            KioskRememberAction.SAVE -> preferences().save(selections)
+            KioskRememberAction.FORGET -> preferences().forget()
+            KioskRememberAction.NONE -> true
+        }
+    }
+
     companion object {
         @JvmStatic
         fun hasContract(serviceId: Int): Boolean {
