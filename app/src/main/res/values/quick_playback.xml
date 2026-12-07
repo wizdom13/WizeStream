@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="quick_playback_tiles_enabled">false</bool>
+    <string name="quick_playback_resume">Resume playback</string>
+    <string name="quick_playback_unavailable">Playback is unavailable</string>
+</resources>

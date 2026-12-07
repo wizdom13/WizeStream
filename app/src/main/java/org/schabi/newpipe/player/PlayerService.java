@@ -166,6 +166,17 @@ public final class PlayerService extends MediaLibraryService {
             return super.onStartCommand(intent, flags, startId);
         }
 
+        if (!org.schabi.newpipe.player.recovery.QuickPlaybackRequests
+                .acceptPlayerIntent(this, intent)) {
+            if (player == null) {
+                if (intent.getBooleanExtra(SHOULD_START_FOREGROUND_EXTRA, false)) {
+                    NotificationUtil.startForegroundWithDummyNotification(this);
+                }
+                stopSelf(startId);
+            }
+            return START_NOT_STICKY;
+        }
+
         // All internal WizeStream intents used to interact with the player, that are sent to the
         // PlayerService using startForegroundService(), will have SHOULD_START_FOREGROUND_EXTRA,
         // to ensure startForeground() is called (otherwise Android will force-crash the app).

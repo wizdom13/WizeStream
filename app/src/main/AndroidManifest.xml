@@ -200,6 +200,27 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".player.recovery.QuickPlaybackTile"
+            android:enabled="@bool/quick_playback_tiles_enabled"
+            android:exported="true"
+            android:icon="@drawable/ic_play_arrow"
+            android:label="@string/quick_playback_resume"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:targetApi="24">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".player.recovery.QuickPlaybackActivity"
+            android:enabled="@bool/quick_playback_tiles_enabled"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/RouterActivityThemeDark" />
+
         <activity
             android:name=".player.PlayQueueActivity"
             android:exported="false"
