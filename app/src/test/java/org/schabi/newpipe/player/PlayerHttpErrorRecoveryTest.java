@@ -37,6 +37,7 @@ public class PlayerHttpErrorRecoveryTest {
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(303));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(307));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(308));
+        assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(401));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(403));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(404));
         assertTrue(PlayerHttpErrorRecovery.isRecoverableStatusCode(410));
@@ -143,7 +144,7 @@ public class PlayerHttpErrorRecoveryTest {
         final String source = Files.readString(sourceDirectory.resolve(
                 "org/schabi/newpipe/player/PlayerErrorController.kt"));
         final int methodStart = source.indexOf(
-                "private fun tryRecoverFromYouTubeMediaUrlFailure");
+                "private fun tryRecoverFromMediaUrlFailure");
         final int methodEnd = source.indexOf(
                 "private fun cancelPendingMediaUrlRecovery", methodStart);
         assertTrue(methodStart >= 0);
@@ -153,7 +154,7 @@ public class PlayerHttpErrorRecoveryTest {
         assertTrue(recoveryMethod.contains("player.setRecovery()"));
         assertTrue(recoveryMethod.indexOf("player.setRecovery()")
                 < recoveryMethod.indexOf("postDelayed"));
-        assertTrue(recoveryMethod.contains("invalidateYouTubeMediaCaches(item)"));
+        assertTrue(recoveryMethod.contains("invalidateMediaCaches(item)"));
         assertTrue(recoveryMethod.contains("rejectVideoStreamOnce"));
         assertTrue(recoveryMethod.contains("player.changeState(Player.STATE_PAUSED)"));
         assertFalse(recoveryMethod.contains("playQueue.error()"));
