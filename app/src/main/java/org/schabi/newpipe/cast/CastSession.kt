@@ -119,7 +119,7 @@ internal class CastSession(
 
     companion object {
         const val CONNECT_TIMEOUT_MILLIS = 15_000L
-        const val LOAD_TIMEOUT_MILLIS = 30_000L
+        const val LOAD_TIMEOUT_MILLIS = 60_000L
         const val STARTUP_TIMEOUT_MILLIS = CONNECT_TIMEOUT_MILLIS + LOAD_TIMEOUT_MILLIS
         private val PLAYBACK_STATES = setOf(State.BUFFERING, State.PLAYING, State.PAUSED, State.IDLE, State.ENDED)
         private val CONNECTED_STATES = PLAYBACK_STATES + State.LOADING
