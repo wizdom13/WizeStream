@@ -26,6 +26,15 @@ internal class KioskFilteredBrowseSession(
 ) {
     private var nextPage: Page? = null
 
+    @Volatile
+    private var retired = false
+
+    fun isCurrent(): Boolean = !retired && isCurrentOwner()
+
+    fun retire() {
+        retired = true
+    }
+
     fun groups(): List<KioskFilterGroup> {
         requireCurrent()
         val groups = KioskFilterPolicy.schema(provider.describeKiosk(request))
@@ -81,6 +90,6 @@ internal class KioskFilteredBrowseSession(
     }
 
     private fun requireCurrent() {
-        check(!Thread.currentThread().isInterrupted && isCurrentOwner()) { "Kiosk browse session retired" }
+        check(!Thread.currentThread().isInterrupted && isCurrent()) { "Kiosk browse session retired" }
     }
 }

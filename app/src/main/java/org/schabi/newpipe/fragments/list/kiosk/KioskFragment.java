@@ -74,6 +74,9 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
             this::canRefreshPluginKiosk, this::refreshPluginKiosk);
     private Disposable pluginRefreshWorker;
     private long pluginRefreshGeneration;
+    @Nullable
+    private KioskFilterController kioskFilters;
+    private boolean reloadFilteredOnResume;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Views
@@ -116,10 +119,56 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
         kioskTranslatedName = KioskTranslator.getTranslatedKioskName(kioskId, activity);
         name = kioskTranslatedName;
+        if (KioskFilterScope.hasContract(serviceId)) {
+            setUseDefaultStateSaving(false);
+            kioskFilters = new KioskFilterController(requireContext(), serviceId, kioskId,
+                    this::onKioskFiltersChanged);
+        }
         if (savedInstanceState == null) {
             contentCountry = Localization.getPreferredContentCountry(requireContext());
             contentLocalization = Localization.getPreferredLocalization(requireContext());
         }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull final Bundle savedInstanceState) {
+        if (KioskFilterScope.hasContract(serviceId)) {
+            setUseDefaultStateSaving(false);
+        }
+        super.onRestoreInstanceState(savedInstanceState);
+    }
+
+    private boolean hasKioskFilters() {
+        return kioskFilters != null && kioskFilters.hasFilters();
+    }
+
+    private void onKioskFiltersChanged() {
+        if (getView() != null && isResumed()) {
+            currentNextPage = null;
+            reloadFilteredOnResume = false;
+            reloadContent();
+        }
+    }
+
+    private boolean canPublishFilteredResults() {
+        return !hasKioskFilters() || kioskFilters.canPublish();
+    }
+
+    private void hideRetiredFilteredResults() {
+        cancelPluginRefresh();
+        if (kioskFilters != null) {
+            kioskFilters.pause();
+        }
+        if (currentWorker != null) {
+            currentWorker.dispose();
+        }
+        currentInfo = null;
+        currentNextPage = null;
+        wasLoading.set(false);
+        isLoading.set(false);
+        infoListAdapter.clearStreamItemList();
+        showEmptyState();
+        setEmptyStateMessage(R.string.kiosk_filter_load_failed);
     }
 
     private boolean contentLocaleChanged() {
@@ -130,11 +179,24 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     private void reloadForLocaleChange() {
         currentNextPage = null;
+        if (hasKioskFilters() && !kioskFilters.isAuthorized()) {
+            hideRetiredFilteredResults();
+            return;
+        }
         reloadContent();
     }
 
     @Override
     protected void doInitialLoadLogic() {
+        if (hasKioskFilters()) {
+            if (!kioskFilters.isAuthorized()) {
+                hideRetiredFilteredResults();
+            } else {
+                reloadFilteredOnResume = false;
+                reloadContent();
+            }
+            return;
+        }
         if (contentLocaleChanged()) {
             reloadForLocaleChange();
             return;
@@ -144,12 +206,24 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void onResume() {
+        if (reloadFilteredOnResume) {
+            currentNextPage = null;
+            wasLoading.set(false);
+        }
         if (contentLocaleChanged()) {
             // Do not let the base fragment resume a previously cancelled continuation.
             currentNextPage = null;
             wasLoading.set(false);
         }
         super.onResume();
+        if (hasKioskFilters() && !kioskFilters.isAuthorized()) {
+            hideRetiredFilteredResults();
+            return;
+        }
+        if (reloadFilteredOnResume) {
+            reloadFilteredOnResume = false;
+            reloadContent();
+        }
         if ("youtube_shorts".equals(kioskId)) {
             final String settings = LocalRecommendations.configurationToken(requireContext());
             if (localRecommendationSettings != null
@@ -176,6 +250,9 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void onPause() {
+        if (kioskFilters != null) {
+            reloadFilteredOnResume = kioskFilters.pause();
+        }
         KioskPullToRefresh.finish(getView());
         pluginRefresh.pause();
         cancelPluginRefresh();
@@ -184,6 +261,13 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void onDestroyView() {
+        if (kioskFilters != null) {
+            kioskFilters.pause();
+            if (hasKioskFilters()) {
+                currentInfo = null;
+                currentNextPage = null;
+            }
+        }
         KioskPullToRefresh.unbind(getView());
         pluginRefresh.pause();
         cancelPluginRefresh();
@@ -201,7 +285,8 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     private boolean canRefreshPluginKiosk() {
         final View view = getView();
         final Context context = getContext();
-        return context != null && isResumed() && view != null && view.isShown()
+        return !hasKioskFilters() && context != null && isResumed()
+                && view != null && view.isShown()
                 && view.hasWindowFocus() && itemsList != null
                 && currentInfo != null && currentInfo.getServiceId() == serviceId
                 && !isLoading.get() && !isErrorPanelVisible()
@@ -259,6 +344,11 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     public void onSharedPreferenceChanged(final SharedPreferences preferences, final String key) {
         super.onSharedPreferenceChanged(preferences, key);
         if (getView() != null && isResumed()
+                && hasKioskFilters() && !kioskFilters.isAuthorized()) {
+            hideRetiredFilteredResults();
+            return;
+        }
+        if (getView() != null && isResumed()
                 && ContentCountryPreferences.affectsContentLocale(requireContext(), key)) {
             ContentCountryPreferences.applyCurrent(requireContext());
             if (contentLocaleChanged()) {
@@ -302,6 +392,15 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     public void onCreateOptionsMenu(@NonNull final Menu menu,
                                     @NonNull final MenuInflater inflater) {
         super.onCreateOptionsMenu(menu, inflater);
+        if (kioskFilters != null && kioskFilters.isAvailable()) {
+            menu.add(R.string.kiosk_filters).setOnMenuItemClickListener(item -> {
+                if (!hasActiveStreamSelection() && isResumed()) {
+                    cancelPluginRefresh();
+                    kioskFilters.show(requireContext());
+                }
+                return true;
+            });
+        }
         if (!TextUtils.isEmpty(kioskId)) {
             menu.add(R.string.discovery_personalize).setOnMenuItemClickListener(item -> {
                 DiscoveryPersonalization.configure(requireContext(), this::reloadContent);
@@ -326,7 +425,10 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         contentCountry = Localization.getPreferredContentCountry(requireContext());
         contentLocalization = Localization.getPreferredLocalization(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
-        return ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload)
+        final Single<ListInfo<InfoItem>> filtered = kioskFilters == null
+                ? null : kioskFilters.firstPage();
+        return (filtered == null
+                ? ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload) : filtered)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
     }
 
@@ -343,7 +445,11 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     public Single<ListExtractor.InfoItemsPage<InfoItem>> loadMoreItemsLogic() {
         cancelPluginRefresh();
         final android.content.Context context = requireContext().getApplicationContext();
-        return ExtractorHelper.getMoreKioskBrowseItems(serviceId, url, currentNextPage)
+        final Single<ListExtractor.InfoItemsPage<InfoItem>> filtered = kioskFilters == null
+                ? null : kioskFilters.more(currentNextPage);
+        return (filtered == null
+                ? ExtractorHelper.getMoreKioskBrowseItems(serviceId, url, currentNextPage)
+                : filtered)
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
     }
 
@@ -355,7 +461,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
     protected List<InfoItem> getDisplayItems(final List<InfoItem> items) {
         super.getDisplayItems(items);
         final List<InfoItem> filtered = personalization == null
-                ? items : personalization.apply(items);
+                ? items : personalization.apply(items, hasKioskFilters());
         if (ServiceList.YouTube.getServiceId() == serviceId && "youtube_shorts".equals(kioskId)) {
             final List<StreamInfoItem> streams = filtered.stream()
                     .filter(StreamInfoItem.class::isInstance)
@@ -368,6 +474,10 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void handleNextItems(final ListExtractor.InfoItemsPage<InfoItem> result) {
+        if (!canPublishFilteredResults()) {
+            hideRetiredFilteredResults();
+            return;
+        }
         if (contentLocaleChanged()) {
             reloadForLocaleChange();
             return;
@@ -377,6 +487,10 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
 
     @Override
     public void handleResult(@NonNull final ListInfo<InfoItem> result) {
+        if (!canPublishFilteredResults()) {
+            hideRetiredFilteredResults();
+            return;
+        }
         if (contentLocaleChanged()) {
             reloadForLocaleChange();
             return;
