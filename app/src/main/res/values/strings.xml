@@ -2135,5 +2135,13 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="danmaku_hold_drag_title">Hold and drag danmaku messages</string>
     <string name="danmaku_hold_drag_summary">Touch a moving message to pause it, drag vertically, and hold to copy its full text. Disable for uninterrupted video gestures.</string>
     <string name="danmaku_copied">Chat message copied</string>
+    <string name="kiosk_filters">Discovery filters</string>
+    <string name="kiosk_filter_group_count">%1$s (%2$d selected)</string>
+    <string name="kiosk_filter_search_options">Search available options</string>
+    <string name="kiosk_filter_no_options">No options available</string>
+    <string name="kiosk_filter_more_options">More options</string>
+    <string name="kiosk_filter_selection_limit">Selection limit reached</string>
+    <string name="kiosk_filter_load_failed">Filters unavailable. Review the current selections and try again.</string>
+    <string name="kiosk_filter_retry">Retry</string>
 </resources>
 
