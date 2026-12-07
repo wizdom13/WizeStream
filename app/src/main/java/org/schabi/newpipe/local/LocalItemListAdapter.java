@@ -135,6 +135,29 @@ public class LocalItemListAdapter extends RecyclerView.Adapter<RecyclerView.View
         notifyDataSetChanged();
     }
 
+    /**
+     * Replace an editable list and its presentation rows with one adapter notification.
+     * @param data replacement items in playback order
+     * @param provider separator labels for the replacement rows, or null
+     * @param editor separator edit action, or null
+     */
+    public void replaceItemsAndSeparators(
+            @NonNull final List<? extends LocalItem> data,
+            @Nullable final Function<List<LocalItem>, Map<Integer, String>> provider,
+            @Nullable final IntConsumer editor) {
+        if (windowSource != null) {
+            throw new IllegalStateException("Cannot replace windowed items as an editable list");
+        }
+        if (data != localItems) {
+            localItems.clear();
+            localItems.addAll(data);
+        }
+        separatorProvider = provider;
+        editSeparator = editor;
+        rebuildRows();
+        notifyDataSetChanged();
+    }
+
     public boolean isSeparatorLayoutEnabled() {
         return separatorProvider != null;
     }
