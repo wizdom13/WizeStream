@@ -54,6 +54,29 @@ class SubscriptionLayout(context: Context, profileId: String) {
             }
         }
 
+        /**
+         * Display only visible channels. A service-scoped list still needs the heading for
+         * each section that contains a visible channel; search intentionally flattens results.
+         * Never persist this projection over the full manual layout.
+         */
+        fun visibleEntries(entries: List<Entry>, visibleKeys: Set<String>, searching: Boolean, serviceScoped: Boolean): List<Entry> {
+            if (visibleKeys.isEmpty()) return emptyList()
+            if (searching) return entries.filter { it.separator == null && it.key in visibleKeys }
+            if (!serviceScoped) return entries.filter { it.separator != null || it.key in visibleKeys }
+            val result = ArrayList<Entry>(entries.size)
+            var pendingHeading: Entry? = null
+            for (entry in entries) {
+                if (entry.separator != null) {
+                    pendingHeading = entry
+                } else if (entry.key in visibleKeys) {
+                    pendingHeading?.let(result::add)
+                    pendingHeading = null
+                    result.add(entry)
+                }
+            }
+            return result
+        }
+
         /** Keeps section boundaries and relative order while placing muted channels last. */
         fun moveMutedChannelsToBottom(entries: List<Entry>, mutedKeys: Set<String>): List<Entry> {
             val arranged = ArrayList<Entry>(entries.size)

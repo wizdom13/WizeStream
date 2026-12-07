@@ -135,11 +135,13 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                 scope.includes(it) && SubscriptionSearch.matches(query, it)
             }
             val visibleKeys = visible.map(SubscriptionLayout::key).toSet()
-            val filtered = ContextualSearchHelper.isActive(query) || scope.serviceId != SubscriptionServiceFilter.ALL_SERVICES
             val manual = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key))
-            val arranged = SubscriptionOrderPreferences.arrange(manual, entities, order).filter { entry ->
-                if (entry.separator != null) !filtered && visible.isNotEmpty() else entry.key in visibleKeys
-            }
+            val arranged = SubscriptionLayout.visibleEntries(
+                SubscriptionOrderPreferences.arrange(manual, entities, order),
+                visibleKeys,
+                ContextualSearchHelper.isActive(query),
+                scope.serviceId != SubscriptionServiceFilter.ALL_SERVICES
+            )
             SubscriptionRows(visible, arranged, entities.map { it.serviceId }.distinct().sorted())
         }
             // Changes to hidden rows must not rebuild an unchanged displayed channel list.
