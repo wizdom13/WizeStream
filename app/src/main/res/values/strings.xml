@@ -2143,5 +2143,7 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="kiosk_filter_selection_limit">Selection limit reached</string>
     <string name="kiosk_filter_load_failed">Filters unavailable. Review the current selections and try again.</string>
     <string name="kiosk_filter_retry">Retry</string>
+    <string name="kiosk_filter_remember">Remember these filters</string>
+    <string name="kiosk_filter_remember_help">Save only the selected filters on this device for this profile and discovery tab. Uncheck and apply or reset and apply to forget them.</string>
 </resources>
 

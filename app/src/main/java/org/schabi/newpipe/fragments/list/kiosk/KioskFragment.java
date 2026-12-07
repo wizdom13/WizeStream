@@ -394,7 +394,7 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         super.onCreateOptionsMenu(menu, inflater);
         if (kioskFilters != null && kioskFilters.isAvailable()) {
             menu.add(R.string.kiosk_filters).setOnMenuItemClickListener(item -> {
-                if (!hasActiveStreamSelection() && isResumed()) {
+                if (!hasActiveStreamSelection() && isResumed() && !isLoading.get()) {
                     cancelPluginRefresh();
                     kioskFilters.show(requireContext());
                 }
@@ -425,10 +425,9 @@ public class KioskFragment extends BaseListInfoFragment<InfoItem, ListInfo<InfoI
         contentCountry = Localization.getPreferredContentCountry(requireContext());
         contentLocalization = Localization.getPreferredLocalization(requireContext());
         final android.content.Context context = requireContext().getApplicationContext();
-        final Single<ListInfo<InfoItem>> filtered = kioskFilters == null
-                ? null : kioskFilters.firstPage();
-        return (filtered == null
-                ? ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload) : filtered)
+        final Single<ListInfo<InfoItem>> fallback =
+                ExtractorHelper.getKioskBrowseInfo(serviceId, url, forceReload);
+        return (kioskFilters == null ? fallback : kioskFilters.firstPage(fallback))
                 .doOnSuccess(info -> personalization = DiscoveryPersonalization.load(context));
     }
 
