@@ -1,23 +1,15 @@
 package org.schabi.newpipe.player
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.NewPipe
@@ -36,12 +28,11 @@ object LiveChatRepository {
     private const val HEALTHY_POLLS = 10
     private const val POLL_DELAY_MILLIS = 1_000L
 
-    private data class Feed(
-        val scope: CoroutineScope,
-        val retries: MutableStateFlow<Int>,
-        val messages: SharedFlow<Result<List<BulletCommentsInfoItem>>>
-    )
-    private val feeds = linkedMapOf<String, Feed>()
+    private val feeds = LiveChatFeedRegistry { serviceId, url ->
+        observe({ currentPlaybackPosition(url) }) {
+            NewPipe.getService(serviceId).getBulletCommentsExtractor(url)
+        }
+    }
 
     @JvmStatic
     fun supports(info: StreamInfo): Boolean {
@@ -52,29 +43,9 @@ object LiveChatRepository {
             info.streamType == StreamType.POST_LIVE_AUDIO_STREAM
     }
 
-    @Synchronized
-    fun messages(serviceId: Int, url: String): SharedFlow<Result<List<BulletCommentsInfoItem>>> {
-        val key = "$serviceId|$url"
-        return feeds.getOrPut(key) {
-            if (feeds.size >= 4) feeds.remove(feeds.keys.first())?.scope?.cancel()
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            val retries = MutableStateFlow(0)
-            Feed(
-                scope,
-                retries,
-                retries.flatMapLatest {
-                    observe({ currentPlaybackPosition(url) }) {
-                        NewPipe.getService(serviceId).getBulletCommentsExtractor(url)
-                    }
-                }.shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0), replay = 0)
-            )
-        }.messages
-    }
+    fun messages(serviceId: Int, url: String): Flow<Result<List<BulletCommentsInfoItem>>> = feeds.messages(serviceId, url)
 
-    @Synchronized
-    fun retry(serviceId: Int, url: String) {
-        feeds["$serviceId|$url"]?.retries?.let { it.value += 1 }
-    }
+    fun retry(serviceId: Int, url: String) = feeds.retry(serviceId, url)
 
     internal fun observe(
         positionProvider: suspend () -> Long? = { null },
