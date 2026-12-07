@@ -36,5 +36,37 @@
             android:stepSize="1"
             android:valueFrom="0"
             android:valueTo="100" />
+        <LinearLayout
+            android:id="@+id/radio_boost_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="12dp"
+            android:visibility="gone">
+
+            <org.schabi.newpipe.views.NewPipeTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/radio_boost_slider"
+                android:text="@string/volume_boost"
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+            <org.schabi.newpipe.views.NewPipeTextView
+                android:id="@+id/radio_boost_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/radio_boost_slider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/volume_boost"
+                android:minHeight="48dp"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="4" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
