@@ -4,18 +4,35 @@
  */
 package org.schabi.newpipe.settings.tabs
 
+import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import com.google.android.material.tabs.TabLayout
 
-/** Keep icon-only Home tabs while assigning their actual titles to long-press tooltips. */
+/** Retain accessible titles in every Home tab presentation mode. */
 object HomeTabTooltipBinder {
     @JvmStatic
-    fun bind(tab: TabLayout.Tab, title: CharSequence, @DrawableRes icon: Int) {
+    @JvmOverloads
+    fun bind(
+        tab: TabLayout.Tab,
+        title: CharSequence,
+        @DrawableRes icon: Int,
+        mode: HomeTabPresentation.DisplayMode = HomeTabPresentation.DisplayMode.DEFAULT
+    ) {
         // A content description alone does not necessarily override a tab's tooltip text.
         // Update the backing title and hide the text label without hiding it from accessibility.
         tab.setText(title)
-        tab.setTabLabelVisibility(TabLayout.TAB_LABEL_VISIBILITY_UNLABELED)
+        tab.setTabLabelVisibility(
+            if (mode == HomeTabPresentation.DisplayMode.DEFAULT || mode == HomeTabPresentation.DisplayMode.ICON_ONLY) {
+                TabLayout.TAB_LABEL_VISIBILITY_UNLABELED
+            } else {
+                TabLayout.TAB_LABEL_VISIBILITY_LABELED
+            }
+        )
         tab.setContentDescription(title)
-        tab.setIcon(icon)
+        if (mode == HomeTabPresentation.DisplayMode.TEXT_ONLY) {
+            tab.setIcon(null as Drawable?)
+        } else {
+            tab.setIcon(icon)
+        }
     }
 }

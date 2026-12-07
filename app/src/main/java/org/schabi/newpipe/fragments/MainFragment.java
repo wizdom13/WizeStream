@@ -67,6 +67,7 @@ import org.schabi.newpipe.settings.tabs.HomeNavigationMode;
 import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.HomeStartupTab;
 import org.schabi.newpipe.settings.tabs.HomeTabGroupIconSync;
+import org.schabi.newpipe.settings.tabs.HomeTabPresentation;
 import org.schabi.newpipe.settings.tabs.HomeTabTooltipBinder;
 import org.schabi.newpipe.settings.tabs.PodcastHome;
 import org.schabi.newpipe.settings.tabs.Tab;
@@ -131,6 +132,9 @@ public class MainFragment extends BaseFragment
     private String bottomNavigationLabelsKey;
     private String bottomNavigationLabelsValue;
     private boolean largeScreenNavigation;
+    private HomeTabPresentation.Snapshot homeTabPresentation;
+    private int bottomNavigationIconSize;
+    private int navigationRailIconSize;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Fragment's LifeCycle
@@ -189,6 +193,10 @@ public class MainFragment extends BaseFragment
         binding = FragmentMainBinding.bind(rootView);
         bottomNavigationView = requireActivity().findViewById(R.id.main_bottom_navigation);
         navigationRailView = requireActivity().findViewById(R.id.main_navigation_rail);
+        bottomNavigationIconSize = bottomNavigationView == null
+                ? 0 : HomeTabPresentation.originalIconSize(bottomNavigationView);
+        navigationRailIconSize = navigationRailView == null
+                ? 0 : HomeTabPresentation.originalIconSize(navigationRailView);
         selectMainNavigation();
         updateBottomNavigationLabelVisibility();
 
@@ -247,7 +255,13 @@ public class MainFragment extends BaseFragment
             bottomNavigationLabelsValue = newBottomNavigationLabelsValue;
             updateBottomNavigationLabelVisibility();
         }
-        if (navigationChanged) {
+        final var newPresentation = HomeTabPresentation.capture(requireContext(), tabsList);
+        final boolean presentationChanged = !newPresentation.equals(homeTabPresentation);
+        if (presentationChanged) {
+            homeTabPresentation = newPresentation;
+            updateTabsIconAndDescription();
+        }
+        if (navigationChanged || presentationChanged) {
             updateBottomNavigationItems();
         }
         updateBottomNavigationLabelVisibility();
@@ -509,6 +523,7 @@ public class MainFragment extends BaseFragment
         tabsSetupInProgress = true;
         tabsList.clear();
         tabsList.addAll(tabsManager.getVisibleTabs());
+        homeTabPresentation = HomeTabPresentation.capture(requireContext(), tabsList);
 
         final boolean replacePagerAdapter = shouldRebuildPager(
                 pagerAdapter == null,
@@ -531,6 +546,7 @@ public class MainFragment extends BaseFragment
 
         updateTabsIconAndDescription();
         updateBottomNavigationItems();
+        updateBottomNavigationLabelVisibility();
         updateMainNavigationMode();
         updateTitleForTab(binding.pager.getCurrentItem());
 
@@ -579,10 +595,10 @@ public class MainFragment extends BaseFragment
             final TabLayout.Tab tabToSet = binding.mainTabLayout.getTabAt(i);
             if (tabToSet != null) {
                 final Tab tab = tabsList.get(i);
-                // Material tab tooltips can retain an old ViewPager title when only
-                // contentDescription is updated. Bind the real title as hidden text.
-                HomeTabTooltipBinder.bind(
-                        tabToSet, tab.getTabName(requireContext()), getSafeTabIconRes(tab));
+                final String customLabel = homeTabPresentation.getLabels().get(i);
+                HomeTabTooltipBinder.bind(tabToSet,
+                        customLabel == null ? tab.getTabName(requireContext()) : customLabel,
+                        getSafeTabIconRes(tab), homeTabPresentation.getMode());
             }
         }
     }
@@ -936,11 +952,16 @@ public class MainFragment extends BaseFragment
         for (int i = 0; i < tabsList.size(); i++) {
             final Tab tab = tabsList.get(i);
             final String tabName = tab.getTabName(requireContext());
+            final String customLabel = homeTabPresentation.getLabels().get(i);
             final MenuItem item = menu.add(Menu.NONE, getBottomNavigationItemId(i), i,
-                    getBottomNavigationDisplayLabel(tab, tabName));
-            item.setIcon(getSafeTabIconRes(tab));
+                    customLabel == null
+                            ? getBottomNavigationDisplayLabel(tab, tabName) : customLabel);
+            if (getNavigationPresentationMode() != HomeTabPresentation.DisplayMode.TEXT_ONLY) {
+                item.setIcon(getSafeTabIconRes(tab));
+            }
             item.setCheckable(true);
-            MenuItemCompat.setContentDescription(item, tabName);
+            MenuItemCompat.setContentDescription(item,
+                    customLabel == null ? tabName : customLabel);
         }
 
         updateBottomNavigationSelection(binding.pager.getCurrentItem());
@@ -1010,11 +1031,33 @@ public class MainFragment extends BaseFragment
         return value == null ? defaultValue : value;
     }
 
+    private HomeTabPresentation.DisplayMode getNavigationPresentationMode() {
+        // Compact rails intentionally reserve no room for visible labels.
+        if (homeTabPresentation == null || (isNavigationRail() && activity instanceof MainActivity
+                && ((MainActivity) activity).isCompactLargeScreenNavigationEnabled())) {
+            return HomeTabPresentation.DisplayMode.DEFAULT;
+        }
+        return homeTabPresentation.getMode();
+    }
+
     private void updateBottomNavigationLabelVisibility() {
         if (bottomNavigation == null) {
             return;
         }
 
+        final var mode = getNavigationPresentationMode();
+        final int iconSize = mode == HomeTabPresentation.DisplayMode.TEXT_ONLY ? 0
+                : (isNavigationRail() ? navigationRailIconSize : bottomNavigationIconSize);
+        if (bottomNavigation.getItemIconSize() != iconSize) {
+            bottomNavigation.setItemIconSize(iconSize);
+        }
+        if (mode != HomeTabPresentation.DisplayMode.DEFAULT) {
+            bottomNavigation.setLabelVisibilityMode(
+                    mode == HomeTabPresentation.DisplayMode.ICON_ONLY
+                            ? NavigationBarView.LABEL_VISIBILITY_UNLABELED
+                            : NavigationBarView.LABEL_VISIBILITY_LABELED);
+            return;
+        }
         if (isNavigationRail() && activity instanceof MainActivity
                 && ((MainActivity) activity).isCompactLargeScreenNavigationEnabled()) {
             bottomNavigation.setLabelVisibilityMode(
