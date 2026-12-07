@@ -50,7 +50,7 @@ class PlayerRejectedVideoRecoveryTest {
     fun fallbackIsWiredAfterThreeRefreshAttemptsAreExhausted() {
         val fixture = Fixture()
         val method = PlayerErrorController::class.java.getDeclaredMethod(
-            "tryRecoverFromYouTubeMediaUrlFailure",
+            "tryRecoverFromMediaUrlFailure",
             PlaybackException::class.java
         ).apply { isAccessible = true }
         val error = fixture.error()
