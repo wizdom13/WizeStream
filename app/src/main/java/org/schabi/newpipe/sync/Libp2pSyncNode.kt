@@ -386,6 +386,7 @@ class Libp2pSyncNode(
                 controller.close()
             }
 
+            DeviceSyncTransportRecovery.requireActive()
             val applied = engine.handleResponse(response)
             recordSyncStatus(
                 recordStatus,
@@ -444,6 +445,7 @@ class Libp2pSyncNode(
 
         try {
             while (true) {
+                DeviceSyncTransportRecovery.requireActive()
                 if (rounds >= MAX_SYNC_ROUNDS) {
                     throw SubscriptionSyncException(
                         "Synchronization needs too many batches; run it again to continue"
@@ -477,6 +479,7 @@ class Libp2pSyncNode(
                     controller.close()
                 }
 
+                DeviceSyncTransportRecovery.requireActive()
                 val applied = engine.handleResponse(peer.peerId, response)
                 sentChanges += request.changes.size
                 receivedChanges += response.changes.size
@@ -545,6 +548,7 @@ class Libp2pSyncNode(
 
         try {
             while (true) {
+                DeviceSyncTransportRecovery.requireActive()
                 if (rounds >= MAX_SYNC_ROUNDS) {
                     throw PlaylistSyncException(
                         "Playlist synchronization needs too many batches; run it again to continue"
@@ -578,6 +582,7 @@ class Libp2pSyncNode(
                     controller.close()
                 }
 
+                DeviceSyncTransportRecovery.requireActive()
                 val applied = engine.handleResponse(peer.peerId, response)
                 sentChanges += request.changes.size
                 receivedChanges += response.changes.size
@@ -645,6 +650,7 @@ class Libp2pSyncNode(
 
         try {
             while (true) {
+                DeviceSyncTransportRecovery.requireActive()
                 if (rounds >= MAX_SYNC_ROUNDS) {
                     throw HistorySyncException(
                         "History synchronization needs too many batches; run it again to continue"
@@ -686,6 +692,7 @@ class Libp2pSyncNode(
                     controller.close()
                 }
 
+                DeviceSyncTransportRecovery.requireActive()
                 val applied = engine.handleResponse(
                     peer.peerId,
                     category,
@@ -760,6 +767,7 @@ class Libp2pSyncNode(
 
         try {
             while (true) {
+                DeviceSyncTransportRecovery.requireActive()
                 if (rounds >= MAX_SYNC_ROUNDS) {
                     throw StructuredPreferenceSyncException(
                         "Structured preference synchronization needs too many batches; " +
@@ -795,6 +803,7 @@ class Libp2pSyncNode(
                     controller.close()
                 }
 
+                DeviceSyncTransportRecovery.requireActive()
                 val applied = engine.handleResponse(
                     peer.peerId,
                     category,

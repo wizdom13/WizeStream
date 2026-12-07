@@ -16,6 +16,7 @@ import org.schabi.newpipe.R
 
 class DeviceSyncManager private constructor(context: Context) {
     private val applicationContext = context.applicationContext
+    private val operationGate = DeviceSyncOperationGate()
     private val defaultPreferences = PreferenceManager.getDefaultSharedPreferences(
         applicationContext
     )
@@ -118,16 +119,16 @@ class DeviceSyncManager private constructor(context: Context) {
         get() = syncLogRepository.entries()
 
     @Synchronized
-    fun createPairingCode(): String {
-        return setupDiagnostics.run(DeviceSyncSetupOperation.CREATE_INVITATION) {
+    fun createPairingCode(): String = operationGate.run {
+        setupDiagnostics.run(DeviceSyncSetupOperation.CREATE_INVITATION) {
             startNode()
             node.createPairingCode()
         }
     }
 
     @Synchronized
-    fun pair(pairingCode: String): TrustedPeer {
-        return setupDiagnostics.run(DeviceSyncSetupOperation.PAIR) {
+    fun pair(pairingCode: String): TrustedPeer = operationGate.run {
+        setupDiagnostics.run(DeviceSyncSetupOperation.PAIR) {
             val code = PairingCodeInput.normalize(pairingCode)
             startNode()
             node.pair(code)
@@ -138,23 +139,28 @@ class DeviceSyncManager private constructor(context: Context) {
     internal fun remotePlayback(
         peer: TrustedPeer,
         request: RemotePlaybackRequest
-    ): RemotePlaybackResponse {
+    ): RemotePlaybackResponse = operationGate.run {
         startNode()
         val selectedPeer = trustedPeers.firstOrNull { it.peerId == peer.peerId }
             ?: throw RemotePlaybackException("The receiver is not paired")
         val refreshed = node.refreshPeerAddresses(selectedPeer) ?: selectedPeer
-        return node.sendRemotePlayback(refreshed, request)
+        node.sendRemotePlayback(refreshed, request)
     }
 
     @Synchronized
-    fun startListening() {
+    fun startListening() = operationGate.run {
         setupDiagnostics.run(DeviceSyncSetupOperation.START_LISTENER) {
             startNode()
         }
     }
 
-    @Synchronized
     fun stopListening() {
+        operationGate.retire {
+            synchronized(this) { stopListeningLocked() }
+        }
+    }
+
+    private fun stopListeningLocked() {
         try {
             node.stop()
         } finally {
@@ -163,7 +169,7 @@ class DeviceSyncManager private constructor(context: Context) {
     }
 
     @Synchronized
-    fun syncSubscriptions(): DeviceSyncSummary {
+    fun syncSubscriptions(): DeviceSyncSummary = operationGate.run {
         startNode()
         val peers = trustedPeers
         if (peers.isEmpty()) {
@@ -212,22 +218,23 @@ class DeviceSyncManager private constructor(context: Context) {
                 retryDiagnostics = retryDiagnostics
             )
         }
-        return DeviceSyncSummary(attempts)
+        DeviceSyncSummary(attempts)
     }
 
     @Synchronized
-    fun sync(): DeviceSyncSummary {
-        return syncAndRecord(background = false)
+    fun sync(): DeviceSyncSummary = operationGate.run {
+        syncAndRecord(background = false)
     }
 
     @Synchronized
-    fun syncInBackground(): DeviceSyncSummary {
-        return syncAndRecord(background = true)
+    fun syncInBackground(): DeviceSyncSummary = operationGate.run {
+        syncAndRecord(background = true)
     }
 
     private fun syncAndRecord(background: Boolean): DeviceSyncSummary {
         return try {
             syncInternal(background).also { summary ->
+                operationGate.requireActive()
                 syncLogRepository.record(
                     summary = summary,
                     background = background,
@@ -500,6 +507,7 @@ class DeviceSyncManager private constructor(context: Context) {
         peer: TrustedPeer,
         retryDiagnostics: MutableMap<DeviceSyncLogCategory, String>
     ): Pair<TrustedPeer, SyncPeerDiagnostics> {
+        operationGate.requireActive()
         val attemptId = UUID.randomUUID().toString()
         val measure = isPerformanceDiagnosticsEnabled()
         val start = if (measure) SystemClock.elapsedRealtime() else 0L
@@ -511,6 +519,7 @@ class DeviceSyncManager private constructor(context: Context) {
             node.exchangeDiagnostics(candidate, attemptId)
         }
         DeviceSyncTransportRecovery.requireActive(attempt.result.exceptionOrNull())
+        operationGate.requireActive()
         if (measure) {
             val diagnostic = DeviceSyncTransportRecovery.describeStep(
                 "Diagnostics handshake",
@@ -557,7 +566,7 @@ class DeviceSyncManager private constructor(context: Context) {
         transportGate: PeerSyncTransportGate? = null,
         operation: (TrustedPeer) -> T
     ): Pair<TrustedPeer, Result<T>> {
-        DeviceSyncTransportRecovery.requireActive()
+        operationGate.requireActive()
         if (transportGate?.isOpen == true) {
             retryDiagnostics[category] = PeerSyncTransportGate.SKIPPED_DIAGNOSTIC
             return peer to Result.failure<T>(
@@ -592,6 +601,7 @@ class DeviceSyncManager private constructor(context: Context) {
             retryDiagnostics[category] = diagnostic
         }
         DeviceSyncTransportRecovery.requireActive(attempt.result.exceptionOrNull())
+        operationGate.requireActive()
         transportGate?.record(attempt.result.exceptionOrNull())
         return attempt.peer to attempt.result
     }
@@ -622,16 +632,19 @@ class DeviceSyncManager private constructor(context: Context) {
         }
     }
 
-    @Synchronized
     fun clearTrustedPeers() {
-        stateRepository.clearTrustedPeers()
-        subscriptionSyncEngine.clearPeerKnowledge()
-        playlistSyncEngine.clearPeerKnowledge()
-        historySyncEngine.clearPeerKnowledge()
-        structuredPreferenceSyncEngine.clearPeerKnowledge()
-        stopListening()
-        DeviceSyncBackgroundScheduler.cancel(applicationContext)
-        DeviceSyncListenerService.stop(applicationContext)
+        operationGate.retire {
+            synchronized(this) {
+                stateRepository.clearTrustedPeers()
+                subscriptionSyncEngine.clearPeerKnowledge()
+                playlistSyncEngine.clearPeerKnowledge()
+                historySyncEngine.clearPeerKnowledge()
+                structuredPreferenceSyncEngine.clearPeerKnowledge()
+                stopListeningLocked()
+                DeviceSyncBackgroundScheduler.cancel(applicationContext)
+                DeviceSyncListenerService.stop(applicationContext)
+            }
+        }
     }
 
     @Synchronized
@@ -705,6 +718,7 @@ class DeviceSyncManager private constructor(context: Context) {
     }
 
     private fun startNode() {
+        operationGate.requireActive()
         try {
             node.start(allowEphemeralFallback = true)
         } catch (error: LinkageError) {
