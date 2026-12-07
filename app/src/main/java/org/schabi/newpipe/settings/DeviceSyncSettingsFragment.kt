@@ -30,6 +30,7 @@ import java.text.DateFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
 import org.schabi.newpipe.sync.DeviceSyncAttempt
@@ -237,7 +238,7 @@ class DeviceSyncSettingsFragment : BasePreferenceFragment() {
         syncNowPreference.summary = getString(R.string.device_sync_sync_in_progress)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val summary = withContext(Dispatchers.IO) {
+                val summary = runInterruptible(Dispatchers.IO) {
                     syncManager.sync()
                 }
                 updateState()
