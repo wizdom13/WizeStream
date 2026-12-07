@@ -94,6 +94,7 @@ class RadioDetailPresentationTest {
                         assertEquals(1.8f, binding.root.resources.configuration.fontScale, 0.01f)
                         assertEquals(View.LAYOUT_DIRECTION_RTL, binding.directStreamCopyDetails.layoutDirection)
                         assertEquals(if (radio) View.GONE else View.VISIBLE, binding.directStreamTvModes.visibility)
+                        assertEquals(if (radio) View.VISIBLE else View.GONE, binding.radioFindStation.visibility)
                         val buttons = listOf(
                             binding.directStreamPrevious,
                             binding.directStreamNext,
@@ -107,7 +108,8 @@ class RadioDetailPresentationTest {
                             binding.directStreamPopup,
                             binding.radioCopySong,
                             binding.radioSearchSong,
-                            binding.directStreamCopyDetails
+                            binding.directStreamCopyDetails,
+                            binding.radioFindStation
                         ).filter { it.isShown }
                         assertTrue(buttons.size >= 7)
                         buttons.forEach { button ->
@@ -132,9 +134,10 @@ class RadioDetailPresentationTest {
                         val viewport = IntArray(2)
                         val last = IntArray(2)
                         binding.root.getLocationInWindow(viewport)
-                        binding.directStreamCopyDetails.getLocationInWindow(last)
+                        val lastButton = if (radio) binding.radioFindStation else binding.directStreamCopyDetails
+                        lastButton.getLocationInWindow(last)
                         assertTrue(last[1] >= viewport[1])
-                        assertTrue(last[1] + binding.directStreamCopyDetails.height <= viewport[1] + binding.root.height)
+                        assertTrue(last[1] + lastButton.height <= viewport[1] + binding.root.height)
                     }
                 } finally {
                     scenario.onActivity { controller.close() }

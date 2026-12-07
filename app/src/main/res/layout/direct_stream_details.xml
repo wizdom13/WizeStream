@@ -273,5 +273,14 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp"
             android:text="@string/direct_stream_copy_details" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/radio_find_station"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/radio_find_station"
+            android:visibility="gone" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
