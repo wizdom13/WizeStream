@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_find_station">Find radio station</string>
+    <string name="radio_find_station_missing">This station is no longer in the list</string>
+</resources>

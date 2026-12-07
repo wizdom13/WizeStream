@@ -16,10 +16,22 @@ data class DirectStreamDescriptor(
     val websiteUrl: String? = null,
     val codec: String = "",
     val bitrateKbps: Int = 0,
-    val favoriteUrls: List<String> = emptyList()
+    val favoriteUrls: List<String> = emptyList(),
+    val radioBrowseOrigin: RadioBrowseOrigin? = null
 ) : Serializable {
     enum class Source { RADIO_BROWSER, IPTV_ORG, FREE_TV, PLAYLIST, CUSTOM, UNKNOWN }
 
+    companion object {
+        private const val serialVersionUID = 1L
+    }
+}
+
+/** Optional radio category snapshot. Older serialized queues deserialize it as null. */
+data class RadioBrowseOrigin(
+    val country: String,
+    val language: String,
+    val genre: String
+) : Serializable {
     companion object {
         private const val serialVersionUID = 1L
     }
