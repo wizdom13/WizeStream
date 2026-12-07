@@ -121,6 +121,53 @@ class Libp2pSyncNodeTest {
     }
 
     @Test
+    fun `pairing rediscovers a signed invitation before sending its one time token`() {
+        val tabletState = InMemorySyncStateRepository()
+        val phoneState = InMemorySyncStateRepository()
+        var actualAddresses = emptyList<String>()
+        val stalePort = ServerSocket(0).use { it.localPort }
+        val tablet = Libp2pSyncNode(
+            tabletState,
+            PairingSecurity(),
+            "Test tablet",
+            advertisedAddressProvider = { host ->
+                actualAddresses = loopbackAddresses(host)
+                listOf("/ip4/127.0.0.1/tcp/$stalePort/p2p/${host.peerId.toBase58()}")
+            },
+            listenAddress = TEST_LISTEN_ADDRESS
+        )
+        var lookups = 0
+        val phone = Libp2pSyncNode(
+            phoneState,
+            PairingSecurity(),
+            "Test phone",
+            ::loopbackAddresses,
+            listenAddress = TEST_LISTEN_ADDRESS,
+            pairingAddressResolver = { peerId ->
+                lookups++
+                assertEquals(tablet.peerId.toBase58(), peerId)
+                assertTrue(phoneState.getTrustedPeers().isEmpty())
+                assertTrue(tabletState.getTrustedPeers().isEmpty())
+                actualAddresses
+            }
+        )
+        try {
+            tablet.start()
+            phone.start()
+            val code = tablet.createPairingCode()
+            assertTrue(actualAddresses.isNotEmpty())
+            val paired = phone.pair(code)
+            assertEquals(1, lookups)
+            assertEquals(actualAddresses.first(), paired.addresses.first())
+            assertEquals(listOf("Test phone"), tabletState.getTrustedPeers().map(TrustedPeer::deviceName))
+            assertEquals(listOf("Test tablet"), phoneState.getTrustedPeers().map(TrustedPeer::deviceName))
+        } finally {
+            phone.stop()
+            tablet.stop()
+        }
+    }
+
+    @Test
     fun `two nodes pair over a Noise authenticated stream`() {
         val tabletState = InMemorySyncStateRepository()
         val phoneState = InMemorySyncStateRepository()

@@ -38,7 +38,8 @@ class Libp2pSyncNode(
     private val onRemotePlaybackReceived: (String, RemotePlaybackRequest) -> RemotePlaybackResponse =
         { _, request ->
             RemotePlaybackResponse(false, request.requestId, error = "Remote playback unavailable")
-        }
+        },
+    private val pairingAddressResolver: (String) -> List<String> = { emptyList() }
 ) {
     private val identity = stateRepository.loadOrCreateIdentity()
     private val requestDispatcher = SyncRequestDispatcher()
@@ -313,14 +314,23 @@ class Libp2pSyncNode(
             throw PairingException("The remote network addresses are invalid", error)
         }
 
-        val streamPromise = pairingProtocol.dial(currentHost, remotePeerId, *remoteAddresses)
-        val controller = try {
-            awaitSyncController(streamPromise.controller, PAIR_TIMEOUT_SECONDS) { it.close() }
+        val invitedPeer = pairingSecurity.invitationToTrustedPeer(invitation)
+        val connection = try {
+            PairingDialRecovery.open(invitedPeer, pairingAddressResolver) { peer ->
+                val addresses = if (peer.addresses == invitation.addresses) remoteAddresses else parseAddresses(remotePeerId, peer.addresses)
+                val promise = pairingProtocol.dial(currentHost, remotePeerId, *addresses)
+                awaitSyncController(promise.controller, PAIR_TIMEOUT_SECONDS) { it.close() }
+            }
         } catch (error: Exception) {
+            DeviceSyncTransportRecovery.requireActive(error)
             throw PairingException("Could not reach the other device", error)
         }
+        val controller = connection.controller
 
         try {
+            // A signed invitation may expire during rediscovery. Never replay the token or
+            // send it until the authenticated protocol stream has been established.
+            pairingSecurity.verifyInvitation(invitation)
             val request = pairingSecurity.createPairingRequest(
                 identity = identity,
                 deviceName = deviceName,
@@ -333,7 +343,7 @@ class Libp2pSyncNode(
                 throw PairingException(response.error ?: "The other device rejected pairing")
             }
 
-            val trustedPeer = pairingSecurity.invitationToTrustedPeer(invitation)
+            val trustedPeer = pairingSecurity.invitationToTrustedPeer(invitation).copy(addresses = connection.peer.addresses)
             stateRepository.saveTrustedPeer(trustedPeer)
             runCatching(onTrustedPeerSaved)
             return trustedPeer
