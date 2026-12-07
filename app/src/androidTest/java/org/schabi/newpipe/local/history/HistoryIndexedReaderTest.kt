@@ -3,6 +3,7 @@ package org.schabi.newpipe.local.history
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,6 +15,7 @@ import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.testUtil.TestDatabase
 
 @RunWith(AndroidJUnit4::class)
@@ -81,6 +83,93 @@ class HistoryIndexedReaderTest {
                 }
             }
         }
+        // Cross a queue hydration page boundary in a non-default order.
+        val selection = criteria.first()
+        val expected = HistoryViewOptions.sort(full.filter(selection::matches), "TITLE")
+        val index = reader.readIndex(selection, "TITLE").blockingGet()
+        val queue = reader.readQueue(index, 201).blockingGet()
+        assertEquals(expected.size, queue.size())
+        assertEquals(201, queue.index)
+        assertEquals(expected.map { it.streamEntity.url }, queue.streams.map { it.url })
+        assertEquals(expected[201].streamEntity.url, queue.item!!.url)
+    }
+
+    @Test
+    fun queueProjectionPreservesDirectMediaMetadataAndRejectsDeletedProfileMembership() {
+        val dao = database.streamHistoryDAO()
+        val profile = "queue-projection-profile"
+        val other = "queue-projection-other"
+        val date = OffsetDateTime.parse("2026-11-01T10:00:00Z")
+        val remote = StreamEntity(
+            serviceId = 0,
+            url = "https://example.org/remote",
+            title = "Remote video",
+            streamType = StreamType.VIDEO_STREAM,
+            duration = 120,
+            uploader = "Channel",
+            uploaderUrl = "https://example.org/channel",
+            thumbnailUrl = "https://example.org/art",
+            isShortFormContent = true
+        )
+        val local = remote.copy(
+            serviceId = PlayQueueItem.LOCAL_SERVICE_ID,
+            url = "content://media/external/audio/media/42",
+            title = "Local song",
+            streamType = StreamType.AUDIO_STREAM,
+            sourceType = StreamEntity.SOURCE_TYPE_LOCAL,
+            mimeType = "audio/mpeg",
+            localMediaId = 42L,
+            localAlbum = "Album",
+            localFolder = "Music"
+        )
+        val radio = remote.copy(
+            serviceId = PlayQueueItem.RADIO_SERVICE_ID,
+            url = "https://radio.example/live.m3u8#track",
+            title = "Radio track",
+            uploader = "Station",
+            streamType = StreamType.AUDIO_LIVE_STREAM,
+            sourceType = StreamEntity.SOURCE_TYPE_RADIO,
+            mimeType = "application/x-mpegURL",
+            localAlbum = "News"
+        )
+        val tv = remote.copy(
+            serviceId = PlayQueueItem.LIVE_TV_SERVICE_ID,
+            url = "https://tv.example/live.m3u8",
+            title = "TV channel",
+            streamType = StreamType.LIVE_STREAM,
+            sourceType = StreamEntity.SOURCE_TYPE_LIVE_TV,
+            mimeType = "application/x-mpegURL"
+        )
+        val sources = listOf(remote, local, radio, tv)
+        val ids = sources.mapIndexed { position, stream ->
+            database.streamDAO().insert(stream).also { id ->
+                dao.insert(StreamHistoryEntity(id, date.plusDays(position.toLong()), 1, profile))
+                dao.insert(StreamHistoryEntity(id, date.plusDays(10), 99, other))
+            }
+        }
+        val reader = HistoryIndexedReader(dao, profile)
+        val selection = HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE)
+        val index = reader.readIndex(selection, "EARLIEST_PLAYED").blockingGet()
+        val queue = reader.readQueue(index, 2).blockingGet()
+        assertEquals(2, queue.index)
+        assertEquals(4, queue.size())
+        sources.map { it.toPlayQueueItem() }.zip(queue.streams).forEach { (expected, actual) ->
+            assertTrue(expected.isSameItem(actual))
+            assertEquals(expected.title, actual.title)
+            assertEquals(expected.uploader, actual.uploader)
+            assertEquals(expected.uploaderUrl, actual.uploaderUrl)
+            assertEquals(expected.duration, actual.duration)
+            assertEquals(expected.streamType, actual.streamType)
+            assertEquals(expected.mimeType, actual.mimeType)
+            assertEquals(expected.localMediaId, actual.localMediaId)
+            assertEquals(expected.album, actual.album)
+            assertEquals(expected.folder, actual.folder)
+            assertEquals(expected.localThumbnailUrl, actual.localThumbnailUrl)
+        }
+        dao.deleteStreamHistoryForProfile(profile, ids[1])
+        assertEquals(setOf(ids[0], ids[2], ids[3]), dao.getQueueWindowForProfile(profile, ids).blockingGet().map { it.streamId }.toSet())
+        assertEquals(ids.toSet(), dao.getQueueWindowForProfile(other, ids).blockingGet().map { it.streamId }.toSet())
+        reader.readQueue(index, 2).test().awaitDone(10, TimeUnit.SECONDS).assertError(IllegalStateException::class.java)
     }
 
     @Test

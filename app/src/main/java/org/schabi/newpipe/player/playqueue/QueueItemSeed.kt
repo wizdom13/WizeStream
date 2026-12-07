@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.player.playqueue
 
+import org.schabi.newpipe.database.history.model.HistoryQueueRow
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -39,6 +40,12 @@ internal class QueueItemSeed private constructor(
     ).toPlayQueueItem()
 
     companion object {
+        fun from(row: HistoryQueueRow): QueueItemSeed = QueueItemSeed(
+            row.serviceId, row.url, row.title, row.streamType, row.duration,
+            row.uploader, row.uploaderUrl, row.thumbnailUrl, row.sourceType,
+            row.mimeType, row.localMediaId, row.localAlbum, row.localFolder, row.shortFormContent
+        )
+
         fun from(stream: StreamEntity): QueueItemSeed = QueueItemSeed(
             stream.serviceId, stream.url, stream.title, stream.streamType,
             stream.duration, stream.uploader, stream.uploaderUrl, stream.thumbnailUrl,
