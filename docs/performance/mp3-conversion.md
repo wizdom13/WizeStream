@@ -58,3 +58,35 @@ speedup on the reporter's phone. A native Android backend is a separate decision
 requiring matched-device measurements, binary-size/ABI and license review,
 metadata and cancellation/rollback verification. Do not infer a numerical
 improvement until the benchmark has actually run.
+
+## Android native LAME probe (experimental)
+
+Build the pinned LAME 3.100 source with the repository's NDK on a Linux host:
+
+```sh
+scripts/build-native-mp3-probe.sh x86_64
+./gradlew :app:connectedDebugAndroidTest \\
+  -Pandroid.testInstrumentationRunnerArguments.class=us.shandian.giga.postprocessing.NativeMp3AndroidBenchmarkTest \\
+  -Pandroid.testInstrumentationRunnerArguments.nativeMp3Benchmark=true
+```
+
+For an ARM device, select `arm64-v8a` or `armeabi-v7a` instead. The script
+verifies the official source archive's SHA-256 before extracting it and uses
+only its encoder library, not its command-line frontend or decoder. The
+wrapper and generated JNI library are used only in the instrumentation APK.
+Ordinary tests skip this experiment unless explicitly enabled. Default debug
+and release application APKs retain the existing Java encoder.
+
+The Android test compares warm Java and JNI runs on the same deterministic
+PCM at identical bitrate, sample rate, channel count and requested quality;
+it validates each output's MP3 MIME, sample rate, channels, estimated bitrate
+and duration with Android's extractor. It does not establish perceptual quality
+or end-to-end conversion speed. The workflow publishes observed timings, without
+a speed assertion. A physical-device run, codec/metadata/cancellation coverage,
+ABI/size review and distribution/license review are still required before any
+production integration.
+
+Source provenance: https://sourceforge.net/projects/lame/files/lame/3.100/lame-3.100.tar.gz/download
+(LAME 3.100, LGPL-2.0-or-later). The pinned archive and license can be obtained
+from that release; https://download.videolan.org/pub/contrib/lame/ mirrors the
+same archive. No prebuilt native binaries are committed.

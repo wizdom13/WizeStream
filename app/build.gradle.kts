@@ -165,6 +165,7 @@ configure<ApplicationExtension> {
         getByName("androidTest") {
             assets.directories += "$projectDir/schemas"
             assets.directories += "$buildDir/generated/plugin-test-assets"
+            jniLibs.directories += "$buildDir/generated/native-mp3-probe/jniLibs"
         }
         if (pluginCompatibilityTest) {
             // Common Android test sources reference these theme fixtures during compilation.
