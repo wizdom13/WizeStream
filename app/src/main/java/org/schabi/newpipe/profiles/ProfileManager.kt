@@ -306,6 +306,7 @@ object ProfileManager {
         localRecommendations.all.keys.filter { it.startsWith("$profileId:") }.forEach(localEditor::remove)
         localEditor.apply()
         org.schabi.newpipe.fragments.list.search.RememberedSearchFilters.clearProfile(context, profileId)
+        org.schabi.newpipe.fragments.list.kiosk.KioskBrowsePreferences.clearProfile(context, profileId)
         org.schabi.newpipe.download.offline.OfflineLibrary.forgetProfile(context, profileId)
     }
 
