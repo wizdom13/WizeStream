@@ -307,6 +307,52 @@ class LiveCatchupControllerTest {
     }
 
     @Test
+    fun canonicalizedLiveMetadataCompletesOnlyItsOriginalQueueOccurrence() {
+        val fixture = Fixture()
+        val original = "https://example.org/live?alias=1"
+        fixture.info.originalUrl = original
+        `when`(fixture.item.url).thenReturn(original)
+        val canonicalTag = mock(MediaItemTag::class.java)
+        `when`(canonicalTag.serviceId).thenReturn(fixture.info.serviceId)
+        `when`(canonicalTag.streamUrl).thenReturn(fixture.info.url)
+        `when`(canonicalTag.maybeStreamInfo).thenReturn(Optional.of(fixture.info))
+        `when`(fixture.engine.currentMediaItem).thenReturn(
+            MediaItem.fromUri(fixture.info.url).buildUpon().setTag(canonicalTag).build()
+        )
+        fixture.position = 120_000
+
+        // A different queue occurrence may expose identical metadata while Media3 transitions.
+        `when`(fixture.queue.index).thenReturn(1)
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+
+        `when`(fixture.queue.index).thenReturn(0)
+        fixture.info.originalUrl = "https://example.org/unrelated"
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+
+        fixture.info.originalUrl = original
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(1f)
+        verify(fixture.engine).seekToDefaultPosition()
+    }
+
+    @Test
+    fun staleSelectedItemCannotCompleteThePreviousItemsCatchup() {
+        val fixture = Fixture()
+        val next = mock(PlayQueueItem::class.java)
+        val currentUrl = fixture.item.url
+        `when`(next.url).thenReturn(currentUrl)
+        `when`(fixture.queue.item).thenReturn(next)
+        fixture.position = 120_000
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+    }
+
+    @Test
     fun profileForTheNextItemCannotSeekTheStillPlayingPreviousItem() {
         val fixture = Fixture()
         val next = mock(PlayQueueItem::class.java)
