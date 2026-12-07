@@ -222,6 +222,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
         binding.screenRotationButton.setOnClickListener(
                 makeOnClickListener(this::toggleFullscreenWithOrientation));
+        binding.reverseLandscapeButton.setOnClickListener(makeOnClickListener(() ->
+                player.getFragmentListener().ifPresent(
+                        PlayerServiceEventListener::onReverseLandscapeRequested)));
         binding.queueButton.setOnClickListener(v -> onQueueClicked());
         binding.commentsButton.setOnClickListener(v -> onCommentsClicked());
         binding.segmentsButton.setOnClickListener(v -> onSegmentsClicked());
@@ -347,6 +350,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.sleepTimerButton.setOnClickListener(null);
         binding.equalizerButton.setOnClickListener(null);
         binding.volumeBoostButton.setOnClickListener(null);
+        binding.reverseLandscapeButton.setOnClickListener(null);
         if (videoAdjustmentControl != null) {
             videoAdjustmentControl.close();
             videoAdjustmentControl = null;
@@ -511,6 +515,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             @NonNull final PlaybackPresentationMode mode) {
         super.onPlaybackPresentationModeChanged(mode);
         updateListenModeUi(mode);
+        updateReverseLandscapeButton();
         if (videoAdjustmentControl != null) {
             videoAdjustmentControl.refresh();
         }
@@ -557,6 +562,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             // Close it because when changing orientation from portrait
             // (in fullscreen mode) the size of queue layout can be larger than the screen size
             closeItemsList();
+            updateReverseLandscapeButton();
         } else if (ACTION_PLAY_PAUSE.equals(intent.getAction())) {
             // Ensure that we have audio-only stream playing when a user
             // started to play from notification's play button from outside of the app
@@ -605,6 +611,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             binding.playbackControlRoot.setPadding(0, 0, 0, 0);
         }
         binding.itemsListPanel.setPadding(0, 0, 0, 0);
+        updateReverseLandscapeButton();
         player.getFragmentListener().ifPresent(PlayerServiceEventListener::onViewCreated);
     }
 
@@ -1478,6 +1485,13 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.screenRotationButton.setImageDrawable(AppCompatResources.getDrawable(context,
                 isFullscreen ? R.drawable.ic_fullscreen_exit
                         : R.drawable.ic_fullscreen));
+        updateReverseLandscapeButton();
+    }
+
+    private void updateReverseLandscapeButton() {
+        final boolean available = !player.isAudioOnly() && getParentActivity()
+                .map(ReverseLandscapeOrientation::isAvailable).orElse(false);
+        binding.reverseLandscapeButton.setVisibility(available ? View.VISIBLE : View.GONE);
     }
 
     private void updateVideoContentIdentity(final int serviceId,
