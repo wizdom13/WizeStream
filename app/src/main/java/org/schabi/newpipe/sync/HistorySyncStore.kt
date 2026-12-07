@@ -23,6 +23,7 @@ import org.schabi.newpipe.database.sync.HistorySyncChangeEntity
 import org.schabi.newpipe.database.sync.HistorySyncOriginStateEntity
 import org.schabi.newpipe.database.sync.HistorySyncPeerStateEntity
 import org.schabi.newpipe.database.sync.HistorySyncRecordEntity
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.history.LiveResumeRepository
 import org.schabi.newpipe.profiles.ProfileManager
 
@@ -134,6 +135,7 @@ internal class RoomHistorySyncStore internal constructor(
     private val streamDao = database.streamDAO()
     private val streamHistoryDao = database.streamHistoryDAO()
     private val streamStateDao = database.streamStateDAO()
+    private val progressUndoOwner = Any()
     private val learningNoteDao = database.learningNoteDAO()
 
     override fun reconcileLocal(category: HistorySyncCategory) {
@@ -208,6 +210,115 @@ internal class RoomHistorySyncStore internal constructor(
             )
         }
     }
+
+    /**
+     * Reversible completion of cached videos, without creating synthetic viewing history.
+     * Never create or delete a watch event: the current wire protocol cannot retract one event alone.
+     * The UI owner must additionally enforce active-profile, privacy and history settings.
+     */
+    internal fun markWatchedProgressWithUndo(
+        profileId: String,
+        streamId: Long,
+        updatedAtEpochMillis: Long
+    ): ProgressUndo? = database.runInTransaction(
+        Callable {
+            if (!canMaterializeProfile(profileId)) return@Callable null
+            val stream = streamDao.getStreamDirect(streamId)?.takeIf(::supportsProgressUndo) ?: return@Callable null
+            val history = streamHistoryDao.getLatestEntryForProfile(profileId, streamId)
+            val previous = streamStateDao.getStateDirectForProfile(profileId, streamId)
+            if (previous?.isFinished(stream.duration) == true) return@Callable null
+            ensureInitialized(HistorySyncCategory.WATCH)
+            val synced = SyncedHistoryStream.from(stream)
+            val progress = stream.duration * 1000
+            writeUndoableProgress(profileId, synced, progress, updatedAtEpochMillis)
+            streamStateDao.upsert(StreamStateEntity(streamId, progress, profileId))
+            val revision = checkNotNull(progressRevision(profileId, synced.identity))
+            ProgressUndo(
+                progressUndoOwner,
+                profileId,
+                streamId,
+                synced.identity,
+                previous?.progressMillis,
+                progress,
+                history,
+                revision,
+                progressUndoCutoffs(profileId, synced.identity)
+            )
+        }
+    )
+
+    /** Compensate only our exact write; preserve all existing watch events and timestamps. */
+    internal fun undoWatchedProgress(token: ProgressUndo, updatedAtEpochMillis: Long): Boolean = database.runInTransaction(
+        Callable {
+            if (token.owner !== progressUndoOwner || !canMaterializeProfile(token.profileId)) return@Callable false
+            val stream = streamDao.getStreamDirect(token.streamId)?.takeIf(::supportsProgressUndo) ?: return@Callable false
+            val synced = SyncedHistoryStream.from(stream)
+            if (synced.identity != token.identity ||
+                streamStateDao.getStateDirectForProfile(token.profileId, token.streamId)?.progressMillis != token.appliedProgress ||
+                streamHistoryDao.getLatestEntryForProfile(token.profileId, token.streamId) != token.history ||
+                progressRevision(token.profileId, token.identity) != token.revision ||
+                progressUndoCutoffs(token.profileId, token.identity) != token.cutoffs
+            ) {
+                return@Callable false
+            }
+            writeUndoableProgress(token.profileId, synced, token.previousProgress, updatedAtEpochMillis)
+            val previous = token.previousProgress
+            if (previous == null) {
+                streamStateDao.deleteStateForProfile(token.profileId, token.streamId)
+            } else {
+                streamStateDao.upsert(StreamStateEntity(token.streamId, previous, token.profileId))
+            }
+            true
+        }
+    )
+
+    private fun supportsProgressUndo(stream: StreamEntity): Boolean = stream.sourceType == StreamEntity.SOURCE_TYPE_REMOTE &&
+        stream.serviceId >= 0 &&
+        (stream.streamType == StreamType.VIDEO_STREAM || stream.streamType == StreamType.POST_LIVE_STREAM) &&
+        stream.upcomingStatus != true &&
+        stream.duration in 1..(Long.MAX_VALUE / 3000)
+
+    private fun progressRevision(profileId: String, identity: HistoryStreamIdentity): HistoryVersionStamp? = syncDao.getRecord(HistorySyncCategory.WATCH.name, HistoryRecordId.progress(profileId, identity))?.versionStamp
+
+    private fun progressUndoCutoffs(profileId: String, identity: HistoryStreamIdentity): List<HistoryVersionStamp?> = listOf(
+        HistoryRecordId.watchAllTombstone(profileId),
+        HistoryRecordId.playbackAllTombstone(profileId),
+        HistoryRecordId.watchStreamTombstone(profileId, identity)
+    ).map { syncDao.getRecord(HistorySyncCategory.WATCH.name, it)?.versionStamp }
+
+    private fun writeUndoableProgress(
+        profileId: String,
+        stream: SyncedHistoryStream,
+        progressMillis: Long?,
+        updatedAtEpochMillis: Long
+    ) {
+        saveLocalChange(
+            category = HistorySyncCategory.WATCH,
+            profileId = profileId,
+            recordId = HistoryRecordId.progress(profileId, stream.identity),
+            recordType = HistoryRecordType.PLAYBACK_PROGRESS,
+            type = if (progressMillis == null) HistoryChangeType.DELETE else HistoryChangeType.UPSERT,
+            record = SyncedHistoryRecord(
+                playbackProgress = SyncedPlaybackProgress(
+                    stream = stream,
+                    progressMillis = progressMillis ?: 0,
+                    updatedAtEpochMillis = updatedAtEpochMillis
+                )
+            )
+        )
+    }
+
+    internal data class ProgressUndo(
+        val owner: Any,
+        val profileId: String,
+        val streamId: Long,
+        val identity: HistoryStreamIdentity,
+        val previousProgress: Long?,
+        val appliedProgress: Long,
+        val history: StreamHistoryEntity?,
+        val revision: HistoryVersionStamp,
+        val cutoffs: List<HistoryVersionStamp?>
+    )
 
     override fun recordWatchStreamDelete(profileId: String, streamId: Long) {
         database.runInTransaction {
