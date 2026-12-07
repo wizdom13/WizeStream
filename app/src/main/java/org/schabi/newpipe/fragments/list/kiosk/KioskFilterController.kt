@@ -21,7 +21,10 @@ internal class KioskFilterController(
     private var editor: KioskFilterDialog? = null
     private var scope: KioskFilterScope? = null
     private var selections: Map<String, List<String>> = emptyMap()
-    private var session: KioskFilteredBrowseSession? = null
+    private val sessions = KioskRefreshSessions<KioskFilteredBrowseSession>(
+        KioskFilteredBrowseSession::isCurrent,
+        KioskFilteredBrowseSession::retire
+    )
     private var rememberedOwner: KioskFilterScope? = null
     private var remembered = false
 
@@ -31,7 +34,25 @@ internal class KioskFilterController(
 
     fun isAuthorized(): Boolean = !hasFilters() || scope?.isCurrent() == true
 
-    fun canPublish(): Boolean = !hasFilters() || session?.isCurrent() == true
+    fun canPublish(): Boolean = !hasFilters() || sessions.active?.isCurrent() == true
+
+    fun canAutoRefresh(): Boolean = editor?.isShowing() != true && isAuthorized() && canPublish()
+
+    /** Fetch using a new session so the displayed continuation survives a failed refresh. */
+    fun refreshPage(): Single<ListInfo<InfoItem>>? {
+        if (!hasFilters()) return null
+        val owner = scope ?: return Single.error(failure())
+        if (!canAutoRefresh()) return Single.error(failure())
+        val next = owner.session(selections)
+        sessions.stage(next)
+        return Single.fromCallable<ListInfo<InfoItem>> {
+            next.firstPage().also { check(it.errors.isEmpty()) }
+        }.onErrorResumeNext { Single.error(failure()) }
+    }
+
+    fun commitRefresh(): Boolean = sessions.commit()
+
+    fun cancelRefresh() = sessions.cancel()
 
     fun show(context: Context) {
         val owner = KioskFilterScope.capture(app, serviceId, kioskId) ?: return
@@ -78,7 +99,7 @@ internal class KioskFilterController(
         if (!owner.isCurrent()) return Single.error(failure())
         retire()
         val next = owner.session(selections)
-        session = next
+        sessions.replace(next)
         return Single.fromCallable<ListInfo<InfoItem>> {
             next.firstPage().also { check(it.errors.isEmpty()) }
         }.onErrorResumeNext { Single.error(failure()) }
@@ -86,7 +107,7 @@ internal class KioskFilterController(
 
     fun more(page: Page?): Single<InfoItemsPage<InfoItem>>? {
         if (!hasFilters()) return null
-        val active = session ?: return Single.error(failure())
+        val active = sessions.active ?: return Single.error(failure())
         return Single.fromCallable {
             active.more(requireNotNull(page)).also { check(it.errors.isEmpty()) }
         }.onErrorResumeNext { Single.error(failure()) }
@@ -100,8 +121,7 @@ internal class KioskFilterController(
     }
 
     fun retire() {
-        session?.retire()
-        session = null
+        sessions.clear()
     }
 
     // Do not propagate provider query/option values into persisted diagnostic bundles.
