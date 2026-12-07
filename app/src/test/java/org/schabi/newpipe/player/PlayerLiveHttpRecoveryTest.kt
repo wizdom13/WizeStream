@@ -140,7 +140,7 @@ class PlayerLiveHttpRecoveryTest {
     @Test
     fun exhaustedRefreshRetriesSwitchToHlsAtLivePosition() = forVideoPlayers { fixture ->
         val method = PlayerErrorController::class.java.getDeclaredMethod(
-            "tryRecoverFromYouTubeMediaUrlFailure",
+            "tryRecoverFromMediaUrlFailure",
             PlaybackException::class.java
         ).apply { isAccessible = true }
 

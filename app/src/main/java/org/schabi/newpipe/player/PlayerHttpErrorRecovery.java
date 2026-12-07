@@ -166,11 +166,10 @@ final class PlayerHttpErrorRecovery {
         return codec != null && !codec.isBlank();
     }
 
-    static boolean isRecoverableYouTubeMediaUrlFailure(@NonNull final Throwable error,
-                                                       @Nullable final PlayQueueItem item) {
-        return item != null
-                && isYouTubeService(item.getServiceId())
-                && isRecoverableMediaUrlFailure(error);
+    static boolean isRecoverableMediaUrlFailure(@NonNull final Throwable error,
+                                                @Nullable final PlayQueueItem item) {
+        return item != null && (isRecoverableStatusCode(findInvalidResponseCode(error))
+                || (isYouTubeService(item.getServiceId()) && isRecoverableMediaUrlFailure(error)));
     }
 
     static boolean isRecoverableMediaUrlFailure(@NonNull final Throwable error) {
@@ -190,6 +189,7 @@ final class PlayerHttpErrorRecovery {
             return false;
         }
         return responseCode == 301 || responseCode == 302 || responseCode == 303
+                || responseCode == 401
                 || responseCode == 307 || responseCode == 308
                 || responseCode == 403 || responseCode == 404 || responseCode == 410;
     }
