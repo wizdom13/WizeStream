@@ -59,6 +59,7 @@ public class NiconicoStreamExtractor extends StreamExtractor {
     private final NiconicoWatchDataCache niconicoWatchDataCache;
     private Document page = null;
     private String liveMessageServer;
+    private String liveStreamUrl;
     private JsonObject liveData;
     private Document liveResponse;
     private JsonObject liveDataRoot;
@@ -267,7 +268,8 @@ public class NiconicoStreamExtractor extends StreamExtractor {
         do {
             String liveUrl = nicoWebSocketClient.getUrl();
             liveMessageServer = nicoWebSocketClient.getServerUrl();
-            if (liveUrl != null && liveMessageServer != null) {
+            if (!Utils.isNullOrEmpty(liveUrl) && !Utils.isNullOrEmpty(liveMessageServer)) {
+                liveStreamUrl = liveUrl;
                 webSocketClient.close();
                 return;
             }
@@ -293,7 +295,8 @@ public class NiconicoStreamExtractor extends StreamExtractor {
     public List<VideoStream> getVideoStreams() throws IOException, ExtractionException {
         if (getStreamType() == StreamType.LIVE_STREAM) {
             final List<VideoStream> videoStreams = new ArrayList<>();
-            videoStreams.add(new VideoStream.Builder().setContent(getUrl(), true)
+            videoStreams.add(new VideoStream.Builder()
+                    .setContent(requireLiveStreamUrl(liveStreamUrl), true)
                     .setId("Niconico-" + getId() + "-live").setIsVideoOnly(false)
                     .setResolution("720p").setDeliveryMethod(DeliveryMethod.HLS).build()); // not really 720p, we just fetch the best
             return videoStreams;
@@ -426,7 +429,8 @@ public class NiconicoStreamExtractor extends StreamExtractor {
 
         JsonStringWriter resolutionObject = JsonWriter.string().object()
                 .array("outputs");
-        String audioResolutionName = watch.getObject("media").getObject("domand").getArray("audios").stream().filter(s -> ((JsonObject) s).getBoolean("isAvailable")).map(s -> (JsonObject) s).findFirst().get().getString("id");
+        final String audioResolutionName = requireAvailableDomandAudioId(
+                watch.getObject("media").getObject("domand").getArray("audios"));
         for (int i = 0; i < watch.getObject("media").getObject("domand").getArray("videos").size(); i++) {
             if (!watch.getObject("media").getObject("domand").getArray("videos").getObject(i).getBoolean("isAvailable")) {
                 continue;
@@ -439,6 +443,25 @@ public class NiconicoStreamExtractor extends StreamExtractor {
         final byte[] requestBody = resolutionObject.end().end().done()
                 .getBytes(StandardCharsets.UTF_8);
         fetchStreamSources(downloader, requestBody);
+    }
+
+    static String requireAvailableDomandAudioId(final JsonArray audios)
+            throws ContentNotAvailableException {
+        for (int i = 0; i < audios.size(); i++) {
+            final JsonObject audio = audios.getObject(i);
+            if (audio.getBoolean("isAvailable") && !Utils.isNullOrEmpty(audio.getString("id"))) {
+                return audio.getString("id");
+            }
+        }
+        throw new ContentNotAvailableException(
+                "No playable NicoNico audio track is available");
+    }
+
+    static String requireLiveStreamUrl(final String url) throws ParsingException {
+        if (Utils.isNullOrEmpty(url)) {
+            throw new ParsingException("Missing negotiated NicoNico live manifest URL");
+        }
+        return url;
     }
 
     private void fetchStreamSources(final Downloader downloader, final byte[] requestBody)
@@ -540,7 +563,7 @@ public class NiconicoStreamExtractor extends StreamExtractor {
     @Override
     public String getHlsUrl() throws ParsingException {
         if (getStreamType() == StreamType.LIVE_STREAM) {
-            return getUrl();
+            return requireLiveStreamUrl(liveStreamUrl);
         }
         return "";
     }
