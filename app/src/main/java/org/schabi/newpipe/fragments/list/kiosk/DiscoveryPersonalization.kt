@@ -29,19 +29,26 @@ internal data class DiscoveryRules(
     val hideShorts: Boolean = false,
     val hideLive: Boolean = false
 ) {
-    fun <T : InfoItem> apply(items: List<T>, watched: Set<String>): List<T> = items.filter { item ->
-        val text = searchableText(item)
-        val visibleStream = if (item is StreamInfoItem) {
-            (!hideWatched || "${item.serviceId}:${item.url}" !in watched) &&
-                (!hideShorts || !item.isShortFormContent) &&
-                (!hideLive || item.streamType !in setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM))
-        } else {
-            true
+    fun <T : InfoItem> apply(items: List<T>, watched: Set<String>, preserveProviderOrder: Boolean = false): List<T> {
+        val visible = items.filter { item ->
+            val text = searchableText(item)
+            val visibleStream = if (item is StreamInfoItem) {
+                (!hideWatched || "${item.serviceId}:${item.url}" !in watched) &&
+                    (!hideShorts || !item.isShortFormContent) &&
+                    (!hideLive || item.streamType !in setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM))
+            } else {
+                true
+            }
+            hidden.none { text.contains(it) } && visibleStream
         }
-        hidden.none { text.contains(it) } && visibleStream
-    }.sortedByDescending { item ->
-        val text = searchableText(item)
-        interests.count { text.contains(it) }
+        return if (preserveProviderOrder) {
+            visible
+        } else {
+            visible.sortedByDescending { item ->
+                val text = searchableText(item)
+                interests.count { text.contains(it) }
+            }
+        }
     }
 
     private fun searchableText(item: InfoItem): String {
@@ -60,6 +67,8 @@ class DiscoveryPersonalization private constructor(
     private val profileId: String
 ) {
     fun <T : InfoItem> apply(items: List<T>): List<T> = rules.apply(items, watched)
+
+    fun <T : InfoItem> apply(items: List<T>, preserveProviderOrder: Boolean): List<T> = rules.apply(items, watched, preserveProviderOrder)
 
     /** Restored and offscreen kiosks may hold settings from before another kiosk edited them. */
     fun isCurrent(context: Context): Boolean = profileId == ProfileManager.getActiveProfileId(context) && rules == rules(context)
