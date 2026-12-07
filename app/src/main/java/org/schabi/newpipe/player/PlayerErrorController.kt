@@ -146,7 +146,7 @@ internal class PlayerErrorController(
             player.reloadPlayQueueManager()
             return
         }
-        if (tryRecoverFromYouTubeAv1DecoderFailure(error)) {
+        if (tryRecoverFromYouTubeVideoDecoderFailure(error)) {
             return
         }
         if (tryRecoverFromYouTubeMediaUrlFailure(error)) {
@@ -637,7 +637,7 @@ internal class PlayerErrorController(
         player.restartForAudioTrackRecovery()
         return true
     }
-    private fun tryRecoverFromYouTubeAv1DecoderFailure(error: PlaybackException): Boolean {
+    private fun tryRecoverFromYouTubeVideoDecoderFailure(error: PlaybackException): Boolean {
         val item = player.playQueue?.item ?: return false
         if (!PlayerHttpErrorRecovery.isYouTubeService(item.serviceId)) {
             return false
@@ -651,8 +651,18 @@ internal class PlayerErrorController(
                 }
             }
             ?: return false
-        if (!PlayerHttpErrorRecovery.isRecoverableAv1DecoderInitFailure(
+        val rendererType = (error as? ExoPlaybackException)
+            ?.rendererFormat
+            ?.sampleMimeType
+            ?.let(MimeTypes::getTrackType)
+            ?: if (error.message?.contains("MediaCodecVideoRenderer") == true) {
+                C.TRACK_TYPE_VIDEO
+            } else {
+                C.TRACK_TYPE_UNKNOWN
+            }
+        if (!PlayerHttpErrorRecovery.isRecoverableVideoDecoderFailure(
                 error.errorCode,
+                rendererType,
                 stream
             )
         ) {
@@ -674,7 +684,7 @@ internal class PlayerErrorController(
 
         Log.w(
             Player.TAG,
-            "Retrying YouTube playback after AV1 decoder initialization failure " +
+            "Retrying YouTube playback after video decoder failure " +
                 "with a different codec family"
         )
         player.setRecovery()
