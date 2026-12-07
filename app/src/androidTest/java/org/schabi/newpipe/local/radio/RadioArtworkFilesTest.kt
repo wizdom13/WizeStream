@@ -46,6 +46,24 @@ class RadioArtworkFilesTest {
     }
 
     @Test
+    fun deletingProfileArtworkIsIdempotentAndPreservesOtherProfiles() {
+        val first = RadioArtworkFiles(root, "first")
+        val second = RadioArtworkFiles(root, "second")
+        val another = "https://radio.example/another"
+        first.replace(station, png(Color.RED).inputStream())
+        first.replace(another, png(Color.GREEN).inputStream())
+        second.replace(station, png(Color.BLUE).inputStream())
+
+        first.delete()
+        first.delete()
+
+        assertNull(first.read(station))
+        assertNull(first.read(another))
+        assertEquals(Color.BLUE, pixel(second.read(station)!!))
+        assertEquals(1, root.listFiles()!!.size)
+    }
+
+    @Test
     fun invalidReplacementKeepsExistingImageAndValidReplacementUpdatesIt() {
         val store = RadioArtworkFiles(root, "profile")
         store.replace(station, png(Color.RED).inputStream())
