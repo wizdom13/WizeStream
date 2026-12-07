@@ -1,11 +1,15 @@
 package org.schabi.newpipe.profiles
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayOutputStream
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -23,6 +27,7 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.feed.SavedSearchFeedManager
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager
+import org.schabi.newpipe.local.radio.RadioArtworkFiles
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
 import org.schabi.newpipe.testUtil.TestDatabase
 
@@ -41,8 +46,14 @@ class ProfileDeletionIsolationTest {
     @After
     fun tearDown() {
         try {
-            profileA?.let { ProfileManager.deleteProfile(context, it) }
-            profileB?.let { ProfileManager.deleteProfile(context, it) }
+            profileA?.let {
+                RadioArtworkFiles(context, it).delete()
+                ProfileManager.deleteProfile(context, it)
+            }
+            profileB?.let {
+                RadioArtworkFiles(context, it).delete()
+                ProfileManager.deleteProfile(context, it)
+            }
             ProfileManager.setActiveProfile(context, ProfileManager.DEFAULT_PROFILE_ID)
         } finally {
             if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
@@ -164,7 +175,18 @@ class ProfileDeletionIsolationTest {
             .create("Study search", SERVICE_ID, "privacy", emptyArray(), intArrayOf())
             .blockingGet()
 
+        val radioUrl = "https://radio.example/shared"
+        val firstArtwork = RadioArtworkFiles(context, first.id)
+        val secondArtwork = RadioArtworkFiles(context, second.id)
+        firstArtwork.replace(radioUrl, radioArtwork(Color.RED).inputStream())
+        secondArtwork.replace(radioUrl, radioArtwork(Color.BLUE).inputStream())
+        val retainedArtwork = requireNotNull(secondArtwork.read(radioUrl))
+        assertNotNull(firstArtwork.read(radioUrl))
+
         ProfileDeletionManager.deleteProfile(context, first.id).blockingAwait()
+
+        assertNull(firstArtwork.read(radioUrl))
+        assertArrayEquals(retainedArtwork, secondArtwork.read(radioUrl))
 
         assertNull(ProfileManager.getProfile(context, first.id))
         assertNotNull(ProfileManager.getProfile(context, second.id))
@@ -208,6 +230,18 @@ class ProfileDeletionIsolationTest {
                 ?.repeatCount
         )
         assertNotNull(database.streamDAO().getStreamDirect(SERVICE_ID, SHARED_VIDEO_URL))
+    }
+
+    private fun radioArtwork(color: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(color)
+            return ByteArrayOutputStream().also {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun remotePlaylist(profileId: String) = PlaylistRemoteEntity(
