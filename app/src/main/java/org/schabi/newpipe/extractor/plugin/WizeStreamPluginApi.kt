@@ -16,9 +16,10 @@ object WizeStreamPluginApi {
     const val API_VERSION_MINOR = 0
     const val PROFILE_PREFERENCES = "profile-preferences"
     const val MIXED_ITEM_KIOSKS = "mixed-item-kiosks"
+    const val KIOSK_FILTERS = "kiosk-filters"
 
     @JvmStatic
-    fun getSupportedCapabilities(): Set<String> = Collections.unmodifiableSet(setOf(PROFILE_PREFERENCES, MIXED_ITEM_KIOSKS))
+    fun getSupportedCapabilities(): Set<String> = Collections.unmodifiableSet(setOf(PROFILE_PREFERENCES, MIXED_ITEM_KIOSKS, KIOSK_FILTERS))
 
     @JvmStatic
     fun isApiCompatible(host: String, major: Int, minor: Int): Boolean = when (host) {

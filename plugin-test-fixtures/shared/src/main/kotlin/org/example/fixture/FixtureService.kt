@@ -40,7 +40,7 @@ import org.schabi.newpipe.extractor.subscription.SubscriptionExtractor
 import org.schabi.newpipe.extractor.suggestion.SuggestionExtractor
 
 /** Small real extractors whose entire transport is supplied by the instrumentation downloader. */
-class FixtureService(id: Int, name: String, private val base: String) : StreamingService(id, name, listOf(ServiceInfo.MediaCapability.VIDEO)) {
+open class FixtureService(id: Int, name: String, private val base: String) : StreamingService(id, name, listOf(ServiceInfo.MediaCapability.VIDEO)) {
     override fun getBaseUrl(): String = base
 
     override fun getStreamLHFactory(): LinkHandlerFactory = object : LinkHandlerFactory() {
