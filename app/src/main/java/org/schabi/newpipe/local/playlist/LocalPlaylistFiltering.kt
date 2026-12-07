@@ -22,15 +22,21 @@ object LocalPlaylistFiltering {
         sort: LocalPlaylistSortMode
     ): List<PlaylistStreamEntry> {
         val selection = StreamFilterSelection.parse(filters)
+        val hasQuery = ContextualSearchHelper.isActive(query)
+        if (!selection.isActive && !hasQuery) return LocalPlaylistSorting.sort(entries, sort)
         val filtered = entries.filter { entry ->
-            (!selection.isActive || selection.matches(entry)) && ContextualSearchHelper.matches(
-                query,
-                entry.streamEntity.title,
-                entry.streamEntity.uploader,
-                entry.streamEntity.localAlbum,
-                entry.streamEntity.localFolder,
-                noteSearchText[entry.streamId]
-            )
+            if (selection.isActive && !selection.matches(entry)) {
+                false
+            } else {
+                !hasQuery || ContextualSearchHelper.matches(
+                    query,
+                    entry.streamEntity.title,
+                    entry.streamEntity.uploader,
+                    entry.streamEntity.localAlbum,
+                    entry.streamEntity.localFolder,
+                    noteSearchText[entry.streamId]
+                )
+            }
         }
         return LocalPlaylistSorting.sort(filtered, sort)
     }
