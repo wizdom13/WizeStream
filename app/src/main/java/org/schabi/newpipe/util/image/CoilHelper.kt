@@ -35,6 +35,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.ktx.scale
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
 
 object CoilHelper {
@@ -334,6 +335,9 @@ object CoilHelper {
             .memoryCacheKey(cacheUrl?.let { if (softwareImages) "wizestream-software-backdrop:$it" else it })
             .diskCacheKey(cacheUrl)
             .apply {
+                // Capture privacy when constructing the request: a queued private image must
+                // not become disk-cacheable just because incognito is switched off later.
+                if (IncognitoMode.isEnabled(context)) diskCachePolicy(CachePolicy.DISABLED)
                 if (pluginHeaders != null) {
                     val headers = NetworkHeaders.Builder()
                     pluginHeaders.forEach { (name, value) -> headers.set(name, value) }
