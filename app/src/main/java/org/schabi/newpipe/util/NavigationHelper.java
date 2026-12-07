@@ -170,7 +170,7 @@ public final class NavigationHelper {
             return false;
         }
         final LocalMediaPlayQueue localQueue = (LocalMediaPlayQueue) playQueue;
-        if (!localQueue.containsLocalMedia() || !localQueue.shouldOpenQueueOnStart()) {
+        if (!localQueue.shouldOpenQueueOnStart() || !localQueue.containsLocalMedia()) {
             return false;
         }
 
