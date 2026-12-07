@@ -37,6 +37,7 @@ object PlayerActionVisibility {
         Action("boost", R.string.volume_boost, R.id.volumeBoostButton),
         Action("adjust", R.string.video_adjustments, R.id.videoAdjustmentsButton),
         Action("lock", R.string.player_touch_lock, R.id.touchLockButton),
+        Action("reverse_landscape", R.string.player_reverse_landscape, R.id.reverseLandscapeButton),
         Action("listen", R.string.enter_listen_mode, R.id.listenModeButton)
     )
     private val keys = actions.mapTo(mutableSetOf(), Action::key)

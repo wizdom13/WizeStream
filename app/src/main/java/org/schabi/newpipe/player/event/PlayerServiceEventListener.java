@@ -41,6 +41,10 @@ public interface PlayerServiceEventListener extends PlayerEventListener {
         onScreenRotationButtonClicked(fullscreen);
     }
 
+    /** Reverses the current landscape direction without toggling fullscreen. */
+    default void onReverseLandscapeRequested() {
+    }
+
     void onMoreOptionsLongClicked();
 
     /**
