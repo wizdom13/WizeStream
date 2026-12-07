@@ -223,6 +223,9 @@ internal class AndroidPeerDiscovery(
         return combinePeerDiscoveryCandidates(mdnsAddresses, subnetAddresses)
     }
 
+    /** Only used after a user-provided invitation has passed signature and identity checks. */
+    fun addressesForInvitation(peerId: String): List<String> = mdnsAddressesFor(peerId)
+
     private fun mdnsAddressesFor(peerId: String): List<String> {
         var requestResolution = false
         val now = System.currentTimeMillis()
