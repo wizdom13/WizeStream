@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="action_quick_profile_selector" type="id" />
+    <string name="quick_profile_toolbar_key" translatable="false">quick_profile_toolbar</string>
+    <string name="quick_profile_toolbar_title">Quick profile selector</string>
+    <string name="quick_profile_toolbar_summary">Show a profile switching action on the main toolbar.</string>
+</resources>
