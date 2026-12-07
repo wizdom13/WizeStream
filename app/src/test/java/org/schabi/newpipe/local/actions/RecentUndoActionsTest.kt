@@ -8,6 +8,16 @@ import org.junit.Test
 
 class RecentUndoActionsTest {
     @Test
+    fun displayedSnapshotContainsOnlyLabelsAndCannotKeepAnExpiredUndoAvailable() {
+        val store = UndoHistory(capacity = 1, maxAgeMillis = 100)
+        val id = store.record("one", "Playlist", { true }, now = 1000)
+        val displayed = store.snapshot("one", 1001)
+        assertEquals(listOf(UndoHistory.Summary(id, "Playlist")), displayed)
+        assertTrue(store.snapshot("one", 1101).isEmpty())
+        assertNull(store.claim(displayed.single().id, "one", 1101))
+    }
+
+    @Test
     fun journalIsProfileScopedBoundedAndExpires() {
         val store = UndoHistory(capacity = 2, maxAgeMillis = 100)
         val first = store.record("one", "A", { true }, now = 1000)

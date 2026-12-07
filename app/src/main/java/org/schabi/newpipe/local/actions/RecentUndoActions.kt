@@ -1,11 +1,15 @@
 package org.schabi.newpipe.local.actions
 
+import android.os.SystemClock
+
 /** Volatile, bounded undo journal; only operations with concurrency guards should be registered. */
 internal class UndoHistory(
     private val capacity: Int = 20,
     private val maxAgeMillis: Long = 5 * 60_000L
 ) {
-    data class Entry(
+    data class Summary(val id: Long, val title: String)
+
+    private data class Entry(
         val id: Long,
         val profile: String,
         val title: String,
@@ -26,9 +30,9 @@ internal class UndoHistory(
     }
 
     @Synchronized
-    fun snapshot(profile: String, now: Long): List<Entry> {
+    fun snapshot(profile: String, now: Long): List<Summary> {
         prune(now)
-        return entries.filter { it.profile == profile && !it.claimed }
+        return entries.filter { it.profile == profile && !it.claimed }.map { Summary(it.id, it.title) }
     }
 
     @Synchronized
@@ -56,17 +60,17 @@ internal object RecentUndoActions {
 
     @JvmStatic
     fun record(profile: String, title: String, undo: () -> Boolean): Long {
-        return store.record(profile, title, undo, System.currentTimeMillis())
+        return store.record(profile, title, undo, SystemClock.elapsedRealtime())
     }
 
     @JvmStatic
-    fun snapshot(profile: String): List<UndoHistory.Entry> {
-        return store.snapshot(profile, System.currentTimeMillis())
+    fun snapshot(profile: String): List<UndoHistory.Summary> {
+        return store.snapshot(profile, SystemClock.elapsedRealtime())
     }
 
     @JvmStatic
     fun claim(id: Long, profile: String): (() -> Boolean)? {
-        return store.claim(id, profile, System.currentTimeMillis())
+        return store.claim(id, profile, SystemClock.elapsedRealtime())
     }
 
     @JvmStatic
