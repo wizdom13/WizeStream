@@ -169,7 +169,9 @@ internal class PlayerMetadataController(
         thumbnailController.load(info)
         // The recommendation model is serialized to preferences; do not perform that work
         // on the playback event thread when a new video's metadata arrives.
-        RecommendationWorkDispatcher.observe(context, info.relatedItems.orEmpty())
+        if (!player.isPlaybackHistoryPrivate()) {
+            RecommendationWorkDispatcher.observe(context, info.relatedItems.orEmpty())
+        }
         historyController.registerViewed()
 
         player.notifyMetadataUpdateToListeners()

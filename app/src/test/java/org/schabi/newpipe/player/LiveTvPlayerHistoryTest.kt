@@ -34,6 +34,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.local.history.HistoryRecordManager
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -89,6 +90,7 @@ class LiveTvPlayerHistoryTest {
             doReturn(Maybe.just(1L)).`when`(writer).onViewed(any(PlayQueueItem::class.java) ?: channel)
         }
         controller = PlayerHistoryController(player)
+        controller.beginQueue(requireNotNull(selectedQueue))
     }
 
     @After
@@ -144,6 +146,7 @@ class LiveTvPlayerHistoryTest {
 
         val next = tv("next")
         selectedQueue = LocalMediaPlayQueue(listOf(next), 0)
+        controller.beginQueue(requireNotNull(selectedQueue))
         controller.onPlaybackEvents() // The engine still exposes the retired queue's item.
         loaded = LocalMediaItemTag.of(tv("next")).asMediaItem()
         controller.onPlaybackEvents() // A stale visit may also have the same URL.
@@ -166,16 +169,35 @@ class LiveTvPlayerHistoryTest {
         playing = true
         for (item in listOf(local, radio)) {
             selectedQueue = LocalMediaPlayQueue(listOf(item), 0)
+            controller.beginQueue(requireNotNull(selectedQueue))
             loaded = LocalMediaItemTag.of(item).asMediaItem()
             controller.onPlaybackEvents()
         }
         val remote = PlayQueueItem(StreamInfoItem(0, "https://video.example/watch", "Video", StreamType.VIDEO_STREAM))
         selectedQueue = LocalMediaPlayQueue(listOf(remote), 0)
+        controller.beginQueue(requireNotNull(selectedQueue))
         loaded = MediaItem.fromUri(remote.url)
         controller.onPlaybackEvents()
         loaded = LocalMediaItemTag.of(channel).asMediaItem()
         controller.onPlaybackEvents() // A late TV event cannot override the new remote selection.
         assertWrites()
+    }
+
+    @Test
+    fun privateTvQueueDoesNotWriteAfterLeavingIncognitoButNewPublicQueueCan() {
+        IncognitoMode.setEnabled(context, true)
+        IncognitoMode.setEnabled(context, false)
+        playing = true
+        loaded = LocalMediaItemTag.of(channel).asMediaItem()
+        controller.onPlaybackEvents()
+        assertWrites()
+
+        val next = tv("public")
+        selectedQueue = LocalMediaPlayQueue(listOf(next), 0)
+        controller.beginQueue(requireNotNull(selectedQueue))
+        loaded = LocalMediaItemTag.of(next).asMediaItem()
+        controller.onPlaybackEvents()
+        assertWrites(next)
     }
 
     private fun assertWrites(vararg expected: PlayQueueItem) {
