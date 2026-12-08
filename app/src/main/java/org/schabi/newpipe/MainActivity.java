@@ -200,6 +200,8 @@ public class MainActivity extends AppCompatActivity {
     private org.schabi.newpipe.support.CommunityReviewPromptController
             communityReviewPromptController;
     private boolean searchNavigationActive;
+    private final MainNavigationOwnership mainNavigationOwnership = new MainNavigationOwnership();
+    private final Object searchNavigationOwner = new Object();
     private int lastMainTabPosition;
     private int pendingMainTabPosition = -1;
     private MainNavigationChrome navigationChrome;
@@ -1251,7 +1253,32 @@ public class MainActivity extends AppCompatActivity {
         return pendingPosition;
     }
 
+    /**
+     * Claim ownership of the shared Home navigation controls.
+     * @param owner the token of the Home navigation owner
+     * @return true when Home needs to populate the activity-owned controls again
+     */
+    public boolean claimHomeNavigation(@NonNull final Object owner) {
+        final boolean changed = mainNavigationOwnership.claim(owner);
+        if (changed) {
+            searchNavigationActive = false;
+            if (navigationChrome != null) {
+                resetSearchNavigationContentInsets();
+            }
+        }
+        return changed;
+    }
+
+    public boolean ownsHomeNavigation(@NonNull final Object owner) {
+        return mainNavigationOwnership.owns(owner);
+    }
+
+    public void releaseHomeNavigation(@NonNull final Object owner) {
+        mainNavigationOwnership.release(owner);
+    }
+
     public void showMainNavigationForSearch() {
+        mainNavigationOwnership.claim(searchNavigationOwner);
         searchNavigationActive = true;
         final List<Tab> tabs = TabsManager.getManager(this).getVisibleTabs();
         if (tabs.isEmpty()) {
@@ -1311,7 +1338,10 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         searchNavigationActive = false;
-        hideSearchNavigationViews();
+        if (mainNavigationOwnership.owns(searchNavigationOwner)) {
+            hideSearchNavigationViews();
+            mainNavigationOwnership.release(searchNavigationOwner);
+        }
     }
 
     private void hideSearchNavigationViews() {
@@ -1349,6 +1379,9 @@ public class MainActivity extends AppCompatActivity {
         navigation.setTranslationX(0.0f);
         navigation.setTranslationY(0.0f);
         navigation.setOnItemSelectedListener(item -> {
+            if (!mainNavigationOwnership.owns(searchNavigationOwner)) {
+                return false;
+            }
             final int position = item.getItemId() - SEARCH_NAVIGATION_ITEM_ID_BASE;
             if (position < 0 || position >= tabs.size()) {
                 return false;
