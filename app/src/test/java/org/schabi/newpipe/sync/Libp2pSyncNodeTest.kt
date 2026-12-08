@@ -260,6 +260,61 @@ class Libp2pSyncNodeTest {
     }
 
     @Test
+    fun `restarting the same listener retains trusted pairing and resumes synchronization`() {
+        val tabletState = InMemorySyncStateRepository()
+        val phoneState = InMemorySyncStateRepository()
+        val tabletId = tabletState.loadOrCreateIdentity().peerId.toBase58()
+        val phoneId = phoneState.loadOrCreateIdentity().peerId.toBase58()
+        val tabletSubscriptions = TestSubscriptionSyncStore(tabletId)
+        val phoneSubscriptions = TestSubscriptionSyncStore(phoneId)
+        val tablet = Libp2pSyncNode(
+            stateRepository = tabletState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Restartable tablet",
+            advertisedAddressProvider = ::loopbackAddresses,
+            subscriptionSyncEngine = SubscriptionSyncEngine(tabletSubscriptions),
+            listenAddress = TEST_LISTEN_ADDRESS
+        )
+        val phone = Libp2pSyncNode(
+            stateRepository = phoneState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Test phone",
+            advertisedAddressProvider = ::loopbackAddresses,
+            peerAddressResolver = { tablet.advertisedAddresses() },
+            subscriptionSyncEngine = SubscriptionSyncEngine(phoneSubscriptions),
+            listenAddress = TEST_LISTEN_ADDRESS
+        )
+        try {
+            tablet.start()
+            val firstAddresses = tablet.advertisedAddresses()
+            tablet.start()
+            assertEquals(firstAddresses, tablet.advertisedAddresses())
+            phone.start()
+            val trustedTablet = phone.pair(tablet.createPairingCode())
+            phone.syncSubscriptions(trustedTablet)
+
+            tablet.stop()
+            tablet.stop()
+            assertEquals(listOf(phoneId), tabletState.getTrustedPeers().map { it.peerId })
+            assertEquals(listOf(tabletId), phoneState.getTrustedPeers().map { it.peerId })
+
+            tabletSubscriptions.add(0, TABLET_SUBSCRIPTION_URL)
+            phoneSubscriptions.add(0, PHONE_SUBSCRIPTION_URL)
+            tablet.start(allowEphemeralFallback = true)
+            val refreshed = phone.refreshPeerAddresses(trustedTablet) ?: trustedTablet
+            assertEquals(tabletId, refreshed.peerId)
+            assertEquals(tablet.advertisedAddresses().toSet(), refreshed.addresses.toSet())
+            phone.syncSubscriptions(refreshed)
+
+            assertEquals(setOf(TABLET_SUBSCRIPTION_URL, PHONE_SUBSCRIPTION_URL), tabletSubscriptions.subscriptionUrls)
+            assertEquals(tabletSubscriptions.subscriptionUrls, phoneSubscriptions.subscriptionUrls)
+        } finally {
+            phone.stop()
+            tablet.stop()
+        }
+    }
+
+    @Test
     fun `paired nodes exchange playlists over a Noise authenticated stream`() {
         val tabletState = InMemorySyncStateRepository()
         val phoneState = InMemorySyncStateRepository()
