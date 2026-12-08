@@ -51,6 +51,9 @@ internal object DeviceSyncTransportRecovery {
         fun <V> step(label: String, action: () -> V): Result<V> {
             val start = clock?.invoke()
             val outcome = runCatching(action)
+            if (causes(outcome.exceptionOrNull()).any { it is InterruptedException }) {
+                Thread.currentThread().interrupt()
+            }
             if (start != null && clock != null) {
                 val status = if (outcome.isSuccess && outcome.getOrNull() == null) {
                     "no result"
