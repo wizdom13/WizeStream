@@ -1,6 +1,7 @@
 package org.schabi.newpipe.local.subscription.dialog
 
 import android.app.Dialog
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -21,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.evernote.android.state.State
+import com.google.android.material.color.MaterialColors
 import com.livefront.bridge.Bridge
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.OnItemClickListener
@@ -44,6 +46,7 @@ import org.schabi.newpipe.local.subscription.item.PickerSubscriptionItem
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.ModalDialogSizing
 import org.schabi.newpipe.util.ThemeHelper
+import org.schabi.newpipe.views.AccentColorPicker
 
 class FeedGroupDialog : DialogFragment(), BackPressable {
     private var modalSizing: ModalDialogSizing? = null
@@ -57,6 +60,15 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
     private var groupId: Long = NO_GROUP_SELECTED
     private var groupIcon: FeedGroupIcon? = null
     private var groupSortOrder: Long = -1
+    private var colorPicker: AccentColorPicker? = null
+
+    @State
+    @JvmField
+    var colorEdited = false
+
+    @State
+    @JvmField
+    var colorDraft = 0
 
     sealed class ScreenState : Serializable {
         data object InitialScreen : ScreenState()
@@ -210,6 +222,8 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         }
 
         setupIconPicker()
+        colorPicker = AccentColorPicker(requireContext())
+        updateColorPreview()
         setupListeners()
 
         showScreen(currentScreen)
@@ -222,6 +236,8 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
     }
 
     override fun onDestroyView() {
+        colorPicker?.close()
+        colorPicker = null
         super.onDestroyView()
         feedGroupCreateBinding.subscriptionsSelectorList.adapter = null
         feedGroupCreateBinding.iconSelector.adapter = null
@@ -248,6 +264,15 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
 
     private fun setupListeners() {
         feedGroupCreateBinding.deleteButton.setOnClickListener { showScreen(DeleteScreen) }
+        feedGroupCreateBinding.groupColorButton.setOnClickListener {
+            colorPicker?.show(colorDraft.takeIf { it != 0 }) { color ->
+                if (_feedGroupCreateBinding != null) {
+                    colorEdited = true
+                    colorDraft = color ?: 0
+                    updateColorPreview()
+                }
+            }
+        }
 
         feedGroupCreateBinding.cancelButton.setOnClickListener {
             when (currentScreen) {
@@ -343,8 +368,8 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         }
 
         when (groupId) {
-            NO_GROUP_SELECTED -> viewModel.createGroup(name, icon, selectedSubscriptions)
-            else -> viewModel.updateGroup(name, icon, selectedSubscriptions, groupSortOrder)
+            NO_GROUP_SELECTED -> viewModel.createGroup(name, icon, selectedSubscriptions, colorDraft.takeIf { it != 0 })
+            else -> viewModel.updateGroup(name, icon, selectedSubscriptions, groupSortOrder, colorEdited, colorDraft.takeIf { it != 0 })
         }
     }
 
@@ -353,6 +378,10 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         val name = feedGroupEntity?.name ?: ""
         groupIcon = feedGroupEntity?.icon
         groupSortOrder = feedGroupEntity?.sortOrder ?: -1
+        if (!colorEdited) {
+            colorDraft = viewModel.groupColor() ?: 0
+        }
+        updateColorPreview()
 
         val feedGroupIcon = selectedIcon ?: icon
         feedGroupCreateBinding.iconPreview.setIconResource(feedGroupIcon.getDrawableRes())
@@ -361,6 +390,19 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
             feedGroupCreateBinding.groupNameInput.setText(name)
         }
         updateConfirmButtonState()
+    }
+
+    private fun updateColorPreview() {
+        val binding = _feedGroupCreateBinding ?: return
+        val preview = binding.iconPreview
+        val color = colorDraft.takeIf { it != 0 }
+        val background = MaterialColors.getColor(preview, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val defaultTint = MaterialColors.getColor(preview, com.google.android.material.R.attr.colorPrimary)
+        preview.iconTint = ColorStateList.valueOf(color?.let { AccentColorPicker.readable(it, background, 3.0) } ?: defaultTint)
+        binding.groupColorButton.text = getString(
+            R.string.feed_group_color_value,
+            color?.let(AccentColorPicker::format) ?: getString(R.string.accent_color_default)
+        )
     }
 
     private val subscriptionPickerItemListener = OnItemClickListener { item, view ->
@@ -594,6 +636,7 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
     }
 
     private fun disableInput() {
+        _feedGroupCreateBinding?.groupColorButton?.isEnabled = false
         _feedGroupCreateBinding?.deleteButton?.isEnabled = false
         _feedGroupCreateBinding?.confirmButton?.isEnabled = false
         _feedGroupCreateBinding?.cancelButton?.isEnabled = false
