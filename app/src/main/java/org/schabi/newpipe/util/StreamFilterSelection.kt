@@ -34,7 +34,7 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         stream.uploadDate?.offsetDateTime(),
         stream.isShortFormContent,
         stream.upcomingStatus,
-        contentCategory,
+        contentCategory ?: HistoryContentCategory.fromStream(stream.serviceId, stream.streamType, null, !stream.albumUrl.isNullOrBlank()),
         state,
         includeAudio
     )
@@ -151,7 +151,7 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
             shortFormContent,
             upcomingStatus,
             contentCategory,
-            if (needsStreamStates) StreamStateEntity(streamId, progressMillis) else null,
+            if (needsStreamStates && progressMillis > 0) StreamStateEntity(streamId, progressMillis) else null,
             includeAudio = true
         )
     }

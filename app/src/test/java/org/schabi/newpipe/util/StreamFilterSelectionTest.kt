@@ -207,6 +207,28 @@ class StreamFilterSelectionTest {
         assertTrue(StreamFilterSelection.parse("TRACKS,UNWATCHED").matches(track))
     }
 
+    @Test
+    fun explicitProviderTracksMatchRemoteFiltersAndSavedCategoriesMatchSingleFilters() {
+        val bandcamp = StreamInfoItem(org.schabi.newpipe.extractor.ServiceList.Bandcamp.serviceId, "https://example.com/track/song", "Song", StreamType.AUDIO_STREAM)
+        val tracks = StreamFilterSelection.parse("TRACKS")
+        assertTrue(tracks.matches(bandcamp, null))
+        assertTrue(StreamListFilter.matches(StreamListFilter.TRACKS, bandcamp, null))
+        assertFalse(tracks.matches(stream(StreamType.AUDIO_STREAM), null))
+        val entry = historyEntry(StreamType.AUDIO_STREAM, "PODCASTS")
+        assertTrue(StreamListFilter.matches(StreamListFilter.PODCASTS, entry))
+        assertFalse(StreamListFilter.matches(StreamListFilter.TRACKS, entry))
+    }
+
+    @Test
+    fun missingHistoryProgressDoesNotMarkUnknownDurationAsWatched() {
+        val entry = historyEntry(StreamType.LIVE_STREAM, null).let {
+            it.copy(streamEntity = it.streamEntity.copy(duration = -1))
+        }
+        assertTrue(StreamFilterSelection.parse("UNWATCHED").matches(entry))
+        assertFalse(StreamFilterSelection.parse("WATCHED").matches(entry))
+        assertFalse(StreamListFilter.matches(StreamListFilter.WATCHED, entry))
+    }
+
     private fun historyEntry(type: StreamType, category: String?): StreamStatisticsEntry = StreamStatisticsEntry(
         StreamEntity(
             serviceId = 0,
