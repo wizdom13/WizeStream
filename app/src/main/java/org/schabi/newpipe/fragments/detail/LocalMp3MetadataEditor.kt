@@ -39,11 +39,11 @@ internal class LocalMp3MetadataEditor(
     ) { destination ->
         val values = pending
         pending = null
-        if (destination != null && values?.size == 6) export(destination, values)
+        if (destination != null && values?.size == 7) export(destination, values)
     }
 
     fun restore(state: Bundle?) {
-        pending = state?.getStringArray(STATE_KEY)?.takeIf { it.size == 6 }
+        pending = state?.getStringArray(STATE_KEY)?.takeIf { it.size == 7 }
     }
 
     fun save(state: Bundle) {
@@ -56,7 +56,8 @@ internal class LocalMp3MetadataEditor(
     }
 
     fun add(parent: LinearLayout, metadata: LocalMediaTechnicalMetadata, identity: String, profileId: String) {
-        if (identity.isBlank() || item().mimeType?.lowercase() !in setOf("audio/mpeg", "audio/mp3")) return
+        val sourceItem = item()
+        if (identity.isBlank() || sourceItem.mimeType?.lowercase() !in setOf("audio/mpeg", "audio/mp3")) return
         parent.addView(
             MaterialButton(parent.context).apply {
                 setText(R.string.local_mp3_edit_copy)
@@ -64,14 +65,14 @@ internal class LocalMp3MetadataEditor(
                     if (pending == null && job?.isActive != true &&
                         ProfileManager.getActiveProfileId(context) == profileId
                     ) {
-                        show(metadata, identity, profileId)
+                        show(sourceItem, metadata, identity, profileId)
                     }
                 }
             }
         )
     }
 
-    private fun show(metadata: LocalMediaTechnicalMetadata, identity: String, profileId: String) {
+    private fun show(sourceItem: PlayQueueItem, metadata: LocalMediaTechnicalMetadata, identity: String, profileId: String) {
         val context = fragment.requireContext()
         val form = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -79,7 +80,7 @@ internal class LocalMp3MetadataEditor(
             setPadding(padding, 0, padding, 0)
         }
         val fields = listOf(
-            R.string.local_mp3_edit_title to item().title,
+            R.string.local_mp3_edit_title to sourceItem.title,
             R.string.local_mp3_edit_artist to metadata.artist,
             R.string.local_mp3_edit_album to metadata.album,
             R.string.local_mp3_edit_genre to metadata.genre
@@ -101,7 +102,7 @@ internal class LocalMp3MetadataEditor(
             .setPositiveButton(R.string.local_mp3_edit_save) { _, _ ->
                 val values = fields.map { it.text.toString().trim() }
                 if (values.any { it.isNotEmpty() }) {
-                    pending = (values + listOf(identity, profileId)).toTypedArray()
+                    pending = (values + listOf(identity, profileId, sourceItem.url)).toTypedArray()
                     try {
                         createDocument.launch("edited-audio.mp3")
                     } catch (_: Exception) {
@@ -114,7 +115,8 @@ internal class LocalMp3MetadataEditor(
 
     private fun export(destination: Uri, values: Array<String>) {
         val context = fragment.context?.applicationContext ?: return
-        val source = Uri.parse(item().url)
+        // The picker may return after the player has advanced to a different item.
+        val source = Uri.parse(values[6])
         val profileId = values[5]
         job = fragment.lifecycleScope.launch {
             val result = try {
