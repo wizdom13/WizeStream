@@ -67,8 +67,8 @@ import org.schabi.newpipe.settings.tabs.HomeNavigationMode;
 import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.HomeStartupTab;
 import org.schabi.newpipe.settings.tabs.HomeTabGroupIconSync;
+import org.schabi.newpipe.settings.tabs.HomeTabAccentBinder;
 import org.schabi.newpipe.settings.tabs.HomeTabPresentation;
-import org.schabi.newpipe.settings.tabs.HomeTabTooltipBinder;
 import org.schabi.newpipe.settings.tabs.PodcastHome;
 import org.schabi.newpipe.settings.tabs.Tab;
 import org.schabi.newpipe.settings.tabs.TabletNavigationPositionResolver;
@@ -596,9 +596,10 @@ public class MainFragment extends BaseFragment
             if (tabToSet != null) {
                 final Tab tab = tabsList.get(i);
                 final String customLabel = homeTabPresentation.getLabels().get(i);
-                HomeTabTooltipBinder.bind(tabToSet,
+                HomeTabAccentBinder.bindTab(tabToSet,
                         customLabel == null ? tab.getTabName(requireContext()) : customLabel,
-                        getSafeTabIconRes(tab), homeTabPresentation.getMode());
+                        getSafeTabIconRes(tab), homeTabPresentation.getMode(),
+                        homeTabPresentation.getColors().get(i));
             }
         }
     }
@@ -945,9 +946,10 @@ public class MainFragment extends BaseFragment
 
         final Menu menu = bottomNavigation.getMenu();
         menu.clear();
-        if (tabsList.size() > getNavigationItemLimit()) {
+        if (homeTabPresentation == null || tabsList.size() > getNavigationItemLimit()) {
             return;
         }
+        HomeTabAccentBinder.prepareNavigation(bottomNavigation, homeTabPresentation.getColors());
 
         for (int i = 0; i < tabsList.size(); i++) {
             final Tab tab = tabsList.get(i);
@@ -959,6 +961,8 @@ public class MainFragment extends BaseFragment
             if (getNavigationPresentationMode() != HomeTabPresentation.DisplayMode.TEXT_ONLY) {
                 item.setIcon(getSafeTabIconRes(tab));
             }
+            HomeTabAccentBinder.bindNavigationItem(bottomNavigation, item,
+                    homeTabPresentation.getColors().get(i));
             item.setCheckable(true);
             MenuItemCompat.setContentDescription(item,
                     customLabel == null ? tabName : customLabel);
