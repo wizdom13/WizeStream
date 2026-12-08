@@ -19,6 +19,7 @@ object PlaylistAppendAction {
     @JvmStatic
     @SuppressLint("CheckResult")
     fun start(context: Context, manager: LocalPlaylistManager, playlist: PlaylistDuplicatesEntry, streams: List<StreamEntity>) {
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)) return
         val application = context.applicationContext
         val accepted = streams.map { it.copy() }
         val playlistId = playlist.uid

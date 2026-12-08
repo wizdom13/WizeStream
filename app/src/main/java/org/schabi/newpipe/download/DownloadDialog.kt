@@ -667,6 +667,7 @@ class DownloadDialog() :
     }
 
     private fun prepareSelectedDownload() {
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(dialogContext)) return
         val mainStorage: StoredDirectoryHelper?
         var outputPlan: DownloadOutputPlan
         val selectedMediaType: String

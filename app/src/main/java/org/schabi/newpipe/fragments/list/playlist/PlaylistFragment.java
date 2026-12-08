@@ -878,6 +878,10 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     }
 
     private void onBookmarkClicked() {
+        if (playlistEntity == null && !org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                .allowUserSave(requireContext())) {
+            return;
+        }
         if (isBookmarkButtonReady == null || !isBookmarkButtonReady.get()
                 || remotePlaylistManager == null
                 || (playlistEntity == null && currentInfo == null)
