@@ -1,0 +1,1 @@
+Customize Home tabs, sidebar and group colors. Improve large History and playlist loading, image cache limits, fullscreen orientation, DVR, Device Sync and incognito privacy. Add bulk watched actions with undo, radio controls, plugin kiosk filters and embedded subtitle metadata. Native MP3 remains opt-in; plugin isolation is not enabled.
