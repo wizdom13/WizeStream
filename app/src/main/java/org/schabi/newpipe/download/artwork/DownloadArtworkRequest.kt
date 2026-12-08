@@ -89,6 +89,7 @@ internal object DownloadArtworkImages {
 
     /** Compare advertised candidates at their actual resolution, preserving JPEG/PNG source bytes. */
     fun fetch(request: DownloadArtworkRequest, cancelled: () -> Boolean): AudioArtwork? {
+        if (cancelled()) return null
         if (request.imageUrls.isEmpty()) {
             DownloadArtworkDiagnostics.report("no_thumbnail_candidates")
             return null
@@ -140,10 +141,10 @@ internal object DownloadArtworkImages {
                 if (!cancelled()) DownloadArtworkDiagnostics.report("thumbnail_fetch_failed", it)
             }.also { request.activeCall = null }.getOrNull()
         }
-        if (!cancelled()) {
-            if (System.nanoTime() >= deadline) DownloadArtworkDiagnostics.report("thumbnail_time_budget_exhausted")
-            if (selected == null) DownloadArtworkDiagnostics.report("no_valid_thumbnail")
-        }
+        // Budget expiry may preserve a valid fallback, but explicit cancellation must not.
+        if (cancelled()) return null
+        if (System.nanoTime() >= deadline) DownloadArtworkDiagnostics.report("thumbnail_time_budget_exhausted")
+        if (selected == null) DownloadArtworkDiagnostics.report("no_valid_thumbnail")
         return selected
     }
 
