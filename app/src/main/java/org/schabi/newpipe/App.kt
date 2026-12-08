@@ -13,6 +13,8 @@ import androidx.core.content.getSystemService
 import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
@@ -251,6 +253,15 @@ open class App :
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(this, imageMemoryCachePercent(isLowRamDevice))
+                    .build()
+            }
+            .diskCache {
+                // Reuse Coil's existing cache directory. Only its own eviction policy
+                // may remove entries; never recursively delete the application's cache.
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("image_cache"))
+                    .maxSizePercent(0.02)
+                    .maximumMaxSizeBytes(ProcessCacheBudget.imageDiskMaxBytes(isLowRamDevice))
                     .build()
             }
             .crossfade(true)
