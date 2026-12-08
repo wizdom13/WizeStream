@@ -12,6 +12,10 @@ internal object YoutubeStoryboardParser {
     private const val MAX_TOTAL_URL_LENGTH = 2_000_000L
     private const val MAX_SPRITE_PIXELS = 16_000_000L
 
+    /** Reject unbounded optional metadata before keeping it beyond the response callback. */
+    @JvmStatic
+    fun retainableSpec(value: String?): String? = value?.takeIf { it.length <= MAX_SPEC_LENGTH && it.isNotBlank() }
+
     @JvmStatic
     fun select(preferred: String?, web: String?): List<Frameset> {
         return parse(preferred).ifEmpty { if (web == preferred) emptyList() else parse(web) }
