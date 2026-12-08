@@ -5,6 +5,11 @@ abi="${1:?ABI required}"
 library="${2:?ELF library required}"
 toolchain="${3:?NDK LLVM bin directory required}"
 metadata="${4:?Evidence directory required}"
+encoder="${5:-NativeMp3ProbeEncoder}"
+case "$encoder" in
+  NativeMp3ProbeEncoder|NativeLamePcmEncoder) ;;
+  *) exit 2 ;;
+esac
 case "$abi" in
   arm64-v8a) machine='AArch64'; class='ELF64'; alignment=16384 ;;
   armeabi-v7a) machine='ARM'; class='ELF32'; alignment=4096 ;;
@@ -27,7 +32,7 @@ for segment in "${segments[@]}"; do
     fi
 done
 for symbol in nativeCreate nativeEncode nativeFinish nativeClose; do
-    grep -Eq "[[:space:]]Java_us_shandian_giga_postprocessing_NativeMp3ProbeEncoder_${symbol}$" "$metadata/exports.txt"
+    grep -Eq "[[:space:]]Java_us_shandian_giga_postprocessing_${encoder}_${symbol}$" "$metadata/exports.txt"
 done
 if grep -Eq '[[:space:]]lame_' "$metadata/exports.txt"; then
     echo 'Unexpected exported LAME implementation symbol' >&2

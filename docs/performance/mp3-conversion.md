@@ -90,3 +90,38 @@ Source provenance: https://sourceforge.net/projects/lame/files/lame/3.100/lame-3
 (LAME 3.100, LGPL-2.0-or-later). The pinned archive and license can be obtained
 from that release; https://download.videolan.org/pub/contrib/lame/ mirrors the
 same archive. No prebuilt native binaries are committed.
+
+## Opt-in application encoder candidate
+
+This draft connects the tested native LAME bridge to the normal MP3 conversion
+pipeline, but **normal releases remain Java-only**. Build the candidate library
+for each ABI required by the target APK, then opt in explicitly:
+
+```sh
+bash scripts/build-native-mp3-probe.sh x86_64 candidate
+./gradlew :app:assembleDebug -PnativeMp3Candidate=true
+```
+
+The native library is loaded only for the opted-in APK. If the library is missing
+or initialization fails, Java LAME is used before PCM is written. A native
+encoding failure after output begins discards the temporary result and restarts
+from the unchanged download; cancellation and storage errors are not treated as
+encoder fallback conditions. Existing metadata and final replacement paths are
+retained. Native LAME's license and pinned source reference are included in the
+candidate assets. Do not distribute the candidate as a production release before
+completing corresponding-source/relinking obligations, license review, release
+reproducibility, installed ABI tests, end-to-end conversion and cancellation tests,
+and physical ARM device performance measurements.
+
+### Candidate-specific automated qualification
+
+The `Native MP3 application candidate` workflow builds the actual application JNI
+library for ARM64, ARMv7 and x86-64, checks its exports and ELF alignment, and
+runs the mono/stereo candidate test on an API 35 emulator with
+`-PnativeMp3Candidate=true`. The required-test flag fails instead of skipping
+if the application backend was not enabled; the test also requires the native
+encoder and its packaged source/license assets. The workflow checks the debug
+APK for the expected candidate library and absence of the instrumentation probe.
+These are candidate checks only, not evidence of physical ARM-device results,
+end-to-end cancellation/metadata verification, release reproducibility with
+native code, or completed distribution-license review.
