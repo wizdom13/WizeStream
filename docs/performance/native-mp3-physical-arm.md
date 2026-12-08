@@ -1,0 +1,30 @@
+# Physical ARM native MP3 benchmark
+
+Use a physical ARM test phone, with USB debugging enabled and exactly one authorized
+device attached. Use a disposable debug installation (application ID ends in
+`.debug`); do not replace the installed production app. Run from the same clean
+commit after the end-to-end qualification change has supplied the backend timing log.
+Use the pinned NDK and normal Android build toolchain.
+
+```sh
+bash scripts/benchmark-native-mp3-device.sh java /tmp/wizestream-mp3
+bash scripts/benchmark-native-mp3-device.sh native /tmp/wizestream-mp3
+```
+
+The script performs a warm-up and three measured production conversions of the same
+30-second stereo PCM WAV at 44.1 kHz and 192 kbps. It verifies output duration,
+sample rate, channels, estimated bitrate, mission completion, and the completed
+backend in every conversion log. The result includes device model, SDK, ABI,
+commit and timings without a serial number or personal media. No log buffer is cleared.
+
+Keep charging, battery range, background load and thermal conditions matched; cool
+the phone between runs and repeat in reversed order. Record an operator confirmation
+that the device is physical; the emulator checks are only conservative guards.
+Compare medians and individual trials, and report any fallback, failure or mismatch
+instead of treating that run as accepted.
+
+The PCM fixture measures the actual postprocessor, but does not characterize long
+compressed AAC/Opus sources, SAF providers or every ABI. Those workloads, installed
+ARMv7/ARM64 compatibility, and real-device cancellation/recovery remain acceptance
+requirements. This harness has not produced physical-device results. Do not enable
+the native backend by default based on emulator timing or cross-compilation alone.
