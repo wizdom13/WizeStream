@@ -55,6 +55,7 @@ public class YoutubeMetadataTimeoutRecoveryTest {
     private boolean retryFails;
     private boolean metadataStartedBeforePrimary;
     private String playerBody = PLAYER;
+    private String webPlayerBody;
 
     @Before
     public void setUp() throws Exception {
@@ -97,7 +98,10 @@ public class YoutubeMetadataTimeoutRecoveryTest {
                         asyncMetadataRequests++;
                         callback.onError(new SocketTimeoutException("fixture metadata timeout"));
                     } else if (request.url().contains("/player?")) {
-                        callback.onSuccess(response(request, playerBody));
+                        callback.onSuccess(response(request,
+                                webPlayerBody != null
+                                        && request.url().contains("storyboards,videoDetails")
+                                        ? webPlayerBody : playerBody));
                     } else {
                         throw new AssertionError("Unexpected async request: " + request.url());
                     }
@@ -166,6 +170,46 @@ public class YoutubeMetadataTimeoutRecoveryTest {
         assertTrue(extractor.watchDataCache.shouldBeLive);
         assertEquals(java.time.Instant.parse(start).toEpochMilli(),
                 extractor.watchDataCache.startAt);
+    }
+
+    @Test
+    public void activeWebMetadataCallbackSuppliesStoryboardsWhenPlaybackClientHasNone()
+            throws Exception {
+        final String template = "https://i.ytimg.com/sb/" + VIDEO
+                + "/storyboard3_L$L/$N.jpg?sqp=fixture";
+        final String spec = template + "|48#27#10#5#2#1000#M$M#low"
+                + "|160#90#21#5#2#2000#M$M#high";
+        webPlayerBody = "{\"playabilityStatus\":{\"status\":\"OK\"},\"videoDetails\":{"
+                + "\"videoId\":\"" + VIDEO + "\"},\"storyboards\":{"
+                + "\"playerStoryboardSpecRenderer\":{\"spec\":\"" + spec + "\"}}}";
+        final YoutubeDiagnosticStreamExtractor extractor = extractor();
+
+        extractor.fetchPage();
+
+        assertPlayback(extractor);
+        assertTrue(metadataStartedBeforePrimary);
+        final var frames = extractor.getFrames();
+        assertEquals(2, frames.size());
+        assertEquals(48, frames.get(0).getFrameWidth());
+        assertEquals(160, frames.get(1).getFrameWidth());
+        assertEquals(3, frames.get(1).getUrls().size());
+        assertEquals("https://i.ytimg.com/sb/" + VIDEO
+                + "/storyboard3_L1/M2.jpg?sqp=fixture&sigh=high",
+                frames.get(1).getUrls().get(2));
+    }
+
+    @Test
+    public void mismatchedWebMetadataCannotSupplyAnotherVideosStoryboards() throws Exception {
+        webPlayerBody = "{\"playabilityStatus\":{\"status\":\"OK\"},\"videoDetails\":{"
+                + "\"videoId\":\"abcdefghijk\"},\"storyboards\":{"
+                + "\"playerStoryboardSpecRenderer\":{\"spec\":"
+                + "\"https://i.ytimg.com/sb/abcdefghijk/$N.jpg|48#27#10#5#2#1000#M$M#sig\"}}}";
+        final YoutubeDiagnosticStreamExtractor extractor = extractor();
+
+        extractor.fetchPage();
+
+        assertPlayback(extractor);
+        assertTrue(extractor.getFrames().isEmpty());
     }
 
     @Test

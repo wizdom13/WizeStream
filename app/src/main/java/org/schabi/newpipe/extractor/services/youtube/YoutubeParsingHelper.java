@@ -1723,6 +1723,9 @@ YoutubeParsingHelper {
 //                            // the web endpoint may return UNPLAYABLE due to blocking, but metadata is still usable.
 //                            streamExtractor.playerResponse = webPlayerResponse;
 //
+                            // The active WEB metadata request can supply storyboards even when
+                            // the selected playback client does not.
+                            streamExtractor.retainWebStoryboard(webPlayerResponse);
                             // The microformat JSON object of the content is only returned on the WEB client,
                             // so we need to store it instead of getting it directly from the playerResponse
                             streamExtractor.playerMicroFormatRenderer = webPlayerResponse.getObject("microformat")
