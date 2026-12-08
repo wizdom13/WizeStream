@@ -82,6 +82,42 @@ class MatroskaChapterFormatsTest {
         assertEquals(0, source.reads)
     }
 
+    @Test
+    fun subtitleFallbackUsesExplicitTrackMetadataWithoutReadingPayload() {
+        val tracks = element(
+            0x1654ae6b,
+            element(0xae, field(0x83, 1) + element(0x86, "V_VP9".toByteArray())) +
+                element(
+                    0xae,
+                    field(0x83, 17) + element(0x86, "S_TEXT/UTF8".toByteArray()) +
+                        element(0x22b59c, "eng".toByteArray()) + element(0x22b59d, "en-GB".toByteArray()) +
+                        field(0x55aa, 1) + field(0x88, 0)
+                ) +
+                element(0xae, field(0x83, 17) + element(0x86, "S_HDMV/PGS".toByteArray())) +
+                element(0xae, field(0x83, 17) + element(0x86, "S_TEXT/ASS".toByteArray()) + field(0xb9, 0))
+        )
+        val source = MemorySource(file(tracks + element(0x1f43b675, ByteArray(32 * 1024))))
+        assertEquals(
+            listOf(
+                MatroskaSubtitleTrack("en-GB", "application/x-subrip", forced = true, default = false),
+                MatroskaSubtitleTrack("", "application/pgs", forced = false, default = true)
+            ),
+            EmbeddedChapterParser.readMatroskaSubtitleTracks(source)
+        )
+        assertTrue(source.bytesRead < 2048)
+    }
+
+    @Test
+    fun subtitleFallbackHandlesMalformedAndCancelledContainers() {
+        val tracks = element(0x1654ae6b, element(0xae, field(0x83, 17) + element(0x86, "S_TEXT/ASS".toByteArray())))
+        val valid = file(tracks)
+        assertTrue(EmbeddedChapterParser.readMatroskaSubtitleTracks(MemorySource(valid.copyOf(valid.size - 1))).isEmpty())
+        val source = MemorySource(valid)
+        assertTrue(EmbeddedChapterParser.readMatroskaSubtitleTracks(source) { true }.isEmpty())
+        assertEquals(0, source.reads)
+        assertTrue(EmbeddedChapterParser.readMatroskaSubtitleTracks(MemorySource(ByteArray(10))).isEmpty())
+    }
+
     private fun read(data: ByteArray, duration: Long = 0) = EmbeddedChapterParser.read(MemorySource(data), duration)
 
     private fun id(value: Int): ByteArray = (3 downTo 0).map { (value ushr (it * 8)).toByte() }

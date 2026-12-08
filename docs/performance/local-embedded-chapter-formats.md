@@ -13,3 +13,16 @@ Matroska/WebM simple chapters use the default edition (or the first edition), na
 QuickTime timed-text chapter tracks, external cue sheets and ordered or linked chapter playback still need separate implementation. Parser tests do not establish device decoder or player UI compatibility.
 
 Format references: [Xiph chapter extension](https://wiki.xiph.org/Chapter_Extension), [RFC 9639 FLAC metadata](https://www.rfc-editor.org/rfc/rfc9639.html), [RFC 9559 Matroska](https://www.rfc-editor.org/rfc/rfc9559.html).
+
+## Embedded Matroska subtitle metadata (#1977)
+
+When Android's platform track extractor reports no subtitle tracks, local media
+Details can now inspect the bounded Matroska/WebM Tracks element using the
+existing positional-read and cancellation budgets. It records recognized text
+and bitmap subtitle formats, explicit language (IETF preferred), default and
+forced flags. Disabled tracks are ignored. No subtitle packets or codec-private
+payloads are decoded, no permissions are expanded, and playback support is not
+inferred from container metadata. Non-Matroska, missing, malformed, cancelled or
+unsupported metadata leaves the existing behavior unchanged. The fallback runs
+only on Details reads, not bulk library facet indexing. Partial platform track
+lists and the reporter's exact files still require verification.

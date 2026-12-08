@@ -12,7 +12,15 @@ import java.nio.charset.CodingErrorAction
 import java.util.Locale
 import java.util.concurrent.CancellationException
 
-/** Reads bounded embedded chapter metadata without decoding media payload. */
+/** Container-declared subtitle track metadata; does not imply decoder support. */
+internal data class MatroskaSubtitleTrack(
+    val language: String,
+    val mimeType: String,
+    val forced: Boolean,
+    val default: Boolean
+)
+
+/** Reads bounded embedded chapter and subtitle track metadata without decoding media payload. */
 internal object EmbeddedChapterParser {
     const val MAX_CHAPTERS = 512
     const val MAX_TITLE_CODE_POINTS = 512
@@ -34,6 +42,20 @@ internal object EmbeddedChapterParser {
         }
         checkChapterCancellation(cancelled)
         normalize(chapters, durationMs)
+    } catch (_: InvalidData) {
+        emptyList()
+    } catch (_: IOException) {
+        emptyList()
+    } catch (_: CancellationException) {
+        emptyList()
+    }
+
+    fun readMatroskaSubtitleTracks(
+        source: ChapterDataSource,
+        cancelled: () -> Boolean = { Thread.currentThread().isInterrupted }
+    ): List<MatroskaSubtitleTrack> = try {
+        val input = Budget(source, cancelled)
+        if (input.bytes(0, 4).u32(0) == 0x1a45dfa3L) Matroska(input).readSubtitleTracks() else emptyList()
     } catch (_: InvalidData) {
         emptyList()
     } catch (_: IOException) {
@@ -426,48 +448,81 @@ internal object EmbeddedChapterParser {
         private data class Edition(val fields: List<Element>, val default: Boolean)
         private var atoms = 0
 
-        fun read(): List<EmbeddedChapter> {
-            val header = element(0, input.length) ?: return emptyList()
+        fun read(): List<EmbeddedChapter> = findLevelOne(CHAPTERS)?.let(::chapters).orEmpty()
+
+        fun readSubtitleTracks(): List<MatroskaSubtitleTrack> {
+            val tracks = findLevelOne(TRACKS) ?: return emptyList()
+            val result = mutableListOf<MatroskaSubtitleTrack>()
+            for (entry in children(tracks).filter { it.id == TRACK_ENTRY }) {
+                val fields = children(entry)
+                if (unique(fields, TRACK_TYPE)?.let(::unsigned) != 0x11L) continue
+                if (!flag(fields, TRACK_ENABLED, true)) continue
+                val codec = unique(fields, CODEC_ID)?.let { decode(payload(it, 128), Charsets.US_ASCII) } ?: continue
+                val mime = when (codec) {
+                    "S_TEXT/UTF8", "S_TEXT/ASCII" -> "application/x-subrip"
+                    "S_TEXT/ASS", "S_ASS" -> "application/x-ass"
+                    "S_TEXT/SSA", "S_SSA" -> "application/x-ssa"
+                    "S_TEXT/WEBVTT", "D_WEBVTT/SUBTITLES", "D_WEBVTT/CAPTIONS" -> "text/vtt"
+                    "S_HDMV/PGS" -> "application/pgs"
+                    "S_VOBSUB" -> "application/vobsub"
+                    "S_DVBSUB" -> "application/dvbsubs"
+                    else -> continue
+                }
+                val language = (unique(fields, TRACK_LANGUAGE_IETF) ?: unique(fields, TRACK_LANGUAGE))
+                    ?.let { decode(payload(it, 128), Charsets.UTF_8) }.orEmpty()
+                result += MatroskaSubtitleTrack(
+                    language,
+                    mime,
+                    flag(fields, TRACK_FORCED, false),
+                    flag(fields, TRACK_DEFAULT, true)
+                )
+                if (result.size >= 64) break
+            }
+            return result
+        }
+
+        private fun findLevelOne(targetId: Long): Element? {
+            val header = element(0, input.length) ?: return null
             if (header.id != EBML || header.end == null) invalid()
-            val documentType = unique(children(header), DOC_TYPE) ?: return emptyList()
+            val documentType = unique(children(header), DOC_TYPE) ?: return null
             val doc = payload(documentType, 32).ascii(0, size(documentType).toInt())
-            if (doc != "matroska" && doc != "webm") return emptyList()
+            if (doc != "matroska" && doc != "webm") return null
             var offset: Long = header.end
             while (true) {
-                val next = element(offset, input.length) ?: return emptyList()
-                if (next.id == SEGMENT) return segment(next)
-                offset = next.end ?: return emptyList()
+                val next = element(offset, input.length) ?: return null
+                if (next.id == SEGMENT) return segment(next, targetId)
+                offset = next.end ?: return null
             }
         }
 
-        private fun segment(segment: Element): List<EmbeddedChapter> {
+        private fun segment(segment: Element, targetId: Long): Element? {
             val limit = segment.end ?: input.length
             var offset = segment.start
             while (true) {
-                val next = element(offset, limit) ?: return emptyList()
-                if (next.id == CHAPTERS) return chapters(next)
+                val next = element(offset, limit) ?: return null
+                if (next.id == targetId) return next
                 if (next.id == SEEK_HEAD && next.end != null) {
-                    val target = findChapters(next, segment.start, limit)
-                    if (target != null) return chapters(target)
+                    val target = findIndexedElement(next, segment.start, limit, targetId)
+                    if (target != null) return target
                 }
-                // A finite cluster can be skipped with a positional read. Do not search the
-                // payload of an unknown-size cluster when no index points to the chapters.
-                if (next.id == SEGMENT) return emptyList()
-                offset = next.end ?: return emptyList()
+                // A finite cluster can be skipped positionally. Never scan an unknown-size
+                // cluster's payload when the index did not locate the requested metadata.
+                if (next.id == SEGMENT) return null
+                offset = next.end ?: return null
             }
         }
 
-        private fun findChapters(head: Element, segmentStart: Long, limit: Long?): Element? {
+        private fun findIndexedElement(head: Element, segmentStart: Long, limit: Long?, targetId: Long): Element? {
             for (seek in children(head).filter { it.id == SEEK }) {
                 val fields = children(seek)
                 val id = unique(fields, SEEK_ID) ?: continue
-                if (size(id) != 4L || unsigned(id) != CHAPTERS) continue
+                if (size(id) != 4L || unsigned(id) != targetId) continue
                 val position = unique(fields, SEEK_POSITION)?.let(::unsigned) ?: continue
                 if (position > Long.MAX_VALUE - segmentStart) continue
                 val offset = segmentStart + position
                 if (limit != null && offset >= limit) continue
                 val candidate = element(offset, limit)
-                if (candidate?.id == CHAPTERS && candidate.end != null) return candidate
+                if (candidate?.id == targetId && candidate.end != null) return candidate
             }
             return null
         }
@@ -598,6 +653,15 @@ internal object EmbeddedChapterParser {
             const val SEEK = 0x4dbbL
             const val SEEK_ID = 0x53abL
             const val SEEK_POSITION = 0x53acL
+            const val TRACKS = 0x1654ae6bL
+            const val TRACK_ENTRY = 0xaeL
+            const val TRACK_TYPE = 0x83L
+            const val CODEC_ID = 0x86L
+            const val TRACK_ENABLED = 0xb9L
+            const val TRACK_LANGUAGE = 0x22b59cL
+            const val TRACK_LANGUAGE_IETF = 0x22b59dL
+            const val TRACK_FORCED = 0x55aaL
+            const val TRACK_DEFAULT = 0x88L
             const val CHAPTERS = 0x1043a770L
             const val EDITION = 0x45b9L
             const val EDITION_DEFAULT = 0x45dbL
