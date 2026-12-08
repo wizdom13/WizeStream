@@ -12,6 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.schabi.newpipe.local.media.chapters.EmbeddedChapterReader
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 
 internal data class LocalMediaTechnicalMetadata(
@@ -60,7 +61,13 @@ internal object LocalMediaMetadataReader {
             frameRate = tracks.frameRate,
             dynamicRange = tracks.dynamicRange,
             colorStandard = tracks.colorStandard,
-            subtitleTracks = tracks.subtitleTracks
+            // Android's MediaExtractor can omit Matroska text/bitmap tracks. Do not
+            // load subtitle payloads or make assumptions about playback support.
+            subtitleTracks = tracks.subtitleTracks.ifEmpty {
+                EmbeddedChapterReader.readMatroskaSubtitleTracks(context, uri).map { track ->
+                    LocalSubtitleTrack(track.language, track.mimeType, forced = track.forced, default = track.default)
+                }
+            }
         )
     }
 
