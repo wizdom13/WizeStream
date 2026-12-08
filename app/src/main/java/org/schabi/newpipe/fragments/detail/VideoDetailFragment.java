@@ -3721,8 +3721,8 @@ public final class VideoDetailFragment
                     getResources().getConfiguration().orientation);
         }
         // Do not enter fullscreen merely because a normal video reports its dimensions.
-        // When a fullscreen request is in flight, real dimensions supersede the temporary
-        // landscape fallback used while Media3 had not yet reported the aspect ratio.
+        // Resolve the orientation once the active item reports real dimensions, including
+        // a fullscreen request that initially preserved the current device orientation.
         if (PendingFullscreenTransition.shouldAlignToContent(ui, pendingFullscreenState)) {
             requestFullscreenOrientation(true);
         }
@@ -3778,6 +3778,12 @@ public final class VideoDetailFragment
         final int targetOrientation = FullscreenOrientationPreference.targetOrientation(
                 activity, fullscreen, contentOrientation);
         pendingFullscreenOrientation = targetOrientation;
+        if (targetOrientation == Configuration.ORIENTATION_UNDEFINED) {
+            // Auto (match video) must not guess landscape before this item's geometry arrives.
+            // Keep any existing player-owned lock until real dimensions can replace it.
+            applyPendingFullscreenTransition(ui, currentOrientation);
+            return;
+        }
 
         // If Android is already in the requested orientation it will not emit another
         // configuration callback. Portrait fullscreen must still lock the activity so rotating
