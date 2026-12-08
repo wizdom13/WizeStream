@@ -102,6 +102,21 @@ class AndroidPeerDiscoveryLifecycleTest {
     }
 
     @Test
+    fun `repeated start repairs failed advertisement and discovery without changing port`() {
+        discovery.start(LOCAL_PEER, 12345)
+        val registration = registrations.single()
+        registration.listener.onRegistrationFailed(registration.service, NsdManager.FAILURE_INTERNAL_ERROR)
+        discoveries.single().onStartDiscoveryFailed(SERVICE_TYPE, NsdManager.FAILURE_INTERNAL_ERROR)
+
+        discovery.start(LOCAL_PEER, 12345)
+        discovery.start(LOCAL_PEER, 12345)
+
+        assertEquals(listOf(12345, 12345), registrations.map { it.service.port })
+        assertEquals(2, discoveries.size)
+        assertNotSame(registration.listener, registrations.last().listener)
+    }
+
+    @Test
     fun `late stop and failure callbacks do not detach a restarted listener`() {
         discovery.start(LOCAL_PEER, 12345)
         val previous = registrations.single()

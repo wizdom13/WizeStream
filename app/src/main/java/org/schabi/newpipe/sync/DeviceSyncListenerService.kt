@@ -19,17 +19,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
 
 class DeviceSyncListenerService : Service() {
-    private val listenerExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "DeviceSyncListener").apply {
-            isDaemon = true
-        }
-    }
     private val startScheduled = AtomicBoolean(false)
 
     override fun onCreate() {
@@ -95,7 +92,6 @@ class DeviceSyncListenerService : Service() {
                 Log.w(TAG, "Could not stop the device sync listener cleanly", error)
             }
         }
-        listenerExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -179,6 +175,17 @@ class DeviceSyncListenerService : Service() {
     }
 
     companion object {
+        // Service lifecycle callbacks are ordered on Android's main thread. Keep their
+        // asynchronous operations ordered across service instances too: an old instance
+        // must not retire the listener after a replacement has started it.
+        private val listenerExecutor = ThreadPoolExecutor(
+            0,
+            1,
+            30L,
+            TimeUnit.SECONDS,
+            LinkedBlockingQueue<Runnable>()
+        ) { runnable -> Thread(runnable, "DeviceSyncListener").apply { isDaemon = true } }
+
         private const val TAG = "DeviceSyncListener"
         private const val NOTIFICATION_CHANNEL_ID = "device_sync_listener"
         private const val NOTIFICATION_ID = 0x57535
