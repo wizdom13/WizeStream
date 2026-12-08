@@ -30,6 +30,7 @@ import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -52,6 +53,7 @@ import org.schabi.newpipe.themes.ThemePack
 import org.schabi.newpipe.themes.ThemePacks
 import org.schabi.newpipe.util.KEY_MAIN_PAGE_CHANGE
 import org.schabi.newpipe.util.KEY_THEME_CHANGE
+import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.OpenServiceLinkDialog
 import org.schabi.newpipe.util.ServiceHelper
 
@@ -122,6 +124,73 @@ class FloatingMainNavigationTest {
         kidsPreferences.edit().apply {
             savedKidsProfiles?.let { putStringSet("profiles", it) } ?: remove("profiles")
         }.commit()
+    }
+
+    @Test
+    fun reopeningHomeFromWidgetKeepsTheCurrentFragmentAndSelectedTab() {
+        // ActivityScenario tracks the launch intent. Keep its action equal to the widget intent
+        // so MainActivity.setIntent does not invalidate lifecycle tracking during teardown.
+        val reentryMarker = "widget_reentry_test"
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
+            awaitHome(scenario)
+            lateinit var original: MainFragment
+            lateinit var originalView: View
+            var stackSize = 0
+            scenario.onActivity { activity ->
+                original = home(activity)
+                originalView = original.requireView()
+                stackSize = activity.supportFragmentManager.backStackEntryCount
+                activity.findViewById<ViewPager>(R.id.pager).setCurrentItem(1, false)
+                // Same action-less intent used by the playback widget status text.
+                activity.startActivity(
+                    Intent(activity, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        .putExtra(reentryMarker, true)
+                )
+            }
+            instrumentation.waitForIdleSync()
+            awaitActivity(scenario, "Widget intent was not delivered") { activity ->
+                activity.intent.getBooleanExtra(reentryMarker, false)
+            }
+            scenario.onActivity { activity ->
+                assertSame(original, home(activity))
+                assertSame(originalView, original.requireView())
+                assertEquals(stackSize, activity.supportFragmentManager.backStackEntryCount)
+                assertEquals(1, activity.findViewById<ViewPager>(R.id.pager).currentItem)
+                val navigation = activity.findViewById<FloatingBottomNavigationView>(R.id.main_bottom_navigation)
+                assertTrue(navigation.isShown)
+                assertEquals(2, navigation.menu.size())
+                navigation.selectedItemId = navigation.menu.getItem(0).itemId
+                assertEquals(0, activity.findViewById<ViewPager>(R.id.pager).currentItem)
+            }
+        }
+    }
+
+    @Test
+    fun intentionalHomeReplacementKeepsNavigationAfterTheOldViewIsDestroyed() {
+        launchHome().use { scenario ->
+            awaitHome(scenario)
+            lateinit var original: MainFragment
+            scenario.onActivity { activity ->
+                original = home(activity)
+                NavigationHelper.openMainFragment(activity.supportFragmentManager)
+            }
+            awaitActivity(scenario, "Replacement Home did not finish its transition") { activity ->
+                val current = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder)
+                current is MainFragment && current !== original && current.isResumed && original.view == null
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                assertNotSame(original, home(activity))
+                val navigation = activity.findViewById<FloatingBottomNavigationView>(R.id.main_bottom_navigation)
+                assertTrue("Old Home teardown must not hide the replacement bar", navigation.isShown)
+                assertEquals(2, navigation.menu.size())
+                navigation.selectedItemId = navigation.menu.getItem(1).itemId
+                assertEquals(1, activity.findViewById<ViewPager>(R.id.pager).currentItem)
+                navigation.selectedItemId = navigation.menu.getItem(0).itemId
+                assertEquals(0, activity.findViewById<ViewPager>(R.id.pager).currentItem)
+            }
+        }
     }
 
     @Test
