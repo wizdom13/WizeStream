@@ -84,17 +84,30 @@ enum class StreamListFilter(@IdRes val chipId: Int) {
             stream: StreamInfoItem,
             now: OffsetDateTime = OffsetDateTime.now(),
             includeAudio: Boolean = false
-        ): StreamListFilter = when {
-            stream.upcomingStatus ?: (stream.uploadDate?.offsetDateTime()?.isAfter(now) == true) -> UPCOMING
-            StreamTypeUtil.isLiveStream(stream.streamType) -> LIVE
-            isShort(stream) -> SHORTS
-            includeAudio && stream.streamType == StreamType.AUDIO_STREAM -> AUDIO
-            else -> VIDEOS
-        }
+        ): StreamListFilter = categoryOfMetadata(
+            stream.streamType,
+            stream.url,
+            stream.uploadDate?.offsetDateTime(),
+            stream.isShortFormContent,
+            stream.upcomingStatus,
+            includeAudio,
+            now
+        )
 
-        private fun isShort(stream: StreamInfoItem): Boolean {
-            return !StreamTypeUtil.isLiveStream(stream.streamType) &&
-                (stream.isShortFormContent || stream.url.contains("/shorts/"))
+        internal fun categoryOfMetadata(
+            type: StreamType,
+            url: String,
+            uploadDate: OffsetDateTime?,
+            shortForm: Boolean,
+            upcomingStatus: Boolean?,
+            includeAudio: Boolean,
+            now: OffsetDateTime? = null
+        ): StreamListFilter = when {
+            upcomingStatus ?: (uploadDate?.isAfter(now ?: OffsetDateTime.now()) == true) -> UPCOMING
+            StreamTypeUtil.isLiveStream(type) -> LIVE
+            shortForm || url.contains("/shorts/") -> SHORTS
+            includeAudio && type == StreamType.AUDIO_STREAM -> AUDIO
+            else -> VIDEOS
         }
     }
 }

@@ -1,10 +1,12 @@
 package org.schabi.newpipe.util
 
+import java.time.OffsetDateTime
 import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.download.DownloadedAvailabilityIndex
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 
 /** OR within each row; AND between content type and watch status. */
 class StreamFilterSelection private constructor(val filters: Set<StreamListFilter>) {
@@ -24,23 +26,70 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         state: StreamStateEntity?,
         includeAudio: Boolean,
         contentCategory: String? = null
+    ): Boolean = matchesMetadata(
+        stream.serviceId,
+        stream.url,
+        stream.streamType,
+        stream.duration,
+        stream.uploadDate?.offsetDateTime(),
+        stream.isShortFormContent,
+        stream.upcomingStatus,
+        contentCategory,
+        state,
+        includeAudio
+    )
+
+    /** Classify compact database projections without building extractor or image objects. */
+    private fun matchesMetadata(
+        serviceId: Int,
+        url: String,
+        streamType: StreamType,
+        duration: Long,
+        uploadDate: OffsetDateTime?,
+        shortFormContent: Boolean,
+        upcomingStatus: Boolean?,
+        contentCategory: String?,
+        state: StreamStateEntity?,
+        includeAudio: Boolean
     ): Boolean {
+        val category = if (contentFilters.isEmpty()) {
+            StreamListFilter.NONE
+        } else {
+            StreamListFilter.categoryOfMetadata(
+                streamType,
+                url,
+                uploadDate,
+                shortFormContent,
+                upcomingStatus,
+                includeAudio
+            )
+        }
         val matchesContent = contentFilters.isEmpty() || contentFilters.any { filter ->
             when (filter) {
                 StreamListFilter.TRACKS,
                 StreamListFilter.PODCASTS,
                 StreamListFilter.COURSES -> filter.name == contentCategory
 
-                StreamListFilter.LIVE_AUDIO,
-                StreamListFilter.POST_LIVE_VIDEO,
-                StreamListFilter.POST_LIVE_AUDIO -> StreamListFilter.matches(filter, stream, state)
+                StreamListFilter.LIVE_AUDIO -> streamType == StreamType.AUDIO_LIVE_STREAM
 
-                else -> StreamListFilter.categoryOf(stream, includeAudio = includeAudio) == filter
+                StreamListFilter.POST_LIVE_VIDEO -> streamType == StreamType.POST_LIVE_STREAM
+
+                StreamListFilter.POST_LIVE_AUDIO -> streamType == StreamType.POST_LIVE_AUDIO_STREAM
+
+                else -> category == filter
             }
         }
-        val matchesWatch = watchFilters.isEmpty() || watchFilters.any { StreamListFilter.matches(it, stream, state) }
-        return matchesContent && matchesWatch &&
-            (!downloadedOnly || matchesDownloaded(DownloadedAvailabilityIndex.isAvailable(stream.serviceId, stream.url)))
+        if (!matchesContent) return false
+        val matchesWatch = watchFilters.isEmpty() || watchFilters.any { filter ->
+            when (filter) {
+                StreamListFilter.UNWATCHED -> state == null || !state.isValid(duration)
+                StreamListFilter.WATCHED -> state?.isFinished(duration) == true
+                StreamListFilter.PARTIALLY_WATCHED -> state?.isValid(duration) == true && !state.isFinished(duration)
+                else -> false
+            }
+        }
+        return matchesWatch &&
+            (!downloadedOnly || matchesDownloaded(DownloadedAvailabilityIndex.isAvailable(serviceId, url)))
     }
 
     fun matchesVisible(
@@ -78,6 +127,7 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
     }
 
     /** History filtering only needs these fields, not image lists or display metadata. */
+    @Suppress("UNUSED_PARAMETER")
     internal fun matchesHistoryMetadata(
         serviceId: Int,
         url: String,
@@ -92,27 +142,42 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         progressMillis: Long
     ): Boolean {
         if (!isActive) return true
-        val stream = StreamInfoItem(serviceId, url, title, streamType).apply {
-            this.duration = duration
-            this.uploadDate = uploadDate?.let { org.schabi.newpipe.extractor.localization.DateWrapper(it, false) }
-            setShortFormContent(shortFormContent)
-            this.upcomingStatus = upcomingStatus
-        }
-        return matches(
-            stream,
-            StreamStateEntity(streamId, progressMillis),
-            includeAudio = true,
-            contentCategory = contentCategory
+        return matchesMetadata(
+            serviceId,
+            url,
+            streamType,
+            duration,
+            uploadDate,
+            shortFormContent,
+            upcomingStatus,
+            contentCategory,
+            if (needsStreamStates) StreamStateEntity(streamId, progressMillis) else null,
+            includeAudio = true
         )
     }
 
-    fun matches(entry: PlaylistStreamEntry): Boolean = matches(
-        entry.streamEntity.toStreamInfoItem(),
+    fun matches(entry: PlaylistStreamEntry): Boolean {
+        if (!isActive) return true
+        val stream = entry.streamEntity
         // Playlist queries use zero when there is no saved state, including unknown durations.
-        entry.progressMillis.takeIf { it > 0 }?.let { StreamStateEntity(entry.streamId, it) },
-        includeAudio = true,
-        contentCategory = entry.streamEntity.contentCategory
-    )
+        val state = if (needsStreamStates && entry.progressMillis > 0) {
+            StreamStateEntity(entry.streamId, entry.progressMillis)
+        } else {
+            null
+        }
+        return matchesMetadata(
+            stream.serviceId,
+            stream.url,
+            stream.streamType,
+            stream.duration,
+            stream.uploadDate,
+            stream.isShortFormContent,
+            stream.upcomingStatus,
+            stream.contentCategory,
+            state,
+            includeAudio = true
+        )
+    }
 
     fun encode(): String = StreamListFilter.entries.filter { it in filters }.joinToString(",") { it.name }
 
