@@ -11,6 +11,9 @@ on:
       - 'app/build.gradle.kts'
       - 'app/src/androidTest/native/native_mp3_probe.c'
       - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3CandidateTest.kt'
+      - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3ConversionTest.kt'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3ConversionRetry.kt'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3ConversionTimings.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3PcmEncoder.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/NativeLamePcmEncoder.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3FromAudio.java'
@@ -73,7 +76,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            ./gradlew :app:connectedDebugAndroidTest -PnativeMp3Candidate=true -Pandroid.testInstrumentationRunnerArguments.class=us.shandian.giga.postprocessing.NativeMp3CandidateTest -Pandroid.testInstrumentationRunnerArguments.nativeMp3CandidateRequired=true --stacktrace -DskipFormatKtlint --max-workers=2
+            adb logcat -c
+            ./gradlew :app:connectedDebugAndroidTest -PnativeMp3Candidate=true -Pandroid.testInstrumentationRunnerArguments.class=us.shandian.giga.postprocessing.NativeMp3CandidateTest,us.shandian.giga.postprocessing.NativeMp3ConversionTest -Pandroid.testInstrumentationRunnerArguments.nativeMp3CandidateRequired=true --stacktrace -DskipFormatKtlint --max-workers=2
+            adb logcat -d -s Mp3FromAudio:D > "$RUNNER_TEMP/native-mp3-conversion.txt"
+            grep -F 'backend=native' "$RUNNER_TEMP/native-mp3-conversion.txt"
       - name: Verify candidate APK contents
         run: |
           apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
@@ -94,4 +100,5 @@ jobs:
             app/build/outputs/androidTest-results/**
             app/build/generated/native-mp3-candidate/metadata/x86_64/
             ${{ runner.temp }}/native-mp3-candidate-apk.txt
+            ${{ runner.temp }}/native-mp3-conversion.txt
           if-no-files-found: ignore
