@@ -30,6 +30,10 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         }
 
         @Synchronized
+        fun identity(): QueueStreamIdentity = item?.let { QueueStreamIdentity.from(it) }
+            ?: checkNotNull(seed).identity()
+
+        @Synchronized
         fun holds(value: PlayQueueItem): Boolean = item === value
 
         @Synchronized
@@ -65,6 +69,21 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         val index = indexOf(element)
         if (index < 0) return false
         removeAt(index)
+        return true
+    }
+
+    /** Compare ordered stream identities without instantiating dormant queue items. */
+    fun sameStreams(other: List<PlayQueueItem>): Boolean {
+        if (size != other.size) return false
+        for (index in slots.indices) {
+            val slot = slots[index]
+            if (other is LazyQueueItems) {
+                val candidate = other.slots[index]
+                if (slot !== candidate && slot.identity() != candidate.identity()) return false
+            } else if (slot.identity() != QueueStreamIdentity.from(other[index])) {
+                return false
+            }
+        }
         return true
     }
 
