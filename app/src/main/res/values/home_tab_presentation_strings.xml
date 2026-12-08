@@ -10,6 +10,8 @@
     <string name="home_tab_display_icons">Icons only</string>
     <string name="home_tab_display_text">Text only</string>
     <string name="home_tab_display_icons_text">Icons and text</string>
-    <string name="home_tab_customization_help">Tap a section name to rename it. Tap its icon to customize the icon. Choose Home tab display in the menu to change how labels appear.</string>
+    <string name="home_tab_customization_help">Tap a section name to rename it. Tap its icon to customize the icon, or the palette to choose a color. Choose Home tab display in the menu to change how labels appear.</string>
     <item name="home_tab_original_icon_size" type="id" />
+    <string name="home_tab_choose_color">Customize tab color</string>
+    <item name="home_tab_original_navigation_tint" type="id" />
 </resources>

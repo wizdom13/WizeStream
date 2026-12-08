@@ -14,6 +14,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.LocalItem.LocalItemType
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.views.AccentColorPicker
 
 /** Presentation only: never rename the underlying channel, playlist or group. */
 object HomeTabPresentation {
@@ -27,7 +28,7 @@ object HomeTabPresentation {
         ICON_AND_TEXT
     }
 
-    data class Snapshot(val mode: DisplayMode, val labels: List<String?>)
+    data class Snapshot(val mode: DisplayMode, val labels: List<String?>, val colors: List<Int?>)
 
     /** The activity can keep its navigation views after a Home fragment is recreated. */
     @JvmStatic
@@ -40,11 +41,14 @@ object HomeTabPresentation {
     @JvmStatic
     fun capture(context: Context, tabs: List<Tab>): Snapshot {
         val owner = ProfileManager.getActiveProfileId(context)
-        return Snapshot(mode(context, owner), tabs.map { label(context, owner, it) })
+        return Snapshot(mode(context, owner), tabs.map { label(context, owner, it) }, tabs.map { color(context, owner, it) })
     }
 
     @JvmStatic
     fun customLabel(context: Context, tab: Tab): String? = label(context, ProfileManager.getActiveProfileId(context), tab)
+
+    @JvmStatic
+    fun customColor(context: Context, tab: Tab): Int? = color(context, ProfileManager.getActiveProfileId(context), tab)
 
     // Use actual content identities, not positions, translated names or chosen icons.
     internal fun identity(tab: Tab): String {
@@ -68,6 +72,7 @@ object HomeTabPresentation {
     private fun prefix(owner: String) = "$PREFIX$owner:"
     private fun labelKey(owner: String, tab: Tab) = prefix(owner) + "label:" + identity(tab)
     private fun modeKey(owner: String) = prefix(owner) + "mode"
+    private fun colorKey(owner: String, tab: Tab) = prefix(owner) + "color:" + identity(tab)
     private fun prefs(context: Context) = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
 
     private fun label(context: Context, owner: String, tab: Tab): String? = runCatching { prefs(context).getString(labelKey(owner, tab), null) }
@@ -75,6 +80,8 @@ object HomeTabPresentation {
 
     private fun mode(context: Context, owner: String): DisplayMode = runCatching { DisplayMode.valueOf(prefs(context).getString(modeKey(owner), null).orEmpty()) }
         .getOrDefault(DisplayMode.DEFAULT)
+
+    private fun color(context: Context, owner: String, tab: Tab): Int? = runCatching { prefs(context).getInt(colorKey(owner, tab), 0) }.getOrNull()?.takeIf { it ushr 24 == 255 }
 
     private fun validLabel(label: String) = label.isNotBlank() && label.length <= MAX_LABEL_LENGTH && label.none(Char::isISOControl)
 
@@ -105,6 +112,29 @@ object HomeTabPresentation {
             }
         }.apply()
         return true
+    }
+
+    internal fun saveColor(context: Context, owner: String, tab: Tab, color: Int?): Boolean {
+        if (!canEdit(context, owner) || (color != null && color ushr 24 != 255)) return false
+        prefs(context).edit().apply {
+            if (color == null) {
+                remove(colorKey(owner, tab))
+            } else {
+                putInt(colorKey(owner, tab), color)
+            }
+        }.apply()
+        return true
+    }
+
+    @JvmStatic
+    fun showColorDialog(context: Context, tab: Tab, onChanged: Runnable): Runnable? {
+        val owner = ProfileManager.getActiveProfileId(context)
+        if (!canEdit(context, owner)) return null
+        val picker = AccentColorPicker(context)
+        picker.show(color(context, owner, tab)) { selected ->
+            if (saveColor(context, owner, tab, selected)) onChanged.run()
+        }
+        return Runnable { picker.close() }
     }
 
     @JvmStatic

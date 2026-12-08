@@ -56,6 +56,7 @@ public class ChooseTabsFragment extends Fragment {
     private final List<Tab> tabList = new ArrayList<>();
     private ChooseTabsFragment.SelectedTabsAdapter selectedTabsAdapter;
     private Disposable homeGroupIconSubscription;
+    private Runnable closeColorPicker;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Lifecycle
@@ -118,6 +119,10 @@ public class ChooseTabsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (closeColorPicker != null) {
+            closeColorPicker.run();
+            closeColorPicker = null;
+        }
         stopObservingGroupIcons();
         super.onDestroyView();
     }
@@ -514,6 +519,7 @@ public class ChooseTabsFragment extends Fragment {
         class TabViewHolder extends RecyclerView.ViewHolder {
             private final AppCompatImageView tabIconView;
             private final TextView tabNameView;
+            private final ImageView tabColorView;
             private final ImageView handle;
             private final ImageView remove;
 
@@ -522,6 +528,7 @@ public class ChooseTabsFragment extends Fragment {
 
                 tabNameView = itemView.findViewById(R.id.tabName);
                 tabIconView = itemView.findViewById(R.id.tabIcon);
+                tabColorView = itemView.findViewById(R.id.home_tab_color_button);
                 handle = itemView.findViewById(R.id.handle);
                 remove = itemView.findViewById(R.id.remove);
             }
@@ -550,6 +557,19 @@ public class ChooseTabsFragment extends Fragment {
                             }
                         }));
                 tabNameView.setFocusable(true);
+                HomeTabAccentBinder.bindPickerButton(tabColorView,
+                        HomeTabPresentation.customColor(requireContext(), tab));
+                tabColorView.setOnClickListener(v -> {
+                    if (closeColorPicker != null) {
+                        closeColorPicker.run();
+                    }
+                    closeColorPicker = HomeTabPresentation.showColorDialog(
+                            requireContext(), tab, () -> {
+                                if (isAdded() && getView() != null) {
+                                    selectedTabsAdapter.notifyDataSetChanged();
+                                }
+                            });
+                });
                 tabIconView.setImageResource(tab.getTabIconRes(requireContext()));
                 tabIconView.setContentDescription(getString(R.string.customize_tab_icon));
                 tabIconView.setOnClickListener(v -> HomeTabIconPicker.show(
