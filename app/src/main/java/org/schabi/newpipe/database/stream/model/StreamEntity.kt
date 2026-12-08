@@ -109,7 +109,12 @@ data class StreamEntity(
         ),
         requiresMembership = item.requiresMembership(),
         isShortFormContent = item.isShortFormContent,
-        contentCategory = if (!item.albumUrl.isNullOrBlank()) "TRACKS" else null,
+        contentCategory = org.schabi.newpipe.util.HistoryContentCategory.fromStream(
+            item.serviceId,
+            item.streamType,
+            null,
+            !item.albumUrl.isNullOrBlank()
+        ),
         upcomingStatus = item.upcomingStatus
     )
 
@@ -126,7 +131,11 @@ data class StreamEntity(
         ),
         requiresMembership = info.requiresMembership(),
         isShortFormContent = info.isShortFormContent,
-        contentCategory = org.schabi.newpipe.util.HistoryContentCategory.fromProvider(info.category),
+        contentCategory = org.schabi.newpipe.util.HistoryContentCategory.fromStream(
+            info.serviceId,
+            info.streamType,
+            info.category
+        ),
         upcomingStatus = info.upcomingStatus
     )
 
@@ -161,7 +170,17 @@ data class StreamEntity(
         mimeType = item.mimeType,
         localMediaId = item.localMediaId.takeIf { it >= 0 },
         localAlbum = item.album,
-        localFolder = item.folder
+        localFolder = item.folder,
+        contentCategory = if (item.isLocalMedia || item.isRadio || item.isLiveTv) {
+            null
+        } else {
+            org.schabi.newpipe.util.HistoryContentCategory.fromStream(
+                item.serviceId,
+                item.streamType,
+                null,
+                !item.albumUrl.isNullOrBlank()
+            )
+        }
     )
 
     val isRadio: Boolean
