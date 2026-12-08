@@ -112,6 +112,7 @@ class FeedQuickAddController(private val list: RecyclerView) {
             snackbar = Snackbar.make(list, context.getString(R.string.feed_quick_add_saved, name), Snackbar.LENGTH_SHORT).also { it.show() }
             return
         }
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)) return
         if (!pending.add(key)) return
         val target = targetId
         renderAll()
