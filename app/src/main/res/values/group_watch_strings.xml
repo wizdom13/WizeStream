@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_watch_action">Mark group videos as watched</string>
+    <string name="group_watch_confirmation">Mark %1$d cached videos in %2$s as watched in the selected service scope? New discoveries are not included.</string>
+    <string name="group_watch_unknown">%1$d videos with unavailable duration information will be skipped. No new provider requests will be made.</string>
+    <string name="group_watch_undo_hint">Previous viewing history is preserved. Recent Actions can undo this change while no newer playback changes have occurred.</string>
+    <string name="group_watch_none">No eligible cached videos with known durations.</string>
+    <string name="group_watch_limit">This group exceeds the reversible action limit of %1$d videos. Use a smaller group.</string>
+    <string name="group_watch_result">Marked %1$d videos as watched. %2$d skipped.</string>
+</resources>

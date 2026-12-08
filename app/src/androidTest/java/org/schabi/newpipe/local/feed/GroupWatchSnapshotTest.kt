@@ -4,6 +4,8 @@ package org.schabi.newpipe.local.feed
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import io.libp2p.core.crypto.KeyType
+import io.libp2p.core.crypto.generateKeyPair
 import java.time.OffsetDateTime
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,6 +21,8 @@ import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
+import org.schabi.newpipe.sync.DeviceIdentity
+import org.schabi.newpipe.sync.RoomHistorySyncStore
 
 class GroupWatchSnapshotTest {
     private lateinit var db: AppDatabase
@@ -137,6 +141,54 @@ class GroupWatchSnapshotTest {
         db.streamStateDAO().upsert(StreamStateEntity(2, 600_000, profile))
         db.streamHistoryDAO().insert(StreamHistoryEntity(2, OffsetDateTime.parse("2026-01-01T00:00:00Z"), 1, profile))
         assertEquals(listOf(1L), snapshot.revalidate(db).map { it.streamId })
+    }
+
+    @Test
+    fun confirmedSnapshotMarksAndUndoesOnlyItsOriginalVideoIds() {
+        subscription(1)
+        val groupId = group(profile, listOf(1))
+        for (id in 1L..4L) stream(id, duration = if (id == 3L) -1 else 600)
+        link(1, 1)
+        link(2, 1)
+        link(3, 1)
+        val snapshot = GroupWatchSnapshot.capture(db, profile, groupId, scope, 200)
+        assertEquals(2, snapshot.markableCount)
+        assertEquals(1, snapshot.unresolvedCount)
+        link(4, 1)
+        val store = newStore()
+        val writer = GroupWatchedWriter(db, store) { it == profile }
+        val tokens = writer.mark(snapshot, 1000)
+        assertEquals(listOf(1L, 2L), tokens.map { it.streamId })
+        assertTrue(db.streamHistoryDAO().getAllDirectForProfile(profile).isEmpty())
+        assertEquals(600_000L, db.streamStateDAO().getStateDirectForProfile(profile, 1)?.progressMillis)
+        assertTrue(db.streamStateDAO().getStateDirectForProfile(profile, 3) == null)
+        assertTrue(db.streamStateDAO().getStateDirectForProfile(profile, 4) == null)
+        assertTrue(writer.undo(tokens, 2000))
+        assertTrue(db.streamStateDAO().getAllDirectForProfile(profile).isEmpty())
+    }
+
+    @Test
+    fun staleBatchUndoRollsBackEveryEarlierCompensation() {
+        subscription(1)
+        val groupId = group(profile, listOf(1))
+        stream(1)
+        stream(2)
+        link(1, 1)
+        link(2, 1)
+        val store = newStore()
+        val writer = GroupWatchedWriter(db, store) { it == profile }
+        val snapshot = GroupWatchSnapshot.capture(db, profile, groupId, scope, 200)
+        val tokens = writer.mark(snapshot, 1000)
+        store.recordProgress(profile, 2, 20_000, 2000)
+        db.streamStateDAO().upsert(StreamStateEntity(2, 20_000, profile))
+        assertTrue(!writer.undo(tokens, 3000))
+        assertEquals(600_000L, db.streamStateDAO().getStateDirectForProfile(profile, 1)?.progressMillis)
+        assertEquals(20_000L, db.streamStateDAO().getStateDirectForProfile(profile, 2)?.progressMillis)
+    }
+
+    private fun newStore(): RoomHistorySyncStore {
+        val key = generateKeyPair(KeyType.ED25519).first
+        return RoomHistorySyncStore(db, DeviceIdentity(key).peerId.toBase58())
     }
 
     @Test

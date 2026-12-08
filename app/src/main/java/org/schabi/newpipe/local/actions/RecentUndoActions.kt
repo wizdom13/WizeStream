@@ -5,7 +5,8 @@ import android.os.SystemClock
 /** Volatile, bounded undo journal; only operations with concurrency guards should be registered. */
 internal class UndoHistory(
     private val capacity: Int = 20,
-    private val maxAgeMillis: Long = 5 * 60_000L
+    private val maxAgeMillis: Long = 5 * 60_000L,
+    private val maxWeight: Int = RecentUndoActions.MAX_WEIGHT
 ) {
     data class Summary(val id: Long, val title: String)
 
@@ -15,17 +16,19 @@ internal class UndoHistory(
         val title: String,
         val timestamp: Long,
         val undo: () -> Boolean,
-        var claimed: Boolean = false
+        var claimed: Boolean = false,
+        val weight: Int = 1
     )
     private val entries = ArrayDeque<Entry>()
     private var nextId = 0L
 
     @Synchronized
-    fun record(profile: String, title: String, undo: () -> Boolean, now: Long): Long {
+    fun record(profile: String, title: String, undo: () -> Boolean, now: Long, weight: Int = 1): Long {
+        require(weight in 1..maxWeight)
         prune(now)
-        val entry = Entry(++nextId, profile, title.take(150), now, undo)
+        val entry = Entry(++nextId, profile, title.take(150), now, undo, weight = weight)
         entries.addFirst(entry)
-        while (entries.size > capacity) entries.removeLast()
+        while (entries.size > capacity || entries.sumOf { it.weight } > maxWeight) entries.removeLast()
         return entry.id
     }
 
@@ -56,12 +59,15 @@ internal class UndoHistory(
 }
 
 internal object RecentUndoActions {
+    const val MAX_WEIGHT = 10_000
     private val store = UndoHistory()
 
     @JvmStatic
     fun record(profile: String, title: String, undo: () -> Boolean): Long {
         return store.record(profile, title, undo, SystemClock.elapsedRealtime())
     }
+
+    fun recordBatch(profile: String, title: String, weight: Int, undo: () -> Boolean): Long = store.record(profile, title, undo, System.currentTimeMillis(), weight)
 
     @JvmStatic
     fun snapshot(profile: String): List<UndoHistory.Summary> {
