@@ -11,11 +11,13 @@ Plugin support requires WizeStream **1.52.0 or newer** and is included in the re
 This guide was checked against `pipe` at
 [`d960b185`](https://github.com/wizdom13/WizeStream/tree/d960b185302a63564b9ffadb8e4229de42abdbb2)
 on 1 December 2026. That historical development snapshot reports version 1.57.1. The
-latest published release is [**1.62.0 (5 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.62.0),
-version code `1062000`, at [`d584fb8f`](https://github.com/wizdom13/WizeStream/tree/d584fb8f0dd40486c0800d3b6eeba6041518179e).
-See the [numbered release notes](changelogs.md#wizestream-1620-1062000) for the
-published changes. The current source is being prepared as **1.63.0 (`1063000`)**;
-see the [prepared release notes](changelogs.md#wizestream-1630-1063000) for unreleased changes.
+latest published release is [**1.63.0 (6 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.63.0),
+version code `1063000`, at [`ad4d51ce`](https://github.com/wizdom13/WizeStream/tree/ad4d51ce7934ad8fc93041c5ec9e1a5d49ee1054).
+See the [numbered release notes](changelogs.md#wizestream-1630-1063000) for the
+published changes. The current source is being prepared as **1.64.0 (`1064000`)**;
+see the [prepared release notes](changelogs.md#wizestream-1640-1064000) for unreleased changes.
+The isolated-plugin runtime work in 1.64.0 is foundational; production plugin execution
+continues using the existing loader.
 External plugins require Android **7/API 24 or newer**; the app and built-in
 services remain available on Android **6/API 23**.
 
