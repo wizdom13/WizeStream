@@ -4,6 +4,7 @@
  */
 package org.schabi.newpipe.local.playlist
 
+import java.util.Locale
 import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.local.search.ContextualSearchHelper
 import org.schabi.newpipe.util.StreamFilterSelection
@@ -22,22 +23,24 @@ object LocalPlaylistFiltering {
         sort: LocalPlaylistSortMode
     ): List<PlaylistStreamEntry> {
         val selection = StreamFilterSelection.parse(filters)
-        val hasQuery = ContextualSearchHelper.isActive(query)
+        val normalizedQuery = ContextualSearchHelper.normalizeQuery(query).lowercase(Locale.ROOT)
+        val hasQuery = normalizedQuery.isNotEmpty()
         if (!selection.isActive && !hasQuery) return LocalPlaylistSorting.sort(entries, sort)
         val filtered = entries.filter { entry ->
             if (selection.isActive && !selection.matches(entry)) {
                 false
             } else {
-                !hasQuery || ContextualSearchHelper.matches(
-                    query,
-                    entry.streamEntity.title,
-                    entry.streamEntity.uploader,
-                    entry.streamEntity.localAlbum,
-                    entry.streamEntity.localFolder,
-                    noteSearchText[entry.streamId]
-                )
+                val stream = entry.streamEntity
+                !hasQuery || matchesNormalized(stream.title, normalizedQuery) ||
+                    matchesNormalized(stream.uploader, normalizedQuery) ||
+                    matchesNormalized(stream.localAlbum, normalizedQuery) ||
+                    matchesNormalized(stream.localFolder, normalizedQuery) ||
+                    matchesNormalized(noteSearchText[entry.streamId], normalizedQuery)
             }
         }
-        return LocalPlaylistSorting.sort(filtered, sort)
+        // filter() already owns an independent ordered snapshot.
+        return if (sort == LocalPlaylistSortMode.PLAYLIST_ORDER) filtered else LocalPlaylistSorting.sort(filtered, sort)
     }
+
+    private fun matchesNormalized(value: String?, query: String): Boolean = value?.lowercase(Locale.ROOT)?.contains(query) == true
 }

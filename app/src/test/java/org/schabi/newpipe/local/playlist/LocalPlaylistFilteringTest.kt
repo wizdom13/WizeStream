@@ -70,6 +70,19 @@ class LocalPlaylistFilteringTest {
     }
 
     @Test
+    fun filteredSnapshotKeepsUnicodeSearchAndDuplicateOccurrences() {
+        val first = entry(1).let { it.copy(streamEntity = it.streamEntity.copy(title = "ÄLTER")) }
+        val duplicate = first.copy(joinIndex = 9)
+        val second = entry(2)
+        val source = mutableListOf(first, second, duplicate)
+        val result = display(source, "", "  älter  ")
+        source.clear()
+        assertEquals(listOf(0, 9), result.map { it.joinIndex })
+        assertSame(first, result[0])
+        assertSame(duplicate, result[1])
+    }
+
+    @Test
     fun unfilteredFastPathStillReturnsAnIndependentOrderedSnapshot() {
         val first = entry(1)
         val duplicate = first.copy(joinIndex = 1)
