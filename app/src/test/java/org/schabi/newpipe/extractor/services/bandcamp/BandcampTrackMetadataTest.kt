@@ -30,6 +30,18 @@ class BandcampTrackMetadataTest {
     }
 
     @Test
+    fun findsExplicitAlbumAfterUnrelatedAndMalformedEmbeds() {
+        val tralbum = JsonParser.`object`().from("""{"trackinfo":[{"track_num":3}]}""")
+        val doc = Jsoup.parse(
+            """<div data-embed='broken'></div><div data-embed='{"album_title":" "}'></div>
+                <div data-embed='{"album_title":"Release"}'></div>"""
+        )
+        val data = requireNotNull(BandcampTrackMetadata.extract(tralbum, doc))
+        assertEquals("Release", data.album)
+        assertEquals(3, data.trackNumber)
+    }
+
+    @Test
     fun malformedEmbedDoesNotLoseAValidTrack() {
         val tralbum = JsonParser.`object`().from("""{"trackinfo":[{"track_num":9}]}""")
         val doc = Jsoup.parse("<div data-embed='broken'></div>")
