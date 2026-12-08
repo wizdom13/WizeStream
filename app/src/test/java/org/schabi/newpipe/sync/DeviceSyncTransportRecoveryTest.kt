@@ -46,15 +46,20 @@ class DeviceSyncTransportRecoveryTest {
             "ok"
         }
         assertNull(disabled.transportTrace)
-        val cancelled = DeviceSyncTransportRecovery.run<String>(
-            peer,
-            refreshPeer = { error("Unexpected discovery") },
-            clock = { 0L }
-        ) {
-            throw IllegalStateException("private payload", InterruptedException())
+        try {
+            val cancelled = DeviceSyncTransportRecovery.run<String>(
+                peer,
+                refreshPeer = { error("Unexpected discovery") },
+                clock = { 0L }
+            ) {
+                throw IllegalStateException("private payload", InterruptedException())
+            }
+            assertEquals("Initial request: cancelled (0 ms)", cancelled.transportTrace)
+            assertFalse(cancelled.retried)
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
         }
-        assertEquals("Initial request: cancelled (0 ms)", cancelled.transportTrace)
-        assertFalse(cancelled.retried)
     }
 
     @Test
