@@ -75,6 +75,9 @@ interface StreamStateDAO : BasicDAO<StreamStateEntity> {
     )
     fun getStateDirectForProfile(profileId: String, streamId: Long): StreamStateEntity?
 
+    @Query("SELECT * FROM stream_state WHERE profile_id = :profileId AND stream_id IN (:streamIds)")
+    fun getStatesDirectForProfile(profileId: String, streamIds: List<Long>): List<StreamStateEntity>
+
     @Query(
         "DELETE FROM " + StreamStateEntity.STREAM_STATE_TABLE +
             " WHERE " + StreamStateEntity.JOIN_STREAM_ID + " = :streamId"
