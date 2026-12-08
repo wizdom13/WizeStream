@@ -563,6 +563,13 @@ YoutubeParsingHelper {
         }
     }
 
+    static Map<String, List<String>> hardcodedClientVersionHeaders() {
+        final Map<String, List<String>> headers = new HashMap<>(
+                getClientHeaders(WEB_CLIENT_ID, WEB_HARDCODED_CLIENT_VERSION));
+        headers.put("Content-Type", singletonList("application/json"));
+        return headers;
+    }
+
     public static boolean isHardcodedClientVersionValid()
             throws IOException, ExtractionException {
         if (hardcodedClientVersionValid.isPresent()) {
@@ -595,8 +602,7 @@ YoutubeParsingHelper {
                 .end().done().getBytes(StandardCharsets.UTF_8);
         // @formatter:on
 
-        final Map<String, List<String>> headers = getClientHeaders(WEB_CLIENT_ID, WEB_HARDCODED_CLIENT_VERSION);
-        headers.put("Content-Type", singletonList("application/json"));
+        final Map<String, List<String>> headers = hardcodedClientVersionHeaders();
 
         // This endpoint is fetched by the YouTube website to get the items of its main menu and is
         // pretty lightweight (around 30kB)
