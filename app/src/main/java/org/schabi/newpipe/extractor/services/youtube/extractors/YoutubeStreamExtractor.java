@@ -2009,7 +2009,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                     }
 
                     // Keep only the small storyboard descriptor, never the entire WEB response.
-                    webStoryboardSpec = storyboardSpec(webPlayerResponse);
+                    retainWebStoryboard(webPlayerResponse);
                     final JsonObject streamingData = webPlayerResponse.getObject(STREAMING_DATA);
                     if (!isNullOrEmpty(streamingData)) {
                         webStreamingData = streamingData;
@@ -2635,6 +2635,18 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
         final String regularSpec = regular == null ? null : regular.getString("spec");
         return regularSpec != null && !regularSpec.isBlank() ? regularSpec : null;
+    }
+
+    /**
+     * Retain only bounded storyboard metadata from an identity-validated WEB response.
+     * The WEB metadata callback must not replace the authoritative playback response.
+     * @param response the validated WEB player response
+     */
+    public void retainWebStoryboard(@Nonnull final JsonObject response) {
+        final String spec = YoutubeStoryboardParser.retainableSpec(storyboardSpec(response));
+        if (spec != null) {
+            webStoryboardSpec = spec;
+        }
     }
 
     @Nonnull

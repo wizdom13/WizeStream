@@ -44,6 +44,14 @@ class YoutubeStoryboardParserTest {
     }
 
     @Test
+    fun retainsOnlyBoundedNonemptyWebMetadata() {
+        val spec = "$template|$high"
+        assertEquals(spec, YoutubeStoryboardParser.retainableSpec(spec))
+        assertEquals(null, YoutubeStoryboardParser.retainableSpec("  "))
+        assertEquals(null, YoutubeStoryboardParser.retainableSpec("x".repeat(65_537)))
+    }
+
+    @Test
     fun retainsSinglePageTemplatesAndBuildsAQueryWhenNeeded() {
         val frames = YoutubeStoryboardParser.parse("https://i.ytimg.com/sb/abcdefghijk/\$N.jpg|48#27#10#5#2#1000#default#sig")
         assertEquals(listOf("https://i.ytimg.com/sb/abcdefghijk/default.jpg?sigh=sig"), frames.single().urls)
