@@ -355,6 +355,7 @@ class Player(
 
     fun setPlayQueueForLifecycle(queue: PlayQueue) {
         activePlayQueue = queue
+        historyController.beginQueue(queue)
         // The previous engine has been released, and the new queue has not been prepared yet.
         audioController.beginItem(queue.item)
         queueRecovery.bind(queue)
@@ -460,6 +461,7 @@ class Player(
     internal fun cancelLiveResume() = liveResumeController.cancelPending()
     fun cancelLiveResumeForManualSeek() = liveResumeController.cancelPending()
     internal fun updateLiveResume() = liveResumeController.update()
+    internal fun isPlaybackHistoryPrivate(): Boolean = historyController.isPrivate()
     internal fun sampleLiveResume() = liveResumeController.sample()
     internal fun saveLiveResume(): Boolean = liveResumeController.saveCheckpoint()
     internal fun clearLiveResume() = liveResumeController.clear()

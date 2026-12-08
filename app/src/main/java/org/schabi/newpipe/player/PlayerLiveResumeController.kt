@@ -61,7 +61,7 @@ internal class PlayerLiveResumeController(
     fun update() {
         val target = pending ?: return
         if (player.playQueue !== target.queue || target.queue.item !== target.item ||
-            !profileMatches(target.profileId) || IncognitoMode.isEnabled(player.context) ||
+            !profileMatches(target.profileId) || player.isPlaybackHistoryPrivate() || IncognitoMode.isEnabled(player.context) ||
             !DependentPreferenceHelper.getResumePlaybackEnabled(player.context) ||
             target.historyGeneration != LiveResumeRepository.generation(target.profileId)
         ) {
@@ -104,6 +104,7 @@ internal class PlayerLiveResumeController(
         val queue = player.playQueue ?: return false
         val item = queue.item ?: return false
         val knownLive = StreamTypeUtil.isLiveStream(item.streamType)
+        if (player.isPlaybackHistoryPrivate() || IncognitoMode.isEnabled(player.context)) return knownLive
         if (!LiveResumeRepository.eligible(item)) return knownLive
         val window = matchingWindow(item) ?: return knownLive
         val live = window.isLive

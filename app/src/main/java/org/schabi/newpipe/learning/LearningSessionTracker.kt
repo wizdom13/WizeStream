@@ -105,6 +105,12 @@ class LearningSessionTracker(context: Context) {
         finish(nowEpochMillis)
     }
 
+    /** Retire private playback without flushing a partially accumulated session. */
+    @Synchronized
+    fun discard() {
+        active = null
+    }
+
     fun close() {
         stop()
         preferences.unregisterOnSharedPreferenceChangeListener(profilePreferenceListener)
