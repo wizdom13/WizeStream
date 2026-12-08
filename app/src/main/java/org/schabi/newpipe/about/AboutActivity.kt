@@ -286,6 +286,19 @@ class AboutActivity : AppCompatActivity() {
                 "https://github.com/ByteHamster/SearchPreference",
                 StandardLicenses.MIT
             )
-        )
+        ).apply {
+            if (BuildConfig.NATIVE_MP3_CANDIDATE) {
+                add(
+                    SoftwareComponent(
+                        "LAME MP3 encoder",
+                        "1998 - 2017",
+                        "LAME contributors",
+                        "https://lame.sourceforge.io/",
+                        License("GNU Lesser General Public License", "LGPL", "native-mp3/license.html"),
+                        "3.100"
+                    )
+                )
+            }
+        }
     }
 }

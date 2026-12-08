@@ -1,0 +1,51 @@
+name: Native MP3 source and relinking
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/mp3-native-relink.yml'
+      - 'scripts/build-native-mp3-probe.sh'
+      - 'scripts/relink-native-mp3.sh'
+      - 'scripts/verify-native-mp3-probe.sh'
+      - 'app/src/androidTest/native/native_mp3_probe.c'
+      - 'docs/performance/native-mp3-licensing.md'
+
+permissions:
+  contents: read
+
+jobs:
+  relink:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pinned NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+      - name: Build and verify source kit and exact relinking
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          bash scripts/build-native-mp3-probe.sh "$ABI" candidate
+          kit="app/build/generated/native-mp3-candidate/relink/$ABI"
+          (cd "$kit"; sha256sum -c SHA256SUMS)
+          grep -F 'ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e' "$kit/source.txt"
+          test -s app/build/generated/native-mp3-candidate/licenses/native-mp3/license.html
+          output="$RUNNER_TEMP/relinked-mp3.so"
+          bash scripts/relink-native-mp3.sh "$kit" "$kit/libmp3lame.a" "$output"
+          diff -u "$kit/library-sha256.txt" "$output.metadata/library-sha256.txt"
+          mkdir "$RUNNER_TEMP/relink-evidence"
+          cp "$kit/SHA256SUMS" "$kit/library-sha256.txt" "$kit/wizestream-commit.txt" "$RUNNER_TEMP/relink-evidence/"
+          cp "$output.metadata/library-sha256.txt" "$RUNNER_TEMP/relink-evidence/relinked-sha256.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-mp3-relink-evidence-${{ matrix.abi }}
+          path: ${{ runner.temp }}/relink-evidence/
+          if-no-files-found: ignore
