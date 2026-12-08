@@ -32,6 +32,25 @@ object EmbeddedChapterReader {
     @JvmOverloads
     @WorkerThread
     fun read(context: Context, uri: Uri, durationMs: Long, cancellationSignal: CancellationSignal? = null): List<EmbeddedChapter> {
+        return readLocal(context, uri, cancellationSignal) { source, cancelled ->
+            EmbeddedChapterParser.read(source, durationMs, cancelled).mapIndexed { index, chapter ->
+                if (chapter.title.isNotBlank()) chapter else chapter.copy(title = context.getString(R.string.embedded_chapter_fallback_title, index + 1))
+            }
+        }
+    }
+
+    /** Metadata-only fallback for local containers whose platform extractor omits text tracks. */
+    @WorkerThread
+    internal fun readMatroskaSubtitleTracks(context: Context, uri: Uri): List<MatroskaSubtitleTrack> {
+        return readLocal(context, uri, null, EmbeddedChapterParser::readMatroskaSubtitleTracks)
+    }
+
+    private fun <T> readLocal(
+        context: Context,
+        uri: Uri,
+        cancellationSignal: CancellationSignal?,
+        read: (ChapterDataSource, () -> Boolean) -> List<T>
+    ): List<T> {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT && uri.scheme != ContentResolver.SCHEME_FILE) return emptyList()
         val cancelled = { cancellationSignal?.isCanceled == true }
         return try {
@@ -63,9 +82,7 @@ object EmbeddedChapterReader {
                             // unlike a raw InputStream read blocked on a provider pipe.
                             PrefixChapterDataSource(Channels.newInputStream(stream.channel), length, cancelled)
                         }
-                        EmbeddedChapterParser.read(source, durationMs, cancelled).mapIndexed { index, chapter ->
-                            if (chapter.title.isNotBlank()) chapter else chapter.copy(title = context.getString(R.string.embedded_chapter_fallback_title, index + 1))
-                        }
+                        read(source, cancelled)
                     }
                 } finally {
                     cancellationSignal?.setOnCancelListener(null)
