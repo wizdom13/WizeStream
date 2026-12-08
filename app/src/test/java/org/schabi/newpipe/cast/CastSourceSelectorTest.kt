@@ -40,6 +40,21 @@ class CastSourceSelectorTest {
     }
 
     @Test
+    fun castPrefersCompleteProgressiveMp4OnlyForOnDemandVideo() {
+        val info = info().apply {
+            hlsUrl = "https://media.example/master.m3u8"
+            videoStreams = listOf(video(DeliveryMethod.PROGRESSIVE_HTTP))
+        }
+        assertEquals(SourceKind.PROGRESSIVE, CastSourceSelector.select(info, true) { 0 }?.kind)
+        assertEquals(SourceKind.HLS, select(info)?.kind)
+        info.streamType = StreamType.LIVE_STREAM
+        assertEquals(SourceKind.HLS, CastSourceSelector.select(info, true) { 0 }?.kind)
+        info.streamType = StreamType.VIDEO_STREAM
+        info.videoStreams = listOf(video(DeliveryMethod.PROGRESSIVE_HTTP, videoOnly = true))
+        assertEquals(SourceKind.HLS, CastSourceSelector.select(info, true) { 0 }?.kind)
+    }
+
+    @Test
     fun partialOrUnsupportedVideoStreamsDoNotFallBackToAudioOnly() {
         val info = info().apply {
             videoStreams = listOf(video(DeliveryMethod.DASH), video(DeliveryMethod.SABR))
