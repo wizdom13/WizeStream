@@ -9,6 +9,13 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.error
+import coil3.request.placeholder
+import coil3.request.target
+import java.io.File
 import org.schabi.newpipe.R
 import org.schabi.newpipe.util.image.CoilHelper
 
@@ -16,6 +23,14 @@ internal class RadioStationAdapter(
     private val play: (RadioStation) -> Unit,
     private val showActions: (RadioStation) -> Unit
 ) : ListAdapter<RadioStation, RadioStationAdapter.Holder>(StationDiff) {
+    private var artwork: Map<String, File> = emptyMap()
+
+    fun updateArtwork(files: Map<String, File>) {
+        artwork = files
+        // The same file path can contain a replacement image; refresh currently bound rows.
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
         LayoutInflater.from(parent.context).inflate(R.layout.item_radio_station, parent, false)
     )
@@ -25,7 +40,22 @@ internal class RadioStationAdapter(
         holder.title.text = station.name
         holder.details.text = RadioStationDetails.label(station, holder.itemView.context::getString)
         holder.details.isVisible = true
-        CoilHelper.loadRadioLogo(holder.logo, station.logoUrl)
+        val local = artwork[station.url]
+        if (local == null) {
+            CoilHelper.loadRadioLogo(holder.logo, station.logoUrl)
+        } else {
+            val context = holder.logo.context
+            context.imageLoader.enqueue(
+                ImageRequest.Builder(context)
+                    .data(local)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .diskCachePolicy(CachePolicy.DISABLED)
+                    .placeholder(R.drawable.ic_radio)
+                    .error(R.drawable.ic_radio)
+                    .target(holder.logo)
+                    .build()
+            )
+        }
         holder.actions.contentDescription = holder.itemView.context.getString(R.string.radio_station_actions, station.name)
         holder.actions.setOnClickListener { showActions(station) }
         holder.itemView.setOnClickListener { play(station) }

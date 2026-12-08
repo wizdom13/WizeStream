@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -135,6 +136,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         if (active != profileId) {
             findTarget = null
             profileId = active
+            stations.updateArtwork(emptyMap())
             filters = filterPreferences.read(active)
             directoryResults = null
             nameInput.setText("")
@@ -298,10 +300,15 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         val context = requireContext()
         val target = profileId
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
-            val (saved, order) = withContext(Dispatchers.IO) {
+            val (saved, order, artwork) = withContext(Dispatchers.IO) {
                 val store = RadioStationStore(context, target)
                 val order = store.sortOrder()
-                order.arrange(store.read()) to order
+                val saved = order.arrange(store.read())
+                val files = RadioArtworkFiles(context, target)
+                val artwork = saved.mapNotNull { station ->
+                    files.existingFile(station.url)?.let { station.url to it }
+                }.toMap()
+                Triple(saved, order, artwork)
             }
             if (profileId == target && ProfileManager.getActiveProfileId(context) == target) {
                 progress.isVisible = false
@@ -312,13 +319,20 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
                         order == RadioSavedSortOrder.NAME -> R.string.radio_saved_sorted_hint
                         else -> R.string.radio_saved_station_hint
                     },
-                    resetScroll
+                    resetScroll,
+                    artwork
                 )
             }
         }
     }
 
-    private fun showStations(items: List<RadioStation>, message: Int, resetScroll: Boolean = true) {
+    private fun showStations(
+        items: List<RadioStation>,
+        message: Int,
+        resetScroll: Boolean = true,
+        artwork: Map<String, File> = emptyMap()
+    ) {
+        stations.updateArtwork(artwork)
         status.setText(message)
         val canRetry = message == R.string.radio_directory_failed
         status.setOnClickListener(
@@ -366,11 +380,13 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         val latest = saved.getOrNull(index) ?: station
         val actions = mutableListOf<Pair<Int, () -> Unit>>(
             (if (exists) R.string.radio_remove_saved else R.string.radio_save_station) to {
-                RadioStationStore(requireContext(), target).setFavorite(station, !exists)
+                libraryManagement.favorite(station, !exists, target)
             }
         )
         if (exists && latest.canEditSavedMetadata) {
             actions += R.string.radio_edit_station to { libraryManagement.showEdit(latest, target) }
+            actions += R.string.radio_choose_local_artwork to { libraryManagement.chooseArtwork(latest, target) }
+            actions += R.string.radio_remove_local_artwork to { libraryManagement.removeArtwork(latest.url, target) }
         }
         if (savedOnly && order == RadioSavedSortOrder.MANUAL) {
             if (index > 0) actions += R.string.radio_station_move_up to { libraryManagement.move(station.url, RadioStationMove.UP, target) }

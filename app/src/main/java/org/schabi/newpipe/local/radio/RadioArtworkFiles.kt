@@ -24,9 +24,10 @@ internal class RadioArtworkFiles internal constructor(root: File, profileId: Str
     private val directory = File(root, key(profileId.also { require(it.isNotBlank()) }))
 
     /** Normalize before touching the previous artwork. The caller retains ownership of the input. */
-    fun replace(stationUrl: String, input: InputStream): Unit = synchronized(lock) {
+    fun replace(stationUrl: String, input: InputStream, canWrite: () -> Boolean = { true }): Unit = synchronized(lock) {
         val target = file(stationUrl)
         val bytes = RadioArtworkNormalizer.normalize(input)
+        if (!canWrite()) throw IOException("Radio artwork target changed")
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Could not create artwork directory")
         val others = directory.listFiles()?.filter { it != target }
             ?: throw IOException("Could not list artwork directory")
@@ -47,6 +48,11 @@ internal class RadioArtworkFiles internal constructor(root: File, profileId: Str
     }
 
     fun read(stationUrl: String): ByteArray? = synchronized(lock) { readLocked(file(stationUrl)) }
+
+    /** The adapter uses bounded app-owned files, never a persisted external content URI. */
+    fun existingFile(stationUrl: String): File? = synchronized(lock) {
+        file(stationUrl).takeIf { it.isFile && it.length() in 1L..RadioArtworkNormalizer.MAX_OUTPUT_BYTES.toLong() }
+    }
 
     fun remove(stationUrl: String): Unit = synchronized(lock) {
         val target = file(stationUrl)
