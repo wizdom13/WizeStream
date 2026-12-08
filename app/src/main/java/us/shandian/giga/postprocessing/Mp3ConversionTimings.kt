@@ -11,6 +11,7 @@ internal class Mp3ConversionTimings(private val now: () -> Long = System::nanoTi
     private var encodeNanos = 0L
     private var outputNanos = 0L
     private var finalizeNanos = 0L
+    private var backend = "unknown"
 
     fun start(): Long = now()
 
@@ -26,7 +27,10 @@ internal class Mp3ConversionTimings(private val now: () -> Long = System::nanoTi
     @Throws(IOException::class)
     fun finish(encoder: Mp3PcmEncoder) {
         measureFinalization { encoder.finish() }
+        backend = if (encoder is NativeLamePcmEncoder) "native" else "java"
     }
+
+    fun completedBackend(): String = backend
 
     internal fun measureEncoding(operation: () -> Unit) {
         val started = start()
