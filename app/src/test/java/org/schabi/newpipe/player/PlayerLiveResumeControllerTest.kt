@@ -276,6 +276,29 @@ class PlayerLiveResumeControllerTest {
         verify(engine, never()).seekToDefaultPosition()
     }
 
+    @Test fun seekingBeyondTheSafeLivePositionUsesTheDefaultInsteadOfTheUnsafeTail() {
+        val seek = PlayerSeekController(player)
+        seek.seekTo(99_000)
+        verify(engine).seekTo(99_000)
+        verify(engine, never()).seekToDefaultPosition()
+
+        seek.seekTo(119_000)
+        verify(player).prepareForLiveSeek()
+        verify(engine).seekToDefaultPosition()
+        verify(engine, never()).seekTo(119_000)
+    }
+
+    @Test fun unknownOrPlaceholderDefaultDoesNotReportTheLiveEdge() {
+        val seek = PlayerSeekController(player)
+        window.defaultPositionUs = C.TIME_UNSET
+        assertFalse(seek.isLiveEdge())
+        window.defaultPositionUs = 30_000_000
+        window.isPlaceholder = true
+        assertFalse(seek.isLiveEdge())
+        window.isPlaceholder = false
+        assertTrue(seek.isLiveEdge())
+    }
+
     @Test fun aDifferentQueueAndTeardownDiscardPendingResume() {
         prepare()
         queue = LocalMediaPlayQueue(listOf(item), 0)
