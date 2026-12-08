@@ -19,12 +19,12 @@ internal class Mp3ConversionTimings(private val now: () -> Long = System::nanoTi
     }
 
     @Throws(IOException::class)
-    fun encode(encoder: JavaLamePcmEncoder, pcm: ByteBuffer) {
+    fun encode(encoder: Mp3PcmEncoder, pcm: ByteBuffer) {
         measureEncoding { encoder.encode(pcm) }
     }
 
     @Throws(IOException::class)
-    fun finish(encoder: JavaLamePcmEncoder) {
+    fun finish(encoder: Mp3PcmEncoder) {
         measureFinalization { encoder.finish() }
     }
 

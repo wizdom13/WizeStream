@@ -1,0 +1,97 @@
+name: Native MP3 application candidate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/mp3-native-candidate.yml'
+      - 'scripts/build-native-mp3-probe.sh'
+      - 'scripts/verify-native-mp3-probe.sh'
+      - 'app/build.gradle.kts'
+      - 'app/src/androidTest/native/native_mp3_probe.c'
+      - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3CandidateTest.kt'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3PcmEncoder.kt'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/NativeLamePcmEncoder.kt'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3FromAudio.java'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate-arm-abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pinned NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+      - name: Cross-build and verify application JNI symbols and ELF alignment
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash scripts/build-native-mp3-probe.sh "$ABI" candidate
+          test -s "app/build/generated/native-mp3-candidate/jniLibs/$ABI/libwizestream_mp3.so"
+          wc -c "app/build/generated/native-mp3-candidate/jniLibs/$ABI/libwizestream_mp3.so"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-mp3-candidate-abi-${{ matrix.abi }}
+          path: app/build/generated/native-mp3-candidate/metadata/${{ matrix.abi }}/
+          if-no-files-found: ignore
+
+  candidate-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install SDK and pinned NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" "ndk;28.2.13676358"
+      - name: Build application JNI library
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash scripts/build-native-mp3-probe.sh x86_64 candidate
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            ./gradlew :app:connectedDebugAndroidTest -PnativeMp3Candidate=true -Pandroid.testInstrumentationRunnerArguments.class=us.shandian.giga.postprocessing.NativeMp3CandidateTest -Pandroid.testInstrumentationRunnerArguments.nativeMp3CandidateRequired=true --stacktrace -DskipFormatKtlint --max-workers=2
+      - name: Verify candidate APK contents
+        run: |
+          apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/native-mp3-candidate-apk.txt"
+          grep -Fx 'lib/x86_64/libwizestream_mp3.so' "$RUNNER_TEMP/native-mp3-candidate-apk.txt"
+          grep -Fx 'assets/native-mp3/LAME-COPYING.txt' "$RUNNER_TEMP/native-mp3-candidate-apk.txt"
+          grep -Fx 'assets/native-mp3/source.txt' "$RUNNER_TEMP/native-mp3-candidate-apk.txt"
+          if grep -F 'libwizestream_mp3_probe.so' "$RUNNER_TEMP/native-mp3-candidate-apk.txt"; then
+            echo "The probe library must not be packaged in the application APK" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-mp3-candidate-runtime
+          path: |
+            app/build/outputs/androidTest-results/**
+            app/build/generated/native-mp3-candidate/metadata/x86_64/
+            ${{ runner.temp }}/native-mp3-candidate-apk.txt
+          if-no-files-found: ignore

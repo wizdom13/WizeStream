@@ -50,7 +50,15 @@ final class Mp3FromAudio extends Postprocessing {
             final long sourceLength = getMission().storage.length();
             final long started = System.nanoTime();
             final Mp3ConversionTimings timings = new Mp3ConversionTimings();
-            transcode(outputFile, bitrate, sourceLength, timings);
+            try {
+                transcode(outputFile, bitrate, sourceLength, timings, true);
+            } catch (final NativeMp3EncodingException nativeFailure) {
+                // Never append Java MP3 frames to a partially written native stream.
+                // The original download is still intact; start a fresh temporary conversion.
+                throwIfCancellationRequested();
+                Log.w(TAG, "Native MP3 encoding failed; retrying with Java");
+                transcode(outputFile, bitrate, sourceLength, timings, false);
+            }
             final long transcoded = System.nanoTime();
             throwIfCancellationRequested();
             replaceDownloadedFile(outputFile);
@@ -69,8 +77,8 @@ final class Mp3FromAudio extends Postprocessing {
     }
 
     private void transcode(@NonNull final File outputFile, final int bitrate,
-                           final long sourceLength, final Mp3ConversionTimings timings)
-            throws IOException {
+                           final long sourceLength, final Mp3ConversionTimings timings,
+                           final boolean allowNative) throws IOException {
         final MediaExtractor extractor = new MediaExtractor();
         MediaCodec decoder = null;
         try (SharpStreamMediaDataSource source = new SharpStreamMediaDataSource(
@@ -97,7 +105,8 @@ final class Mp3FromAudio extends Postprocessing {
             decoder.start();
             final long durationUs = inputFormat.containsKey(MediaFormat.KEY_DURATION)
                     ? inputFormat.getLong(MediaFormat.KEY_DURATION) : -1;
-            decodeToMp3(extractor, decoder, output, bitrate, durationUs, sourceLength, timings);
+            decodeToMp3(extractor, decoder, output, bitrate, durationUs, sourceLength, timings,
+                    allowNative);
         } finally {
             extractor.release();
             if (decoder != null) {
@@ -127,11 +136,12 @@ final class Mp3FromAudio extends Postprocessing {
                              final int bitrate,
                              final long durationUs,
                              final long sourceLength,
-                             final Mp3ConversionTimings timings) throws IOException {
+                             final Mp3ConversionTimings timings,
+                             final boolean allowNative) throws IOException {
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputEnded = false;
         boolean outputEnded = false;
-        JavaLamePcmEncoder encoder = null;
+        Mp3PcmEncoder encoder = null;
 
         try {
             while (!outputEnded) {
@@ -161,6 +171,9 @@ final class Mp3FromAudio extends Postprocessing {
                 final int outputIndex = decoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US);
                 timings.recordCodec(codecStarted);
                 if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (encoder != null) {
+                        throw new IOException("Audio decoder changed PCM format during MP3 conversion");
+                    }
                     final MediaFormat outputFormat = decoder.getOutputFormat();
                     final int pcmEncoding = outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)
                             ? outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
@@ -168,11 +181,11 @@ final class Mp3FromAudio extends Postprocessing {
                     if (pcmEncoding != AudioFormat.ENCODING_PCM_16BIT) {
                         throw new IOException("Unsupported decoder PCM encoding: " + pcmEncoding);
                     }
-                    encoder = new JavaLamePcmEncoder(
+                    encoder = Mp3PcmEncoders.create(
                             outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE),
                             outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
                             bitrate,
-                            output);
+                            output, allowNative);
                 } else if (outputIndex >= 0) {
                     final ByteBuffer decoded = decoder.getOutputBuffer(outputIndex);
                     if (decoded == null) {
@@ -180,11 +193,11 @@ final class Mp3FromAudio extends Postprocessing {
                     }
                     if (encoder == null) {
                         final MediaFormat outputFormat = decoder.getOutputFormat(outputIndex);
-                        encoder = new JavaLamePcmEncoder(
+                        encoder = Mp3PcmEncoders.create(
                                 outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE),
                                 outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
                                 bitrate,
-                                output);
+                                output, allowNative);
                     }
                     if (info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                         decoded.position(info.offset);
