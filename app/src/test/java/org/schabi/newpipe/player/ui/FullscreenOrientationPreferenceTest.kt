@@ -60,7 +60,7 @@ class FullscreenOrientationPreferenceTest {
             )
         )
         assertEquals(
-            Configuration.ORIENTATION_LANDSCAPE,
+            Configuration.ORIENTATION_UNDEFINED,
             FullscreenOrientationPreference.targetOrientation(
                 FullscreenOrientationPreference.Mode.AUTO,
                 true,
