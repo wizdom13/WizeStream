@@ -105,3 +105,16 @@ request is accepted. This is a boundary experiment, not a production sandbox;
 DEX loading, DTO validation, broker authorization and performance are still open.
 
 Android process identity: https://developer.android.com/reference/android/os/Process#isIsolated()
+
+## Isolated runtime IPC candidate
+
+The candidate main-source service is non-exported, uses an Android isolated
+process on API 28+, and is not selected by the existing plugin loaders. Its
+first versioned, primitive-only Binder transaction exercises fixture search
+and stream results. The host checks the frame size, operation, request ID,
+session generation, item count, string bounds, and absence of trailing fields.
+No serialized extractor objects, arbitrary class names, or privileged IPC
+handles cross this boundary. The fixed fixture does not fetch network data or
+load plugin code. Real package execution, lifecycle deadlines, broker
+authorization and the signed capability negotiation remain required before
+advertising production isolation.
