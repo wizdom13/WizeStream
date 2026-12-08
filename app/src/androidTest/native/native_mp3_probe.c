@@ -3,8 +3,13 @@
 #include <stdint.h>
 #include <lame.h>
 
-/* Instrumentation-only bridge; handles stay private to a single benchmark encoder. */
-#define JNI_PREFIX(name) Java_us_shandian_giga_postprocessing_NativeMp3ProbeEncoder_##name
+/* Both the instrumentation probe and opt-in app candidate use the same bridge. */
+#ifndef WIZESTREAM_MP3_ENCODER
+#define WIZESTREAM_MP3_ENCODER NativeMp3ProbeEncoder
+#endif
+#define JNI_JOIN_INNER(encoder, name) Java_us_shandian_giga_postprocessing_##encoder##_##name
+#define JNI_JOIN(encoder, name) JNI_JOIN_INNER(encoder, name)
+#define JNI_PREFIX(name) JNI_JOIN(WIZESTREAM_MP3_ENCODER, name)
 
 JNIEXPORT jlong JNICALL JNI_PREFIX(nativeCreate)(JNIEnv *env, jobject self,
         jint rate, jint channels, jint bitrate) {

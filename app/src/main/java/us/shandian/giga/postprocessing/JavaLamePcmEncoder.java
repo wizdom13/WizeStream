@@ -3,13 +3,12 @@ package us.shandian.giga.postprocessing;
 import co.ntbl.lame.mp3.Lame;
 import co.ntbl.lame.mp3.MPEGMode;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-final class JavaLamePcmEncoder implements Closeable {
+final class JavaLamePcmEncoder implements Mp3PcmEncoder {
     private static final int QUALITY = 7;
     private static final int SAMPLES_PER_CHUNK = 32_768;
 
@@ -48,7 +47,8 @@ final class JavaLamePcmEncoder implements Closeable {
         }
     }
 
-    void encode(final ByteBuffer pcm) throws IOException {
+    @Override
+    public void encode(final ByteBuffer pcm) throws IOException {
         pcm.order(ByteOrder.LITTLE_ENDIAN);
         final int frameCount = pcm.remaining() / (Short.BYTES * channels);
         int framesRemaining = frameCount;
@@ -67,7 +67,8 @@ final class JavaLamePcmEncoder implements Closeable {
         }
     }
 
-    void finish() throws IOException {
+    @Override
+    public void finish() throws IOException {
         final int written = lame.encodeFlush(encoded);
         if (written < 0) {
             throw new IOException("LAME flush failed: " + written);
