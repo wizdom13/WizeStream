@@ -78,12 +78,14 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         .combineLatest(
             FeedDatabaseManager(getApplication(), profileId).groups(),
             groupViewMode.distinctUntilChanged(),
-            filterQuery.distinctUntilChanged()
-        ) { groups, mode, query ->
-            Triple(groups, mode, query)
+            filterQuery.distinctUntilChanged(),
+            GroupColorPreferences(getApplication(), profileId).observe()
+        ) { groups, mode, query, colors ->
+            Triple(groups, mode, query) to colors
         }
         .throttleLatestDropOverflow(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
-        .map { (feedGroups, mode, query) ->
+        .map { (state, colors) ->
+            val (feedGroups, mode, query) = state
             val filteredGroups = if (ContextualSearchHelper.isActive(query)) {
                 feedGroups.filter { group ->
                     ContextualSearchHelper.matches(query, group.name)
@@ -92,9 +94,13 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                 feedGroups
             }
             FeedGroupState(
-                filteredGroups.map(
-                    if (mode.listViewMode) ::FeedGroupCardItem else ::FeedGroupCardGridItem
-                ),
+                filteredGroups.map { group ->
+                    if (mode.listViewMode) {
+                        FeedGroupCardItem(group, colors[group.uid])
+                    } else {
+                        FeedGroupCardGridItem(group, colors[group.uid])
+                    }
+                },
                 mode.listViewMode,
                 mode.layout
             )
