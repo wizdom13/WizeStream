@@ -111,7 +111,38 @@ bytes, PSS KiB and runtime GC count before activity launch, after settled Histor
 loads, after distant tab visits and after activity close. No forced GC or arbitrary
 memory-pass threshold is used. Compare the same build type, device and workload;
 heap growth alone does not prove a leak. Preserve the trace/logcat if the app
-crashes before a final checkpoint. The baseline test still expects full history
-hydration; a later paged implementation must replace that assertion with a
-bounded-row and complete-navigation contract, rather than quietly skipping it.
-No device measurements have yet been collected for this new scenario.
+crashes before a final checkpoint. The test now checks the complete logical row count, bounded resident metadata windows
+and recycled visible rows rather than requiring all History entries to remain in memory.
+
+## Thirty-minute active-playback soak
+
+The short stress test is not a sustained memory acceptance test. The opt-in
+`historySixTabActivePlaybackMemorySoak` uses the same isolated 67,000-entry database,
+six-tab navigation pattern and repeating local video. After the initial History load,
+it repeats navigation and playback checks for at least 30 minutes, targeting one
+round every 30 seconds. It records per-round memory checkpoints, checks playback
+again at the end, and records memory after the Activity closes. Slow navigation can
+reduce the number of completed rounds; the actual timestamps remain in the trace.
+The ordinary four-round test and its timeout are unchanged.
+
+Run only on a disposable, authorized test device (not the user's production profile).
+Keep the device awake and connected throughout. From the matching checkout, install
+the debug app and instrumentation APK, then run the test directly:
+
+```sh
+./gradlew :app:installDebug :app:installDebugAndroidTest -DskipFormatKtlint
+adb shell pm list instrumentation
+adb shell am instrument -w -r \\
+  -e class 'org.schabi.newpipe.local.history.HistoryHomeNavigationTest#historySixTabActivePlaybackMemorySoak' \\
+  -e historyNavigationStreams 67000 \\
+  -e historyMemorySoak true \\
+  org.wisso.newpipematerial.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Use the listed instrumentation component if it differs from the default debug
+component. Do not use the 20-minute `connected-tests-with-previews.sh` CI wrapper
+for this longer workload. Preserve the instrumentation result, the trace from
+`/sdcard/Android/data/org.wisso.newpipematerial.debug/files/history-navigation/`,
+and logcat on completion or failure. The soak has a 35-minute test timeout and
+does not force GC or infer leak freedom from a passing run. It does not reproduce
+network extraction, cross-service switching, or the reporter's exact device.
