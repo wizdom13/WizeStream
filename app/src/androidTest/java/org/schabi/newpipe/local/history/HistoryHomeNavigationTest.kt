@@ -239,6 +239,70 @@ class HistoryHomeNavigationTest {
     }
 
     @Test(timeout = 120_000)
+    fun privatePlaybackQueueDoesNotPersistAfterLeavingIncognito() {
+        val publicFile = File(context.cacheDir, "history-public-${UUID.randomUUID()}.mp4")
+        video.copyTo(publicFile)
+        IncognitoMode.setEnabled(context, true)
+        try {
+            HistoryNavigationTrace(context, "incognito-playback-transition").use { trace ->
+                ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)).use { owner ->
+                    try {
+                        startPlayback(owner, trace)
+                        lateinit var privateItem: PlayQueueItem
+                        onActivity(owner, trace) {
+                            val player = PlayerHolder.getInstance().player.get()
+                            privateItem = requireNotNull(player.currentItem)
+                            assertTrue(player.isPlaybackHistoryPrivate())
+                            IncognitoMode.setEnabled(context, false)
+                            assertTrue("Leaving incognito must not publish the active queue", player.isPlaybackHistoryPrivate())
+                            player.registerStreamViewed()
+                            player.saveStreamProgressStateCompleted()
+                        }
+                        val publicItem = PlayQueueItem.localMedia("Public fixture", publicFile.toURI().toString(), 8, "", "", "", "video/mp4", -1, true, null)
+                        onActivity(owner, trace) { activity ->
+                            NavigationHelper.playOnMainPlayer(activity, LocalMediaPlayQueue(listOf(publicItem), 0))
+                        }
+                        await(owner, trace, "public queue prepared") {
+                            val player = PlayerHolder.getInstance().player.orElse(null)
+                            player?.currentItem?.url == publicItem.url && player.getExoPlayer()?.isPlaying == true
+                        }
+                        onActivity(owner, trace) {
+                            val player = PlayerHolder.getInstance().player.get()
+                            assertFalse("A different explicit public queue should persist normally", player.isPlaybackHistoryPrivate())
+                            player.registerStreamViewed()
+                            player.saveStreamProgressStateCompleted()
+                        }
+
+                        val deadline = SystemClock.uptimeMillis() + 10_000
+                        var publicSaved = false
+                        while (!publicSaved && SystemClock.uptimeMillis() < deadline) {
+                            val stream = database.streamDAO().getStreamDirect(publicItem.serviceId, publicItem.url)
+                            publicSaved = stream != null &&
+                                database.streamStateDAO().getStateDirectForProfile(profile, stream.uid) != null &&
+                                database.streamHistoryDAO().getLatestEntryForProfile(profile, stream.uid) != null
+                            if (!publicSaved) SystemClock.sleep(50)
+                        }
+                        assertTrue("Public queue history and progress should be written", publicSaved)
+                        val privateStream = database.streamDAO().getStreamDirect(privateItem.serviceId, privateItem.url)
+                        if (privateStream != null) {
+                            assertNull(database.streamStateDAO().getStateDirectForProfile(profile, privateStream.uid))
+                            assertNull(database.streamHistoryDAO().getLatestEntryForProfile(profile, privateStream.uid))
+                        }
+                    } finally {
+                        onActivity(owner, trace) {
+                            PlayerHolder.getInstance().stopService()
+                            it.finish()
+                        }
+                    }
+                }
+            }
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+            publicFile.delete()
+        }
+    }
+
+    @Test(timeout = 120_000)
     fun historyPagerSurvivesRapidVisitsWithoutPlayback() = exerciseHome(playback = false)
 
     @Test(timeout = 120_000)
