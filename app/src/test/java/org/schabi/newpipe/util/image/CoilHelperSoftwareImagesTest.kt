@@ -1,5 +1,6 @@
 package org.schabi.newpipe.util.image
 
+import coil3.request.CachePolicy
 import coil3.request.allowHardware
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -10,12 +11,31 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.schabi.newpipe.local.history.IncognitoMode
 
 @RunWith(RobolectricTestRunner::class)
 class CoilHelperSoftwareImagesTest {
     @After
     fun restoreImages() {
         ImageStrategy.setPreferredImageQuality(PreferredImageQuality.MEDIUM)
+    }
+
+    @Test
+    @Config(sdk = [28, 35])
+    fun privateImageRequestsRetainDisabledDiskCachingAfterLeavingIncognito() {
+        val context = RuntimeEnvironment.getApplication()
+        val url = "https://example.com/private.jpg"
+        try {
+            IncognitoMode.setEnabled(context, true)
+            val builder = CoilHelper.getImageRequest(context, url, 0)
+            IncognitoMode.setEnabled(context, false)
+            val privateRequest = builder.build()
+            assertEquals(CachePolicy.DISABLED, privateRequest.diskCachePolicy)
+            val normalRequest = CoilHelper.getImageRequest(context, url, 0).build()
+            assertEquals(CachePolicy.ENABLED, normalRequest.diskCachePolicy)
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+        }
     }
 
     @Test
