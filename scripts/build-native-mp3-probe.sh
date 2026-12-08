@@ -35,4 +35,12 @@ mkdir -p "$out"
 "$cc" -O2 -fPIC -shared -Wl,-z,defs -Wl,--exclude-libs,ALL \
     -I"$src/include" "$root/app/src/androidTest/native/native_mp3_probe.c" \
     "$src/libmp3lame/.libs/libmp3lame.a" -lm -o "$work/libwizestream_mp3_probe.so"
+# Retain provenance and the upstream license as CI evidence, outside all APK source sets.
+metadata="$root/app/build/generated/native-mp3-probe/metadata/$abi"
+mkdir -p "$metadata"
+test -f "$src/COPYING"
+cp "$src/COPYING" "$metadata/LAME-COPYING.txt"
+printf '%s\n' 'https://download.videolan.org/pub/contrib/lame/lame-3.100.tar.gz' \
+    'sha256=ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e' > "$metadata/source.txt"
+bash "$root/scripts/verify-native-mp3-probe.sh" "$abi" "$work/libwizestream_mp3_probe.so" "$toolchain" "$metadata"
 mv "$work/libwizestream_mp3_probe.so" "$out/"

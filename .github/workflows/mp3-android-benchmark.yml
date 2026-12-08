@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/mp3-android-benchmark.yml'
       - 'scripts/build-native-mp3-probe.sh'
+      - 'scripts/verify-native-mp3-probe.sh'
       - 'app/src/androidTest/native/native_mp3_probe.c'
       - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3AndroidBenchmarkTest.kt'
 
@@ -14,6 +15,29 @@ permissions:
   contents: read
 
 jobs:
+  arm-abi-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pinned NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+      - name: Cross-build and verify instrumentation library
+        env:
+          ABI: ${{ matrix.abi }}
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash scripts/build-native-mp3-probe.sh "$ABI"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-mp3-abi-${{ matrix.abi }}
+          path: app/build/generated/native-mp3-probe/metadata/${{ matrix.abi }}/
+          if-no-files-found: ignore
+
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -48,5 +72,7 @@ jobs:
         if: always()
         with:
           name: native-mp3-android-benchmark
-          path: app/build/outputs/androidTest-results/**
+          path: |
+            app/build/outputs/androidTest-results/**
+            app/build/generated/native-mp3-probe/metadata/x86_64/
           if-no-files-found: ignore
