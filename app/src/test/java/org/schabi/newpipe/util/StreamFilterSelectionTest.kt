@@ -13,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.playlist.PlaylistStreamEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
@@ -147,6 +148,23 @@ class StreamFilterSelectionTest {
         assertEquals(View.VISIBLE, binding.filterLiveAudio.visibility)
         binding.filterLiveAudio.performClick()
         assertEquals("LIVE_AUDIO", current)
+    }
+
+    @Test
+    fun playlistCompactFilteringPreservesProgressAndExplicitMediaCategories() {
+        val base = historyEntry(StreamType.AUDIO_STREAM, "TRACKS").streamEntity.copy(
+            thumbnailUrl = "https://example.com/cover",
+            uploaderAvatarUrl = "https://example.com/avatar"
+        )
+        val entry = PlaylistStreamEntry(base, 0, 123, 0)
+        assertTrue(StreamFilterSelection.parse("TRACKS,UNWATCHED").matches(entry))
+        assertFalse(StreamFilterSelection.parse("VIDEOS").matches(entry))
+        assertFalse(StreamFilterSelection.parse("PODCASTS").matches(entry))
+        assertTrue(StreamFilterSelection.parse("TRACKS,WATCHED").matches(entry.copy(progressMillis = 99_000)))
+        assertFalse(StreamFilterSelection.parse("WATCHED").matches(entry.copy(streamEntity = base.copy(duration = -1))))
+        val scheduled = entry.copy(streamEntity = base.copy(upcomingStatus = true))
+        assertTrue(StreamFilterSelection.parse("UPCOMING").matches(scheduled))
+        assertFalse(StreamFilterSelection.parse("AUDIO").matches(scheduled))
     }
 
     @Test
