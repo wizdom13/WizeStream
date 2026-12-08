@@ -10,7 +10,6 @@ import static org.schabi.newpipe.player.helper.PlayerHelper.MinimizeMode.MINIMIZ
 import static org.schabi.newpipe.player.helper.PlayerHelper.MinimizeMode.MINIMIZE_ON_EXIT_MODE_POPUP;
 import static org.schabi.newpipe.player.helper.PlayerHelper.getMinimizeOnExitAction;
 import static org.schabi.newpipe.player.helper.PlayerHelper.getTimeString;
-import static org.schabi.newpipe.player.helper.PlayerHelper.globalScreenOrientationLocked;
 import static org.schabi.newpipe.player.notification.NotificationConstants.ACTION_PLAY_PAUSE;
 
 import android.content.Context;
@@ -71,7 +70,6 @@ import org.schabi.newpipe.player.helper.ChannelSkipDialog;
 import org.schabi.newpipe.player.helper.ChannelSkipPreferences;
 import org.schabi.newpipe.player.helper.PlaybackParameterDialog;
 import org.schabi.newpipe.player.helper.PlayerHelper;
-import org.schabi.newpipe.player.helper.PlayerRotationMode;
 import org.schabi.newpipe.player.helper.SleepTimer;
 import org.schabi.newpipe.player.helper.SleepTimerDialog;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
@@ -1558,9 +1556,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                         == FullscreenOrientationPolicy.VideoContentOrientation.LANDSCAPE;
         if (!DeviceUtils.isTv(context) && !DeviceUtils.isTablet(context)
                 && (previousContentOrientation != videoContentOrientation
-                    || globalScreenOrientationLocked(context)
-                    && PlayerRotationMode.get(context) != PlayerRotationMode.FIXED
-                    && isFullscreen && orientationSpecificContent
+                    || isFullscreen && orientationSpecificContent
                     && isLandscape() == portraitVideo)) {
             // The detail fragment knows about pending fullscreen requests. It can update an
             // in-flight landscape request when metadata identifies a portrait video.

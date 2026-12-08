@@ -42,8 +42,16 @@ object FullscreenOrientationPreference {
         if (!fullscreen) return Configuration.ORIENTATION_UNDEFINED
         return when (mode) {
             Mode.PORTRAIT -> Configuration.ORIENTATION_PORTRAIT
+
             Mode.LANDSCAPE -> Configuration.ORIENTATION_LANDSCAPE
-            Mode.AUTO -> FullscreenOrientationPolicy.targetConfigurationOrientation(true, video)
+
+            Mode.AUTO -> if (video == FullscreenOrientationPolicy.VideoContentOrientation.UNKNOWN) {
+                // No trustworthy geometry yet. Enter fullscreen in the current orientation
+                // and let the active item's dimensions resolve the later rotation.
+                Configuration.ORIENTATION_UNDEFINED
+            } else {
+                FullscreenOrientationPolicy.targetConfigurationOrientation(true, video)
+            }
         }
     }
 }
