@@ -124,6 +124,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     private var groupId = FeedGroupEntity.GROUP_ALL_ID
     private var groupName = ""
     private var groupSelector: FeedGroupSelector? = null
+    private var groupWatchAction: GroupWatchAction? = null
     private var oldestSubscriptionUpdate: OffsetDateTime? = null
     private var latestLoadedState: FeedState.LoadedState? = null
     private var contextualSearchQuery = ""
@@ -207,6 +208,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     override fun onViewCreated(rootView: View, savedInstanceState: Bundle?) {
         // super.onViewCreated() calls initListeners() which require the binding to be initialized
         _feedBinding = FragmentFeedBinding.bind(rootView)
+        groupWatchAction = GroupWatchAction(this, { groupId }, { groupName })
         seenStore = FeedSeenStore(requireContext(), ProfileManager.getActiveProfileId(requireContext()))
         super.onViewCreated(rootView, savedInstanceState)
         PreferenceManager.getDefaultSharedPreferences(requireContext())
@@ -578,10 +580,12 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
         menu.findItem(R.id.menu_item_feed_channels)?.isVisible =
             groupId != FeedGroupEntity.GROUP_ALL_ID
+        menu.findItem(R.id.menu_item_feed_mark_group_watched)?.isVisible = groupWatchAction?.available() == true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu) {
         super.onPrepareOptionsMenu(menu)
+        menu.findItem(R.id.menu_item_feed_mark_group_watched)?.isVisible = groupWatchAction?.available() == true
         val chronological = viewModel.getSortMode() in listOf(FeedSortMode.PUBLICATION, FeedSortMode.DISCOVERY)
         menu.findItem(R.id.menu_item_feed_older_cached)?.setTitle(
             if (chronological) R.string.feed_older_cached_page else R.string.feed_next_cached_page
@@ -596,6 +600,10 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.menu_item_feed_mark_group_watched) {
+            groupWatchAction?.show()
+            return true
+        }
         if (item.itemId == R.id.menu_item_feed_older_cached) {
             stopTrackingSeenScroll()
             if (viewModel.showOlderCachedPage()) {
@@ -767,6 +775,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
     }
 
     override fun onDestroyView() {
+        groupWatchAction?.close()
+        groupWatchAction = null
         stopTrackingSeenScroll()
         seenStore = null
         fastScroller?.close()
