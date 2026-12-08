@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.player
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -64,7 +66,12 @@ internal class LiveChatFeedRegistry(
             Feed(
                 scope,
                 retries,
-                retries.flatMapLatest { observe(key.serviceId, key.url) }
+                retries.flatMapLatest {
+                    flow { emitAll(observe(key.serviceId, key.url)) }.catch { error ->
+                        if (error is CancellationException || error !is Exception) throw error
+                        emit(Result.failure(error))
+                    }
+                }
                     .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0), replay = 0)
             )
         }

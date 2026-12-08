@@ -80,6 +80,32 @@ class LiveChatFeedRegistryTest {
         assertEquals(0, registry.activeSourceCount())
     }
 
+    @Test
+    fun unexpectedUpstreamFailureDoesNotDisableManualRetry() = runBlocking {
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val results = Channel<Result<List<BulletCommentsInfoItem>>>(Channel.UNLIMITED)
+        val registry = LiveChatFeedRegistry { _, _ ->
+            if (attempts.incrementAndGet() == 1) throw java.io.IOException("fixture")
+            flow {
+                emit(Result.success(emptyList<BulletCommentsInfoItem>()))
+                awaitCancellation()
+            }
+        }
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            registry.messages(0, "source").collect { results.send(it) }
+        }
+        try {
+            withTimeout(5_000) {
+                assertTrue(results.receive().isFailure)
+                registry.retry(0, "source")
+                assertTrue(results.receive().isSuccess)
+            }
+            assertEquals(2, attempts.get())
+        } finally {
+            collector.cancelAndJoin()
+        }
+    }
+
     private fun registry(started: Channel<String>, stopped: Channel<String>) = LiveChatFeedRegistry { _, url ->
         flow {
             started.send(url)
