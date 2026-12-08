@@ -591,9 +591,8 @@ public class MediaSourceManager {
         if (DEBUG) {
             Log.d(TAG, "populateSources() called.");
         }
-        while (playlist.size() < playQueue.size()) {
-            playlist.expand();
-        }
+        org.schabi.newpipe.player.mediasource.SourcePlaceholderBatch.expandToSize(
+                playlist, playQueue.size());
     }
 
     /*//////////////////////////////////////////////////////////////////////////
