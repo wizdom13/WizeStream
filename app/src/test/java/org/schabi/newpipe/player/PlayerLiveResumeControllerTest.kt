@@ -309,6 +309,17 @@ class PlayerLiveResumeControllerTest {
         verify(engine, never()).seekTo(anyLong())
     }
 
+    @Test fun retiredPrivateQueueCannotRestoreOrStoreDvrProgress() {
+        prepare()
+        `when`(player.isPlaybackHistoryPrivate()).thenReturn(true)
+        controller.update()
+        assertTrue(controller.saveCheckpoint())
+        assertTrue(recorded.isEmpty())
+        verify(engine, never()).seekTo(anyLong())
+        verify(engine, never()).seekToDefaultPosition()
+        verify(repository, never()).clear(profile, item)
+    }
+
     @Test fun rewoundPlaybackStoresAbsoluteTimeInsteadOfWindowRelativeProgress() {
         assertTrue(controller.saveCheckpoint())
         val point = requireNotNull(recorded.single())

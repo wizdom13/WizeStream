@@ -20,6 +20,7 @@ import org.schabi.newpipe.local.history.LiveResumeRepository
 import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.recommendations.DownloadedWatchSession
@@ -28,9 +29,10 @@ import org.schabi.newpipe.util.StreamTypeUtil
 
 /** Owns playback history persistence and active learning-session accounting. */
 internal class PlayerHistoryController(private val player: Player) {
+    private val privacy = PlaybackHistoryPrivacy(player.prefs)
     private val recommendations = RecommendationWatchTracker(player.context)
     private val downloadedRecommendations = DownloadedWatchSession(player.context, recommendations, { item ->
-        player.currentItem === item && player.playQueue?.item === item
+        !isPrivate() && player.currentItem === item && player.playQueue?.item === item
     })
     private val learningSessions = LearningSessionTracker(player.context)
     private val updates = CompositeDisposable()
@@ -38,11 +40,24 @@ internal class PlayerHistoryController(private val player: Player) {
     private val liveTvHistory = LiveTvHistoryController(player.context, updates)
     private val liveResume = LiveResumeRepository(player.context)
 
+    fun beginQueue(queue: PlayQueue) = privacy.bind(queue)
+
+    fun isPrivate(): Boolean = privacy.isPrivate(player.playQueue)
+
     fun onRadioMetadata(metadata: androidx.media3.common.Metadata) {
+        if (isPrivate()) {
+            radioHistory.onPlayback(null, false)
+            return
+        }
         radioHistory.onMetadata(currentDirectItem()?.takeIf { it.isRadio }, metadata, player.isPlaying)
     }
 
     fun onPlaybackEvents() {
+        if (isPrivate()) {
+            radioHistory.onPlayback(null, false)
+            liveTvHistory.clear()
+            return
+        }
         val loaded = currentDirectItem()
         radioHistory.onPlayback(loaded?.takeIf { it.isRadio }, player.isPlaying)
         val selected = player.playQueue?.item
@@ -78,6 +93,7 @@ internal class PlayerHistoryController(private val player: Player) {
     }
 
     fun registerViewed() {
+        if (isPrivate()) return
         val item = player.currentItem
         if (item?.isLocalMedia == true) {
             registerViewed(item)
@@ -95,12 +111,13 @@ internal class PlayerHistoryController(private val player: Player) {
     }
 
     fun registerViewed(item: PlayQueueItem) {
+        if (isPrivate()) return
         if (item.isLocalMedia) downloadedRecommendations.start(item) else downloadedRecommendations.clear()
         updates.add(records().onViewed(item).onErrorComplete().subscribe())
     }
 
     fun saveProgress(progressMillis: Long) {
-        if (!isWatchHistoryEnabled()) {
+        if (isPrivate() || !isWatchHistoryEnabled()) {
             return
         }
         if (player.saveLiveResume()) return
@@ -138,6 +155,11 @@ internal class PlayerHistoryController(private val player: Player) {
     }
 
     fun updateLearningSession() {
+        if (isPrivate()) {
+            downloadedRecommendations.clear()
+            learningSessions.discard()
+            return
+        }
         recommendations.update(player.currentState == Player.STATE_PLAYING)
         learningSessions.update(
             player.currentItem,
@@ -148,7 +170,7 @@ internal class PlayerHistoryController(private val player: Player) {
 
     fun stopLearningSession() {
         downloadedRecommendations.suspend()
-        learningSessions.stop()
+        if (isPrivate()) learningSessions.discard() else learningSessions.stop()
     }
 
     fun clear() {
@@ -157,6 +179,7 @@ internal class PlayerHistoryController(private val player: Player) {
         learningSessions.close()
         liveTvHistory.clear()
         updates.clear()
+        privacy.close()
     }
 
     // The player service can outlive the activity that switched profiles.
