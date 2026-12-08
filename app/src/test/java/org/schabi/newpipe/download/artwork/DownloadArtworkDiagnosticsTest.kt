@@ -246,6 +246,22 @@ class DownloadArtworkDiagnosticsTest {
     }
 
     @Test
+    fun cancellationDuringLaterCandidateDiscardsEarlierArtwork() {
+        val request = DownloadArtworkRequest("mp3", arrayListOf(url("valid"), url("second")))
+        assertNull(DownloadArtworkImages.fetch(request) { "/second" in requestedPaths })
+        assertEquals(listOf("/valid", "/second"), requestedPaths)
+        assertNull(request.activeCall)
+        assertTrue(logs().isEmpty())
+    }
+
+    @Test
+    fun cancellationWithoutCandidatesDoesNotPublishFailure() {
+        assertNull(DownloadArtworkImages.fetch(DownloadArtworkRequest("mp3", arrayListOf())) { true })
+        assertTrue(requestedPaths.isEmpty())
+        assertTrue(logs().isEmpty())
+    }
+
+    @Test
     fun missingArtworkFinishesTheAudioDownloadWithoutChangingItsBytes() {
         val original = fixture("tone.mp3")
         val output = temporary.newFile("private-title.mp3").apply { writeBytes(original) }
