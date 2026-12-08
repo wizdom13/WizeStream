@@ -85,7 +85,7 @@ internal object PluginSandboxWire {
         require(!parcel.hasFileDescriptors())
     }
 
-    private fun validateRequest(request: Request) {
+    fun validateRequest(request: Request) {
         require(request.generation > 0 && request.id > 0)
         require(request.operation == SEARCH || request.operation == STREAM)
         if (request.operation == STREAM) {
