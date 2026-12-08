@@ -135,6 +135,7 @@ abstract class FeedDAO {
         AND (
             :includePlayed
             -- A synchronized completion can exist without a synthetic History visit.
+            OR s.duration <= 0
             OR sst.stream_id IS NULL
             OR sst.progress_time < s.duration * 1000 - ${StreamStateEntity.PLAYBACK_FINISHED_END_MILLISECONDS}
             OR sst.progress_time < s.duration * 1000 * 3 / 4
@@ -219,7 +220,7 @@ abstract class FeedDAO {
         AND (:serviceId = -1 OR sub.service_id = :serviceId)
         AND (:serviceId <> 0 OR (sub.youtube_mode_mask & :youtubeModeMask) <> 0)
         AND (:serviceId <> 0 OR (f.youtube_mode_mask & :youtubeModeMask) <> 0)
-        AND s.source_type = 'REMOTE'
+        AND s.source_type = 'REMOTE' AND s.service_id >= 0
         AND s.stream_type IN ('VIDEO_STREAM', 'POST_LIVE_STREAM')
         AND (s.upcoming_status = 0 OR (s.upcoming_status IS NULL
             AND (s.upload_date IS NULL OR s.upload_date <= :cutoffMillis)))
@@ -228,10 +229,6 @@ abstract class FeedDAO {
             OR state.progress_time IS NULL
             OR state.progress_time < s.duration * 1000 - ${StreamStateEntity.PLAYBACK_FINISHED_END_MILLISECONDS}
             OR state.progress_time < s.duration * 1000 * 3 / 4
-            OR NOT EXISTS (
-                SELECT 1 FROM stream_history history
-                WHERE history.stream_id = s.uid AND history.profile_id = :profileId
-            )
         )
         AND (:restrictIds = 0 OR s.uid IN (:streamIds))
         ORDER BY s.uid

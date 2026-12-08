@@ -22,6 +22,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/menu_item_feed_mark_group_watched"
+        android:title="@string/group_watch_action"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_item_recent_actions"
         android:title="@string/recent_actions_title"
         app:showAsAction="never" />

@@ -30,6 +30,15 @@ class RecentUndoActionsTest {
     }
 
     @Test
+    fun largeActionsShareOneBoundedRetentionBudget() {
+        val store = UndoHistory(capacity = 20, maxWeight = 5)
+        val first = store.record("one", "First batch", { true }, now = 100, weight = 3)
+        val next = store.record("two", "Second batch", { true }, now = 101, weight = 4)
+        assertNull(store.claim(first, "one", 102))
+        assertEquals(next, store.snapshot("two", 102).single().id)
+    }
+
+    @Test
     fun queuedUndoDoesNotExecuteAfterProfileSwitch() {
         val store = UndoHistory()
         var calls = 0

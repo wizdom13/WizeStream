@@ -17,7 +17,8 @@ internal class GroupWatchSnapshot private constructor(
     val candidates: List<GroupWatchCandidate>
 ) {
     val count: Int get() = candidates.size
-    val unresolvedCount: Int get() = candidates.count { it.durationSeconds <= 0 }
+    val markableCount: Int get() = candidates.count { isMarkableDuration(it.durationSeconds) }
+    val unresolvedCount: Int get() = count - markableCount
 
     /**
      * Never expand the preview with newly discovered items. Recheck membership and watched
@@ -42,6 +43,8 @@ internal class GroupWatchSnapshot private constructor(
 
     companion object {
         private const val QUERY_CHUNK_SIZE = 400
+
+        fun isMarkableDuration(seconds: Long): Boolean = seconds in 1..(Long.MAX_VALUE / 3000)
 
         fun capture(
             database: AppDatabase,
