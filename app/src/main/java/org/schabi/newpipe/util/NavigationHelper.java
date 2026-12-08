@@ -411,7 +411,10 @@ public final class NavigationHelper {
 
     public static void gotoMainFragment(final FragmentManager fragmentManager) {
         final boolean popped = fragmentManager.popBackStackImmediate(MAIN_FRAGMENT_TAG, 0);
-        if (!popped) {
+        // A non-inclusive pop returns false when Home is already the current entry.
+        // It also flushes queued transactions, so inspect the current fragment afterwards.
+        if (!popped && !(fragmentManager.findFragmentById(R.id.fragment_holder)
+                instanceof MainFragment)) {
             openMainFragment(fragmentManager);
         }
     }
