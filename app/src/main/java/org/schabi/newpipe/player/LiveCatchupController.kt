@@ -59,7 +59,7 @@ internal class LiveCatchupController(private val player: Player) {
         val speed = engine.playbackParameters.speed
         if (!speed.isFinite() || speed <= 1f) return
         val position = engine.currentPosition
-        if (position < 0 || window.defaultPositionMs - position > LIVE_POSITION_TOLERANCE_MS) return
+        if (position !in 0..window.durationMs || window.defaultPositionMs - position > LIVE_POSITION_TOLERANCE_MS) return
 
         complete(engine)
         // Seeking in a live window sets a target-offset override inside Media3. Merely setting
