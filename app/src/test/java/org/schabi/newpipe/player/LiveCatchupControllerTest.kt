@@ -72,6 +72,20 @@ class LiveCatchupControllerTest {
     }
 
     @Test
+    fun catchupWaitsOutsideTheToleranceAndCompletesExactlyAtItsBoundary() {
+        val fixture = Fixture()
+        fixture.position = 118_999
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+
+        fixture.position = 119_000
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(1f)
+        verify(fixture.engine).seekToDefaultPosition()
+    }
+
+    @Test
     fun bufferingNearLiveCompletesThroughTheRealListenerButAStallBehindLiveDoesNot() {
         val fixture = Fixture()
         fixture.state = Media3Player.STATE_BUFFERING
@@ -294,7 +308,8 @@ class LiveCatchupControllerTest {
             { `when`(it.engine.currentTimeline).thenReturn(Timeline.EMPTY) },
             { `when`(it.engine.currentMediaItemIndex).thenReturn(-1) },
             { `when`(it.engine.currentMediaItemIndex).thenReturn(1) },
-            { it.position = -1 }
+            { it.position = -1 },
+            { it.position = it.window.durationMs + 1 }
         )
         changes.forEach { change ->
             val fixture = Fixture()
