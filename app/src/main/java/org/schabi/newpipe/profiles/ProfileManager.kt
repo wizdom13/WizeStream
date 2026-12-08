@@ -294,6 +294,7 @@ object ProfileManager {
         org.schabi.newpipe.plugin.AndroidPluginPreferences.forgetProfile(context, profileId)
         org.schabi.newpipe.local.feed.FeedSeenStore.forgetProfile(context, profileId)
         org.schabi.newpipe.local.feed.FeedAllExclusions.clearProfile(context, profileId)
+        org.schabi.newpipe.local.subscription.GroupColorPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.settings.tabs.HomeTabPresentation.clearProfile(context, profileId)
         org.schabi.newpipe.fragments.detail.ChannelSectionPreferences.clearProfile(context, profileId)
