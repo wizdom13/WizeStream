@@ -225,7 +225,7 @@ jobs:
             avd-cache-version: v2
             pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
             artifact-suffix: -history-stress
-            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.local.history.HistoryHomeNavigationTest#historySixTabLargeLibraryMemoryStress -Pandroid.testInstrumentationRunnerArguments.historyNavigationStreams=67000 -Pandroid.testInstrumentationRunnerArguments.historyMemoryStress=true -Pandroid.testInstrumentationRunnerArguments.historyMemoryPlayback=true
+            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.local.history.HistoryHomeNavigationTest#historySixTabLargeLibraryMemoryStress,org.schabi.newpipe.local.history.HistoryLargeSelectionStressTest -Pandroid.testInstrumentationRunnerArguments.historyNavigationStreams=67000 -Pandroid.testInstrumentationRunnerArguments.historyMemoryStress=true -Pandroid.testInstrumentationRunnerArguments.historyMemoryPlayback=true
     permissions:
       contents: read
     steps:
