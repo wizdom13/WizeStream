@@ -144,6 +144,9 @@ public abstract class PlaylistDialog extends DialogFragment implements StateSave
             final List<StreamEntity> streamEntities,
             final Consumer<PlaylistDialog> onExec) {
 
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)) {
+            return Disposable.empty();
+        }
         return new LocalPlaylistManager(NewPipeDatabase.getInstance(context),
                 ProfileManager.getActiveProfileId(context))
                 .hasPlaylists()

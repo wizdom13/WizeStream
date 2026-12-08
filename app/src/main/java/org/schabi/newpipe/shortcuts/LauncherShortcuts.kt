@@ -84,6 +84,7 @@ object LauncherShortcuts {
 
     fun request(fragment: Fragment, target: LauncherShortcutTarget, profileId: String = ProfileManager.getActiveProfileId(fragment.requireContext())) {
         val context = fragment.context ?: return
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)) return
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { pin(context, profileId, target) }
             val message = when (result) {

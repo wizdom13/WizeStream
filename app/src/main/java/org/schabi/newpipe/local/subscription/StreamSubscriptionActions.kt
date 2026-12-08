@@ -65,7 +65,11 @@ object StreamSubscriptionActions {
     fun show(fragment: Fragment, serviceId: Int, channelUrl: String, chooseGroups: Boolean) {
         if (!fragment.isAdded || fragment.view == null || channelUrl.isBlank()) return
         val context = fragment.requireContext()
-        if (!KidsMode.isSubscriptionAllowed(context, serviceId)) return
+        if (!KidsMode.isSubscriptionAllowed(context, serviceId) ||
+            !org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)
+        ) {
+            return
+        }
         val profile = ProfileManager.getActiveProfileId(context)
         val manager = SubscriptionManager(context.applicationContext, profile)
         val feed = FeedDatabaseManager(context.applicationContext, profile)
@@ -86,6 +90,7 @@ object StreamSubscriptionActions {
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe({ info ->
                     fun save(groupIds: List<Long>?) {
+                        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(context)) return
                         disposables.add(
                             Single.fromCallable { manager.insertSubscriptionAndReturn(SubscriptionEntity.from(info)) }
                                 .flatMapCompletable { subscription ->

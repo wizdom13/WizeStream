@@ -141,6 +141,10 @@ public final class BulkDownloadDialog extends DialogFragment {
         if (running || !serviceReady || items.isEmpty()) {
             return;
         }
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                .allowUserSave(requireContext())) {
+            return;
+        }
         final BulkDownloadMissionFactory.MediaType mediaType =
                 binding.bulkDownloadMediaType.getCheckedRadioButtonId()
                         == R.id.bulk_download_audio
