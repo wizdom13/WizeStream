@@ -12,12 +12,14 @@ internal object BandcampTrackMetadata {
         if (tralbum == null) return null
         val tracks = tralbum.getArray("trackinfo")
         if (tracks.size != 1) return null
-        val embed = document?.getElementsByAttribute("data-embed")?.attr("data-embed").orEmpty()
-        val album = if (embed.length in 1..65536) {
-            runCatching { JsonParser.`object`().from(embed)["album_title"] as? String }.getOrNull()
-        } else {
-            null
-        }
+        val album = document?.getElementsByAttribute("data-embed")?.asSequence()
+            ?.take(16)
+            ?.map { it.attr("data-embed") }
+            ?.filter { it.length in 1..65536 }
+            ?.mapNotNull { embed ->
+                runCatching { JsonParser.`object`().from(embed)["album_title"] as? String }.getOrNull()
+                    ?.takeIf { it.isNotBlank() && it.none(Char::isISOControl) }
+            }?.firstOrNull()
         val value = tracks.getObject(0)["track_num"]
         val track = when (value) {
             is Number -> value.toDouble().takeIf { it.isFinite() && it in 1.0..65535.0 && it % 1.0 == 0.0 }?.toInt()
