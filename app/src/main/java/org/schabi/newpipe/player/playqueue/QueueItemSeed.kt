@@ -22,6 +22,14 @@ internal class QueueItemSeed private constructor(
     private val folder: String?,
     private val shortForm: Boolean
 ) : java.io.Serializable {
+    /** Match the effective identity produced by StreamEntity.toPlayQueueItem, not raw database IDs. */
+    fun identity(): QueueStreamIdentity = when (sourceType) {
+        StreamEntity.SOURCE_TYPE_LOCAL -> QueueStreamIdentity(PlayQueueItem.SourceType.LOCAL, PlayQueueItem.LOCAL_SERVICE_ID, url)
+        StreamEntity.SOURCE_TYPE_RADIO -> QueueStreamIdentity(PlayQueueItem.SourceType.RADIO, PlayQueueItem.RADIO_SERVICE_ID, url.substringBefore("#"))
+        StreamEntity.SOURCE_TYPE_LIVE_TV -> QueueStreamIdentity(PlayQueueItem.SourceType.LIVE_TV, PlayQueueItem.LIVE_TV_SERVICE_ID, url)
+        else -> QueueStreamIdentity(PlayQueueItem.SourceType.REMOTE, serviceId, url)
+    }
+
     fun materialize(): PlayQueueItem = StreamEntity(
         serviceId = serviceId,
         url = url,
@@ -52,5 +60,16 @@ internal class QueueItemSeed private constructor(
             stream.sourceType, stream.mimeType, stream.localMediaId, stream.localAlbum,
             stream.localFolder, stream.isShortFormContent
         )
+    }
+}
+
+/** The same immutable fields compared by PlayQueueItem.isSameItem. */
+internal data class QueueStreamIdentity(
+    val source: PlayQueueItem.SourceType,
+    val serviceId: Int,
+    val url: String
+) {
+    companion object {
+        fun from(item: PlayQueueItem) = QueueStreamIdentity(item.sourceType, item.serviceId, item.url)
     }
 }
