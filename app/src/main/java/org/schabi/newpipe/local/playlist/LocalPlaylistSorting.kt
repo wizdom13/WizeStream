@@ -33,10 +33,12 @@ object LocalPlaylistSorting {
     ): List<PlaylistStreamEntry> {
         if (mode == LocalPlaylistSortMode.PLAYLIST_ORDER) return entries.toList()
         if (mode == LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) return entries.asReversed().toList()
-        return entries.withIndex().sortedWith { left, right ->
-            val a = left.value.streamEntity
-            val b = right.value.streamEntity
-            val comparison = when (mode) {
+        // Kotlin's stable sort retains input occurrence order for equal keys without
+        // allocating an IndexedValue for every row and mapping the result again.
+        return entries.sortedWith { left, right ->
+            val a = left.streamEntity
+            val b = right.streamEntity
+            when (mode) {
                 LocalPlaylistSortMode.PLAYLIST_ORDER,
                 LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER -> 0
 
@@ -71,8 +73,7 @@ object LocalPlaylistSorting {
                         descending = true
                     )
             }
-            if (comparison != 0) comparison else left.index.compareTo(right.index)
-        }.map { it.value }
+        }
     }
 
     private fun <T : Comparable<T>> compareKnown(

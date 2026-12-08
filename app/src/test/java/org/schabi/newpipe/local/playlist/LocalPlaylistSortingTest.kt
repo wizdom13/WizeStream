@@ -55,6 +55,16 @@ class LocalPlaylistSortingTest {
     }
 
     @Test
+    fun tiedKeysRetainDuplicateOccurrencesAndInputOrder() {
+        val first = entry(3, views = 100, duration = 20)
+        val duplicate = first.copy(joinIndex = 12)
+        val original = listOf(entry(8, views = 100, duration = 20), duplicate, first, entry(1))
+        val sorted = LocalPlaylistSorting.sort(original, LocalPlaylistSortMode.VIEWS_DESC)
+        assertEquals(listOf(8, 12, 3, 1), sorted.map { it.joinIndex })
+        assertEquals(original, LocalPlaylistSorting.sort(original, LocalPlaylistSortMode.SHORTEST_FIRST))
+    }
+
+    @Test
     fun reversePlaylistOrderPreservesSavedOccurrencesWithoutChangingJoinIndices() {
         val original = listOf(entry(11), entry(12), entry(13))
         val reversed = LocalPlaylistSorting.sort(original, LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER)
