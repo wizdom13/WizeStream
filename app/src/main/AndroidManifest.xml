@@ -667,5 +667,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/playback_widget_info" />
         </receiver>
+        <!-- Unbound by production plugin loaders until the isolated protocol is qualified. -->
+        <service
+            android:name=".plugin.IsolatedPluginRuntimeService"
+            android:enabled="@bool/isolated_plugin_runtime_supported"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":isolated_plugin_runtime"
+            tools:targetApi="28" />
     </application>
 </manifest>
