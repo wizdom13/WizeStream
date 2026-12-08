@@ -1,0 +1,51 @@
+name: Native MP3 release reproducibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/mp3-native-reproducibility.yml'
+      - 'scripts/reproducible-build.sh'
+      - 'scripts/build-native-mp3-probe.sh'
+      - 'scripts/verify-native-mp3-probe.sh'
+      - 'app/build.gradle.kts'
+      - 'app/src/androidTest/native/native_mp3_probe.c'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/**'
+
+permissions:
+  contents: read
+
+jobs:
+  native-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arm, x86_64]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned Android tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" "ndk;28.2.13676358"
+      - name: Independently rebuild native inputs and unsigned release APKs
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          scripts/reproducible-build.sh --verify --native-mp3-candidate "$TARGET" \
+            --output-dir "$RUNNER_TEMP/native-release-$TARGET"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-release-reproducibility-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/native-release-${{ matrix.target }}/SHA256SUMS
+            ${{ runner.temp }}/native-release-${{ matrix.target }}/*-native-sha256.txt
+          if-no-files-found: ignore
