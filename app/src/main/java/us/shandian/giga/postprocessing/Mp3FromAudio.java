@@ -50,15 +50,10 @@ final class Mp3FromAudio extends Postprocessing {
             final long sourceLength = getMission().storage.length();
             final long started = System.nanoTime();
             final Mp3ConversionTimings timings = new Mp3ConversionTimings();
-            try {
-                transcode(outputFile, bitrate, sourceLength, timings, true);
-            } catch (final NativeMp3EncodingException nativeFailure) {
-                // Never append Java MP3 frames to a partially written native stream.
-                // The original download is still intact; start a fresh temporary conversion.
-                throwIfCancellationRequested();
-                Log.w(TAG, "Native MP3 encoding failed; retrying with Java");
-                transcode(outputFile, bitrate, sourceLength, timings, false);
-            }
+            Mp3ConversionRetry.run(
+                    allowNative -> transcode(outputFile, bitrate, sourceLength, timings, allowNative),
+                    this::throwIfCancellationRequested,
+                    () -> Log.w(TAG, "Native MP3 encoding failed; retrying with Java"));
             final long transcoded = System.nanoTime();
             throwIfCancellationRequested();
             replaceDownloadedFile(outputFile);
@@ -66,6 +61,7 @@ final class Mp3FromAudio extends Postprocessing {
             Log.d(TAG, "MP3 conversion timing (ms): transcode="
                     + (transcoded - started) / 1_000_000L
                     + ", replace=" + (System.nanoTime() - transcoded) / 1_000_000L
+                    + ", backend=" + timings.completedBackend()
                     + ", " + timings.summary());
             getMission().length = getMission().storage.length();
             getMission().done = getMission().length;
