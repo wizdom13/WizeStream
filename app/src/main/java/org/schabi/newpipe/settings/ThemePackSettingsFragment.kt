@@ -240,12 +240,17 @@ class ThemePackSettingsFragment : BasePreferenceFragment() {
             .setView(android.widget.ScrollView(context).apply { addView(content) })
             .setPositiveButton(R.string.theme_pack_apply) { _, _ ->
                 ThemePacks.apply(context, pack)
-                pending = null
-                ThemeDraftStore.remove(context, pendingId)
+                discardPreview()
                 refreshTheme()
-            }.setNegativeButton(android.R.string.cancel) { _, _ -> pending = null }
-            .setOnCancelListener { pending = null }
+            }.setNegativeButton(android.R.string.cancel) { _, _ -> discardPreview() }
+            .setOnCancelListener { discardPreview() }
             .create().also { it.show() }
+    }
+
+    private fun discardPreview() {
+        pending = null
+        ThemeDraftStore.remove(requireContext(), pendingId)
+        pendingId = null
     }
 
     private fun refreshTheme() {
