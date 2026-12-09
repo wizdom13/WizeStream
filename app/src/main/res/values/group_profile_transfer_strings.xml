@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_unsubscribe_from_profile">Unsubscribe group from a profile</string>
+    <string name="group_move_to_profile">Move group to another profile</string>
+    <string name="group_unsubscribe_from_profile_confirm">Remove the group “%1$s” from %2$s?\n\nSubscriptions to remove: %3$d\nSubscriptions shared with other groups to keep: %4$d\n\nOther groups and profiles will not be changed.</string>
+    <string name="group_move_to_profile_confirm">Move “%1$s” from %2$s to %3$s? A matching destination group will be merged without replacing its existing subscriptions or settings.\n\nNew destination subscriptions: %4$d\nSource subscriptions to remove: %5$d\nSource subscriptions shared with other groups to keep: %6$d</string>
+    <string name="group_transfer_changed">The group or its subscriptions changed. Reopen group actions and confirm again.</string>
+    <string name="group_transfer_profile_unavailable">The selected profile is unavailable or profile access is restricted.</string>
+    <string name="group_transfer_ambiguous">Multiple groups have this name and icon in the selected profile. Rename them to make the intended group unique before trying again.</string>
+    <string name="group_transfer_missing">No group with this name and icon exists in the selected profile.</string>
+    <string name="group_profile_transfer_complete">Group subscriptions updated.</string>
+</resources>
