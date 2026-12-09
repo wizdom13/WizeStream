@@ -145,6 +145,8 @@ object LocalMediaMetadataLoader {
                     ),
                     artist = cleanTag(
                         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                    ) ?: cleanTag(
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
                     ),
                     album = cleanTag(
                         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)

@@ -15,7 +15,9 @@ import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -44,6 +46,34 @@ class MediaSessionMetadataPolicyTest {
         assertEquals("Resolved video", merged.title)
         assertEquals("Resolved channel", merged.artist)
         assertEquals(84_000L, merged.durationMs)
+    }
+
+    @Test
+    fun localFileTagsRefreshTheInitialSessionSnapshot() {
+        val item = PlayQueueItem.localMedia(
+            "Filename", "content://local/42", 0L, null, null, null, "audio/mpeg", 42L, false, null
+        )
+        val tag = LocalMediaItemTag.of(item)
+        val initial = tag.asMediaItem().mediaMetadata
+        item.applyLocalMetadata("Track title", "Artist", "Album", 123L)
+
+        val merged = MediaSessionMetadataPolicy.merge(initial, tag)
+        assertEquals("Track title", merged.title)
+        assertEquals("Track title", merged.displayTitle)
+        assertEquals("Track title", merged.description)
+        assertEquals("Artist", merged.artist)
+        assertEquals("Album", merged.albumTitle)
+        assertEquals(123_000L, merged.durationMs)
+    }
+
+    @Test
+    fun missingLocalAlbumDoesNotEraseAnExistingAlbum() {
+        val item = PlayQueueItem.localMedia(
+            "Track", "content://local/43", 12L, null, null, null, "audio/mpeg", 43L, false, null
+        )
+        val initial = original.buildUpon().setAlbumTitle("Existing album").build()
+        val merged = MediaSessionMetadataPolicy.merge(initial, LocalMediaItemTag.of(item))
+        assertEquals("Existing album", merged.albumTitle)
     }
 
     @Test
