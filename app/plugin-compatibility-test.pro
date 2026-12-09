@@ -135,3 +135,8 @@
 -keep,allowoptimization class io.reactivex.rxjava3.core.Maybe {
     public java.lang.Object blockingGet();
 }
+
+# The signed isolated-process fixtures call these private host entry points from
+# a separate instrumentation APK. Keep them only in the minified test host.
+-keep class org.schabi.newpipe.plugin.PluginSandbox** { *; }
+-keep class org.schabi.newpipe.plugin.IsolatedPluginRuntimeService { *; }
