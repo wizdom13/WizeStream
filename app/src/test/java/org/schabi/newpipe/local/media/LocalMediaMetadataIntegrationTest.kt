@@ -25,7 +25,7 @@ class LocalMediaMetadataIntegrationTest {
             )
         )
         val loaderCall = controller.indexOf("LocalMediaMetadataLoader.load")
-        val staleItemCheck = controller.indexOf("currentMetadata.item.isSameItem(item)", loaderCall)
+        val staleItemCheck = controller.indexOf("currentMetadata.item !== item", loaderCall)
         val metadataMutation = controller.indexOf("item.applyLocalMetadata", staleItemCheck)
 
         assertTrue(loaderCall >= 0)
