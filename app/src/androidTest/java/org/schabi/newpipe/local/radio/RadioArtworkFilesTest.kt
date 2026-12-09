@@ -64,6 +64,22 @@ class RadioArtworkFilesTest {
     }
 
     @Test
+    fun revokedArtworkWriteKeepsPreviousImageAndFileIdentity() {
+        val store = RadioArtworkFiles(root, "profile")
+        store.replace(station, png(Color.RED).inputStream())
+        val original = store.read(station)
+        val file = store.existingFile(station)
+        assertTrue(file?.isFile == true)
+        assertThrows(IOException::class.java) {
+            store.replace(station, png(Color.BLUE).inputStream()) { false }
+        }
+        assertArrayEquals(original, store.read(station))
+        assertEquals(file, store.existingFile(station))
+        store.remove(station)
+        assertNull(store.existingFile(station))
+    }
+
+    @Test
     fun invalidReplacementKeepsExistingImageAndValidReplacementUpdatesIt() {
         val store = RadioArtworkFiles(root, "profile")
         store.replace(station, png(Color.RED).inputStream())
