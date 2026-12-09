@@ -379,10 +379,17 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         INNER JOIN streams ON streams.uid = history.stream_id
         LEFT JOIN stream_state AS state
             ON state.stream_id = streams.uid AND state.profile_id = :profileId
+        WHERE (CASE WHEN history.latestAccess < 0
+            THEN (history.latestAccess + 1) / 86400000 - 1
+            ELSE history.latestAccess / 86400000 END) BETWEEN :dateFrom AND :dateTo
         ORDER BY history.latestAccess DESC, history.stream_id ASC
         """
     )
-    abstract fun getStatisticsIndexForProfile(profileId: String): Single<List<HistoryIndexRow>>
+    abstract fun getStatisticsIndexForProfile(
+        profileId: String,
+        dateFrom: Long = Long.MIN_VALUE,
+        dateTo: Long = Long.MAX_VALUE
+    ): Single<List<HistoryIndexRow>>
 
     /** Hydrate only the bounded IDs requested by a selection-index window. */
     @Transaction
