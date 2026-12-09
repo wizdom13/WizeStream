@@ -109,6 +109,7 @@ internal class HistoryPagedDisplay(
                 if (!closed && valid && token == generation) {
                     activeOffset = null
                     onError.accept(error)
+                    loadNext()
                 }
             })
         )
