@@ -128,7 +128,12 @@ public final class AppProxySelector extends ProxySelector {
         if (shouldBypass(uri)) {
             return Collections.singletonList(Proxy.NO_PROXY);
         }
-        return Collections.singletonList(current.toProxy());
+        final List<Proxy> routes = new java.util.ArrayList<>();
+        routes.add(current.toProxy());
+        if (current.username.isEmpty()) {
+            routes.addAll(SavedProxyActivation.alternatives(context, current.host, current.port));
+        }
+        return Collections.unmodifiableList(routes);
     }
 
     @Override
