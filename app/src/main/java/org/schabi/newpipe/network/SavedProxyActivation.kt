@@ -17,6 +17,9 @@ internal object SavedProxyActivation {
         val password: String?
     )
 
+    fun selectedId(context: Context): String? = context.applicationContext
+        .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)
+
     @JvmStatic
     fun read(context: Context): Route? {
         val app = context.applicationContext

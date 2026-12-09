@@ -21,6 +21,7 @@ public final class ProxySettingsFragment extends BasePreferenceFragment {
     @Override
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
         addPreferencesFromResourceRegistry();
+        SavedProxyManagement.attach(this);
 
         final ListPreference modePreference = requirePreference(R.string.proxy_mode_key);
         hostPreference = requirePreference(R.string.proxy_host_key);
