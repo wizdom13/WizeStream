@@ -331,7 +331,6 @@ object CoilHelper {
             .Builder(context)
             .allowHardware(!softwareImages)
             .data(takenUrl)
-            .error(placeholderResId)
             .memoryCacheKey(cacheUrl?.let { if (softwareImages) "wizestream-software-backdrop:$it" else it })
             .diskCacheKey(cacheUrl)
             .apply {
@@ -343,8 +342,12 @@ object CoilHelper {
                     pluginHeaders.forEach { (name, value) -> headers.set(name, value) }
                     httpHeaders(headers.build())
                 }
-                if (takenUrl != null || showPlaceholderWhileLoading) {
-                    placeholder(placeholderResId)
+                // A zero ID means there is no drawable. Coil resolves resource IDs lazily.
+                if (placeholderResId != 0) {
+                    error(placeholderResId)
+                    if (takenUrl != null || showPlaceholderWhileLoading) {
+                        placeholder(placeholderResId)
+                    }
                 }
             }
     }
