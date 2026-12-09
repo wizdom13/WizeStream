@@ -37,12 +37,12 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.Locale
-import java.util.Optional
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.download.DownloadActivity
@@ -52,7 +52,12 @@ import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.local.dialog.PlaylistDialog
 import org.schabi.newpipe.local.history.HistoryRecordManager
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.local.history.IncognitoSavingPolicy
+import org.schabi.newpipe.local.playlist.LikedVideosStore
+import org.schabi.newpipe.local.playlist.LocalLikeActions
+import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.GridLayoutManagerHelper
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.NavigationHelper
@@ -65,6 +70,13 @@ internal fun localMediaItemLayout(itemViewMode: ItemViewMode): Int = when (itemV
     ItemViewMode.GRID -> R.layout.list_stream_grid_item
     ItemViewMode.CARD -> R.layout.list_stream_card_item
     else -> R.layout.list_stream_item
+}
+
+/** Unverified local files never inherit a provider identity merely from a filename. */
+internal fun localMediaLikeAction(verifiedSource: Boolean, liked: Boolean): Int? = when {
+    !verifiedSource -> null
+    liked -> R.string.local_unlike
+    else -> R.string.local_like
 }
 
 class LocalMediaFragment : Fragment() {
@@ -1017,20 +1029,45 @@ class LocalMediaFragment : Fragment() {
         )
     }
 
+    private data class ActionSnapshot(
+        val download: FinishedMission?,
+        val likeSource: LocalLikeSource? = null,
+        val liked: Boolean = false
+    )
+
     private fun showActions(item: LocalMediaItem) {
         val context = requireContext().applicationContext
+        val profile = ProfileManager.getActiveProfileId(context)
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        fun stillCurrent(): Boolean = view != null && isAdded && ProfileManager.getActiveProfileId(context) == profile
         disposables.add(
-            Single.fromCallable { Optional.ofNullable(DownloadPlayback.find(context, item.contentUri)) }
-                .subscribeOn(Schedulers.io())
+            Single.fromCallable {
+                val download = runCatching { DownloadPlayback.find(context, item.contentUri) }.getOrNull()
+                if (download == null || !preferences.getBoolean(context.getString(R.string.show_local_like_controls_key), true) ||
+                    IncognitoSavingPolicy.blocksSaving(preferences)
+                ) {
+                    ActionSnapshot(download)
+                } else {
+                    runCatching {
+                        val source = LocalLikeSource.downloaded(context, item.toPlayQueueItem())
+                        val liked = source?.let {
+                            LikedVideosStore(NewPipeDatabase.getInstance(context), preferences, profile, context.getString(R.string.local_liked_videos))
+                                .observeLiked(it.stream.serviceId, it.stream.url).blockingFirst()
+                        } ?: false
+                        ActionSnapshot(download, source, liked)
+                    }.getOrElse { ActionSnapshot(download) }
+                }
+            }.subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
-                    { download -> if (view != null && isAdded) showActions(item, download.orElse(null)) },
-                    { if (view != null && isAdded) showActions(item, null) }
+                    { snapshot -> if (stillCurrent()) showActions(item, snapshot, profile) },
+                    { if (stillCurrent()) showActions(item, ActionSnapshot(null), profile) }
                 )
         )
     }
 
-    private fun showActions(item: LocalMediaItem, download: FinishedMission?) {
+    private fun showActions(item: LocalMediaItem, snapshot: ActionSnapshot, profile: String) {
+        val download = snapshot.download
         val context = requireContext()
         val queueItem = item.toPlayQueueItem()
         val learning = LearningContentManager.getInstance(context)
@@ -1054,12 +1091,14 @@ class LocalMediaFragment : Fragment() {
         if (download != null) {
             actions += R.string.local_media_open_in_downloads
         }
+        localMediaLikeAction(snapshot.likeSource != null, snapshot.liked)?.let(actions::add)
         if (item.mediaStoreId >= 0 && item.relativePath.isNotBlank()) {
             actions += R.string.local_media_ignore_folder
         }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(item.title)
             .setItems(actions.map(::getString).toTypedArray()) { _, which ->
+                if (!isAdded || view == null || ProfileManager.getActiveProfileId(context) != profile) return@setItems
                 val queue = LocalMediaPlayQueue(listOf(queueItem), 0)
                 when (actions[which]) {
                     R.string.local_media_play_internal -> openSelectedInternally(queue)
@@ -1081,6 +1120,24 @@ class LocalMediaFragment : Fragment() {
                     R.string.learning_mark_content, R.string.learning_remove_content -> updateLocalMediaState(
                         learning.setStreamMarked(StreamEntity(queueItem), !markedAsLearning)
                     )
+
+                    R.string.local_like, R.string.local_unlike -> {
+                        val source = snapshot.likeSource ?: return@setItems
+                        if (!IncognitoSavingPolicy.allowUserSave(context)) return@setItems
+                        disposables.add(
+                            LocalLikeActions.setLiked(context, profile, source, actions[which] == R.string.local_like)
+                                .observeOn(AndroidSchedulers.mainThread())
+                                .subscribe({ liked ->
+                                    if (isAdded && ProfileManager.getActiveProfileId(context) == profile) {
+                                        Toast.makeText(context, if (liked) R.string.local_like_saved else R.string.local_like_removed, Toast.LENGTH_SHORT).show()
+                                    }
+                                }, {
+                                    if (isAdded && ProfileManager.getActiveProfileId(context) == profile) {
+                                        Toast.makeText(context, R.string.local_like_failed, Toast.LENGTH_SHORT).show()
+                                    }
+                                })
+                        )
+                    }
 
                     R.string.local_media_open_in_downloads -> {
                         val name = download?.displayName?.takeIf { it.isNotBlank() }
