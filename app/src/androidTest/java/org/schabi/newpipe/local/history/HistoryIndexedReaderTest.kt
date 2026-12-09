@@ -63,6 +63,8 @@ class HistoryIndexedReaderTest {
         val criteria = listOf(
             HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE),
             HistorySelectionCriteria("", "éDi", Long.MIN_VALUE, Long.MAX_VALUE),
+            HistorySelectionCriteria("", "éDi", start.toLocalDate().toEpochDay(), start.plusDays(1).toLocalDate().toEpochDay()),
+            HistorySelectionCriteria("AUDIO,WATCHED", "", start.toLocalDate().toEpochDay(), start.plusDays(1).toLocalDate().toEpochDay()),
             HistorySelectionCriteria("AUDIO,WATCHED", "", Long.MIN_VALUE, Long.MAX_VALUE),
             HistorySelectionCriteria("", "", start.toLocalDate().toEpochDay(), start.plusDays(1).toLocalDate().toEpochDay())
         )
