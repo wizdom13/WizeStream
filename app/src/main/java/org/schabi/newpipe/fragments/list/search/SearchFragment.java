@@ -141,6 +141,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     String searchFilterProfileId = "";
 
     private SearchFilterMemorySession searchFilterMemory;
+    private SearchScreenPrivacy searchScreenPrivacy;
 
     // these three represents the current search query
     @State
@@ -286,6 +287,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     @Override
     public void onAttach(@NonNull final Context context) {
         super.onAttach(context);
+        if (searchScreenPrivacy == null) {
+            searchScreenPrivacy = new SearchScreenPrivacy(context);
+        }
 
         final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
         showLocalSuggestions = NewPipeSettings.showLocalSearchSuggestions(activity, prefs);
@@ -300,6 +304,21 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         suggestionListAdapter = new SuggestionListAdapter();
         historyRecordManager = new HistoryRecordManager(context);
         savedSearchFeedManager = new SavedSearchFeedManager(context);
+    }
+
+    @Override
+    public void onCreate(final Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        final Integer restoredService = SearchScreenPrivacy.restoredService(savedInstanceState);
+        if (restoredService != null) {
+            serviceId = restoredService;
+            searchString = "";
+        }
+    }
+
+    @Override
+    protected boolean shouldPersistScreenContent() {
+        return searchScreenPrivacy != null && searchScreenPrivacy.canPersist();
     }
 
     @Override
@@ -605,6 +624,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
 
         searchToolbarContainer = activity.findViewById(R.id.toolbar_search_container);
         searchEditText = searchToolbarContainer.findViewById(R.id.toolbar_search_edit_text);
+        searchEditText.setSaveEnabled(false);
         searchClear = searchToolbarContainer.findViewById(R.id.toolbar_search_clear);
         searchFilter = searchToolbarContainer.findViewById(R.id.toolbar_search_filter);
         searchMusicFilters = activity.findViewById(R.id.toolbar_search_music_filters);
@@ -647,9 +667,15 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
 
     @Override
     public void onSaveInstanceState(@NonNull final Bundle bundle) {
-        searchString = searchEditText != null
-                ? getSearchEditString().trim()
-                : searchString;
+        if (shouldPersistScreenContent()) {
+            searchString = searchEditText != null
+                    ? getSearchEditString().trim()
+                    : searchString;
+        } else {
+            SearchScreenPrivacy.writeMarker(bundle, serviceId);
+            org.schabi.newpipe.util.StateSaver.onDestroy(savedState);
+            savedState = null;
+        }
         super.onSaveInstanceState(bundle);
     }
 
@@ -1120,7 +1146,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                     final boolean shallShowRemoteSuggestionsNow = showRemoteSuggestions
                             && query.length() >= THRESHOLD_NETWORK_SUGGESTION;
 
-                    if (showLocalSuggestions && shallShowRemoteSuggestionsNow) {
+                    if (showLocalSuggestions && shouldPersistScreenContent()
+                            && shallShowRemoteSuggestionsNow) {
                         return Observable.zip(
                                 getLocalSuggestionsObservable(query, 3),
                                 getRemoteSuggestionsObservable(query),
@@ -1131,7 +1158,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                                     return local;
                                 })
                                 .materialize();
-                    } else if (showLocalSuggestions) {
+                    } else if (showLocalSuggestions && shouldPersistScreenContent()) {
                         return getLocalSuggestionsObservable(query, 25)
                                 .materialize();
                     } else if (shallShowRemoteSuggestionsNow) {
@@ -1244,15 +1271,17 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 searchBinding.searchMetaInfoSeparator, disposables);
         hideKeyboardSearch();
 
-        // store search query if search history is enabled
-        disposables.add(historyRecordManager.onSearched(serviceId, theSearchString)
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(
-                        ignored -> {
-                        },
-                        throwable -> showSnackBarError(new ErrorInfo(throwable, UserAction.SEARCHED,
-                                theSearchString, serviceId))
-                ));
+        // A search screen that crosses a private transition stays ephemeral.
+        if (shouldPersistScreenContent()) {
+            disposables.add(historyRecordManager.onSearched(serviceId, theSearchString)
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(
+                            ignored -> {
+                            },
+                            throwable -> showSnackBarError(new ErrorInfo(throwable,
+                                    UserAction.SEARCHED, theSearchString, serviceId))
+                    ));
+        }
 
         effectiveSearchString = SearchDateRange.query(searchString,
                 searchAfter, searchBefore, LocalDate.now());
@@ -1708,7 +1737,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         if (DEBUG) {
             Log.d(TAG, "handleSuggestions() called with: suggestions = [" + suggestions + "]");
         }
-        suggestionListAdapter.submitList(suggestions,
+        final List<SuggestionItem> visibleSuggestions = shouldPersistScreenContent()
+                ? suggestions : suggestions.stream().filter(item -> !item.fromHistory)
+                        .collect(Collectors.toList());
+        suggestionListAdapter.submitList(visibleSuggestions,
                 () -> {
                     if (searchBinding != null) {
                         searchBinding.suggestionsList.scrollToPosition(0);

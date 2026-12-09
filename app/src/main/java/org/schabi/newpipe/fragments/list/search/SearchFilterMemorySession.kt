@@ -12,12 +12,13 @@ import org.schabi.newpipe.util.ServiceHelper
 class SearchFilterMemorySession(context: Context, fragment: SearchFragment) {
     private val context = context.applicationContext
     private val profileId = fragment.searchFilterProfileId.ifEmpty { ProfileManager.getActiveProfileId(this.context) }.also { fragment.searchFilterProfileId = it }
+    private val privacy = SearchScreenPrivacy(context)
     private var considered = false
 
     fun restore(fragment: SearchFragment, service: StreamingService?, restoredScreen: Boolean) {
         if (considered || service == null) return
         considered = true
-        if (restoredScreen || fragment.savedSearchFeedId != SavedSearchFeedManager.NO_SAVED_SEARCH_FEED ||
+        if (!privacy.canPersist() || restoredScreen || fragment.savedSearchFeedId != SavedSearchFeedManager.NO_SAVED_SEARCH_FEED ||
             fragment.sortFilter.isNotEmpty() || fragment.searchAfter.isNotEmpty() || fragment.searchBefore.isNotEmpty() ||
             fragment.durationOrder != 0 || fragment.minimumDuration != 0L || fragment.maximumDuration != 0L || fragment.downloadedOnly
         ) {
@@ -38,7 +39,7 @@ class SearchFilterMemorySession(context: Context, fragment: SearchFragment) {
     }
 
     private fun save(fragment: SearchFragment, service: StreamingService) {
-        if (fragment.savedSearchFeedId != SavedSearchFeedManager.NO_SAVED_SEARCH_FEED) return
+        if (!privacy.canPersist() || fragment.savedSearchFeedId != SavedSearchFeedManager.NO_SAVED_SEARCH_FEED) return
         RememberedSearchFilters(context, profileId, service.serviceId, musicMode(service)).save(
             service,
             RememberedSearchFilters.State(fragment.contentFilter.firstOrNull().orEmpty(), fragment.sortFilter.toList(), fragment.searchAfter, fragment.searchBefore, fragment.durationOrder, fragment.minimumDuration, fragment.maximumDuration, fragment.downloadedOnly)
