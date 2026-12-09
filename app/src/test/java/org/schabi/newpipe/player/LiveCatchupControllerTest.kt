@@ -102,6 +102,29 @@ class LiveCatchupControllerTest {
     }
 
     @Test
+    fun nearLiveRebufferEndsAccelerationButDoesNotSkipAnEarlierDvrPosition() {
+        val fixture = Fixture()
+        fixture.state = Media3Player.STATE_BUFFERING
+        `when`(fixture.engine.totalBufferedDuration).thenReturn(500L)
+        fixture.position = 116_999
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+
+        fixture.position = 117_000
+        `when`(fixture.engine.totalBufferedDuration).thenReturn(2_000L)
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(2f)
+        verify(fixture.engine, never()).seekToDefaultPosition()
+
+        `when`(fixture.engine.totalBufferedDuration).thenReturn(500L)
+        fixture.parameters.updateLiveCatchup()
+        fixture.assertSpeed(1f)
+        verify(fixture.engine).seekToDefaultPosition()
+        assertEquals(2f, ChannelPlaybackProfileManager.getSpeed(fixture.context, fixture.item)!!, 0f)
+    }
+
+    @Test
     fun movingWindowAndRepeatedMetadataDoNotRestartCatchupOrSeekRepeatedly() {
         val fixture = Fixture()
         // The position and safe live default are both relative to the moving window's start.
