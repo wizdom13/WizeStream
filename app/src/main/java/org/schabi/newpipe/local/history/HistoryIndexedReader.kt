@@ -46,54 +46,70 @@ internal class HistorySelectionIndex private constructor(
             rows: List<HistoryIndexRow>,
             criteria: HistorySelectionCriteria,
             sortMode: String
-        ): HistorySelectionIndex {
-            // The database already supplies latest-played ordering. For unsorted selections,
-            // build primitive arrays directly instead of retaining a second list of row references.
-            if (sortMode == "LAST_PLAYED") {
-                if (criteria.isUnfiltered()) return compact(rows)
-                var ids = LongArray(minOf(rows.size, 256))
-                var dates = LongArray(ids.size)
-                var count = 0
-                for (row in rows) {
-                    if (!criteria.matches(row)) continue
-                    if (count == ids.size) {
-                        val capacity = ids.size + minOf(ids.size, rows.size - ids.size)
-                        ids = ids.copyOf(capacity)
-                        dates = dates.copyOf(capacity)
-                    }
-                    ids[count] = row.streamId
-                    dates[count] = row.latestAccessDate.toInstant().toEpochMilli()
-                    count++
-                }
-                return if (count == ids.size) {
-                    HistorySelectionIndex(ids, dates)
-                } else {
-                    HistorySelectionIndex(ids.copyOf(count), dates.copyOf(count))
-                }
+        ): HistorySelectionIndex = Accumulator(criteria, sortMode).apply {
+            rows.forEach(::accept)
+        }.build()
+    }
+
+    /** Retain only matched IDs, dates and the keys actually needed by the selected sort. */
+    internal class Accumulator(
+        private val criteria: HistorySelectionCriteria,
+        private val sortMode: String
+    ) {
+        private val sortKeys = if (sortMode in setOf("EARLIEST_PLAYED", "MOST_PLAYED", "LEAST_PLAYED", "TITLE")) {
+            ArrayList<SortKey>()
+        } else {
+            null
+        }
+        private var ids = LongArray(if (sortKeys == null) 256 else 0)
+        private var dates = LongArray(ids.size)
+        private var count = 0
+
+        fun accept(row: HistoryIndexRow) {
+            if (!criteria.isUnfiltered() && !criteria.matches(row)) return
+            val millis = row.latestAccessDate.toInstant().toEpochMilli()
+            val keys = sortKeys
+            if (keys != null) {
+                keys.add(
+                    SortKey(
+                        row.streamId,
+                        millis,
+                        if (sortMode == "MOST_PLAYED" || sortMode == "LEAST_PLAYED") row.watchCount else 0,
+                        if (sortMode == "TITLE") row.title.lowercase(Locale.ROOT) else null
+                    )
+                )
+                return
             }
-            val selected = if (criteria.isUnfiltered()) rows else rows.filter(criteria::matches)
-            val ordered = when (sortMode) {
-                "EARLIEST_PLAYED" -> selected.sortedWith(compareBy<HistoryIndexRow> { it.latestAccessDate }.thenBy { it.streamId })
-
-                "MOST_PLAYED" -> selected.sortedWith(compareByDescending<HistoryIndexRow> { it.watchCount }.thenByDescending { it.latestAccessDate })
-
-                "LEAST_PLAYED" -> selected.sortedWith(compareBy<HistoryIndexRow> { it.watchCount }.thenByDescending { it.latestAccessDate })
-
-                "TITLE" -> selected.map { TitleSortRow(it, it.title.lowercase(Locale.ROOT)) }
-                    .sortedWith(compareBy<TitleSortRow> { it.key }.thenByDescending { it.row.latestAccessDate })
-                    .map { it.row }
-
-                else -> selected
+            if (count == ids.size) {
+                val capacity = ids.size + maxOf(1, ids.size / 2)
+                ids = ids.copyOf(capacity)
+                dates = dates.copyOf(capacity)
             }
-            return compact(ordered)
+            ids[count] = row.streamId
+            dates[count] = millis
+            count++
         }
 
-        private data class TitleSortRow(val row: HistoryIndexRow, val key: String)
+        fun build(): HistorySelectionIndex {
+            val keys = sortKeys
+            if (keys == null) {
+                return HistorySelectionIndex(ids.copyOf(count), dates.copyOf(count))
+            }
+            // Stable sorting retains the database stream-ID tie breaker when keys compare equal.
+            val comparator = when (sortMode) {
+                "EARLIEST_PLAYED" -> compareBy<SortKey> { it.millis }.thenBy { it.id }
+                "MOST_PLAYED" -> compareByDescending<SortKey> { it.watchCount }.thenByDescending { it.millis }
+                "LEAST_PLAYED" -> compareBy<SortKey> { it.watchCount }.thenByDescending { it.millis }
+                else -> compareBy<SortKey> { it.title }.thenByDescending { it.millis }
+            }
+            keys.sortWith(comparator)
+            return HistorySelectionIndex(
+                LongArray(keys.size) { keys[it].id },
+                LongArray(keys.size) { keys[it].millis }
+            )
+        }
 
-        private fun compact(rows: List<HistoryIndexRow>) = HistorySelectionIndex(
-            LongArray(rows.size) { rows[it].streamId },
-            LongArray(rows.size) { rows[it].latestAccessDate.toInstant().toEpochMilli() }
-        )
+        private data class SortKey(val id: Long, val millis: Long, val watchCount: Long, val title: String?)
     }
 }
 
@@ -116,8 +132,11 @@ internal class HistoryIndexedReader(
             dao.getCompactSelectionIndexForProfile(profileId, sortMode, criteria.dateFrom, criteria.dateTo)
                 .map { HistorySelectionIndex.chronological(it) }
         } else {
-            dao.getStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo)
-                .map { HistorySelectionIndex.build(it, criteria, sortMode) }
+            Single.fromCallable {
+                val selection = HistorySelectionIndex.Accumulator(criteria, sortMode)
+                dao.visitStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo, selection::accept)
+                selection.build()
+            }
         }
         return index.subscribeOn(Schedulers.io())
     }
