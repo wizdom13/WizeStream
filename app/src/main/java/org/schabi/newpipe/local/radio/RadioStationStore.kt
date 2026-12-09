@@ -4,6 +4,7 @@ package org.schabi.newpipe.local.radio
 import android.content.Context
 import androidx.core.content.edit
 import java.io.IOException
+import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONException
 import org.schabi.newpipe.local.tv.TvPlaylistLimitException
@@ -31,8 +32,11 @@ internal class RadioStationStore(context: Context, private val profileId: String
         // A playback queue or directory result may predate a saved rename/reorder.
         if (current.any { it.url == station.url } == favorite) return true
         val next = if (favorite) current + station else current.filterNot { it.url == station.url }
-        preferences.edit { putString(profileId, JSONArray().apply { next.forEach { put(it.json()) } }.toString()) }
-        true
+        val saved = writeOwned(next)
+        if (saved && !favorite) {
+            runCatching { RadioArtworkFiles(app, profileId).remove(station.url) }
+        }
+        saved
     }
 
     /** Apply only edited fields to the latest record, keeping its identity and current position. Run off the UI thread. */
@@ -52,6 +56,19 @@ internal class RadioStationStore(context: Context, private val profileId: String
         val updated = station.copy(name = name, logoUrl = logo)
         if (updated == station) return true
         writeOwned(current.toMutableList().apply { set(index, updated) })
+    }
+
+    /** Device-local artwork belongs to the captured profile and a still-saved station. */
+    fun replaceArtwork(url: String, input: InputStream): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile() || read().none { it.url == url && it.canEditSavedMetadata }) return false
+        RadioArtworkFiles(app, profileId).replace(url, input, ::ownsActiveProfile)
+        true
+    }
+
+    fun removeArtwork(url: String): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile() || read().none { it.url == url && it.canEditSavedMetadata }) return false
+        RadioArtworkFiles(app, profileId).remove(url)
+        true
     }
 
     /** Move relative to the latest manual order, never to stale adapter positions or station copies. */
@@ -111,6 +128,7 @@ internal class RadioStationStore(context: Context, private val profileId: String
     }
 
     fun delete(): Unit = synchronized(lock) {
+        RadioArtworkFiles(app, profileId).delete()
         check(preferences.edit().remove(profileId).remove("$profileId.sortOrder").commit()) {
             "Unable to delete saved radio stations"
         }
