@@ -172,15 +172,18 @@ class HistoryHomeNavigationTest {
     }
 
     /** Opt-in physical-device soak; excluded from the ordinary short CI workload. */
-    @Test(timeout = 2_100_000)
+    @Test(timeout = 3_900_000)
     fun historySixTabActivePlaybackMemorySoak() {
         val args = InstrumentationRegistry.getArguments()
-        assumeTrue("Explicitly opt into the 30-minute memory soak", args.getString("historyMemorySoak") == "true")
+        assumeTrue("Explicitly opt into the sustained memory soak", args.getString("historyMemorySoak") == "true")
         require(streamCount == 67_000) { "Set historyNavigationStreams=67000 for the matched workload" }
-        exerciseSixTabMemoryStress(playback = true, soak = true)
+        val minutes = (args.getString("historyMemorySoakMinutes") ?: "30").toInt()
+        require(minutes == 30 || minutes == 60) { "historyMemorySoakMinutes must be 30 or 60" }
+        exerciseSixTabMemoryStress(playback = true, soakMinutes = minutes)
     }
 
-    private fun exerciseSixTabMemoryStress(playback: Boolean, soak: Boolean = false) {
+    private fun exerciseSixTabMemoryStress(playback: Boolean, soakMinutes: Int = 0) {
+        val soak = soakMinutes > 0
         preferences.edit().putBoolean(key(R.string.main_tabs_position_key), false).commit()
         TabsManager.getManager(context).saveTabs(
             listOf(
@@ -193,12 +196,12 @@ class HistoryHomeNavigationTest {
             )
         )
         val name = when {
-            soak -> "six-tabs-playing-soak"
+            soak -> "six-tabs-playing-soak-${soakMinutes}m"
             playback -> "six-tabs-playing"
             else -> "six-tabs-idle"
         }
         HistoryNavigationTrace(context, name).use { trace ->
-            trace.event("streams=$streamCount tabs=6 playback=$playback soak=$soak")
+            trace.event("streams=$streamCount tabs=6 playback=$playback soak=$soak soak_minutes=$soakMinutes")
             trace.memory("before Activity")
             ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)).use { owner ->
                 try {
@@ -213,7 +216,8 @@ class HistoryHomeNavigationTest {
                     selectStressTab(owner, trace, 5)
                     awaitHistory(owner, trace, "first large History", 5)
                     trace.memory("first full History")
-                    val soakDeadline = SystemClock.uptimeMillis() + 30 * 60_000L
+                    val soakStart = SystemClock.uptimeMillis()
+                    val soakDeadline = soakStart + soakMinutes * 60_000L
                     var round = 0
                     while (round < 4 || (soak && SystemClock.uptimeMillis() < soakDeadline)) {
                         val roundStart = SystemClock.uptimeMillis()
@@ -237,6 +241,9 @@ class HistoryHomeNavigationTest {
                     if (soak) {
                         assertPlaybackAdvances(owner, trace)
                         trace.memory("end of active playback soak")
+                        val elapsed = SystemClock.uptimeMillis() - soakStart
+                        assertTrue("Soak ended before the requested duration", elapsed >= soakMinutes * 60_000L)
+                        trace.event("soak_finished requested_minutes=$soakMinutes active_elapsed_ms=$elapsed rounds=$round")
                     }
                     selectStressTab(owner, trace, 0)
                     await(owner, trace, "History view retired") { activity ->
