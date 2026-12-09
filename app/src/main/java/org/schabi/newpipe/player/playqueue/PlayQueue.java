@@ -244,7 +244,8 @@ public abstract class PlayQueue implements Serializable {
      */
     @NonNull
     public List<PlayQueueItem> getStreams() {
-        return Collections.unmodifiableList(streams);
+        return streams instanceof LazyQueueItems lazy
+                ? lazy.readOnlyView() : Collections.unmodifiableList(streams);
     }
 
     /*//////////////////////////////////////////////////////////////////////////
