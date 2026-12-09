@@ -59,8 +59,14 @@ public final class AppProxySelector extends ProxySelector {
         scopedAuthenticator = new Authenticator() {
             @Override
             protected PasswordAuthentication getPasswordAuthentication() {
-                final ProxyConfiguration current = configuration;
-                if (!shouldAuthenticateProxy(getRequestorType(), getRequestingHost(),
+                final String protocol = getRequestingProtocol();
+                final Proxy.Type type = protocol != null
+                        && protocol.toLowerCase(Locale.ROOT).startsWith("socks")
+                        ? Proxy.Type.SOCKS : Proxy.Type.HTTP;
+                final ProxyConfiguration current = configuration.forAuthentication(
+                        type, getRequestingHost(), getRequestingPort());
+                if (current == null || !shouldAuthenticateProxy(
+                        getRequestorType(), getRequestingHost(),
                         getRequestingPort(), getRequestingProtocol(),
                         current.host, current.port, current.username, current.password)) {
                     return null;
@@ -128,12 +134,7 @@ public final class AppProxySelector extends ProxySelector {
         if (shouldBypass(uri)) {
             return Collections.singletonList(Proxy.NO_PROXY);
         }
-        final List<Proxy> routes = new java.util.ArrayList<>();
-        routes.add(current.toProxy());
-        if (current.username.isEmpty()) {
-            routes.addAll(SavedProxyActivation.alternatives(context, current.host, current.port));
-        }
-        return Collections.unmodifiableList(routes);
+        return current.proxies();
     }
 
     @Override
@@ -177,8 +178,7 @@ public final class AppProxySelector extends ProxySelector {
     private ProxyConfiguration readConfiguration() {
         final SavedProxyActivation.Route saved = SavedProxyActivation.read(context);
         if (saved != null) {
-            return new ProxyConfiguration(saved.getType(), saved.getHost(), saved.getPort(),
-                    saved.getUsername(), saved.getPassword());
+            return ProxyConfiguration.fromSaved(saved);
         }
         final String mode = preferences.getString(context.getString(R.string.proxy_mode_key),
                 context.getString(R.string.proxy_mode_disabled_value));
@@ -208,9 +208,14 @@ public final class AppProxySelector extends ProxySelector {
     @Nullable
     private okhttp3.Request authenticateOkHttp(@Nullable final okhttp3.Route route,
                                                @NonNull final okhttp3.Response response) {
-        final ProxyConfiguration current = configuration;
-        if (!current.hasAuthentication() || route == null
-                || !isConfiguredProxy(route.proxy(), current.host, current.port)) {
+        if (route == null || route.proxy().type() != Proxy.Type.HTTP
+                || !(route.proxy().address() instanceof InetSocketAddress)) {
+            return null;
+        }
+        final InetSocketAddress address = (InetSocketAddress) route.proxy().address();
+        final ProxyConfiguration current = configuration.forAuthentication(
+                route.proxy().type(), address.getHostString(), address.getPort());
+        if (current == null || !current.hasAuthentication()) {
             return null;
         }
         final okhttp3.Request request = ProxyAuthenticationScope.authenticationRequest(
@@ -340,17 +345,53 @@ public final class AppProxySelector extends ProxySelector {
         private final String username;
         @Nullable
         private final String password;
+        @Nullable
+        private final SavedProxyActivation.Route saved;
 
         private ProxyConfiguration(@Nullable final Proxy.Type type,
                                    @NonNull final String host,
                                    final int port,
                                    @NonNull final String username,
                                    @Nullable final String password) {
+            this(type, host, port, username, password, null);
+        }
+
+        private ProxyConfiguration(@Nullable final Proxy.Type type,
+                                   @NonNull final String host,
+                                   final int port,
+                                   @NonNull final String username,
+                                   @Nullable final String password,
+                                   @Nullable final SavedProxyActivation.Route saved) {
+            this.saved = saved;
             this.type = type;
             this.host = host;
             this.port = port;
             this.username = username;
             this.password = password;
+        }
+
+        @NonNull
+        static ProxyConfiguration fromSaved(@NonNull final SavedProxyActivation.Route saved) {
+            return new ProxyConfiguration(saved.getType(), saved.getHost(), saved.getPort(),
+                    saved.getUsername(), saved.getPassword(), saved);
+        }
+
+        @Nullable
+        ProxyConfiguration forAuthentication(@NonNull final Proxy.Type requestedType,
+                                             @Nullable final String requestedHost,
+                                             final int requestedPort) {
+            if (saved != null) {
+                final SavedProxyActivation.Route route = saved.find(
+                        requestedType, requestedHost, requestedPort);
+                return route == null ? null : fromSaved(route);
+            }
+            return type == requestedType && host.equalsIgnoreCase(requestedHost)
+                    && port == requestedPort ? this : null;
+        }
+
+        @NonNull
+        List<Proxy> proxies() {
+            return saved == null ? Collections.singletonList(toProxy()) : saved.proxies();
         }
 
         @NonNull
