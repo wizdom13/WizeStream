@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.testUtil.TestDatabase
 
 class IncognitoHistoryTest {
@@ -32,13 +34,28 @@ class IncognitoHistoryTest {
             val pending = manager.onSearched(0, "pending")
             IncognitoMode.setEnabled(context, true)
             pending.blockingGet()
+            val privateRead = manager.loadStreamState(info)
+            IncognitoMode.setEnabled(context, false)
+            assertNull(privateRead.blockingGet())
+            val delayedSearch = manager.onSearched(0, "old search")
+            val delayedView = manager.onViewed(info)
+            val delayedProgress = manager.saveStreamState(info, 15_000)
+            IncognitoMode.setEnabled(context, true)
+            IncognitoMode.setEnabled(context, false)
+            delayedSearch.blockingGet()
+            delayedView.blockingGet()
+            delayedProgress.blockingAwait()
+            // A missing resume lookup must not fetch or insert stream metadata.
+            assertNull(manager.loadStreamState(info).blockingGet())
+            assertNull(manager.loadStreamState(PlayQueueItem(info)).blockingGet())
+            IncognitoMode.setEnabled(context, true)
             for (records in listOf(manager, HistoryRecordManager(context, "other-profile"))) {
                 records.onSearched(0, "private search").blockingGet()
                 records.onSearched(1, "other service").blockingGet()
                 records.onViewed(info).blockingGet()
                 records.saveStreamState(info, 30_000).blockingAwait()
             }
-            for (table in listOf("search_history", "stream_history", "stream_state", "history_sync_changes", "history_sync_records")) {
+            for (table in listOf("streams", "search_history", "stream_history", "stream_state", "history_sync_changes", "history_sync_records")) {
                 database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use {
                     it.moveToFirst()
                     assertEquals(table, 0, it.getInt(0))
