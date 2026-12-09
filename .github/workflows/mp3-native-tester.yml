@@ -1,0 +1,73 @@
+name: Native MP3 installable test APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [pipe]
+    paths:
+      - '.github/workflows/mp3-native-tester.yml'
+      - 'app/build.gradle.kts'
+      - 'scripts/build-native-mp3-probe.sh'
+      - 'app/src/main/java/us/shandian/giga/postprocessing/**'
+
+permissions:
+  contents: read
+
+jobs:
+  signed-arm-tester:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" "ndk;28.2.13676358"
+      - name: Build candidate and corresponding relink kits
+        run: |
+          for abi in arm64-v8a armeabi-v7a; do
+            bash scripts/build-native-mp3-probe.sh "$abi" candidate
+            (cd "app/build/generated/native-mp3-candidate/relink/$abi"; sha256sum -c SHA256SUMS)
+          done
+      - name: Assemble isolated debug-key-signed test application
+        run: |
+          ./gradlew :app:assembleDebug -PnativeMp3Candidate=true -PnativeMp3Tester=true --stacktrace -DskipFormatKtlint --max-workers=2
+      - name: Verify signature, package identity and native payload
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          out="$RUNNER_TEMP/mp3-tester"
+          mkdir -p "$out"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$out/signature.txt"
+          "$tools/aapt" dump badging "$apk" > "$out/package.txt"
+          grep -E "^package: name='[^']+\.mp3test'" "$out/package.txt"
+          scripts/verify-apk-abis.sh "$apk" arm64-v8a armeabi-v7a
+          unzip -Z1 "$apk" > "$out/apk-entries.txt"
+          for abi in arm64-v8a armeabi-v7a; do
+            grep -Fx "lib/$abi/libwizestream_mp3.so" "$out/apk-entries.txt"
+            mkdir -p "$out/relink/$abi"
+            cp -a "app/build/generated/native-mp3-candidate/relink/$abi/." "$out/relink/$abi/"
+            unzip -p "$apk" "lib/$abi/libwizestream_mp3.so" > "$out/relink/$abi/packaged-library.so"
+            sha256sum "$out/relink/$abi/packaged-library.so" > "$out/relink/$abi/packaged-sha256.txt"
+          done
+          grep -Fx 'assets/native-mp3/LAME-COPYING.txt' "$out/apk-entries.txt"
+          grep -Fx 'assets/native-mp3/source.txt' "$out/apk-entries.txt"
+          ! grep -F 'libwizestream_mp3_probe.so' "$out/apk-entries.txt"
+          cp "$apk" "$out/WizeStream-MP3-Test.apk"
+          git rev-parse HEAD > "$out/wizestream-commit.txt"
+          git archive --format=tar.gz --output="$out/wizestream-source.tar.gz" HEAD
+          (cd "$out"; sha256sum WizeStream-MP3-Test.apk wizestream-source.tar.gz > SHA256SUMS)
+      - name: Upload qualified test APK with corresponding source materials
+        uses: actions/upload-artifact@v7
+        with:
+          name: wizestream-native-mp3-arm-test
+          path: ${{ runner.temp }}/mp3-tester/
+          if-no-files-found: error
