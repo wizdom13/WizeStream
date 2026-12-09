@@ -17,6 +17,7 @@ import org.schabi.newpipe.network.AppProxySelector
 import org.schabi.newpipe.network.SavedProxyActivation
 import org.schabi.newpipe.network.SavedProxyEndpoint
 import org.schabi.newpipe.network.SavedProxyEndpointStore
+import org.schabi.newpipe.network.SavedProxyLatency
 
 internal object SavedProxyManagement {
     @JvmStatic
@@ -45,7 +46,7 @@ internal object SavedProxyManagement {
         }.start()
     }
 
-    private fun show(fragment: PreferenceFragmentCompat) {
+    private fun show(fragment: PreferenceFragmentCompat, latency: Pair<String, SavedProxyLatency.Result>? = null) {
         val context = fragment.requireContext()
         val app = context.applicationContext
         val store = SavedProxyEndpointStore(app)
@@ -56,7 +57,10 @@ internal object SavedProxyManagement {
             selected = SavedProxyActivation.selectedId(app)
         }) {
             val labels = listOf(context.getString(R.string.saved_proxy_legacy)) + endpoints.map {
-                val label = "${it.name} · ${it.protocol.name} · ${it.host}:${it.port}"
+                val baseLabel = "${it.name} · ${it.protocol.name} · ${it.host}:${it.port}"
+                val label = latency?.takeIf { result -> result.first == it.id }?.let { result ->
+                    "$baseLabel · ${latencyLabel(context, result.second)}"
+                } ?: baseLabel
                 if (selected == it.id) "✓ $label" else label
             }
             MaterialAlertDialogBuilder(context)
@@ -93,7 +97,7 @@ internal object SavedProxyManagement {
         val context = fragment.requireContext()
         val app = context.applicationContext
         val store = SavedProxyEndpointStore(app)
-        val labels = mutableListOf(R.string.saved_proxy_activate, R.string.saved_proxy_rename, R.string.saved_proxy_password)
+        val labels = mutableListOf(R.string.saved_proxy_activate, R.string.saved_proxy_test_latency, R.string.saved_proxy_rename, R.string.saved_proxy_password)
         if (selected != endpoint.id) {
             labels.add(R.string.saved_proxy_edit)
             labels.add(R.string.saved_proxy_remove)
@@ -103,6 +107,19 @@ internal object SavedProxyManagement {
             .setItems(labels.map { context.getString(it) }.toTypedArray()) { _, position ->
                 when (labels[position]) {
                     R.string.saved_proxy_activate -> work(fragment, { check(SavedProxyActivation.select(app, endpoint.id)) }) { show(fragment) }
+
+                    R.string.saved_proxy_test_latency -> MaterialAlertDialogBuilder(context)
+                        .setTitle(R.string.saved_proxy_test_latency)
+                        .setMessage(R.string.saved_proxy_latency_explanation)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            var result: SavedProxyLatency.Result = SavedProxyLatency.Result.Unavailable
+                            work(fragment, {
+                                check(store.read().any { it.id == endpoint.id })
+                                result = SavedProxyLatency.measure(endpoint)
+                                check(store.read().any { it.id == endpoint.id })
+                            }) { show(fragment, endpoint.id to result) }
+                        }.show()
 
                     R.string.saved_proxy_rename -> input(fragment, R.string.saved_proxy_rename, endpoint.name, false) { value ->
                         work(fragment, { check(store.rename(endpoint.id, value)) }) { show(fragment) }
@@ -126,6 +143,11 @@ internal object SavedProxyManagement {
                         }.show()
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun latencyLabel(context: android.content.Context, result: SavedProxyLatency.Result): String = when (result) {
+        is SavedProxyLatency.Result.Connected -> context.getString(R.string.saved_proxy_latency_ms, result.millis)
+        SavedProxyLatency.Result.Unavailable -> context.getString(R.string.saved_proxy_latency_unavailable)
     }
 
     private fun field(container: LinearLayout, label: Int, type: Int, initial: String = ""): TextInputEditText {

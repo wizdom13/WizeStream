@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_proxy_test_latency">Test connection latency</string>
+    <string name="saved_proxy_latency_explanation">Measure a TCP connection to this saved proxy only. No credentials or media requests are sent. DNS time is excluded from the displayed result. This is not an authentication or streaming-speed test.</string>
+    <string name="saved_proxy_latency_ms">%1$d ms (TCP)</string>
+    <string name="saved_proxy_latency_unavailable">Connection unavailable</string>
+</resources>
