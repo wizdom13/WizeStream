@@ -420,7 +420,7 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
     private YoutubeChannelAboutInfo getAboutChannelInfo() throws ParsingException {
         assertPageFetched();
         if (aboutChannelInfo == null) {
-            aboutChannelInfo = YoutubeChannelAboutInfo.from(aboutJsonResponse);
+            aboutChannelInfo = YoutubeChannelAboutInfo.from(aboutJsonResponse, jsonResponse);
         }
         return aboutChannelInfo;
     }
