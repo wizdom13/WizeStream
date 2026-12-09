@@ -98,6 +98,22 @@ class HistoryIndexedReaderTest {
         assertEquals(201, queue.index)
         assertEquals(expected.map { it.streamEntity.url }, queue.streams.map { it.url })
         assertEquals(expected[201].streamEntity.url, queue.item!!.url)
+
+        // The window source is independent of the display and reads only requested metadata.
+        val windows = reader.queueWindows(index)
+        assertEquals(expected.size, windows.size)
+        assertEquals(2, windows.pageCount)
+        val selectedPage = windows.readAt(201).blockingGet()
+        assertEquals(200, selectedPage.offset)
+        assertEquals(expected.size - 200, selectedPage.seeds.size)
+        assertEquals(expected[201].streamEntity.url, selectedPage.seeds[1].materialize().url)
+        // An unrelated removed item must not invalidate the first page or query another profile.
+        val lastId = index.idAt(index.size - 1)
+        dao.deleteStreamHistoryForProfile(profile, lastId)
+        assertEquals(200, windows.readAt(0).blockingGet().seeds.size)
+        windows.readAt(index.size - 1).test().awaitDone(10, TimeUnit.SECONDS)
+            .assertError(IllegalStateException::class.java)
+        assertEquals(1, dao.getQueueWindowForProfile(other, listOf(lastId)).blockingGet().size)
     }
 
     @Test

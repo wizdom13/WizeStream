@@ -15,7 +15,6 @@ import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.player.playqueue.LazyQueueItems
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
-import org.schabi.newpipe.player.playqueue.QueueItemSeed
 
 /** Stable ordered IDs and dates only; no StreamEntity, thumbnail, or filter projection is retained. */
 internal class HistorySelectionIndex private constructor(
@@ -153,21 +152,15 @@ internal class HistoryIndexedReader(
             .subscribeOn(Schedulers.io())
     }
 
+    fun queueWindows(index: HistorySelectionIndex): HistoryQueueWindows = HistoryQueueWindows(dao, profileId, index)
+
     /** Snapshot ordered playback metadata on IO; materialize item objects only on demand. */
     fun readQueue(index: HistorySelectionIndex, start: Int): Single<PlayQueue> {
         require(start in 0 until index.size)
-        val pageSize = HistoryPageReader.MAX_PAGE_SIZE
-        val pageCount = (index.size - 1) / pageSize + 1
-        return Flowable.range(0, pageCount)
+        val windows = queueWindows(index)
+        return Flowable.range(0, windows.pageCount)
             .concatMapSingle { page ->
-                val ids = index.windowIds(page * pageSize, pageSize)
-                dao.getQueueWindowForProfile(profileId, ids).map { rows ->
-                    val byId = rows.associateBy { it.streamId }
-                    check(byId.size == ids.size) { "History selection changed; reload the index" }
-                    ids.map { id ->
-                        QueueItemSeed.from(checkNotNull(byId[id]) { "History selection changed; reload the index" })
-                    }
-                }
+                windows.readPage(page).map { it.seeds }
             }
             .collect({ LazyQueueItems.SeedBuilder(index.size) }, { queue, page -> queue.addPage(page) })
             .map<PlayQueue> { LocalMediaPlayQueue(it.build(), start) }
