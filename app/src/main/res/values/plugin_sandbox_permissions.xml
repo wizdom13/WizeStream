@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="plugin_sandbox_permissions">Review isolated plugin permissions</string>
+    <string name="plugin_sandbox_permissions_preview">Preview only: approve access for the isolated runtime. This does not enable isolation for the currently loaded plugin. Approved setting values may be sensitive; approve only those you intend to share.</string>
+    <string name="plugin_sandbox_network_origin">Network: %1$s</string>
+    <string name="plugin_sandbox_preference_key">Read saved setting: %1$s</string>
+    <string name="plugin_sandbox_login_origin">Allow saved login at %1$s (when supported)</string>
+    <string name="plugin_sandbox_revoke">Revoke</string>
+    <string name="plugin_sandbox_approve">Save permissions</string>
+    <string name="plugin_sandbox_permissions_saved">Isolated runtime permissions updated</string>
+    <string name="plugin_sandbox_permissions_failed">Unable to update isolated runtime permissions</string>
+</resources>

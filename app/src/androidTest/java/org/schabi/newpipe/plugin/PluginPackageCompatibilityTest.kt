@@ -178,8 +178,19 @@ class PluginPackageCompatibilityTest {
         PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
         val proxyState = context.getSharedPreferences("saved_proxy_activation", Context.MODE_PRIVATE)
         val previous = proxyState.all.toMap()
+        val installed = PluginManager.getInstalled(context).single()
+        val profile = ProfileManager.getActiveProfileId(context)
+        val input = PluginSandboxInstalledInput.read(context, installed)
+        val permissions = PluginSandboxPermissions.parse(input.manifest, input.manifestText)
+        val grants = PluginSandboxGrantStore(context)
+        val previousGrant = grants.read(installed, profile, permissions)
         try {
-            PluginSandboxHostSession.open(context, entry.pluginId, emptySet()).use { session ->
+            grants.revoke(installed, profile)
+            assertThrows(IllegalArgumentException::class.java) {
+                PluginSandboxHostSession.open(context, entry.pluginId).close()
+            }
+            grants.save(installed, profile, permissions, PluginSandboxPermissions.Grant(emptySet(), emptySet(), false))
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
                 assertTrue(session.isCurrent())
                 // Model the persisted selection changing before the proxy selector refreshes.
                 assertTrue(proxyState.edit().putString("endpoint_id", java.util.UUID.randomUUID().toString()).commit())
@@ -190,6 +201,11 @@ class PluginPackageCompatibilityTest {
             }
         } finally {
             restorePreferences(proxyState, previous)
+            if (previousGrant == null) {
+                grants.revoke(installed, profile)
+            } else {
+                grants.save(installed, profile, permissions, previousGrant)
+            }
         }
     }
 
