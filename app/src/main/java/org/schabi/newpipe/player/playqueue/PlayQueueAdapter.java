@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.local.radio.RadioStationArtwork;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.AppendEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ErrorEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.MoveEvent;
@@ -195,6 +196,14 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                 && footer != null && showFooter) {
             ((HFHolder) holder).view = footer;
         }
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull final RecyclerView.ViewHolder holder) {
+        if (holder instanceof PlayQueueItemHolder itemHolder) {
+            RadioStationArtwork.clearView(itemHolder.itemThumbnailView);
+        }
+        super.onViewRecycled(holder);
     }
 
     public static class HFHolder extends RecyclerView.ViewHolder {

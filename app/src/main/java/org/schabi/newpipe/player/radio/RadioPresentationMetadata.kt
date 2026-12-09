@@ -23,11 +23,18 @@ internal class RadioPresentationTag(private val stationTag: LocalMediaItemTag, p
 }
 
 internal object RadioPresentationMetadata {
-    fun merge(base: MediaMetadata, tag: MediaItemTag?, nowPlaying: RadioNowPlaying?): MediaMetadata {
+    fun merge(
+        base: MediaMetadata,
+        tag: MediaItemTag?,
+        nowPlaying: RadioNowPlaying?,
+        savedArtwork: ByteArray? = null,
+        showArtwork: Boolean = true
+    ): MediaMetadata {
         val resolved = MediaSessionMetadataPolicy.merge(base, tag)
         val station = nowPlaying?.station ?: return resolved
         if (tag?.serviceId != station.serviceId || tag.streamUrl != station.url) return resolved
         val track = nowPlaying.track
+        val artwork = if (showArtwork) track?.artwork?.bytes() ?: savedArtwork else null
         return resolved.buildUpon()
             .setTitle(track?.title ?: station.title)
             .setArtist(track?.artist ?: station.title)
@@ -36,8 +43,8 @@ internal object RadioPresentationMetadata {
             .setAlbumTitle(track?.album)
             .setAlbumArtist(null)
             .setDurationMs(null)
-            .setArtworkUri(if (track?.artwork != null) null else station.localThumbnailUrl?.let(Uri::parse))
-            .setArtworkData(track?.artwork?.bytes(), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .setArtworkUri(if (!showArtwork || artwork != null) null else station.localThumbnailUrl?.let(Uri::parse))
+            .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             .build()
     }
 }

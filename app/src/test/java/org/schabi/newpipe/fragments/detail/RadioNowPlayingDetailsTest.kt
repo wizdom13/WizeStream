@@ -29,6 +29,7 @@ import com.grack.nanojson.JsonWriter
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +95,7 @@ class RadioNowPlayingDetailsTest {
     private val state = MutableStateFlow<RadioNowPlaying?>(null)
     private val requests = mutableListOf<ImageRequest>()
     private var rejectArtwork = false
+    private var savedArtwork: ByteArray? = null
     private val installed = JsonArray()
     private val registeredServiceIds = mutableListOf<Int>()
     private var originalPluginProfile: String? = null
@@ -355,12 +357,31 @@ class RadioNowPlayingDetailsTest {
         assertTrue(requests.all { it.data is ByteArray || it.data == station.localThumbnailUrl })
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun savedStationCoverIsUsedWhenTheSongHasNoCover() {
+        savedArtwork = artwork(Color.GREEN).bytes()
+        controller.bind(station, player)
+        settle()
+        assertEquals(Color.RED, displayedColor())
+        assertTrue(requests.last().data is ByteArray)
+        assertEquals(CachePolicy.DISABLED, requests.last().memoryCachePolicy)
+        assertEquals(CachePolicy.DISABLED, requests.last().diskCachePolicy)
+        savedArtwork = null
+        controller.refreshArtwork()
+        settle()
+        assertEquals(Color.BLUE, displayedColor())
+    }
+
     private fun createView() {
         activity.setTheme(R.style.DarkTheme)
         binding = FragmentVideoDetailBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         RadioDetailPresentation.show(binding, station)
-        controller = RadioNowPlayingDetails(activity, activity, binding)
+        controller = RadioNowPlayingDetails(activity, activity, binding) { _, _, callback ->
+            callback(savedArtwork)
+            CompletableFuture.completedFuture(Unit)
+        }
     }
 
     private fun station(name: String) = PlayQueueItem.radioStation(name, "https://radio.example/live", "Rock", false, "https://radio.example/logo.png").apply {

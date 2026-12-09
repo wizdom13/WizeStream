@@ -956,7 +956,9 @@ class Player(
     fun resolvedMediaMetadata(base: androidx.media3.common.MediaMetadata): androidx.media3.common.MediaMetadata = org.schabi.newpipe.player.radio.RadioPresentationMetadata.merge(
         base,
         presentationMetadata,
-        radioNowPlayingController.currentSnapshot()
+        radioNowPlayingController.currentSnapshot(),
+        thumbnailController.savedRadioArtworkFor(playQueue?.item),
+        org.schabi.newpipe.util.image.ImageStrategy.shouldLoadImages()
     )
 
     internal fun onRadioPresentationChanged() {
