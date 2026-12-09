@@ -116,7 +116,7 @@ internal class HistoryIndexedReader(
             dao.getCompactSelectionIndexForProfile(profileId, sortMode, criteria.dateFrom, criteria.dateTo)
                 .map { HistorySelectionIndex.chronological(it) }
         } else {
-            dao.getStatisticsIndexForProfile(profileId)
+            dao.getStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo)
                 .map { HistorySelectionIndex.build(it, criteria, sortMode) }
         }
         return index.subscribeOn(Schedulers.io())
