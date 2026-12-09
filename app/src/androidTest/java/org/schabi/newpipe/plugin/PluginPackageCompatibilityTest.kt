@@ -153,6 +153,48 @@ class PluginPackageCompatibilityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 30)
+    fun installedPackageSnapshotVerifiesSignedBytesWithoutLoadingHostCode() {
+        val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
+        val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
+        val bytes = assets.open("native-fixture.ppp").use { it.readBytes() }
+        PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
+        val installed = PluginManager.getInstalled(context).single()
+        val snapshot = PluginSandboxInstalledInput.read(context, installed)
+        assertEquals(entry.pluginId, snapshot.manifest.pluginId)
+        assertEquals("wizestream", snapshot.manifest.host)
+        assertArrayEquals(java.security.MessageDigest.getInstance("SHA-256").digest(snapshot.dex), snapshot.digest)
+        assertTrue(snapshot.dex.size >= 112)
+        assertFalse(PluginManager.isLoaded(entry.pluginId))
+        assertNull(ServiceList.getById(PluginManager.serviceIdFor(snapshot.manifest)))
+        assertTrue(offline.requests.isEmpty())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun installedIsolatedSessionRetiresOnSavedProxySelectionChange() {
+        val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
+        val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
+        val bytes = assets.open("native-fixture.ppp").use { it.readBytes() }
+        PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
+        val proxyState = context.getSharedPreferences("saved_proxy_activation", Context.MODE_PRIVATE)
+        val previous = proxyState.all.toMap()
+        try {
+            PluginSandboxHostSession.open(context, entry.pluginId, emptySet()).use { session ->
+                assertTrue(session.isCurrent())
+                // Model the persisted selection changing before the proxy selector refreshes.
+                assertTrue(proxyState.edit().putString("endpoint_id", java.util.UUID.randomUUID().toString()).commit())
+                assertFalse(session.isCurrent())
+                instrumentation.waitForIdleSync()
+                restorePreferences(proxyState, previous)
+                assertFalse(session.isCurrent())
+            }
+        } finally {
+            restorePreferences(proxyState, previous)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
     fun signedPackagesExecuteSearchAndStreamMetadataInsideSeparateIsolatedProcesses() {
         for (native in listOf(false, true)) {
             val contract = if (native) "native" else "legacy"
