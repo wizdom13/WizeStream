@@ -32,6 +32,10 @@ public class AppProxySelectorTest {
         assertFalse(AppProxySelector.shouldBypass(URI.create("https://www.youtube.com/watch?v=x")));
         assertFalse(AppProxySelector.shouldBypass(URI.create("https://googlevideo.com/video")));
         assertFalse(AppProxySelector.shouldBypass(URI.create("https://8.8.8.8/query")));
+        assertFalse(AppProxySelector.shouldBypass(
+                URI.create("https://[2001:4860:4860::8888]/query")));
+        assertFalse(AppProxySelector.shouldBypass(
+                URI.create("https://[2606:4700:4700::1111]/query")));
     }
 
     @Test
