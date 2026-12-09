@@ -9,7 +9,9 @@ import org.junit.Test
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.radio.RadioSongHistoryStore
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.testUtil.TestDatabase
 
 class IncognitoHistoryTest {
@@ -35,16 +37,23 @@ class IncognitoHistoryTest {
             IncognitoMode.setEnabled(context, true)
             pending.blockingGet()
             val privateRead = manager.loadStreamState(info)
+            val station = PlayQueueItem.radioStation("Station", "https://example.test/radio", "Radio", false, null)
+            val radio = RadioSongHistoryStore(context)
+            val profileId = ProfileManager.getActiveProfileId(context)
+            val privateSong = radio.record(station, "Private song", profileId)
             IncognitoMode.setEnabled(context, false)
+            privateSong.blockingAwait()
             assertNull(privateRead.blockingGet())
             val delayedSearch = manager.onSearched(0, "old search")
             val delayedView = manager.onViewed(info)
             val delayedProgress = manager.saveStreamState(info, 15_000)
+            val delayedSong = radio.record(station, "Old song", profileId)
             IncognitoMode.setEnabled(context, true)
             IncognitoMode.setEnabled(context, false)
             delayedSearch.blockingGet()
             delayedView.blockingGet()
             delayedProgress.blockingAwait()
+            delayedSong.blockingAwait()
             // A missing resume lookup must not fetch or insert stream metadata.
             assertNull(manager.loadStreamState(info).blockingGet())
             assertNull(manager.loadStreamState(PlayQueueItem(info)).blockingGet())

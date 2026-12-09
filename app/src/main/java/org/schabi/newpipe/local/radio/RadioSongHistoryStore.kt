@@ -12,6 +12,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.history.HistoryWriteScope
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
@@ -24,11 +25,17 @@ internal class RadioSongHistoryStore(private val context: Context) {
         preferences.getBoolean(context.getString(R.string.enable_watch_history_key), false)
 
     fun record(station: PlayQueueItem, title: String, profileId: String): Completable {
+        val ticket = IncognitoMode.capturePublicSession(preferences)
+        if (!enabled() || !IncognitoMode.isPublicSessionCurrent(preferences, ticket)) return Completable.complete()
         val date = OffsetDateTime.now(ZoneOffset.UTC)
         return Completable.fromAction {
             val database = NewPipeDatabase.getInstance(context)
             database.runInTransaction {
-                if (!enabled() || ProfileManager.getActiveProfileId(context) != profileId) return@runInTransaction
+                if (!enabled() || !IncognitoMode.isPublicSessionCurrent(preferences, ticket) ||
+                    ProfileManager.getActiveProfileId(context) != profileId || !HistoryWriteScope.canWrite(context, profileId)
+                ) {
+                    return@runInTransaction
+                }
                 val stream = entity(station, title) ?: return@runInTransaction
                 val id = database.streamDAO().upsert(stream)
                 val history = database.streamHistoryDAO()
