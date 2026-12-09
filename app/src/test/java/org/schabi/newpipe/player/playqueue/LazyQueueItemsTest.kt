@@ -113,6 +113,28 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun publicQueueViewAndLocalMediaCheckDoNotHydrateDormantItems() {
+        val items = seeds(10_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val selected = requireNotNull(queue.item)
+        assertFalse(queue.containsLocalMedia())
+        assertEquals(5_000, queue.streams.indexOf(selected))
+        assertTrue(queue.streams.contains(selected))
+        assertEquals(1, items.materializedCount())
+
+        val local = StreamEntity(serviceId = 0, url = "content://media/1", title = "Local", streamType = StreamType.AUDIO_STREAM, duration = 120, uploader = "Artist", sourceType = StreamEntity.SOURCE_TYPE_LOCAL)
+        val mixed = LazyQueueItems.fromSeeds(
+            listOf(
+                QueueItemSeed.from(StreamEntity(serviceId = 0, url = "https://fixture.example/remote", title = "Remote", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel")),
+                QueueItemSeed.from(local)
+            )
+        )
+        val mixedQueue = LocalMediaPlayQueue(mixed, 0)
+        assertTrue(mixedQueue.containsLocalMedia())
+        assertEquals(1, mixed.materializedCount())
+    }
+
+    @Test
     fun seedBuilderKeepsOrderedPagesAndTransfersOwnershipOnce() {
         val builder = LazyQueueItems.SeedBuilder(3)
         val rows = (0..2).map { index ->

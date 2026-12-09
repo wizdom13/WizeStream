@@ -38,6 +38,9 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
         @Synchronized
         fun isMaterialized(): Boolean = item != null
+
+        @Synchronized
+        fun isLocalMedia(): Boolean = item?.isLocalMedia ?: checkNotNull(seed).isLocalMedia()
     }
 
     override val size: Int get() = slots.size
@@ -87,6 +90,20 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         return true
     }
 
+    /** Preserve lazy identity lookups through the public immutable queue view. */
+    fun readOnlyView(): List<PlayQueueItem> = ReadOnly(this)
+
+    private class ReadOnly(val items: LazyQueueItems) : AbstractList<PlayQueueItem>(), RandomAccess, Serializable {
+        override val size: Int get() = items.size
+        override fun get(index: Int): PlayQueueItem = items[index]
+        override fun contains(element: PlayQueueItem): Boolean = items.contains(element)
+        override fun indexOf(element: PlayQueueItem): Int = items.indexOf(element)
+        override fun lastIndexOf(element: PlayQueueItem): Int = items.lastIndexOf(element)
+
+        @Suppress("unused")
+        private fun writeReplace(): Any = Collections.unmodifiableList(ArrayList(items))
+    }
+
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
 
     fun shuffleSlots() {
@@ -117,6 +134,13 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
     companion object {
         private val compactCacheCopy = ThreadLocal<Boolean>()
+
+        @JvmStatic
+        fun containsLocalMedia(items: List<PlayQueueItem>): Boolean = when (items) {
+            is ReadOnly -> items.items.slots.any { it.isLocalMedia() }
+            is LazyQueueItems -> items.slots.any { it.isLocalMedia() }
+            else -> items.any { it.isLocalMedia }
+        }
 
         /** Only SerializedCache's process-local deep copy may keep unmaterialized seeds. */
         @JvmStatic
