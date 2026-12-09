@@ -125,7 +125,7 @@ public class VideoDetailNavigationResourcesTest {
         final Document document = parse("layout/fragment_video_detail.xml");
 
         assertEquals(0, document.getElementsByTagName(TAB_LAYOUT).getLength());
-        final var navigationViews = document.getElementsByTagName(BOTTOM_NAVIGATION_VIEW);
+        final var navigationViews = document.getElementsByTagName(MAIN_BOTTOM_NAVIGATION_VIEW);
         assertEquals(1, navigationViews.getLength());
 
         final var navigation = (Element) navigationViews.item(0);

@@ -3,9 +3,11 @@ package org.schabi.newpipe.fragments.detail
 
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
+import org.schabi.newpipe.views.FloatingBottomNavigationView
 
 /** View-only inset handling. The fragment retains fullscreen and view-lifecycle ownership. */
 internal object DetailLayoutInsets {
@@ -30,7 +32,15 @@ internal object DetailLayoutInsets {
             insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
             insets?.getInsets(WindowInsetsCompat.Type.displayCutout())?.bottom ?: 0
         )
-        applyBottomMargins(navigation, binding.viewPager, binding.directStreamDetails.root, navigationBase, pagerBase, bottom)
+        val floating = navigation as? FloatingBottomNavigationView
+        val gap = if (fullscreen) 0 else floating?.floatingBottomSpacing ?: 0
+        if (floating != null) {
+            floating.applySystemInsets(0, 0, 0, navigationBase, Insets.of(0, 0, 0, bottom))
+        } else {
+            setBottomMargin(navigation, navigationBase + bottom)
+        }
+        setBottomMargin(binding.viewPager, pagerBase + bottom + gap)
+        setBottomMargin(binding.directStreamDetails.root, bottom)
     }
 
     internal fun applyBottomMargins(
