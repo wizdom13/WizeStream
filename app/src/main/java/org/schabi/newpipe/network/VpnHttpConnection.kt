@@ -13,8 +13,16 @@ internal class VpnHttpConnection(
     private val delegate: HttpURLConnection,
     private val checkRoute: () -> Unit,
     private val verifyLease: () -> Unit,
+    private val onRequestFailure: (IOException) -> Unit,
     private val onClose: (VpnHttpConnection) -> Unit
 ) : HttpURLConnection(delegate.url) {
+    constructor(
+        delegate: HttpURLConnection,
+        checkRoute: () -> Unit,
+        verifyLease: () -> Unit,
+        onClose: (VpnHttpConnection) -> Unit
+    ) : this(delegate, checkRoute, verifyLease, {}, onClose)
+
     @Volatile private var invalidated = false
 
     @Volatile private var closed = false
@@ -51,7 +59,12 @@ internal class VpnHttpConnection(
 
     private fun <T> bodyIo(read: () -> T): T = guardedIo(::checkBody, read)
 
-    internal fun <T> requestIo(read: () -> T): T = guardedIo(::check, read)
+    internal fun <T> requestIo(read: () -> T): T = try {
+        guardedIo(::check, read)
+    } catch (error: IOException) {
+        if (error !is VpnRequiredException) onRequestFailure(error)
+        throw error
+    }
 
     override fun connect() = requestIo { delegate.connect() }
 
