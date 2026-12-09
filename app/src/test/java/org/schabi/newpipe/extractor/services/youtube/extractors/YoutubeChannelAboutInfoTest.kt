@@ -64,4 +64,31 @@ class YoutubeChannelAboutInfoTest {
         assertNull(result.joinedDateText)
         assertTrue(result.externalLinks.isEmpty())
     }
+
+    @Test
+    fun readsLegacyJoinedDateWithoutInventingDatesFromOtherFields() {
+        val response = JsonParser.`object`().from(
+            """{"contents":{"channelAboutFullMetadataRenderer":{
+              "joinedDateText":{"runs":[{"text":"Joined "},{"text":"Apr 12, 2018"}]},
+              "description":{"simpleText":"Created in 2000"}
+            }}}"""
+        )
+        assertEquals("Joined Apr 12, 2018", YoutubeChannelAboutInfo.from(response).joinedDateText)
+        val missing = JsonParser.`object`().from(
+            """{"channelAboutFullMetadataRenderer":{"description":{"simpleText":"Joined 2000"}}}"""
+        )
+        assertNull(YoutubeChannelAboutInfo.from(missing).joinedDateText)
+    }
+
+    @Test
+    fun prefersAboutDateAndFallsBackToEmbeddedChannelMetadata() {
+        val embedded = JsonParser.`object`().from(
+            """{"aboutChannelViewModel":{"joinedDateText":{"content":"Inscrit le 3 mars 2015"}}}"""
+        )
+        val about = JsonParser.`object`().from(
+            """{"aboutChannelViewModel":{"joinedDateText":{"content":"Joined Mar 3, 2015"}}}"""
+        )
+        assertEquals("Inscrit le 3 mars 2015", YoutubeChannelAboutInfo.from(null, embedded).joinedDateText)
+        assertEquals("Joined Mar 3, 2015", YoutubeChannelAboutInfo.from(about, embedded).joinedDateText)
+    }
 }
