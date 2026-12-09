@@ -73,6 +73,17 @@ internal object SavedProxyManagement {
                         actions(fragment, endpoints[position - 1], selected)
                     }
                 }
+                .setNeutralButton(R.string.saved_proxy_failover) { _, _ ->
+                    MaterialAlertDialogBuilder(context)
+                        .setTitle(R.string.saved_proxy_failover)
+                        .setMessage(R.string.saved_proxy_failover_explanation)
+                        .setNegativeButton(R.string.saved_proxy_failover_off) { _, _ ->
+                            work(fragment, { check(SavedProxyActivation.setFailover(app, false)) }) { show(fragment) }
+                        }
+                        .setPositiveButton(R.string.saved_proxy_failover_on) { _, _ ->
+                            work(fragment, { check(SavedProxyActivation.setFailover(app, true)) }) { show(fragment) }
+                        }.show()
+                }
                 .setPositiveButton(R.string.saved_proxy_add) { _, _ -> add(fragment) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()

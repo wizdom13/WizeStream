@@ -8,6 +8,7 @@ import java.net.Proxy
 internal object SavedProxyActivation {
     private const val PREFERENCES = "saved_proxy_activation"
     private const val KEY = "endpoint_id"
+    private const val FAILOVER = "failover_unauthenticated"
 
     internal class Route(
         val type: Proxy.Type,
@@ -19,6 +20,48 @@ internal object SavedProxyActivation {
 
     fun selectedId(context: Context): String? = context.applicationContext
         .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)
+
+    fun failoverEnabled(context: Context): Boolean = context.applicationContext
+        .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(FAILOVER, false)
+
+    fun setFailover(context: Context, enabled: Boolean): Boolean {
+        val saved = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit().putBoolean(FAILOVER, enabled).commit()
+        AppProxySelector.refreshInstalled()
+        return saved
+    }
+
+    @JvmStatic
+    fun alternatives(context: Context, activeHost: String, activePort: Int): List<Proxy> {
+        val app = context.applicationContext
+        if (!failoverEnabled(app)) return emptyList()
+        val id = selectedId(app) ?: return emptyList()
+        return try {
+            eligibleAlternatives(id, activeHost, activePort, SavedProxyEndpointStore(app).read())
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    internal fun eligibleAlternatives(
+        id: String,
+        activeHost: String,
+        activePort: Int,
+        endpoints: List<SavedProxyEndpoint>
+    ): List<Proxy> {
+        val active = endpoints.singleOrNull { it.id == id } ?: return emptyList()
+        if (active.username.isNotEmpty() || active.host != activeHost || active.port != activePort) return emptyList()
+        // Authenticated alternatives need route-specific credentials, not the global authenticator.
+        // Never try another identity at the same host and port.
+        return endpoints.asSequence()
+            .filter { it.id != id && it.username.isEmpty() }
+            .filter { it.host != active.host || it.port != active.port }
+            .distinctBy { it.host to it.port }
+            .map {
+                val type = if (it.protocol == SavedProxyEndpoint.Protocol.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS
+                Proxy(type, java.net.InetSocketAddress.createUnresolved(it.host, it.port))
+            }.toList()
+    }
 
     @JvmStatic
     fun read(context: Context): Route? {

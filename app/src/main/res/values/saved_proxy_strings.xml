@@ -16,4 +16,8 @@
     <string name="saved_proxy_host">Host</string>
     <string name="saved_proxy_port">Port</string>
     <string name="saved_proxy_username">Username (optional)</string>
+    <string name="saved_proxy_failover">Failover</string>
+    <string name="saved_proxy_failover_explanation">Allow compatible network clients to try other saved proxies without usernames when the active saved proxy has no username. Never fall back to a direct connection for public destinations. Some clients use only the first proxy.</string>
+    <string name="saved_proxy_failover_off">Disable</string>
+    <string name="saved_proxy_failover_on">Enable</string>
 </resources>
