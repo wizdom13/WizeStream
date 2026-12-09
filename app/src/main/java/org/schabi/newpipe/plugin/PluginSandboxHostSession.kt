@@ -59,6 +59,10 @@ internal class PluginSandboxHostSession private constructor(
     private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
     private val installedState = app.getSharedPreferences("plugins", Context.MODE_PRIVATE)
     private val savedProxyState = app.getSharedPreferences("saved_proxy_activation", Context.MODE_PRIVATE)
+    private val pluginPreferences = app.getSharedPreferences(
+        AndroidPluginPreferences.fileName(identity.pluginId, identity.profileId),
+        Context.MODE_PRIVATE
+    )
     private val routeKeys = setOf(
         ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY,
         app.getString(R.string.plugins_enabled_key),
@@ -85,11 +89,12 @@ internal class PluginSandboxHostSession private constructor(
     }
 
     @WorkerThread
-    private fun start(input: PluginSandboxInstalledInput) {
+    private fun start(input: PluginSandboxInstalledInput, preferenceValues: Map<String, String?>) {
         requireWorker()
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         installedState.registerOnSharedPreferenceChangeListener(installedListener)
         savedProxyState.registerOnSharedPreferenceChangeListener(installedListener)
+        pluginPreferences.registerOnSharedPreferenceChangeListener(installedListener)
         checkCurrent()
         val accepted = app.bindIsolatedService(
             Intent(app, IsolatedPluginRuntimeService::class.java),
@@ -119,7 +124,13 @@ internal class PluginSandboxHostSession private constructor(
         transact(PluginSandboxSessionWire.TRANSACT_PREPARE, {
             PluginSandboxSessionWire.writePrepare(
                 it,
-                PluginSandboxSessionWire.Prepare(identity.generation, PluginManager.serviceIdFor(input.manifest), input.manifestText, channel)
+                PluginSandboxSessionWire.Prepare(
+                    identity.generation,
+                    PluginManager.serviceIdFor(input.manifest),
+                    input.manifestText,
+                    channel,
+                    preferenceValues
+                )
             )
         }) { Unit }
         PluginSandboxExecutableStaging.stage(app, input.dex.inputStream(), input.dex.size, input.digest).use { descriptor ->
@@ -235,6 +246,7 @@ internal class PluginSandboxHostSession private constructor(
         preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         installedState.unregisterOnSharedPreferenceChangeListener(installedListener)
         savedProxyState.unregisterOnSharedPreferenceChangeListener(installedListener)
+        pluginPreferences.unregisterOnSharedPreferenceChangeListener(installedListener)
         unbind()
     }
 
@@ -253,16 +265,22 @@ internal class PluginSandboxHostSession private constructor(
             check(Looper.myLooper() != Looper.getMainLooper()) { "Isolated plugin calls require a worker thread" }
         }
 
-        /** Approved origins must come from trusted host consent, not a plugin-provided request. */
+        /** Only an exact verified package and active profile with explicit consent may open. */
         @WorkerThread
-        fun open(context: Context, pluginId: String, approvedOrigins: Set<String>): PluginSandboxHostSession {
+        fun open(context: Context, pluginId: String): PluginSandboxHostSession {
             requireWorker()
-            require(approvedOrigins.size <= 32)
             val app = context.applicationContext
             require(PluginManager.isEnabled(app) && PluginManager.canManage(app) && !PluginManager.isLoaded(pluginId))
             val installed = PluginManager.getInstalled(app).single { it.pluginId == pluginId }
             val profile = ProfileManager.getActiveProfileId(app)
             val selectedProxy = SavedProxyActivation.selectedId(app)
+            val input = PluginSandboxInstalledInput.read(app, installed)
+            val manifest = input.manifest
+            val permissions = PluginSandboxPermissions.parse(manifest, input.manifestText)
+            val grants = PluginSandboxGrantStore(app)
+            val grant = requireNotNull(grants.read(installed, profile, permissions)) { "Isolated plugin permissions not approved" }
+            val pluginPreferences = app.getSharedPreferences(AndroidPluginPreferences.fileName(pluginId, profile), Context.MODE_PRIVATE)
+            val values = PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences)
             val generation = generations.incrementAndGet()
             val identity = PluginSandboxBrokerPolicy.Identity(pluginId, installed.sha256, profile, generation)
             fun current(): PluginSandboxBrokerPolicy.Identity? {
@@ -270,18 +288,19 @@ internal class PluginSandboxHostSession private constructor(
                     ProfileManager.getActiveProfileId(app) != profile ||
                     SavedProxyActivation.selectedId(app) != selectedProxy ||
                     PluginManager.getInstalled(app).singleOrNull { it.pluginId == pluginId } != installed ||
-                    PluginManager.trustedPublisher(app, pluginId) != installed.publicKey
+                    PluginManager.trustedPublisher(app, pluginId) != installed.publicKey ||
+                    grants.read(installed, profile, permissions) != grant ||
+                    PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences) != values
                 ) {
                     return null
                 }
                 return identity
             }
-            val policy = PluginSandboxBrokerPolicy(identity, emptySet(), emptySet(), approvedOrigins.toSet(), ::current)
+            val policy = PluginSandboxBrokerPolicy(identity, permissions.preferences, grant.preferences, grant.origins, ::current)
             val session = PluginSandboxHostSession(app, identity, policy)
             try {
-                val input = PluginSandboxInstalledInput.read(app, installed)
                 require(ServiceList.getById(PluginManager.serviceIdFor(input.manifest)) == null)
-                session.start(input)
+                session.start(input, values)
                 return session
             } catch (error: Exception) {
                 session.close()

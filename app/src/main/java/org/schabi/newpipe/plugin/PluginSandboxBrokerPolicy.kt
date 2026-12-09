@@ -15,11 +15,7 @@ internal class PluginSandboxBrokerPolicy(
     data class Identity(val pluginId: String, val packageDigest: String, val profileId: String, val generation: Long)
 
     private val preferenceKeys = declaredPreferenceKeys.intersect(approvedPreferenceKeys)
-    private val origins = approvedOrigins.mapNotNull { origin ->
-        parseHttps(origin)?.takeIf {
-            it.rawPath.orEmpty() in setOf("", "/") && it.rawQuery == null && it.rawFragment == null
-        }?.let(::originOf)
-    }.toSet()
+    private val origins = approvedOrigins.mapNotNull(::canonicalOrigin).toSet()
 
     private var revoked = false
 
@@ -47,9 +43,17 @@ internal class PluginSandboxBrokerPolicy(
         return !revoked
     }
 
-    private fun originOf(uri: URI): String = "https://${uri.host.lowercase(Locale.ROOT)}:443"
+    companion object {
+        private fun originOf(uri: URI): String = "https://${uri.host.lowercase(Locale.ROOT)}:443"
 
-    private companion object {
+        internal fun canonicalOrigin(value: String): String? = parseHttps(value)?.takeIf {
+            it.rawPath.orEmpty() in setOf("", "/") && it.rawQuery == null && it.rawFragment == null
+        }?.let(::originOf)
+
+        internal fun requestOrigin(value: String): String? = parseHttps(value)?.takeIf {
+            it.rawFragment == null
+        }?.let(::originOf)
+
         val DNS_LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
         val NONPUBLIC_SUFFIXES = setOf("localhost", "local", "internal", "lan", "home.arpa")
 
