@@ -9,9 +9,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import coil3.Image
 import coil3.imageLoader
-import coil3.request.CachePolicy
 import coil3.request.Disposable
-import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.target.Target
 import coil3.toBitmap
@@ -21,10 +19,12 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.media.LocalMediaThumbnailLoader
+import org.schabi.newpipe.local.radio.RadioStationArtwork
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.radio.RadioArtwork
 import org.schabi.newpipe.player.radio.RadioNowPlaying
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.StreamTypeUtil
 import org.schabi.newpipe.util.image.CoilHelper
 import org.schabi.newpipe.util.image.ExtractorImageCompat
@@ -37,40 +37,70 @@ internal class PlayerThumbnailController(private val player: Player) {
     private var localLoad: Future<*>? = null
     private var radioStation: PlayQueueItem? = null
     private var radioArtwork: RadioArtwork? = null
+    private var savedRadioArtwork: ByteArray? = null
+    private var radioProfile: String? = null
     private var loadGeneration = 0L
 
     fun loadRadio(snapshot: RadioNowPlaying) {
-        if (radioStation === snapshot.station && radioArtwork == snapshot.track?.artwork) return
+        val owner = ProfileManager.getActiveProfileId(player.context)
+        if (radioStation === snapshot.station && radioArtwork == snapshot.track?.artwork && radioProfile == owner) return
         cancel()
         radioStation = snapshot.station
         radioArtwork = snapshot.track?.artwork
+        radioProfile = owner
         updateThumbnail(null)
-        if (!ImageStrategy.shouldLoadImages()) return
+        if (!ImageStrategy.shouldLoadImages() || !RadioStationArtwork.owns(player.context, snapshot.station)) return
         val generation = loadGeneration
-        fun current() = generation == loadGeneration && player.playQueue?.item === snapshot.station
-        fun request(artwork: RadioArtwork?) {
-            val builder = if (artwork == null) {
+        fun current() = generation == loadGeneration &&
+            player.playQueue?.item === snapshot.station &&
+            owner == ProfileManager.getActiveProfileId(player.context) &&
+            RadioStationArtwork.owns(player.context, snapshot.station) && ImageStrategy.shouldLoadImages()
+        var requestNumber = 0
+        fun request(bytes: ByteArray?, fallback: () -> Unit) {
+            if (!current()) return
+            val number = ++requestNumber
+            val builder = if (bytes == null) {
                 CoilHelper.getImageRequest(player.context, snapshot.station.localThumbnailUrl, org.schabi.newpipe.R.drawable.ic_radio, false)
             } else {
-                // Song artwork is transient: never persist it or reuse it across profiles.
-                ImageRequest.Builder(player.context).data(artwork.bytes())
-                    .memoryCachePolicy(CachePolicy.DISABLED)
-                    .diskCachePolicy(CachePolicy.DISABLED)
+                RadioStationArtwork.uncached(player.context, bytes)
             }
-            remoteLoad = player.context.imageLoader.enqueue(
+            val disposable = player.context.imageLoader.enqueue(
                 builder.size(512, 512).allowHardware(false).target(object : Target {
                     override fun onSuccess(result: Image) {
-                        if (current()) updateThumbnail(result.toBitmap())
+                        if (current() && number == requestNumber) updateThumbnail(result.toBitmap())
                     }
 
                     override fun onError(error: Image?) {
-                        if (!current()) return
-                        if (artwork != null) request(null) else updateThumbnail(null)
+                        if (current() && number == requestNumber) fallback()
                     }
                 }).build()
             )
+            if (current() && number == requestNumber) remoteLoad = disposable else disposable.dispose()
         }
-        request(radioArtwork)
+        fun stationLogo() = request(null) { updateThumbnail(null) }
+        fun savedLogo() {
+            if (!current()) return
+            localLoad = RadioStationArtwork.load(player.context, snapshot.station) { bytes ->
+                if (!current()) return@load
+                if (bytes == null) {
+                    stationLogo()
+                } else {
+                    savedRadioArtwork = bytes
+                    request(bytes) {
+                        savedRadioArtwork = null
+                        stationLogo()
+                    }
+                }
+            }
+        }
+        val embedded = radioArtwork
+        if (embedded != null) request(embedded.bytes(), ::savedLogo) else savedLogo()
+    }
+
+    fun savedRadioArtworkFor(station: PlayQueueItem?): ByteArray? = savedRadioArtwork?.takeIf {
+        station != null && radioStation === station &&
+            radioProfile == ProfileManager.getActiveProfileId(player.context) &&
+            RadioStationArtwork.owns(player.context, station) && ImageStrategy.shouldLoadImages()
     }
 
     fun cancelRadio() {
@@ -158,6 +188,8 @@ internal class PlayerThumbnailController(private val player: Player) {
         loadGeneration++
         radioStation = null
         radioArtwork = null
+        savedRadioArtwork = null
+        radioProfile = null
         remoteLoad?.dispose()
         remoteLoad = null
         localLoad?.cancel(true)

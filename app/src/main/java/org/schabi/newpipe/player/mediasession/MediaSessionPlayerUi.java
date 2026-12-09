@@ -98,8 +98,10 @@ public class MediaSessionPlayerUi extends PlayerUi
     @Override
     public void onThumbnailLoaded(@Nullable final Bitmap bitmap) {
         super.onThumbnailLoaded(bitmap);
-        // Artwork is published through the resolved Media3 metadata. The custom notification
-        // continues to use the already-loaded bitmap directly.
+        // Local artwork resolves asynchronously after the initial metadata event.
+        if (metadataPlayer != null) {
+            metadataPlayer.refreshMetadata();
+        }
     }
 
 
