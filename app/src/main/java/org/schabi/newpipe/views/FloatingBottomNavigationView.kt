@@ -46,8 +46,15 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 
     var onOccupiedHeightChanged: Runnable? = null
 
+    val floatingBottomSpacing: Int
+        get() = extraBottom
+
     val occupiedHeight: Int
-        get() = (height.takeIf { it > 0 } ?: resources.getDimensionPixelSize(R.dimen.main_bottom_navigation_height)) + extraBottom
+        get() {
+            val barHeight = height.takeIf { it > 0 } ?: layoutParams?.height?.takeIf { it > 0 }
+                ?: resources.getDimensionPixelSize(R.dimen.main_bottom_navigation_height)
+            return barHeight + extraBottom
+        }
 
     init {
         refreshAppearance()

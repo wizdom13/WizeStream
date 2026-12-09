@@ -998,6 +998,10 @@ public final class VideoDetailFragment
         activityStatusBarInset = 0;
         binding.getRoot().removeOnLayoutChangeListener(nativePipLayoutListener);
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
+        if (detailNavigation instanceof org.schabi.newpipe.views.FloatingBottomNavigationView) {
+            ((org.schabi.newpipe.views.FloatingBottomNavigationView) detailNavigation)
+                    .setOnOccupiedHeightChanged(null);
+        }
         detailNavigationBaseBottomMargin = 0;
         appBarBaseStartMargin = 0;
         viewPagerBaseStartMargin = 0;
@@ -1321,6 +1325,10 @@ public final class VideoDetailFragment
                 (ViewGroup.MarginLayoutParams) binding.viewPager.getLayoutParams();
         viewPagerBaseStartMargin = viewPagerParams.getMarginStart();
         viewPagerBaseBottomMargin = viewPagerParams.bottomMargin;
+        if (detailNavigation instanceof org.schabi.newpipe.views.FloatingBottomNavigationView) {
+            ((org.schabi.newpipe.views.FloatingBottomNavigationView) detailNavigation)
+                    .setOnOccupiedHeightChanged(this::updateDetailNavigationBottomInset);
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             updateDetailNavigationBottomInset();
             if (fullscreenViewportSynchronizer != null) {
