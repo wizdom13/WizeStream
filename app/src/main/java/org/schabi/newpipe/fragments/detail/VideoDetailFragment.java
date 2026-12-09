@@ -2824,6 +2824,9 @@ public final class VideoDetailFragment
             binding.detailThumbnailRootLayout.setLayoutParams(thumbnailParams);
             changed = true;
         }
+        if (DetailThumbnailLayout.updateCollapseParallax(binding, playerAttached)) {
+            changed = true;
+        }
 
         if (phoneDetailLayout) {
             final ViewGroup collapsingToolbarLayout = binding.detailCollapsingToolbarLayout;

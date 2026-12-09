@@ -46,7 +46,8 @@
                         android:descendantFocusability="afterDescendants"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:layout_collapseMode="parallax">
+                        app:layout_collapseMode="parallax"
+                        app:layout_collapseParallaxMultiplier="0">
 
                         <ImageView
                             android:id="@+id/detail_thumbnail_image_view"
