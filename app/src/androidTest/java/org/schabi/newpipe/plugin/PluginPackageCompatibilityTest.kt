@@ -26,6 +26,9 @@ import java.io.Serializable
 import java.lang.reflect.Field
 import java.lang.reflect.Proxy
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.junit.After
@@ -146,6 +149,115 @@ class PluginPackageCompatibilityTest {
         restorePreferences(PreferenceManager.getDefaultSharedPreferences(context), previousPreferences)
         previousRuntime.restore()
         NewPipe.init(previousDownloader, NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun signedPackagesExecuteSearchAndStreamMetadataInsideSeparateIsolatedProcesses() {
+        for (native in listOf(false, true)) {
+            val contract = if (native) "native" else "legacy"
+            val catalog = if (native) "native-fixture-index.json" else "legacy-index.json"
+            val repository = if (native) NATIVE_REPOSITORY else LEGACY_REPOSITORY
+            val entry = PluginRepository.parse(repository, assets.open(catalog).bufferedReader().use { it.readText() }).plugins.single()
+            val file = File.createTempFile("isolated-fixture-", ".ppp", context.cacheDir)
+            try {
+                assets.open("$contract-fixture.ppp").use { input -> file.outputStream().use { input.copyTo(it) } }
+                PluginPackage.verify(file, entry.sha256, entry.signature, entry.publicKey)
+                val (manifest, dex) = java.util.zip.ZipFile(file).use { zip ->
+                    val metadata = zip.getInputStream(requireNotNull(zip.getEntry(PluginManifest.FILE_NAME))).bufferedReader().use { it.readText() }
+                    val executable = zip.getInputStream(requireNotNull(zip.getEntry(PluginPackage.DEX_ENTRY))).use { it.readBytes() }
+                    metadata to executable
+                }
+                val connected = CountDownLatch(1)
+                val remote = AtomicReference<android.os.IBinder>()
+                val connection = object : android.content.ServiceConnection {
+                    override fun onServiceConnected(name: android.content.ComponentName, binder: android.os.IBinder) {
+                        remote.set(binder)
+                        connected.countDown()
+                    }
+
+                    override fun onServiceDisconnected(name: android.content.ComponentName) = Unit
+                }
+                assertTrue(
+                    context.bindIsolatedService(
+                        android.content.Intent(context, IsolatedPluginRuntimeService::class.java),
+                        Context.BIND_AUTO_CREATE,
+                        "fixture" + java.util.UUID.randomUUID().toString().replace("-", ""),
+                        context.mainExecutor,
+                        connection
+                    )
+                )
+                try {
+                    assertTrue(connected.await(10, TimeUnit.SECONDS))
+                    val binder = requireNotNull(remote.get())
+                    val isolatedUid = sandboxCall(binder, PluginSandboxSessionWire.TRANSACT_IDENTIFY, PluginSandboxSessionWire::writeIdentify) {
+                        PluginSandboxSessionWire.readIdentity(it)
+                    }
+                    assertTrue(isolatedUid != android.os.Process.myUid())
+                    val base = if (native) NATIVE_BASE_URL else LEGACY_BASE_URL
+                    val requested = java.util.concurrent.ConcurrentLinkedQueue<String>()
+                    PluginSandboxNetworkChannel(1, isolatedUid, { method, url ->
+                        assertEquals("GET", method)
+                        val kind = when (url) {
+                            "$base/search?q=fixture+query" -> "search"
+                            "$base/watch/lesson" -> "stream"
+                            else -> throw IOException("Unexpected fixture endpoint")
+                        }
+                        requested.add(kind)
+                        val bytes = assets.open("plugin-fixtures/$contract-$kind.json").use { it.readBytes() }
+                        PluginSandboxNetworkExchange.Result(200, bytes)
+                    }, {}).use { broker ->
+                        val serviceId = 1_900_000_000
+                        sandboxCall(binder, PluginSandboxSessionWire.TRANSACT_PREPARE, {
+                            PluginSandboxSessionWire.writePrepare(it, PluginSandboxSessionWire.Prepare(1, serviceId, manifest, broker))
+                        }) { Unit }
+                        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dex)
+                        PluginSandboxExecutableStaging.stage(context, dex.inputStream(), dex.size, digest).use { descriptor ->
+                            sandboxCall(binder, PluginSandboxExecutableWire.TRANSACT_EXECUTABLE, {
+                                PluginSandboxExecutableWire.write(it, 1, 1, dex.size, digest, descriptor)
+                            }) { Unit }
+                        }
+                        val search = PluginSandboxWire.Request(1, 1, PluginSandboxWire.SEARCH, "fixture query")
+                        val found = sandboxCall(binder, PluginSandboxWire.TRANSACT_QUERY, {
+                            PluginSandboxWire.writeRequest(it, search)
+                        }) { PluginSandboxWire.readResponse(it, search) }
+                        val expected = if (native) "Native fixture lesson" else "Fixture live lesson"
+                        assertEquals(expected, found.streams.first().title)
+                        val detail = PluginSandboxWire.Request(1, 2, PluginSandboxWire.STREAM, "$base/watch/lesson")
+                        val result = sandboxCall(binder, PluginSandboxWire.TRANSACT_QUERY, {
+                            PluginSandboxWire.writeRequest(it, detail)
+                        }) { PluginSandboxWire.readResponse(it, detail) }
+                        assertEquals(expected, result.streams.single().title)
+                        assertEquals(if (native) 125L else -1L, result.streams.single().duration)
+                        assertTrue(requested.containsAll(listOf("search", "stream")))
+                        assertNull(ServiceList.getById(serviceId))
+                    }
+                } finally {
+                    context.unbindService(connection)
+                }
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    private fun <T> sandboxCall(
+        binder: android.os.IBinder,
+        code: Int,
+        write: (Parcel) -> Unit,
+        read: (Parcel) -> T
+    ): T {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            write(data)
+            assertTrue("Isolated transaction rejected: $code", binder.transact(code, data, reply, 0))
+            reply.setDataPosition(0)
+            return read(reply)
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
     }
 
     @Test
