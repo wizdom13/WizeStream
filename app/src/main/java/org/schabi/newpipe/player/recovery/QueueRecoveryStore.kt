@@ -43,21 +43,26 @@ internal class QueueRecoveryStore(private val file: File) {
         emptyList()
     }
 
-    fun save(snapshot: QueueSnapshot): Boolean {
+    fun save(snapshot: QueueSnapshot, canCommit: () -> Boolean = { true }): Boolean {
+        if (!canCommit()) return false
         val old = load(snapshot.savedAt)
         val previous = old.firstOrNull { it.session != snapshot.session }
-        return write(listOfNotNull(snapshot, previous))
+        return write(listOfNotNull(snapshot, previous), canCommit)
     }
 
-    private fun write(queues: List<QueueSnapshot>): Boolean {
+    private fun write(queues: List<QueueSnapshot>, canCommit: () -> Boolean = { true }): Boolean {
         val data = JSONObject().put("version", 1).put("queues", JSONArray().also { list -> queues.forEach { list.put(it.json()) } })
             .toString().toByteArray(Charsets.UTF_8)
-        if (data.size > MAX_BYTES) return false
+        if (data.size > MAX_BYTES || !canCommit()) return false
         file.parentFile?.mkdirs()
         val atomic = AtomicFile(file)
         val output = atomic.startWrite()
         try {
             output.write(data)
+            if (!canCommit()) {
+                atomic.failWrite(output)
+                return false
+            }
             atomic.finishWrite(output)
             return true
         } catch (error: Exception) {
@@ -134,9 +139,14 @@ object QueueRecovery {
         onCommitted: (Boolean) -> Unit
     ) {
         val applicationContext = context.applicationContext
+        val ticket = IncognitoMode.capturePublicSession(applicationContext)
+        if (!eligible.get() || !IncognitoMode.isPublicSessionCurrent(applicationContext, ticket)) {
+            onCommitted(false)
+            return
+        }
         synchronized(pendingLock) {
             pendingWrites.offer(
-                PendingRecoveryWrites.Write(profile, snapshot, eligible, epoch, onCommitted)
+                PendingRecoveryWrites.Write(profile, snapshot, eligible, epoch, ticket, onCommitted)
             )
             if (!drainScheduled) {
                 drainScheduled = true
@@ -152,18 +162,15 @@ object QueueRecovery {
                     if (it == null) drainScheduled = false
                 }
             } ?: return
+            fun permitted() = generation.get() == pending.epoch && pending.eligible.get() &&
+                enabled(context) && IncognitoMode.isPublicSessionCurrent(context, pending.privacyTicket) &&
+                ProfileManager.getProfile(context, pending.profile) != null
             val committed = runCatching {
-                if (generation.get() != pending.epoch ||
-                    !pending.eligible.get() ||
-                    !enabled(context) ||
-                    IncognitoMode.isEnabled(context) ||
-                    ProfileManager.getProfile(context, pending.profile) == null
-                ) {
+                if (!permitted()) {
                     false
                 } else {
-                    // Only acknowledge after AtomicFile.finishWrite; oversize snapshots are
-                    // intentionally not written and must never be reported as committed.
-                    store(context, pending.profile).save(pending.snapshot)
+                    // Recheck immediately before the atomic commit, not only when work is dequeued.
+                    store(context, pending.profile).save(pending.snapshot, ::permitted)
                 }
             }.getOrDefault(false)
             pending.onCommitted(committed)
@@ -171,9 +178,13 @@ object QueueRecovery {
     }
 
     internal fun load(context: Context, profile: String, callback: (List<QueueSnapshot>) -> Unit) {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        val epoch = generation.get()
+        fun permitted() = enabled(context) && IncognitoMode.isPublicSessionCurrent(context, ticket) &&
+            epoch == generation.get() && ProfileManager.getActiveProfileId(context) == profile
         io.execute {
-            val snapshots = if (enabled(context) && !IncognitoMode.isEnabled(context)) store(context, profile).load() else emptyList()
-            main.post { callback(snapshots) }
+            val snapshots = if (permitted()) store(context, profile).load() else emptyList()
+            main.post { callback(if (permitted()) snapshots else emptyList()) }
         }
     }
 
@@ -196,6 +207,7 @@ internal class PendingRecoveryWrites {
         val snapshot: QueueSnapshot,
         val eligible: AtomicBoolean,
         val epoch: Long,
+        val privacyTicket: Long = -1L,
         val onCommitted: (Boolean) -> Unit
     )
 

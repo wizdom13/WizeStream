@@ -32,6 +32,7 @@ internal class QueueRecoveryController(
     private var hasSavedSnapshot = false
     private var hasConfirmedPosition = false
     private var epoch = 0L
+    private var privacyTicket = -1L
 
     @Volatile
     internal var lastCommittedPositionMs: Long = PlayQueueItem.RECOVERY_UNSET
@@ -42,7 +43,7 @@ internal class QueueRecoveryController(
         private set
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY || !allowed()) eligible.set(false)
+        if (key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY || key == IncognitoMode.KEY || !allowed()) eligible.set(false)
     }
 
     init {
@@ -56,7 +57,8 @@ internal class QueueRecoveryController(
         queue = value
         owner = ProfileManager.getActiveProfileId(player.context)
         session = UUID.randomUUID().toString()
-        eligible = AtomicBoolean(allowed())
+        privacyTicket = IncognitoMode.capturePublicSession(player.prefs)
+        eligible = AtomicBoolean(allowed() && IncognitoMode.isPublicSessionCurrent(player.prefs, privacyTicket))
         epoch = QueueRecovery.generation.get()
         lastSave = 0
         hasSavedSnapshot = false
@@ -67,7 +69,11 @@ internal class QueueRecoveryController(
 
     fun checkpoint(force: Boolean = false) {
         val current = queue ?: return
-        if (!allowed() || owner != ProfileManager.getActiveProfileId(player.context)) eligible.set(false)
+        if (!allowed() || !IncognitoMode.isPublicSessionCurrent(player.prefs, privacyTicket) ||
+            owner != ProfileManager.getActiveProfileId(player.context)
+        ) {
+            eligible.set(false)
+        }
         if (!eligible.get() || epoch != QueueRecovery.generation.get() || player.playQueue !== current) return
         val elapsed = elapsedRealtime()
         if (!force && hasConfirmedPosition && elapsed - lastSave < PERIODIC_CHECKPOINT_INTERVAL_MILLIS) return
@@ -86,9 +92,10 @@ internal class QueueRecoveryController(
         hasSavedSnapshot = true
         hasConfirmedPosition = actualPosition != null
         val submittedSession = session
+        val submittedTicket = privacyTicket
         save(owner, snapshot, eligible, epoch) { committed ->
             if (committed && submittedSession == session && eligible.get() &&
-                epoch == QueueRecovery.generation.get()
+                epoch == QueueRecovery.generation.get() && IncognitoMode.isPublicSessionCurrent(player.prefs, submittedTicket)
             ) {
                 lastCommittedPositionMs = snapshot.position
                 lastCommittedElapsedMs = elapsedRealtime()

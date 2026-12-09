@@ -87,6 +87,21 @@ class QueueRecoveryControllerTest {
         controller.close()
     }
 
+    @Test fun aLateWriteAcknowledgementCannotReviveTheRetiredPrivacySession() {
+        var acknowledge: ((Boolean) -> Unit)? = null
+        controller.close()
+        controller = QueueRecoveryController(player) { _, _, _, _, onCommitted ->
+            acknowledge = onCommitted
+        }
+        beginQueue()
+        controller.checkpoint(true)
+        IncognitoMode.setEnabled(context, true)
+        IncognitoMode.setEnabled(context, false)
+        acknowledge?.invoke(true)
+        assertEquals(PlayQueueItem.RECOVERY_UNSET, controller.lastCommittedPositionMs)
+        controller.close()
+    }
+
     @Test fun disablingHistoryPreventsExistingQueueFromBeingSavedAgain() {
         beginQueue()
         val key = context.getString(R.string.enable_watch_history_key)
