@@ -96,7 +96,7 @@ class BottomPlayerControls(private val binding: PlayerBinding) {
             val parent = view.parent as ViewGroup
             Position(view, parent, parent.indexOfChild(view), view.layoutParams)
         }
-        buttonStates = listOf(binding.playPreviousButton, binding.playPauseButton, binding.playNextButton).map {
+        buttonStates = listOf(binding.playPreviousButton, binding.previousChapterButton, binding.playPauseButton, binding.nextChapterButton, binding.playNextButton).map {
             ButtonState(it, it.layoutParams, it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom, it.nextFocusUpId, it.nextFocusDownId)
         }
         metadataParams = binding.metadataControls.layoutParams
