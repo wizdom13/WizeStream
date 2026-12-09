@@ -271,6 +271,24 @@ class PluginPackageCompatibilityTest {
                         }) { PluginSandboxWire.readResponse(it, detail) }
                         assertEquals(expected, result.streams.single().title)
                         assertEquals(if (native) 125L else -1L, result.streams.single().duration)
+                        val typedSearch = PluginSandboxExtractorWire.Request(1, 3, PluginSandboxExtractorWire.Operation.SEARCH, "fixture query")
+                        val typed = sandboxCall(binder, PluginSandboxExtractorWire.TRANSACT_EXTRACT, {
+                            PluginSandboxExtractorWire.writeRequest(it, typedSearch)
+                        }) { PluginSandboxExtractorWire.readResult(it, typedSearch) }
+                        assertEquals(if (native) 1 else 4, typed.items.size)
+                        assertEquals(expected, typed.items.first { it.kind == PluginSandboxExtractorWire.Kind.STREAM }.title)
+
+                        val typedDetail = PluginSandboxExtractorWire.Request(1, 4, PluginSandboxExtractorWire.Operation.STREAM, "$base/watch/lesson")
+                        val playback = sandboxCall(binder, PluginSandboxExtractorWire.TRANSACT_EXTRACT, {
+                            PluginSandboxExtractorWire.writeRequest(it, typedDetail)
+                        }) { PluginSandboxExtractorWire.readResult(it, typedDetail) }.detail
+                        assertEquals(expected, requireNotNull(playback).item.title)
+                        if (native) {
+                            assertTrue(playback.media.any { it.kind == PluginSandboxExtractorWire.MediaKind.VIDEO })
+                            assertTrue(playback.media.any { it.kind == PluginSandboxExtractorWire.MediaKind.SUBTITLE })
+                        } else {
+                            assertEquals(HLS_URL, playback.hls)
+                        }
                         assertTrue(requested.containsAll(listOf("search", "stream")))
                         assertNull(ServiceList.getById(serviceId))
                     }
