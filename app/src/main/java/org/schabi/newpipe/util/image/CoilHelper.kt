@@ -86,9 +86,13 @@ object CoilHelper {
     ) {
         val candidates = avatarCandidateUrls(images)
         clearAvatar(target)
+        if (candidates.isEmpty()) {
+            avatarRequestTokens.remove(target)
+            return
+        }
         val requestToken = Any()
         avatarRequestTokens[target] = requestToken
-        loadAvatarCandidate(target, candidates, 0, requestToken)
+        loadAvatarCandidate(target, candidates, 0, requestToken, IncognitoMode.isEnabled(target.context))
     }
 
     fun loadAvatar(
@@ -120,7 +124,8 @@ object CoilHelper {
         target: ImageView,
         candidates: List<String>,
         index: Int,
-        requestToken: Any
+        requestToken: Any,
+        privateRequest: Boolean
     ) {
         if (avatarRequestTokens[target] !== requestToken) {
             return
@@ -134,7 +139,7 @@ object CoilHelper {
         }
 
         val request =
-            getImageRequest(target.context, url, R.drawable.placeholder_person)
+            getImageRequest(target.context, url, R.drawable.placeholder_person, forcePrivate = privateRequest)
                 .target(target)
                 .listener(
                     onError = { _, _ ->
@@ -147,7 +152,8 @@ object CoilHelper {
                                         target,
                                         candidates,
                                         index + 1,
-                                        requestToken
+                                        requestToken,
+                                        privateRequest || IncognitoMode.isEnabled(target.context)
                                     )
                                 }
                             }
@@ -301,7 +307,8 @@ object CoilHelper {
         context: Context,
         url: String?,
         @DrawableRes placeholderResId: Int,
-        showPlaceholderWhileLoading: Boolean = true
+        showPlaceholderWhileLoading: Boolean = true,
+        forcePrivate: Boolean = false
     ): ImageRequest.Builder {
         // if the URL was chosen with `choosePreferredImage` it will be null, but check again
         // `shouldLoadImages` in case the URL was chosen with `imageListToDbUrl` (which is the case
@@ -336,7 +343,7 @@ object CoilHelper {
             .apply {
                 // Capture privacy when constructing the request: a queued private image must
                 // not become disk-cacheable just because incognito is switched off later.
-                if (IncognitoMode.isEnabled(context)) diskCachePolicy(CachePolicy.DISABLED)
+                if (forcePrivate || IncognitoMode.isEnabled(context)) diskCachePolicy(CachePolicy.DISABLED)
                 if (pluginHeaders != null) {
                     val headers = NetworkHeaders.Builder()
                     pluginHeaders.forEach { (name, value) -> headers.set(name, value) }

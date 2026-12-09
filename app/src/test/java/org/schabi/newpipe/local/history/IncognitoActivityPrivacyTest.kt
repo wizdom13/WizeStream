@@ -3,6 +3,7 @@ package org.schabi.newpipe.local.history
 
 import android.app.Activity
 import android.app.Application
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -35,12 +36,15 @@ class IncognitoActivityPrivacyTest {
             input.isFocusableInTouchMode = true
             assertTrue(input.requestFocus())
             assertSame(input, activity.window.decorView.findFocus())
+            activity.window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
             IncognitoMode.setEnabled(app, true)
+            assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForAutofill)
             assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             assertTrue(input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
             IncognitoMode.setEnabled(app, false)
             assertFalse(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             assertEquals(EditorInfo.IME_ACTION_SEARCH, input.imeOptions)
+            assertEquals(View.IMPORTANT_FOR_AUTOFILL_YES, activity.window.decorView.importantForAutofill)
         } finally {
             IncognitoMode.setEnabled(app, false)
             activityController.pause().stop().destroy()
@@ -57,6 +61,7 @@ class IncognitoActivityPrivacyTest {
         try {
             val activity = activityController.get()
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            activity.window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             val input = EditText(activity).apply {
                 imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             }
@@ -68,6 +73,7 @@ class IncognitoActivityPrivacyTest {
             IncognitoMode.setEnabled(app, false)
             assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             assertTrue(input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+            assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForAutofill)
         } finally {
             IncognitoMode.setEnabled(app, false)
             activityController.pause().stop().destroy()
