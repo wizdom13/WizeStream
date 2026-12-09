@@ -18,6 +18,7 @@ import org.schabi.newpipe.database.BasicDAO
 import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.history.model.HistoryQueueRow
+import org.schabi.newpipe.database.history.model.LocalMediaAffinityRow
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.history.model.StreamHistoryEntry
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
@@ -435,6 +436,22 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
         profileId: String,
         streamIds: List<Long>
     ): Single<List<HistoryQueueRow>>
+
+    /** Recent local-only history for explicit library ordering, with no thumbnails or provider objects. */
+    @Query(
+        """
+        SELECT streams.url, streams.uploader AS artist, streams.local_album AS album,
+            streams.stream_type AS streamType, MAX(stream_history.access_date) AS latestAccessMillis,
+            SUM(stream_history.repeat_count) AS watchCount
+        FROM streams
+        INNER JOIN stream_history ON streams.uid = stream_history.stream_id
+        WHERE stream_history.profile_id = :profileId AND streams.source_type = 'LOCAL'
+        GROUP BY streams.uid
+        ORDER BY latestAccessMillis DESC, streams.uid ASC
+        LIMIT 200
+        """
+    )
+    abstract fun getRecentLocalMediaAffinity(profileId: String): List<LocalMediaAffinityRow>
 
     /** Deliberately do not distinctUntilChanged: equal results still invalidate a page. */
     @Query(
