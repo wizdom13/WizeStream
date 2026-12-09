@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_overlay_chapter_navigation_title">Chapter buttons on player overlay</string>
+    <string name="player_overlay_chapter_navigation_summary">Show previous and next chapter controls when chapters are available. Previous restarts the current chapter after five seconds.</string>
+</resources>

@@ -226,7 +226,7 @@ class FullscreenCallbackIntegrationTest {
         setField(PlayerUi::class.java, ui, "context", activity)
         setField(VideoPlayerUi::class.java, ui, "binding", playerBinding)
         listOf(
-            "qualityFeedback", "replayHeatmapController", "danmakuController", "chapterController",
+            "qualityFeedback", "replayHeatmapController", "danmakuController", "chapterController", "chapterOverlay",
             "playerUiTheme", "dualCaptionController", "videoSurface", "seekbarPreviewThumbnailHolder",
             "playbackTimeDisplay"
         )
