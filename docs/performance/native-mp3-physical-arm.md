@@ -28,3 +28,25 @@ compressed AAC/Opus sources, SAF providers or every ABI. Those workloads, instal
 ARMv7/ARM64 compatibility, and real-device cancellation/recovery remain acceptance
 requirements. This harness has not produced physical-device results. Do not enable
 the native backend by default based on emulator timing or cross-compilation alone.
+
+## Installable tester for #1709
+
+Use the **Native MP3 installable test APK** Actions workflow instead of the ordinary
+reproducibility artifact. It explicitly enables the native encoder, cross-builds both
+ARM ABIs and verifies the debug-key-signed APK before uploading it with the exact
+source and relinking materials. The package ends in `.mp3test`, separate from the
+production and ordinary debug installations. No release signing keys are used.
+
+Download the successful run's `wizestream-native-mp3-arm-test` archive, extract it,
+verify `SHA256SUMS`, and install `WizeStream-MP3-Test.apk` on an ARM test device.
+For repeat builds the runner's debug certificate may change: uninstall **only the
+MP3 test package** before installing a differently signed tester (its test data will
+be removed). Never uninstall the production package. Import no sensitive accounts
+or production profiles into the disposable test installation.
+
+Record file format, source duration, output bitrate, elapsed conversion time, device
+and SDK, and the completed backend from the conversion log. A signed APK and a
+packaged library do not prove native execution or speed: verify `backend=native`
+for each conversion and report any fallback. The artifact is experimental, not a
+production release; public distribution still requires the licensing acceptance
+in native-mp3-licensing.md. Retain the corresponding source materials with the APK.
