@@ -734,10 +734,10 @@ class Player(
         queueRecovery.checkpoint(true)
         val exoPlayer = media3Player ?: return
         val queue = activePlayQueue ?: return
-        if (currentMetadata == null || queue.index != exoPlayer.currentMediaItemIndex) return
-
-        queue.setRecovery(queue.index, exoPlayer.contentPosition)
-        saveStreamProgressState(exoPlayer.currentPosition)
+        if (currentMetadata == null) return
+        val position = PlaybackCheckpointPosition.read(this, queue, exoPlayer) ?: return
+        queue.setRecovery(queue.index, position)
+        saveStreamProgressState(position)
     }
 
     fun saveStreamProgressStateCompleted() {
