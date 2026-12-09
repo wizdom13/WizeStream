@@ -32,14 +32,17 @@ object RecommendationWorkDispatcher {
     private val pending = linkedMapOf<String, PendingObservations>()
     private var flushScheduled = false
 
-    internal data class LearningToken(val profileId: String, val generation: Long)
+    internal data class LearningToken(val profileId: String, val generation: Long, val privacyTicket: Long)
 
     /** Capture before asynchronous file/database work so a later reset cannot admit an old tap. */
     internal fun captureLearningToken(context: Context, profileId: String): LearningToken? = synchronized(LocalRecommendations) {
-        if (ProfileManager.getActiveProfileId(context) != profileId || !LocalRecommendations.enabled(context) || LocalRecommendations.setting(context, "paused")) {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        if (!IncognitoMode.isPublicSessionCurrent(context, ticket) || ProfileManager.getActiveProfileId(context) != profileId ||
+            !LocalRecommendations.enabled(context) || LocalRecommendations.setting(context, "paused")
+        ) {
             null
         } else {
-            LearningToken(profileId, generation(context, profileId))
+            LearningToken(profileId, generation(context, profileId), ticket)
         }
     }
 
@@ -47,6 +50,7 @@ object RecommendationWorkDispatcher {
         val context: Context,
         val profileId: String,
         val generation: Long,
+        val privacyTicket: Long,
         val items: LinkedHashMap<String, StreamInfoItem> = linkedMapOf()
     )
 
@@ -57,15 +61,16 @@ object RecommendationWorkDispatcher {
     @JvmStatic
     fun observe(context: Context, items: List<InfoItem>) {
         val app = context.applicationContext
-        if (IncognitoMode.isEnabled(app)) return
+        val ticket = IncognitoMode.capturePublicSession(app)
+        if (!IncognitoMode.isPublicSessionCurrent(app, ticket)) return
         val profileId = ProfileManager.getActiveProfileId(app)
         val generation = generation(app, profileId)
         if (!LocalRecommendations.enabled(app) || LocalRecommendations.setting(app, "paused")) return
         val selected = selectObservations(items)
         if (selected.isEmpty()) return
         synchronized(pendingLock) {
-            val batch = pending[profileId]?.takeIf { it.generation == generation }
-                ?: PendingObservations(app, profileId, generation).also { pending[profileId] = it }
+            val batch = pending[profileId]?.takeIf { it.generation == generation && it.privacyTicket == ticket }
+                ?: PendingObservations(app, profileId, generation, ticket).also { pending[profileId] = it }
             selected.forEach { item ->
                 val key = "${item.serviceId}:${item.url}"
                 batch.items.remove(key)
@@ -117,7 +122,7 @@ object RecommendationWorkDispatcher {
             result
         }
         batches.forEach { batch ->
-            safeRun(batch.context, batch.profileId, batch.generation) {
+            safeRun(batch.context, batch.profileId, batch.generation, batch.privacyTicket) {
                 LocalRecommendations.observe(it, batch.items.values.toList(), batch.profileId)
             }
         }
@@ -125,18 +130,19 @@ object RecommendationWorkDispatcher {
 
     private fun dispatch(context: Context, profileId: String, action: (Context) -> Unit) {
         val app = context.applicationContext
-        if (IncognitoMode.isEnabled(app) || ProfileManager.getActiveProfileId(app) != profileId) return
+        val ticket = IncognitoMode.capturePublicSession(app)
+        if (!IncognitoMode.isPublicSessionCurrent(app, ticket) || ProfileManager.getActiveProfileId(app) != profileId) return
         val generation = generation(app, profileId)
-        worker.execute { safeRun(app, profileId, generation, action) }
+        worker.execute { safeRun(app, profileId, generation, ticket, action) }
     }
 
     private fun dispatch(context: Context, token: LearningToken?, action: (Context) -> Unit) {
         if (token == null) return
         val app = context.applicationContext
-        worker.execute { safeRun(app, token.profileId, token.generation, action) }
+        worker.execute { safeRun(app, token.profileId, token.generation, token.privacyTicket, action) }
     }
 
-    private fun safeRun(context: Context, profileId: String, generation: Long, action: (Context) -> Unit) {
+    private fun safeRun(context: Context, profileId: String, generation: Long, privacyTicket: Long, action: (Context) -> Unit) {
         try {
             synchronized(LocalRecommendations) {
                 if (isCurrent(
@@ -145,7 +151,7 @@ object RecommendationWorkDispatcher {
                         generation,
                         generation(context, profileId),
                         IncognitoMode.isEnabled(context)
-                    )
+                    ) && IncognitoMode.isPublicSessionCurrent(context, privacyTicket)
                 ) {
                     action(context)
                 }

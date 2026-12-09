@@ -10,6 +10,7 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -18,8 +19,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.profiles.ProfileManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -51,6 +55,27 @@ class RecommendationWorkDispatcherObservationTest {
         assertEquals(200, selected.size)
         assertEquals(200, reads)
         assertTrue(selected.all { it === item })
+    }
+
+    @Test
+    fun aCapturedLearningTokenCannotBecomePublicAgainAfterIncognito() {
+        LocalRecommendations.configure(context, mapOf("enabled" to true), "")
+        val owner = ProfileManager.getActiveProfileId(context)
+        val oldToken = requireNotNull(RecommendationWorkDispatcher.captureLearningToken(context, owner))
+        val info = StreamInfo(0, "fixture", "https://example.org/private", "Private interest").apply {
+            streamType = StreamType.VIDEO_STREAM
+            duration = 120
+            uploaderName = "Channel"
+        }
+        IncognitoMode.setEnabled(context, true)
+        IncognitoMode.setEnabled(context, false)
+        RecommendationWorkDispatcher.watched(context, info, 30L, oldToken)
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertFalse(context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE).contains("$owner:model"))
+        val fresh = requireNotNull(RecommendationWorkDispatcher.captureLearningToken(context, owner))
+        RecommendationWorkDispatcher.watched(context, info, 30L, fresh)
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertTrue(context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE).contains("$owner:model"))
     }
 
     @Test
