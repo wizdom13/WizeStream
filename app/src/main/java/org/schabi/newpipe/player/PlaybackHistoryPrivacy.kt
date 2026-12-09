@@ -13,6 +13,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueue
 internal class PlaybackHistoryPrivacy(private val preferences: SharedPreferences) {
     private var queue: PlayQueue? = null
     private var suppressed = true
+    private var ticket = -1L
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == IncognitoMode.KEY) observePrivacy()
@@ -26,7 +27,8 @@ internal class PlaybackHistoryPrivacy(private val preferences: SharedPreferences
     fun bind(value: PlayQueue) {
         if (queue !== value) {
             queue = value
-            suppressed = IncognitoMode.isEnabled(preferences)
+            ticket = IncognitoMode.capturePublicSession(preferences)
+            suppressed = !IncognitoMode.isPublicSessionCurrent(preferences, ticket)
         } else {
             observePrivacy()
         }
@@ -40,7 +42,7 @@ internal class PlaybackHistoryPrivacy(private val preferences: SharedPreferences
 
     @Synchronized
     private fun observePrivacy() {
-        if (IncognitoMode.isEnabled(preferences)) suppressed = true
+        if (!IncognitoMode.isPublicSessionCurrent(preferences, ticket)) suppressed = true
     }
 
     @Synchronized
