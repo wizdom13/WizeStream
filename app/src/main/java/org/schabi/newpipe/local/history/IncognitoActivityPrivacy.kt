@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -56,6 +57,7 @@ internal class IncognitoActivityPrivacy(private val app: Application) : Applicat
         private val observer = window.decorView.viewTreeObserver
         private var secureOwned = false
         private var enabled = false
+        private var previousAutofillMode: Int? = null
         private val protectedFields = WeakHashMap<EditText, Unit>()
         private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
             if (enabled && newFocus is EditText) protectField(newFocus)
@@ -72,14 +74,38 @@ internal class IncognitoActivityPrivacy(private val app: Application) : Applicat
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     secureOwned = true
                 }
+                protectAutofill()
                 (window.decorView.findFocus() as? EditText)?.let(::protectField)
             } else {
                 if (secureOwned) {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     secureOwned = false
                 }
+                restoreAutofill()
                 restoreFields()
             }
+        }
+
+        private fun protectAutofill() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val root = window.decorView
+            if (previousAutofillMode == null &&
+                root.importantForAutofill != View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            ) {
+                previousAutofillMode = root.importantForAutofill
+                root.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            }
+        }
+
+        private fun restoreAutofill() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            previousAutofillMode?.let {
+                val root = window.decorView
+                if (root.importantForAutofill == View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS) {
+                    root.importantForAutofill = it
+                }
+            }
+            previousAutofillMode = null
         }
 
         private fun protectField(field: EditText) {
