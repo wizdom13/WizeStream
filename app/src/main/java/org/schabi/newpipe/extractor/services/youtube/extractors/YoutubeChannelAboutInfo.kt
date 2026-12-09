@@ -14,12 +14,17 @@ internal data class YoutubeChannelAboutInfo(
 ) {
     companion object {
         @JvmStatic
-        fun from(response: JsonObject?): YoutubeChannelAboutInfo {
+        @JvmOverloads
+        fun from(response: JsonObject?, channelResponse: JsonObject? = null): YoutubeChannelAboutInfo {
             val about = findFirstObject(response, "aboutChannelViewModel")
-                ?: return YoutubeChannelAboutInfo(null, emptyList())
-            val joinedDateText = text(about["joinedDateText"])
+            val embedded = findFirstObject(channelResponse, "aboutChannelViewModel")
+            // Older About responses expose the same provider-authored field in a different
+            // renderer. Never derive creation time from uploads, a channel ID or free text.
+            val joinedDateText = text(about?.get("joinedDateText"))
+                ?: text(findFirstObject(response, "channelAboutFullMetadataRenderer")?.get("joinedDateText"))
+                ?: text(embedded?.get("joinedDateText"))
             val linkModels = mutableListOf<JsonObject>()
-            collectObjects(about, "channelExternalLinkViewModel", linkModels)
+            collectObjects(about ?: embedded, "channelExternalLinkViewModel", linkModels)
 
             val links = linkModels.mapNotNull(::externalLink)
                 .distinctBy(ChannelExternalLink::url)
