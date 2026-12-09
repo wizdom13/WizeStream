@@ -52,7 +52,12 @@ enum class StreamListFilter(@IdRes val chipId: Int) {
 
             AUDIO -> categoryOf(stream, includeAudio = true) == AUDIO
 
-            TRACKS, PODCASTS, COURSES -> false
+            TRACKS, PODCASTS, COURSES -> filter.name == HistoryContentCategory.fromStream(
+                stream.serviceId,
+                stream.streamType,
+                null,
+                !stream.albumUrl.isNullOrBlank()
+            )
 
             LIVE_AUDIO -> stream.streamType == StreamType.AUDIO_LIVE_STREAM
 
@@ -72,11 +77,7 @@ enum class StreamListFilter(@IdRes val chipId: Int) {
         fun matches(
             filter: StreamListFilter,
             historyEntry: StreamStatisticsEntry
-        ): Boolean = matches(
-            filter,
-            historyEntry.toStreamInfoItem(),
-            StreamStateEntity(historyEntry.streamId, historyEntry.progressMillis)
-        )
+        ): Boolean = StreamFilterSelection.parse(filter.name).matches(historyEntry)
 
         @JvmStatic
         @JvmOverloads
