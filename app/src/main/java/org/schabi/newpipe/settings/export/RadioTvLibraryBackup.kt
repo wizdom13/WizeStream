@@ -2,6 +2,7 @@
 package org.schabi.newpipe.settings.export
 
 import android.content.Context
+import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -12,9 +13,12 @@ import java.util.zip.ZipOutputStream
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.schabi.newpipe.local.radio.RadioArtworkFiles
+import org.schabi.newpipe.local.radio.RadioArtworkNormalizer
 import org.schabi.newpipe.local.radio.RadioPlaylistFiles
 import org.schabi.newpipe.local.radio.RadioStation
 import org.schabi.newpipe.local.radio.RadioStationStore
+import org.schabi.newpipe.local.radio.canEditSavedMetadata
 import org.schabi.newpipe.local.radio.secureRadioUrl
 import org.schabi.newpipe.local.tv.TvChannel
 import org.schabi.newpipe.local.tv.TvLibrary
@@ -29,6 +33,7 @@ import org.schabi.newpipe.streams.io.StoredFileHelper
 object RadioTvLibraryBackup {
     private const val VERSION = 1
     private const val MAX_LIBRARY_BYTES = 16 * 1024 * 1024
+    private const val MAX_ARTWORK_RECORD_BYTES = 512 * 1024
     internal data class Limits(val recordBytes: Int = MAX_LIBRARY_BYTES + 512, val totalBytes: Long = 256L * 1024 * 1024, val profiles: Int = 256)
 
     internal enum class Kind(val entry: String) {
@@ -47,6 +52,13 @@ object RadioTvLibraryBackup {
         val limits = Limits()
         if (profiles.size > limits.profiles) throw IOException("Too many radio/TV profiles to back up")
         var total = 0L
+        fun writeRecord(json: JSONObject, limit: Int) {
+            val record = json.toString().toByteArray(Charsets.UTF_8)
+            total += record.size + 1L
+            if (record.size > limit || total > limits.totalBytes) throw IOException("Radio/TV backup exceeds its size limit")
+            archive.write(record)
+            archive.write('\n'.code)
+        }
         Kind.entries.forEach { kind ->
             archive.putNextEntry(ZipEntry(kind.entry))
             try {
@@ -54,15 +66,32 @@ object RadioTvLibraryBackup {
                     val payload = current(context, Row(kind, profile))
                     val json = JSONObject().put("version", VERSION).put("profileId", profile)
                         .put("library", if (kind == Kind.RADIO) JSONArray(payload.toString(Charsets.UTF_8)) else JSONObject(payload.toString(Charsets.UTF_8)))
-                    val record = json.toString().toByteArray(Charsets.UTF_8)
-                    total += record.size + 1L
-                    if (record.size > limits.recordBytes || total > limits.totalBytes) throw IOException("Radio/TV backup exceeds its size limit")
-                    archive.write(record)
-                    archive.write('\n'.code)
+                    writeRecord(json, limits.recordBytes)
                 }
             } finally {
                 archive.closeEntry()
             }
+        }
+        // Separate bounded records avoid allocating a profile-sized base64 image array.
+        archive.putNextEntry(ZipEntry(BackupFileLocator.FILE_NAME_RADIO_ARTWORK))
+        try {
+            profiles.forEach { profile ->
+                fun record() = JSONObject().put("version", VERSION).put("profileId", profile)
+                // An explicit empty profile replaces existing artwork; a missing entry in an old
+                // backup leaves artwork unchanged.
+                writeRecord(record(), MAX_ARTWORK_RECORD_BYTES)
+                val files = RadioArtworkFiles(context, profile)
+                decodeRadio(JSONArray(current(context, Row(Kind.RADIO, profile)).toString(Charsets.UTF_8)))
+                    .filter { it.canEditSavedMetadata }.distinctBy { it.url }.forEach stationLoop@{ station ->
+                        val bytes = files.read(station.url) ?: return@stationLoop
+                        writeRecord(
+                            record().put("stationUrl", station.url).put("png", Base64.encodeToString(bytes, Base64.NO_WRAP)),
+                            MAX_ARTWORK_RECORD_BYTES
+                        )
+                    }
+            }
+        } finally {
+            archive.closeEntry()
         }
     }
 
@@ -76,11 +105,23 @@ object RadioTvLibraryBackup {
         if (!directory.delete() || !directory.mkdir()) throw IOException("Could not stage radio/TV backup")
         val rows = linkedSetOf<Row>()
         val found = hashSetOf<Kind>()
+        val artworkProfiles = linkedSetOf<String>()
+        var foundArtwork = false
         var total = 0L
         try {
             ZipInputStream(SharpInputStream(backup.stream).buffered()).use { input ->
                 while (true) {
                     val entry = input.nextEntry ?: break
+                    if (entry.name == BackupFileLocator.FILE_NAME_RADIO_ARTWORK) {
+                        if (entry.isDirectory || foundArtwork) throw IOException("Duplicate or invalid radio artwork backup entry")
+                        foundArtwork = true
+                        readRecords(input, minOf(limits.recordBytes, MAX_ARTWORK_RECORD_BYTES)) { bytes ->
+                            total += bytes.size + 1L
+                            if (total > limits.totalBytes) throw IOException("Radio/TV backup exceeds its size limit")
+                            stageArtwork(directory, artworkProfiles, bytes, limits.profiles)
+                        }
+                        continue
+                    }
                     val kind = Kind.entries.firstOrNull { it.entry == entry.name } ?: continue
                     if (entry.isDirectory || !found.add(kind)) throw IOException("Duplicate or invalid radio/TV backup entry")
                     readRecords(input, limits.recordBytes) { bytes ->
@@ -93,18 +134,62 @@ object RadioTvLibraryBackup {
                     }
                 }
             }
+            artworkProfiles.forEach { profile ->
+                val row = Row(Kind.RADIO, profile)
+                if (row !in rows) throw IOException("Radio artwork has no saved library in backup")
+                val stations = decodeRadio(JSONArray(File(directory, row.filename).readText(Charsets.UTF_8)))
+                RadioArtworkFiles(File(directory, "incoming-artwork"), profile)
+                    .requireOnlyFor(stations.filter { it.canEditSavedMetadata }.map { it.url })
+            }
             // Absent optional entries in old ZIPs leave existing radio/TV data unchanged.
-            return RestorePlan(application, directory, rows.toList())
+            return RestorePlan(application, directory, rows.toList(), artworkProfiles.toList())
         } catch (error: Throwable) {
             directory.deleteRecursively()
             throw error
         }
     }
 
-    class RestorePlan internal constructor(private val context: Context, private val directory: File, private val rows: List<Row>) : AutoCloseable {
+    private fun stageArtwork(directory: File, profiles: MutableSet<String>, bytes: ByteArray, maxProfiles: Int) {
+        try {
+            val json = JSONObject(bytes.toString(Charsets.UTF_8))
+            if (json.getInt("version") != VERSION) throw IOException("Unsupported radio artwork backup version")
+            val profile = json.getString("profileId")
+            if (!ProfileManager.isCanonicalProfileId(profile)) throw IOException("Invalid radio artwork profile")
+            if (!json.has("stationUrl")) {
+                if (json.has("png") || !profiles.add(profile) || profiles.size > maxProfiles) throw IOException("Invalid radio artwork profile marker")
+                return
+            }
+            if (profile !in profiles) throw IOException("Missing radio artwork profile marker")
+            val url = secureRadioUrl(json.getString("stationUrl")) ?: throw IOException("Invalid radio artwork station")
+            val encoded = json.getString("png")
+            if (encoded.length > (RadioArtworkNormalizer.MAX_OUTPUT_BYTES + 2) / 3 * 4) throw IOException("Radio artwork is too large")
+            val png = Base64.decode(encoded, Base64.NO_WRAP)
+            if (png.size !in 8..RadioArtworkNormalizer.MAX_OUTPUT_BYTES ||
+                !png.copyOfRange(0, 8).contentEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
+            ) {
+                throw IOException("Invalid radio artwork PNG")
+            }
+            val files = RadioArtworkFiles(File(directory, "incoming-artwork"), profile)
+            if (files.existingFile(url) != null) throw IOException("Duplicate saved radio artwork")
+            // Normalize and enforce the same per-file and per-profile quotas as normal saves.
+            png.inputStream().use { files.replace(url, it) }
+        } catch (error: JSONException) {
+            throw IOException("Invalid radio artwork backup record", error)
+        } catch (error: IllegalArgumentException) {
+            throw IOException("Invalid radio artwork backup record", error)
+        }
+    }
+
+    class RestorePlan internal constructor(
+        private val context: Context,
+        private val directory: File,
+        private val rows: List<Row>,
+        private val artworkProfiles: List<String>
+    ) : AutoCloseable {
         private enum class State { STAGED, APPLIED, COMMITTED, ROLLED_BACK }
         private var state = State.STAGED
         private val applied = mutableListOf<Row>()
+        private val appliedArtwork = mutableListOf<String>()
 
         fun apply() {
             check(state == State.STAGED) { "Radio/TV backup is no longer staged" }
@@ -120,6 +205,12 @@ object RadioTvLibraryBackup {
                 applied.add(row)
                 install(context, row, File(directory, row.filename).readBytes())
             }
+            artworkProfiles.filter { it in profiles }.forEach { profile ->
+                val live = RadioArtworkFiles(context, profile)
+                live.moveTo(RadioArtworkFiles(File(directory, "previous-artwork"), profile))
+                appliedArtwork.add(profile)
+                RadioArtworkFiles(File(directory, "incoming-artwork"), profile).moveTo(live)
+            }
         }
 
         /** Commit only after the enclosing database/preferences import has succeeded. */
@@ -132,6 +223,16 @@ object RadioTvLibraryBackup {
         fun rollback() {
             if (state != State.APPLIED) return
             var failure: Exception? = null
+            appliedArtwork.asReversed().toList().forEach { profile ->
+                try {
+                    val live = RadioArtworkFiles(context, profile)
+                    live.delete()
+                    RadioArtworkFiles(File(directory, "previous-artwork"), profile).moveTo(live)
+                    appliedArtwork.remove(profile)
+                } catch (error: Exception) {
+                    if (failure == null) failure = error else failure!!.addSuppressed(error)
+                }
+            }
             applied.asReversed().forEach { row ->
                 try {
                     val previous = File(directory, row.filename + ".previous")

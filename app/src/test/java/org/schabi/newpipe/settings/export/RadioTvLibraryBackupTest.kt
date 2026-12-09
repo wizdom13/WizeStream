@@ -5,7 +5,11 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.preference.PreferenceManager
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -26,6 +30,8 @@ import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.schabi.newpipe.local.radio.RadioArtworkFiles
 import org.schabi.newpipe.local.radio.RadioStation
 import org.schabi.newpipe.local.radio.RadioStationStore
 import org.schabi.newpipe.local.tv.TvChannel
@@ -232,6 +238,81 @@ class RadioTvLibraryBackupTest {
         assertTrue(stagingDirectories(target).isEmpty())
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun artworkRestoresAcrossDevicesAndRollsBackWithLibraries() {
+        val source = context()
+        val target = context()
+        val custom = station.copy(source = DirectStreamDescriptor.Source.CUSTOM)
+        save(source, profile, listOf(custom), library)
+        save(target, profile, listOf(custom), library)
+        RadioArtworkFiles(source, profile).replace(custom.url, png(Color.GREEN).inputStream())
+        RadioArtworkFiles(target, profile).replace(custom.url, png(Color.RED).inputStream())
+        val other = requireNotNull(ProfileManager.createProfile(target, "Keep artwork")).id
+        save(target, other, listOf(custom), library)
+        RadioArtworkFiles(target, other).replace(custom.url, png(Color.BLUE).inputStream())
+        val archive = export(source)
+
+        RadioTvLibraryBackup.stage(target, archive).use {
+            it.apply()
+            assertEquals(Color.GREEN, color(RadioArtworkFiles(target, profile).read(custom.url)))
+            it.rollback()
+        }
+        assertEquals(Color.RED, color(RadioArtworkFiles(target, profile).read(custom.url)))
+        RadioTvLibraryBackup.stage(target, archive).use {
+            it.apply()
+            it.commit()
+        }
+        assertEquals(Color.GREEN, color(RadioArtworkFiles(target, profile).read(custom.url)))
+        assertEquals(Color.BLUE, color(RadioArtworkFiles(target, other).read(custom.url)))
+        assertTrue(stagingDirectories(target).isEmpty())
+
+        // A new explicit empty artwork record clears the destination; an older ZIP leaves it alone.
+        RadioTvLibraryBackup.stage(target, zip(target, BackupFileLocator.FILE_NAME_RADIO_LIBRARIES, radioRecord(profile))).use {
+            it.apply()
+            it.commit()
+        }
+        assertEquals(Color.GREEN, color(RadioArtworkFiles(target, profile).read(custom.url)))
+        RadioArtworkFiles(source, profile).remove(custom.url)
+        RadioTvLibraryBackup.stage(target, export(source)).use {
+            it.apply()
+            it.commit()
+        }
+        assertNull(RadioArtworkFiles(target, profile).read(custom.url))
+        assertEquals(Color.BLUE, color(RadioArtworkFiles(target, other).read(custom.url)))
+    }
+
+    @Test
+    fun artworkProfileWithoutLibraryIsRejectedBeforeMutation() {
+        val target = context()
+        save(target, profile, listOf(station), library)
+        val marker = JSONObject().put("version", 1).put("profileId", profile).toString()
+        assertThrows(IOException::class.java) {
+            RadioTvLibraryBackup.stage(target, zip(target, BackupFileLocator.FILE_NAME_RADIO_ARTWORK, marker))
+        }
+        assertEquals(listOf(station), RadioStationStore(target, profile).read())
+        assertTrue(stagingDirectories(target).isEmpty())
+    }
+
+    private fun png(color: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        return try {
+            ByteArrayOutputStream().also { check(bitmap.apply { eraseColor(color) }.compress(Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun color(bytes: ByteArray?): Int {
+        val png = requireNotNull(bytes)
+        val bitmap = requireNotNull(BitmapFactory.decodeByteArray(png, 0, png.size))
+        return try {
+            bitmap.getPixel(0, 0)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun radioRecord(profile: String) = JSONObject().put("version", 1).put("profileId", profile)
         .put("library", JSONArray().put(station.json())).toString()
 
@@ -277,6 +358,7 @@ class RadioTvLibraryBackupTest {
         private val preferenceNames = hashSetOf<String>()
         override fun getApplicationContext(): Context = this
         override fun getFilesDir(): File = File(folder, "files").apply { mkdirs() }
+        override fun getNoBackupFilesDir(): File = File(folder, "no-backup").apply { mkdirs() }
         override fun getCacheDir(): File = File(folder, "cache").apply { mkdirs() }
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
             val scoped = "$token-$name"

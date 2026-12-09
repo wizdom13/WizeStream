@@ -13,7 +13,7 @@ import java.security.MessageDigest
 /**
  * App-owned artwork files, scoped to a profile and the canonical saved station URL.
  * Call on a worker. The library owner must check the active profile and station before writing.
- * Kept outside automatic backup until explicit library backup support is added.
+ * Kept outside automatic Android backup; explicit library backup stages only owned artwork.
  */
 internal class RadioArtworkFiles internal constructor(root: File, profileId: String) {
     constructor(context: Context, profileId: String) : this(
@@ -67,6 +67,26 @@ internal class RadioArtworkFiles internal constructor(root: File, profileId: Str
         if (directory.exists() && (!directory.deleteRecursively() || directory.exists())) {
             throw IOException("Could not remove profile radio artwork")
         }
+    }
+
+    /** Validate the staged filenames against the imported custom stations, without loading images. */
+    internal fun requireOnlyFor(stationUrls: Collection<String>) = synchronized(lock) {
+        val allowed = stationUrls.mapTo(hashSetOf()) { file(it).name }
+        val entries = directory.listFiles() ?: if (!directory.exists()) emptyArray() else throw IOException("Could not list radio artwork")
+        if (entries.any { !it.isFile || it.name !in allowed }) throw IOException("Radio artwork has no matching saved station")
+    }
+
+    /**
+     * Move a complete profile directory between private staging and live storage.
+     * No archive-provided filesystem path is used. A failed move leaves the source intact.
+     */
+    internal fun moveTo(destination: RadioArtworkFiles): Unit = synchronized(lock) {
+        require(directory.name == destination.directory.name)
+        if (!directory.exists()) return
+        if (!directory.isDirectory || destination.directory.exists()) throw IOException("Invalid radio artwork restore directory")
+        val parent = requireNotNull(destination.directory.parentFile)
+        if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Could not create radio artwork restore directory")
+        if (!directory.renameTo(destination.directory)) throw IOException("Could not move radio artwork directory")
     }
 
     private fun file(stationUrl: String): File {
