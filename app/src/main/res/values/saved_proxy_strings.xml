@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_proxy_manage">Saved proxies</string>
+    <string name="saved_proxy_manage_summary">Manage and select HTTP or SOCKS5 endpoints</string>
+    <string name="saved_proxy_legacy">Use legacy proxy settings</string>
+    <string name="saved_proxy_legacy_warning">Return to legacy settings? If the legacy proxy is disabled, requests may connect directly.</string>
+    <string name="saved_proxy_add">Add proxy</string>
+    <string name="saved_proxy_activate">Activate proxy</string>
+    <string name="saved_proxy_rename">Rename proxy</string>
+    <string name="saved_proxy_password">Set password (empty clears)</string>
+    <string name="saved_proxy_remove">Remove proxy</string>
+    <string name="saved_proxy_remove_confirm">Remove this saved proxy and its password?</string>
+    <string name="saved_proxy_error">Unable to update saved proxies. Check the configuration and try again.</string>
+    <string name="saved_proxy_protocol">Proxy protocol</string>
+    <string name="saved_proxy_name">Name</string>
+    <string name="saved_proxy_host">Host</string>
+    <string name="saved_proxy_port">Port</string>
+    <string name="saved_proxy_username">Username (optional)</string>
+</resources>
