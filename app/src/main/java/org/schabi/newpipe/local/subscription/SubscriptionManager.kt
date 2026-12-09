@@ -7,6 +7,7 @@ import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.NewPipeDatabase
+import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupSubscriptionEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
@@ -392,52 +393,89 @@ class SubscriptionManager @JvmOverloads constructor(
         require(targetProfileId.isNotBlank() && targetProfileId != profileId)
         val changedSubscriptions = mutableListOf<SubscriptionEntity>()
         val copiedGroupId = database.runInTransaction<Long> {
-            val groups = database.feedGroupDAO()
-            val source = requireNotNull(groups.getGroupDirectForProfile(profileId, groupId)) {
-                "The channel group no longer exists in this profile"
-            }
-            val target = groups.getAllDirectForProfile(targetProfileId)
-                .firstOrNull { it.name == source.name && it.icon == source.icon }
-            val targetId = target?.uid ?: groups.insert(
-                source.copy(uid = 0, profileId = targetProfileId)
-            )
-            val memberships = groups.getSubscriptionIdsForDirectForProfile(profileId, groupId)
-                .mapNotNull { subscriptionTable.getSubscriptionForProfile(profileId, it) }
-                .map { sourceSubscription ->
-                    val existing = subscriptionTable.getSubscriptionDirectForProfile(
-                        targetProfileId,
-                        sourceSubscription.serviceId,
-                        requireNotNull(sourceSubscription.url)
-                    )
-                    val subscription = if (existing == null) {
-                        sourceSubscription.copy(
-                            uid = 0,
-                            profileId = targetProfileId,
-                            notificationMode = 0,
-                            notificationKeywords = "",
-                            feedMuted = false
-                        ).also {
-                            it.uid = subscriptionTable.insert(it)
-                            changedSubscriptions += it
-                        }
-                    } else {
-                        if (existing.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID) {
-                            val combinedModes = existing.youtubeModeMask or sourceSubscription.youtubeModeMask
-                            if (combinedModes != existing.youtubeModeMask) {
-                                existing.youtubeModeMask = combinedModes
-                                subscriptionTable.update(existing)
-                                changedSubscriptions += existing
-                            }
-                        }
-                        existing
-                    }
-                    FeedGroupSubscriptionEntity(targetId, subscription.uid)
-                }
-            groups.insertSubscriptionsToGroup(memberships)
-            targetId
+            copyGroupInTransaction(groupId, targetProfileId, changedSubscriptions)
         }
         changedSubscriptions.forEach(::recordSubscriptionUpsert)
         return copiedGroupId
+    }
+
+    private fun copyGroupInTransaction(
+        groupId: Long,
+        targetProfileId: String,
+        changedSubscriptions: MutableList<SubscriptionEntity>
+    ): Long {
+        val groups = database.feedGroupDAO()
+        val source = requireNotNull(groups.getGroupDirectForProfile(profileId, groupId)) {
+            "The channel group no longer exists in this profile"
+        }
+        val target = groups.getAllDirectForProfile(targetProfileId)
+            .firstOrNull { it.name == source.name && it.icon == source.icon }
+        val targetId = target?.uid ?: groups.insert(
+            source.copy(uid = 0, profileId = targetProfileId)
+        )
+        val memberships = groups.getSubscriptionIdsForDirectForProfile(profileId, groupId)
+            .mapNotNull { subscriptionTable.getSubscriptionForProfile(profileId, it) }
+            .map { sourceSubscription ->
+                val existing = subscriptionTable.getSubscriptionDirectForProfile(
+                    targetProfileId,
+                    sourceSubscription.serviceId,
+                    requireNotNull(sourceSubscription.url)
+                )
+                val subscription = if (existing == null) {
+                    sourceSubscription.copy(
+                        uid = 0,
+                        profileId = targetProfileId,
+                        notificationMode = 0,
+                        notificationKeywords = "",
+                        feedMuted = false
+                    ).also {
+                        it.uid = subscriptionTable.insert(it)
+                        changedSubscriptions += it
+                    }
+                } else {
+                    if (existing.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID) {
+                        val combinedModes = existing.youtubeModeMask or sourceSubscription.youtubeModeMask
+                        if (combinedModes != existing.youtubeModeMask) {
+                            existing.youtubeModeMask = combinedModes
+                            subscriptionTable.update(existing)
+                            changedSubscriptions += existing
+                        }
+                    }
+                    existing
+                }
+                FeedGroupSubscriptionEntity(targetId, subscription.uid)
+            }
+        groups.insertSubscriptionsToGroup(memberships)
+        return targetId
+    }
+
+    internal fun previewGroupTransfer(
+        groupId: Long,
+        targetProfileId: String,
+        move: Boolean
+    ): GroupProfileTransfer.Plan = database.runInTransaction<GroupProfileTransfer.Plan> {
+        GroupProfileTransfer(appContext, database, profileId).preview(groupId, targetProfileId, move)
+    }
+
+    /** Revalidate the confirmed plan and perform both halves of a move in the same transaction. */
+    internal fun applyGroupTransfer(plan: GroupProfileTransfer.Plan) {
+        val transfer = GroupProfileTransfer(appContext, database, profileId)
+        val changedSubscriptions = mutableListOf<SubscriptionEntity>()
+        val removed = database.runInTransaction<List<SubscriptionEntity>> {
+            val current = transfer.preview(plan.source.uid, plan.targetProfileId, plan.move)
+            if (current != plan) {
+                throw GroupProfileTransfer.Rejected(appContext.getString(R.string.group_transfer_changed))
+            }
+            if (plan.move) {
+                copyGroupInTransaction(plan.source.uid, plan.targetProfileId, changedSubscriptions)
+            }
+            transfer.remove(plan).also { transfer.checkProfiles(plan.targetProfileId) }
+        }
+        changedSubscriptions.forEach(::recordSubscriptionUpsert)
+        removed.forEach { entity ->
+            entity.url?.let { recordSubscriptionDelete(entity.serviceId, it, entity.profileId) }
+        }
+        GroupColorPreferences(appContext, plan.removedGroup.profileId).forget(plan.removedGroup.uid)
     }
 
     fun deleteSubscription(subscriptionEntity: SubscriptionEntity) {
@@ -477,9 +515,9 @@ class SubscriptionManager @JvmOverloads constructor(
         }
     }
 
-    private fun recordSubscriptionDelete(serviceId: Int, url: String) {
+    private fun recordSubscriptionDelete(serviceId: Int, url: String, ownerProfileId: String = profileId) {
         try {
-            subscriptionSyncStore.recordLocalDelete(profileId, serviceId, url)
+            subscriptionSyncStore.recordLocalDelete(ownerProfileId, serviceId, url)
         } catch (error: Exception) {
             Log.e(TAG, "Could not journal a subscription deletion", error)
         }
