@@ -42,6 +42,10 @@ val pluginCompatibilityTest = providers.gradleProperty("pluginCompatibilityTest"
 val nativeMp3Candidate = providers.gradleProperty("nativeMp3Candidate")
     .map(String::toBoolean).getOrElse(false)
 
+val nativeMp3Tester = providers.gradleProperty("nativeMp3Tester")
+    .map(String::toBoolean).getOrElse(false)
+require(!nativeMp3Tester || nativeMp3Candidate) { "The native MP3 tester requires nativeMp3Candidate=true" }
+
 val releaseAbi = providers.gradleProperty("releaseAbi").orElse("arm").get()
 val releaseAbiFilters = when (releaseAbi) {
     "arm" -> setOf("arm64-v8a", "armeabi-v7a")
@@ -117,8 +121,11 @@ configure<ApplicationExtension> {
     buildTypes {
         debug {
             isDebuggable = true
-            applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "WizeStream Debug")
+            applicationIdSuffix = if (nativeMp3Tester) ".mp3test" else ".debug"
+            resValue("string", "app_name", if (nativeMp3Tester) "WizeStream MP3 Test" else "WizeStream Debug")
+            if (nativeMp3Tester) {
+                ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
+            }
         }
 
         release {
