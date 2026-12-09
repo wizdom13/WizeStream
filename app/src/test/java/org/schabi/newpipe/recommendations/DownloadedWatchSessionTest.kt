@@ -22,6 +22,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
@@ -190,6 +191,34 @@ class DownloadedWatchSessionTest {
         main.triggerActions()
         assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
         assertFalse(preferences.contains("$profile:model"))
+    }
+
+    @Test
+    fun aPrivateTransitionPermanentlyRetiresUnresolvedDownloadedPlaybackLearning() {
+        current = item()
+        session.start(requireNotNull(current))
+        worker.triggerActions()
+        IncognitoMode.setEnabled(context, true)
+        IncognitoMode.setEnabled(context, false)
+        main.triggerActions()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertFalse(preferences.contains("$profile:model"))
+
+        session.suspend()
+        session.start(requireNotNull(current))
+        finishResolution()
+        tracker.update(true)
+        repeat(3) {
+            SystemClock.sleep(5000)
+            tracker.update(true)
+        }
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertFalse(preferences.contains("$profile:model"))
+
+        current = item("fresh")
+        session.start(requireNotNull(current))
+        finishResolution()
+        assertEquals(1.0, weight(), 0.0)
     }
 
     @Test
