@@ -63,6 +63,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playlistTransfer.onCreate(savedInstanceState)
+        libraryManagement.onCreate(savedInstanceState)
         val context = requireContext()
         profileId = ProfileManager.getActiveProfileId(context)
         filterPreferences = RadioFilterPreferences(context)
@@ -167,6 +168,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         playlistTransfer.onSaveInstanceState(outState)
+        libraryManagement.onSaveInstanceState(outState)
         if (findTarget == null) {
             outState.putString("name", filters.name)
             outState.putString("nameDraft", if (::nameInput.isInitialized) nameInput.text.toString() else filters.name)

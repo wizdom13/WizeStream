@@ -3,6 +3,7 @@ package org.schabi.newpipe.local.radio
 
 import android.content.ActivityNotFoundException
 import android.content.DialogInterface
+import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -31,29 +32,29 @@ internal class RadioLibraryManagement(
 ) {
     private var dialog: AlertDialog? = null
     private var dialogProfile: String? = null
-    private var artworkTarget: Pair<String, String>? = null
+    private val artworkPicker = RadioArtworkPickerState()
     private val imagePicker = fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val target = artworkTarget
-        artworkTarget = null
-        if (uri == null || target == null || !ownsProfile(target.first)) return@registerForActivityResult
+        val target = artworkPicker.consume()
+        if (uri == null || target == null || !ownsProfile(target.profileId)) return@registerForActivityResult
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(fragment.requireContext())) return@registerForActivityResult
         val context = fragment.requireContext().applicationContext
-        change(target.first) { store ->
+        change(target.profileId) { store ->
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open artwork")
-            input.use { store.replaceArtwork(target.second, it) }
+            input.use { store.replaceArtwork(target.stationUrl, it) }
         }
     }
 
     fun chooseArtwork(station: RadioStation, target: String) {
-        if (!ownsProfile(target) || !station.canEditSavedMetadata || artworkTarget != null) return
+        if (!ownsProfile(target) || !station.canEditSavedMetadata) return
         if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(fragment.requireContext())) return
-        artworkTarget = target to station.url
+        if (!artworkPicker.begin(RadioArtworkPickerState.Target(target, station.url))) return
         try {
             imagePicker.launch("image/*")
         } catch (_: ActivityNotFoundException) {
-            artworkTarget = null
+            artworkPicker.consume()
             Toast.makeText(fragment.requireContext(), R.string.radio_saved_change_failed, Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {
-            artworkTarget = null
+            artworkPicker.consume()
             Toast.makeText(fragment.requireContext(), R.string.radio_saved_change_failed, Toast.LENGTH_LONG).show()
         }
     }
@@ -88,14 +89,34 @@ internal class RadioLibraryManagement(
 
     fun checkProfile() {
         if (dialogProfile?.let { !ownsProfile(it) } == true) onDestroyView()
-        if (artworkTarget?.let { !ownsProfile(it.first) } == true) artworkTarget = null
+        artworkPicker.retireUnless(::ownsProfile)
     }
 
     fun onDestroyView() {
         dialog?.dismiss()
         dialog = null
         dialogProfile = null
-        artworkTarget = null
+    }
+
+    fun onCreate(state: Bundle?) {
+        val saved = state?.getBundle(ARTWORK_PICKER_STATE) ?: return
+        val profile = saved.getString("profile")
+        val station = saved.getString("station")
+        if (profile != null && station != null) {
+            artworkPicker.restore(RadioArtworkPickerState.Target(profile, station), saved.getBoolean("retired"))
+        }
+    }
+
+    fun onSaveInstanceState(state: Bundle) {
+        val target = artworkPicker.pending ?: return
+        state.putBundle(
+            ARTWORK_PICKER_STATE,
+            Bundle().apply {
+                putString("profile", target.profileId)
+                putString("station", target.stationUrl)
+                putBoolean("retired", artworkPicker.retired)
+            }
+        )
     }
 
     fun showEdit(station: RadioStation, target: String) {
@@ -188,4 +209,8 @@ internal class RadioLibraryManagement(
     private fun ownsProfile(target: String): Boolean = fragment.context?.let {
         fragment.view != null && ProfileManager.getActiveProfileId(it) == target && ProfileManager.getProfile(it, target) != null
     } == true
+
+    companion object {
+        private const val ARTWORK_PICKER_STATE = "radioArtworkPicker"
+    }
 }
