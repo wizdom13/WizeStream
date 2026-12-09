@@ -59,7 +59,17 @@ internal class LiveCatchupController(private val player: Player) {
         val speed = engine.playbackParameters.speed
         if (!speed.isFinite() || speed <= 1f) return
         val position = engine.currentPosition
-        if (position !in 0..window.durationMs || window.defaultPositionMs - position > LIVE_POSITION_TOLERANCE_MS) return
+        if (position !in 0..window.durationMs) return
+        // At accelerated speed the last buffered segment can run out before reaching the
+        // normal catch-up threshold. Only widen that threshold for a near-live rebuffer.
+        val tolerance = if (engine.playbackState == Media3Player.STATE_BUFFERING &&
+            engine.totalBufferedDuration in 0..LIVE_POSITION_TOLERANCE_MS
+        ) {
+            LIVE_REBUFFER_TOLERANCE_MS
+        } else {
+            LIVE_POSITION_TOLERANCE_MS
+        }
+        if (window.defaultPositionMs - position > tolerance) return
 
         complete(engine)
         // Seeking in a live window sets a target-offset override inside Media3. Merely setting
@@ -102,5 +112,6 @@ internal class LiveCatchupController(private val player: Player) {
         // Progress is sampled every second. Finish just before the safe default, never at the
         // end of the available media where an accelerated player can already be out of buffer.
         private const val LIVE_POSITION_TOLERANCE_MS = 1_000L
+        private const val LIVE_REBUFFER_TOLERANCE_MS = 3_000L
     }
 }
