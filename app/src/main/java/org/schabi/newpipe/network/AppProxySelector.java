@@ -279,7 +279,7 @@ public final class AppProxySelector extends ProxySelector {
         if (host.equals("localhost") || host.endsWith(".localhost")
                 || host.endsWith(".local") || host.endsWith(".lan")
                 || host.endsWith(".home") || host.endsWith(".internal")
-                || !host.contains(".")) {
+                || (!host.contains(".") && !host.contains(":"))) {
             return true;
         }
         if (host.contains(":")) {
