@@ -122,6 +122,19 @@ class LiveResumeRepositoryTest {
         assertEquals(point.positionTimeMs, repository.load(profile, item).blockingGet()!!.positionTimeMs)
     }
 
+    @Test fun briefPrivateSessionRetiresPreviouslyQueuedCheckpointAndLookup() {
+        repository.record(profile, item, point).blockingAwait()
+        val queued = repository.record(profile, item, point.copy(positionTimeMs = point.positionTimeMs + 10_000))
+        val lookup = repository.load(profile, item)
+        IncognitoMode.setEnabled(context, true)
+        val privateLookup = repository.load(profile, item)
+        IncognitoMode.setEnabled(context, false)
+        queued.blockingAwait()
+        assertNull(lookup.blockingGet())
+        assertNull(privateLookup.blockingGet())
+        assertEquals(point.positionTimeMs, repository.load(profile, item).blockingGet()!!.positionTimeMs)
+    }
+
     @Test fun disabledHistoryBlocksAQueuedCheckpointAtExecution() {
         val queued = repository.record(profile, item, point)
         PreferenceManager.getDefaultSharedPreferences(context).edit()

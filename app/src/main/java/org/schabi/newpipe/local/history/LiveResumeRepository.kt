@@ -22,15 +22,18 @@ class LiveResumeRepository(
     private val context: Context,
     private val database: () -> AppDatabase = { NewPipeDatabase.getInstance(context) }
 ) {
-    fun load(profileId: String, item: PlayQueueItem): Maybe<LiveResumeEntity> = Maybe.fromCallable {
-        if (!eligible(item) || !canAccess(profileId)) return@fromCallable null
-        val db = database()
-        db.runInTransaction<LiveResumeEntity?> {
-            if (!canAccess(profileId)) return@runInTransaction null
-            val stream = db.streamDAO().getStreamDirect(item.serviceId, item.url) ?: return@runInTransaction null
-            db.liveResumeDAO().get(profileId, stream.uid)
-        }
-    }.subscribeOn(Schedulers.io())
+    fun load(profileId: String, item: PlayQueueItem): Maybe<LiveResumeEntity> {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        return Maybe.fromCallable {
+            if (!eligible(item) || !canAccess(profileId, ticket)) return@fromCallable null
+            val db = database()
+            db.runInTransaction<LiveResumeEntity?> {
+                if (!canAccess(profileId, ticket)) return@runInTransaction null
+                val stream = db.streamDAO().getStreamDirect(item.serviceId, item.url) ?: return@runInTransaction null
+                db.liveResumeDAO().get(profileId, stream.uid)
+            }
+        }.filter { canAccess(profileId, ticket) }.subscribeOn(Schedulers.io())
+    }
 
     internal fun record(profileId: String, item: PlayQueueItem, position: LiveResumePosition?): Completable = write(profileId, item, position, clearLegacyProgress = true)
 
@@ -38,11 +41,12 @@ class LiveResumeRepository(
 
     private fun write(profileId: String, item: PlayQueueItem, position: LiveResumePosition?, clearLegacyProgress: Boolean): Completable {
         val epoch = epoch(profileId).get()
-        if (!eligible(item) || !canAccess(profileId)) return Completable.complete()
+        val ticket = IncognitoMode.capturePublicSession(context)
+        if (!eligible(item) || !canAccess(profileId, ticket)) return Completable.complete()
         return Completable.fromAction {
             val db = database()
             db.runInTransaction {
-                if (epoch != epoch(profileId).get() || !canAccess(profileId)) return@runInTransaction
+                if (epoch != epoch(profileId).get() || !canAccess(profileId, ticket)) return@runInTransaction
                 val existing = db.streamDAO().getStreamDirect(item.serviceId, item.url)
                 val streamId = existing?.uid ?: if (position != null) {
                     db.streamDAO().upsert(StreamEntity(item))
@@ -60,7 +64,7 @@ class LiveResumeRepository(
         }.subscribeOn(Schedulers.single())
     }
 
-    private fun canAccess(profileId: String): Boolean = !IncognitoMode.isEnabled(context) &&
+    private fun canAccess(profileId: String, ticket: Long): Boolean = IncognitoMode.isPublicSessionCurrent(context, ticket) &&
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean(context.getString(R.string.enable_watch_history_key), true) &&
         ProfileManager.getActiveProfileId(context) == profileId && ProfileManager.getProfile(context, profileId) != null &&
         HistoryWriteScope.canWrite(context, profileId)
