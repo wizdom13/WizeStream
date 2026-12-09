@@ -73,6 +73,15 @@ documents the API 33 action model. A session with correct playback data is a
 prerequisite for standard controls, not a guarantee of identical rendering across
 OS releases, OEMs or notification surfaces.
 
+## Indexed scrubbing
+
+A session controller may supply both a queue index and a position. An explicit
+position of zero is not the default-position sentinel. For a synchronized current
+item, the request goes through the player's existing seek policy without first
+reselecting the item. For a different item, the requested position is attached to
+that queue occurrence for consumption by the existing queue synchronizer instead
+of seeking the outgoing timeline. See `SessionIndexedSeekTest`.
+
 ## Heatmap scope
 
 The standard media-session contract has no documented portable extension for an
