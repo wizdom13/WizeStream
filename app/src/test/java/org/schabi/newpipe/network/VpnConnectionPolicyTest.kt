@@ -190,6 +190,42 @@ class VpnConnectionPolicyTest {
     }
 
     @Test
+    fun requiredVpnKeepsHttpAlternativesWithoutAddingADirectRoute() {
+        val socks = Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("socks.example", 1080))
+        val http = Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("http.example", 8080))
+        assertEquals(listOf(socks, http), compatibleProxyRoutes(listOf(socks, http), false))
+        assertEquals(listOf(http), compatibleProxyRoutes(listOf(socks, http), true))
+        assertThrows(VpnRequiredException::class.java) { compatibleProxyRoutes(listOf(socks), true) }
+        assertEquals(listOf(Proxy.NO_PROXY), compatibleProxyRoutes(listOf(Proxy.NO_PROXY), true))
+    }
+
+    @Test
+    fun singleRouteConnectionReportsConnectFailureWithoutReplayingRequest() {
+        val url = URL("https://private.example/file")
+        val vpn = network(CountingSockets())
+        val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("proxy.example", 8080))
+        val failure = java.net.ConnectException("fixture")
+        var attempts = 0
+        val delegate = object : FakeConnection(url) {
+            override fun getResponseCode(): Int {
+                attempts++
+                throw failure
+            }
+        }
+        doReturn(delegate).`when`(vpn).openConnection(url, proxy)
+        val policy = VpnConnectionPolicy({ VpnRoute(true, vpn) }, direct)
+        val observed = mutableListOf<IOException>()
+        val connection = policy.openObservedConnection(url, proxy, { observed.add(it) }) { it }
+        try {
+            assertSame(failure, assertThrows(java.net.ConnectException::class.java) { connection.responseCode })
+            assertEquals(listOf(failure), observed)
+            assertEquals(1, attempts)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    @Test
     fun onlyTheAppsActiveInternetVpnAuthorizesRequests() {
         val manager = mock(ConnectivityManager::class.java)
         val active = network(CountingSockets())

@@ -122,12 +122,17 @@ public final class AppProxySelector extends ProxySelector {
     @NonNull
     @Override
     public List<Proxy> select(@NonNull final URI uri) {
+        return select(uri, configuration);
+    }
+
+    @NonNull
+    private List<Proxy> select(@NonNull final URI uri,
+                               @NonNull final ProxyConfiguration current) {
         if (InvidiousBackend.isEnabled()
                 && InvidiousBackend.isYoutubeHost(uri.getHost())) {
             throw new IllegalArgumentException("Direct YouTube connections are disabled while u"
                     + "sing Invidious");
         }
-        final ProxyConfiguration current = configuration;
         if (!current.isEnabled()) {
             return selectFallback(uri);
         }
@@ -141,9 +146,13 @@ public final class AppProxySelector extends ProxySelector {
     public void connectFailed(@NonNull final URI uri,
                               @NonNull final SocketAddress socketAddress,
                               @NonNull final IOException exception) {
-        if (!configuration.isEnabled() && fallbackSelector != null
-                && fallbackSelector != this) {
-            fallbackSelector.connectFailed(uri, socketAddress, exception);
+        final ProxyConfiguration current = configuration;
+        if (!current.isEnabled()) {
+            if (fallbackSelector != null && fallbackSelector != this) {
+                fallbackSelector.connectFailed(uri, socketAddress, exception);
+            }
+        } else if (!shouldBypass(uri)) {
+            current.recordFailure(socketAddress, exception);
         }
     }
 
@@ -159,9 +168,18 @@ public final class AppProxySelector extends ProxySelector {
             return VpnNetworkPolicy.openConnection(url, null);
         }
         try {
-            final List<Proxy> proxies = current.select(url.toURI());
-            final Proxy proxy = proxies.isEmpty() ? Proxy.NO_PROXY : proxies.get(0);
-            return VpnNetworkPolicy.openConnection(url, proxy);
+            final ProxyConfiguration snapshot = current.configuration;
+            final List<Proxy> proxies = VpnNetworkPolicy.compatibleProxies(
+                    current.select(url.toURI(), snapshot));
+            if (proxies.isEmpty()) {
+                throw new IOException("No compatible proxy route");
+            }
+            final Proxy proxy = proxies.get(0);
+            return VpnNetworkPolicy.openObservedConnection(url, proxy, error -> {
+                if (proxy.address() != null) {
+                    snapshot.recordFailure(proxy.address(), error);
+                }
+            });
         } catch (final URISyntaxException e) {
             throw new IOException("Invalid URL for proxy selection", e);
         }
@@ -347,6 +365,7 @@ public final class AppProxySelector extends ProxySelector {
         private final String password;
         @Nullable
         private final SavedProxyActivation.Route saved;
+        private final ProxyRouteHealth routeHealth = new ProxyRouteHealth();
 
         private ProxyConfiguration(@Nullable final Proxy.Type type,
                                    @NonNull final String host,
@@ -391,7 +410,15 @@ public final class AppProxySelector extends ProxySelector {
 
         @NonNull
         List<Proxy> proxies() {
-            return saved == null ? Collections.singletonList(toProxy()) : saved.proxies();
+            return saved == null ? Collections.singletonList(toProxy())
+                    : routeHealth.order(saved.proxies());
+        }
+
+        void recordFailure(@NonNull final SocketAddress address,
+                           @NonNull final IOException error) {
+            if (saved != null) {
+                routeHealth.failed(saved.proxies(), address, error);
+            }
         }
 
         @NonNull
