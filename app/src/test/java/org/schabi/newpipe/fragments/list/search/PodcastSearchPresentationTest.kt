@@ -80,7 +80,12 @@ class PodcastSearchPresentationTest {
             listOf("https://podcastindex.org/", "https://github.com/Podcastindex-org/legal/blob/main/PrivacyPolicy.md"),
             content.getSpans(0, content.length, URLSpan::class.java).map { it.url }
         )
-        assertTrue((binding.suggestionsPanel.parent as View).top >= binding.podcastSearchNotice.bottom)
+        val noticeLocation = IntArray(2)
+        val suggestionsLocation = IntArray(2)
+        binding.podcastSearchNotice.getLocationOnScreen(noticeLocation)
+        binding.suggestionsPanel.getLocationOnScreen(suggestionsLocation)
+        assertTrue(suggestionsLocation[1] >= noticeLocation[1] + binding.podcastSearchNotice.height)
+        assertTrue(binding.podcastSearchNotice.height > 0)
         assertEquals(View.GONE, binding.searchDownloadedOnly.visibility)
         assertFalse(fragment.downloadedOnly)
         assertEquals(SearchResultOrdering.SERVICE_ORDER, fragment.durationOrder)
