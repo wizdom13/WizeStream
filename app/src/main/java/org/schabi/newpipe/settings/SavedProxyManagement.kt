@@ -13,8 +13,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.schabi.newpipe.R
-import org.schabi.newpipe.network.AppProxySelector
-import org.schabi.newpipe.network.ProxyCredentialStore
 import org.schabi.newpipe.network.SavedProxyActivation
 import org.schabi.newpipe.network.SavedProxyEndpoint
 import org.schabi.newpipe.network.SavedProxyEndpointStore
@@ -95,7 +93,10 @@ internal object SavedProxyManagement {
         val app = context.applicationContext
         val store = SavedProxyEndpointStore(app)
         val labels = mutableListOf(R.string.saved_proxy_activate, R.string.saved_proxy_rename, R.string.saved_proxy_password)
-        if (selected != endpoint.id) labels.add(R.string.saved_proxy_remove)
+        if (selected != endpoint.id) {
+            labels.add(R.string.saved_proxy_edit)
+            labels.add(R.string.saved_proxy_remove)
+        }
         MaterialAlertDialogBuilder(context)
             .setTitle(endpoint.name)
             .setItems(labels.map { context.getString(it) }.toTypedArray()) { _, position ->
@@ -108,19 +109,18 @@ internal object SavedProxyManagement {
 
                     R.string.saved_proxy_password -> input(fragment, R.string.saved_proxy_password, "", true) { value ->
                         work(fragment, {
-                            check(ProxyCredentialStore(app, endpoint.id).savePassword(value))
-                            AppProxySelector.refreshInstalled()
+                            check(SavedProxyActivation.updatePassword(app, endpoint.id, value))
                         }) { show(fragment) }
                     }
+
+                    R.string.saved_proxy_edit -> edit(fragment, endpoint)
 
                     R.string.saved_proxy_remove -> MaterialAlertDialogBuilder(context)
                         .setMessage(R.string.saved_proxy_remove_confirm)
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(android.R.string.ok) { _, _ ->
                             work(fragment, {
-                                check(SavedProxyActivation.selectedId(app) != endpoint.id)
-                                check(ProxyCredentialStore(app, endpoint.id).clearPassword())
-                                check(store.remove(endpoint.id))
+                                check(SavedProxyActivation.removeInactive(app, endpoint.id))
                             }) { show(fragment) }
                         }.show()
                 }
@@ -159,6 +159,30 @@ internal object SavedProxyManagement {
         MaterialAlertDialogBuilder(fragment.requireContext()).setTitle(title).setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ -> submit(edit.text.toString()) }.show()
+    }
+
+    private fun edit(fragment: PreferenceFragmentCompat, endpoint: SavedProxyEndpoint) {
+        val context = fragment.requireContext()
+        val app = context.applicationContext
+        val protocols = SavedProxyEndpoint.Protocol.entries
+        MaterialAlertDialogBuilder(context).setTitle(R.string.saved_proxy_protocol)
+            .setItems(protocols.map { it.name }.toTypedArray()) { _, position ->
+                val (scroll, content) = form(fragment)
+                val host = field(content, R.string.saved_proxy_host, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, endpoint.host)
+                val port = field(content, R.string.saved_proxy_port, InputType.TYPE_CLASS_NUMBER, endpoint.port.toString())
+                val username = field(content, R.string.saved_proxy_username, InputType.TYPE_CLASS_TEXT, endpoint.username)
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.saved_proxy_edit)
+                    .setMessage(R.string.saved_proxy_edit_warning)
+                    .setView(scroll)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        val values = listOf(host, port, username).map { it.text.toString() }
+                        work(fragment, {
+                            check(SavedProxyActivation.editInactive(app, endpoint.id, protocols[position], values[0], values[1].toInt(), values[2]))
+                        }) { show(fragment) }
+                    }.show()
+            }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun add(fragment: PreferenceFragmentCompat) {
