@@ -39,6 +39,20 @@ class CoilHelperSoftwareImagesTest {
     }
 
     @Test
+    @Config(sdk = [28, 35])
+    fun privateFallbackCannotBecomeDiskCacheableAfterLeavingIncognito() {
+        val context = RuntimeEnvironment.getApplication()
+        IncognitoMode.setEnabled(context, false)
+        val request = CoilHelper.getImageRequest(
+            context,
+            "https://example.com/fallback.jpg",
+            0,
+            forcePrivate = true
+        ).build()
+        assertEquals(CachePolicy.DISABLED, request.diskCachePolicy)
+    }
+
+    @Test
     @Config(sdk = [29])
     fun android10RequestsSoftwareBitmapsWithAnIsolatedMemoryCache() {
         ImageStrategy.setPreferredImageQuality(PreferredImageQuality.MEDIUM)
