@@ -55,6 +55,15 @@ class QueueRecoveryStoreTest {
         assertEquals(7L, queue.item!!.localMediaId)
     }
 
+    @Test fun revokedAtomicWriteLeavesPreviousPublicSnapshotIntact() {
+        val store = QueueRecoveryStore(File(temporary.root, "profile.json"))
+        assertTrue(store.save(snapshot("public")))
+        var checks = 0
+        assertFalse(store.save(snapshot("retired", now + 1)) { ++checks < 3 })
+        assertEquals(listOf("public"), store.load(now + 1).map { it.session })
+        assertEquals(3, checks)
+    }
+
     @Test fun checkpointsDoNotEvictPreviousQueueButThirdSessionDoes() {
         val store = QueueRecoveryStore(File(temporary.root, "profile.json"))
         store.save(snapshot("one"))
