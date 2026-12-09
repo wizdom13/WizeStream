@@ -20,6 +20,7 @@ import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.MetaInfo
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeContentDisclosure
+import org.schabi.newpipe.extractor.stream.ProviderContentDisclosure
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -229,6 +230,41 @@ class LocalRecommendationsTest {
         assertEquals(long, LocalRecommendations.rank(context, listOf(short, brief, long)).first())
         assertTrue(LocalRecommendations.explanation(context, short).contains("Shorts"))
         assertTrue(LocalRecommendations.explanation(context, brief).contains("under 5 minutes"))
+    }
+
+    @Test
+    fun typedProviderDisclosureIsOptInAndUnknownTextNeverPenalized() {
+        val marked = item("ordinary").apply {
+            contentDisclosure = ProviderContentDisclosure.YOUTUBE_HOW_THIS_WAS_MADE
+        }
+        val unknown = item("Made with AI synthetic generated")
+        val otherService = item("other", service = 1).apply {
+            contentDisclosure = ProviderContentDisclosure.YOUTUBE_HOW_THIS_WAS_MADE
+        }
+        enable()
+        assertEquals(0.0, LocalRecommendations.rankingPenalty(context, marked), 0.0)
+        enable("reduce_disclosed_ai" to true)
+        assertEquals(1.0, LocalRecommendations.rankingPenalty(context, marked), 0.0)
+        assertEquals(0.0, LocalRecommendations.rankingPenalty(context, unknown), 0.0)
+        assertEquals(0.0, LocalRecommendations.rankingPenalty(context, otherService), 0.0)
+        assertEquals(unknown, LocalRecommendations.rank(context, listOf(marked, unknown)).first())
+    }
+
+    @Test
+    fun typedDisclosureSurvivesLocalCandidateRoundTripAndUnknownOldRecordsRemainNeutral() {
+        enable("reduce_disclosed_ai" to true)
+        val marked = item("explicit").apply {
+            contentDisclosure = ProviderContentDisclosure.YOUTUBE_HOW_THIS_WAS_MADE
+        }
+        LocalRecommendations.observe(context, listOf(marked))
+        assertEquals(
+            ProviderContentDisclosure.YOUTUBE_HOW_THIS_WAS_MADE,
+            LocalRecommendations.feed(context, 0).single().contentDisclosure
+        )
+        val saved = model()
+        saved.getJSONArray("candidates").getJSONObject(0).remove("disclosure")
+        prefs.edit().putString("$profile:model", saved.toString()).commit()
+        assertNull(LocalRecommendations.feed(context, 0).single().contentDisclosure)
     }
 
     @Test

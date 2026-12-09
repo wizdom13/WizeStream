@@ -15,6 +15,7 @@ import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeContentDisclosure
+import org.schabi.newpipe.extractor.stream.ProviderContentDisclosure
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -33,6 +34,7 @@ object LocalRecommendations {
     private const val SHORTS_RANKING_PENALTY = 2.0
     private const val SHORT_VIDEO_RANKING_PENALTY = 1.0
     private const val DISCLOSED_AI_LEARNING_MULTIPLIER = 0.10
+    private const val DISCLOSED_CONTENT_RANKING_PENALTY = 1.0
 
     private val englishFillerWords = setOf(
         "and", "are", "for", "from", "had", "has", "have", "its", "that", "the", "their",
@@ -307,6 +309,9 @@ object LocalRecommendations {
         if (setting(context, "reduce_short_videos") && isRegularShortVideo(item)) {
             return context.getString(R.string.local_recommendations_reason_reduce_short_video)
         }
+        if (disclosurePenalty(item, setting(context, "reduce_disclosed_ai")) > 0) {
+            return context.getString(R.string.local_recommendations_reason_provider_disclosure)
+        }
         val model = read(context)
         val channelKey = channelId(item.serviceId, item.uploaderUrl, item.uploaderName)
         val channelWeight = channelKey?.let {
@@ -376,15 +381,22 @@ object LocalRecommendations {
         return (volume * 0.30 + approval * 0.30).coerceAtMost(0.60)
     }
 
-    internal fun rankingPenalty(context: Context, item: StreamInfoItem): Double = when {
-        setting(context, "reduce_shorts") && item.isShortFormContent ->
-            SHORTS_RANKING_PENALTY
+    internal fun rankingPenalty(context: Context, item: StreamInfoItem): Double = shortPenalty(
+        item,
+        setting(context, "reduce_shorts"),
+        setting(context, "reduce_short_videos")
+    ) + disclosurePenalty(item, setting(context, "reduce_disclosed_ai"))
 
-        setting(context, "reduce_short_videos") && isRegularShortVideo(item) ->
-            SHORT_VIDEO_RANKING_PENALTY
-
+    private fun shortPenalty(item: StreamInfoItem, reduceShorts: Boolean, reduceShortVideos: Boolean): Double = when {
+        reduceShorts && item.isShortFormContent -> SHORTS_RANKING_PENALTY
+        reduceShortVideos && isRegularShortVideo(item) -> SHORT_VIDEO_RANKING_PENALTY
         else -> 0.0
     }
+
+    private fun disclosurePenalty(item: StreamInfoItem, reduceDisclosed: Boolean): Double = if (reduceDisclosed && trustedDisclosure(item) != null) DISCLOSED_CONTENT_RANKING_PENALTY else 0.0
+
+    private fun trustedDisclosure(item: StreamInfoItem): ProviderContentDisclosure? = item.contentDisclosure
+        ?.takeIf { item.serviceId == 0 && it == ProviderContentDisclosure.YOUTUBE_HOW_THIS_WAS_MADE }
 
     private fun isRegularShortVideo(item: StreamInfoItem): Boolean = !item.isShortFormContent &&
         item.duration in 1 until SHORT_VIDEO_SECONDS
@@ -403,14 +415,16 @@ object LocalRecommendations {
     private data class RankingOptions(
         val recentChannels: Map<String, Int>,
         val reduceShorts: Boolean,
-        val reduceShortVideos: Boolean
+        val reduceShortVideos: Boolean,
+        val reduceDisclosedContent: Boolean
     )
 
     private fun rankingOptions(context: Context, model: Model): RankingOptions {
         return RankingOptions(
             recentChannelCounts(model),
             setting(context, "reduce_shorts"),
-            setting(context, "reduce_short_videos")
+            setting(context, "reduce_short_videos"),
+            setting(context, "reduce_disclosed_ai")
         )
     }
 
@@ -440,11 +454,8 @@ object LocalRecommendations {
         } else {
             0.0
         }
-        val penalty = when {
-            options.reduceShorts && item.isShortFormContent -> SHORTS_RANKING_PENALTY
-            options.reduceShortVideos && isRegularShortVideo(item) -> SHORT_VIDEO_RANKING_PENALTY
-            else -> 0.0
-        }
+        val penalty = shortPenalty(item, options.reduceShorts, options.reduceShortVideos) +
+            disclosurePenalty(item, options.reduceDisclosedContent)
         return terms + channel + frequencyScore(model, item, options.recentChannels) + popularity - penalty
     }
 
@@ -504,7 +515,8 @@ object LocalRecommendations {
         val short: Boolean,
         val audio: Boolean,
         val views: Long,
-        val uploaded: Long
+        val uploaded: Long,
+        val disclosure: ProviderContentDisclosure?
     ) {
         val channelKey: String? get() = LocalRecommendations.channelId(service, channel, uploader)
 
@@ -521,6 +533,7 @@ object LocalRecommendations {
             it.duration = duration
             it.isShortFormContent = short
             it.viewCount = views
+            it.contentDisclosure = disclosure
             if (uploaded > 0) {
                 it.uploadDate = DateWrapper(OffsetDateTime.ofInstant(Instant.ofEpochMilli(uploaded), ZoneOffset.UTC))
             }
@@ -539,6 +552,7 @@ object LocalRecommendations {
             .put("audio", audio)
             .put("views", views)
             .put("uploaded", uploaded)
+            .put("disclosure", disclosure?.name)
 
         companion object {
             fun from(item: StreamInfoItem) = Candidate(
@@ -553,7 +567,8 @@ object LocalRecommendations {
                 item.isShortFormContent,
                 item.streamType == StreamType.AUDIO_STREAM,
                 item.viewCount,
-                item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: -1
+                item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: -1,
+                trustedDisclosure(item)
             )
 
             fun parse(json: JSONObject) = Candidate(
@@ -569,7 +584,10 @@ object LocalRecommendations {
                 json.optBoolean("short"),
                 json.optBoolean("audio"),
                 json.optLong("views", -1),
-                json.optLong("uploaded", -1)
+                json.optLong("uploaded", -1),
+                ProviderContentDisclosure.entries.firstOrNull {
+                    json.optInt("service", -1) == 0 && it.name == json.optString("disclosure")
+                }
             )
         }
     }

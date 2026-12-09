@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_recommendations_reason_provider_disclosure">Lowered by your provider-disclosed content preference</string>
+</resources>

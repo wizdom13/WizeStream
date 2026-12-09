@@ -62,6 +62,18 @@ public class StreamInfoItem extends InfoItem {
     private boolean requiresMembership = false;
     @Nullable
     private Boolean upcomingStatus;
+    @Nullable
+    private ProviderContentDisclosure contentDisclosure;
+
+    /** Null means unknown, not a claim that the content was not altered. */
+    @Nullable
+    public ProviderContentDisclosure getContentDisclosure() {
+        return contentDisclosure;
+    }
+
+    public void setContentDisclosure(@Nullable final ProviderContentDisclosure disclosure) {
+        contentDisclosure = disclosure;
+    }
 
     public StreamInfoItem(final int serviceId,
                           final String url,
