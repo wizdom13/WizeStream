@@ -112,6 +112,23 @@ class LazyQueueItemsTest {
         assertEquals((0 until 30).map { "https://fixture.example/$it" }, restored.streams.map { it.url })
     }
 
+    @Test
+    fun seedBuilderKeepsOrderedPagesAndTransfersOwnershipOnce() {
+        val builder = LazyQueueItems.SeedBuilder(3)
+        val rows = (0..2).map { index ->
+            QueueItemSeed.from(StreamEntity(serviceId = 0, url = "https://fixture.example/$index", title = "Stream $index", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel"))
+        }
+        builder.addPage(rows.take(2))
+        builder.addPage(rows.drop(2))
+        val items = builder.build()
+        assertEquals(0, items.materializedCount())
+        assertEquals(3, items.size)
+        assertEquals("https://fixture.example/2", items[2].url)
+        assertEquals(1, items.materializedCount())
+        assertTrue(runCatching { builder.build() }.isFailure)
+        assertTrue(runCatching { builder.addPage(rows) }.isFailure)
+    }
+
     private fun seeds(count: Int): LazyQueueItems = LazyQueueItems.fromSeeds(
         List(count) { index ->
             QueueItemSeed.from(

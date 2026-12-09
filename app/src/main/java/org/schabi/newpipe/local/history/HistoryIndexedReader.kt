@@ -150,8 +150,8 @@ internal class HistoryIndexedReader(
                     }
                 }
             }
-            .collect({ ArrayList<QueueItemSeed>(index.size) }, { queue, page -> queue.addAll(page) })
-            .map<PlayQueue> { LocalMediaPlayQueue(LazyQueueItems.fromSeeds(it), start) }
+            .collect({ LazyQueueItems.SeedBuilder(index.size) }, { queue, page -> queue.addPage(page) })
+            .map<PlayQueue> { LocalMediaPlayQueue(it.build(), start) }
             .subscribeOn(Schedulers.io())
     }
 
