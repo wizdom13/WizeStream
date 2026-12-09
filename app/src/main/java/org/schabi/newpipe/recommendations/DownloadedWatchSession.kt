@@ -12,6 +12,7 @@ import io.reactivex.rxjava3.core.Scheduler
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
@@ -27,6 +28,7 @@ internal class DownloadedWatchSession(
 ) {
     private var item: PlayQueueItem? = null
     private var profileId = ""
+    private var privacyTicket = -1L
     private var token: RecommendationWorkDispatcher.LearningToken? = null
     private var load: Disposable? = null
     private var generation = 0
@@ -53,6 +55,7 @@ internal class DownloadedWatchSession(
             clear()
             item = value
             profileId = selectedProfile
+            privacyTicket = IncognitoMode.capturePublicSession(context)
             token = if (PreferenceManager.getDefaultSharedPreferences(context)
                     .getBoolean(context.getString(R.string.enable_watch_history_key), true)
             ) {
@@ -61,13 +64,14 @@ internal class DownloadedWatchSession(
                 null
             }
         }
-        if (attempted) return false
+        if (attempted || !IncognitoMode.isPublicSessionCurrent(context, privacyTicket)) return false
         attempted = true
         return true
     }
 
     private fun accept(value: PlayQueueItem, source: LocalLikeSource, currentGeneration: Int) {
         if (currentGeneration != generation || value !== item || !isCurrent(value) ||
+            !IncognitoMode.isPublicSessionCurrent(context, privacyTicket) ||
             ProfileManager.getActiveProfileId(context) != profileId
         ) {
             return
@@ -89,6 +93,7 @@ internal class DownloadedWatchSession(
         suspend()
         item = null
         profileId = ""
+        privacyTicket = -1L
         token = null
         started = false
     }

@@ -13,6 +13,7 @@ import org.schabi.newpipe.profiles.ProfileManager
 class RecommendationWatchTracker(private val context: Context) {
     private var info: StreamInfo? = null
     private var profile: String? = null
+    private var privacyTicket = -1L
     private var lastSample: Long? = null
     private var elapsedMillis = 0L
     private val defaults = PreferenceManager.getDefaultSharedPreferences(context)
@@ -44,12 +45,14 @@ class RecommendationWatchTracker(private val context: Context) {
     internal fun resume(value: StreamInfo, profileId: String) {
         info = value
         profile = profileId
+        privacyTicket = IncognitoMode.capturePublicSession(defaults)
         lastSample = null
         elapsedMillis = 0
     }
     fun update(playing: Boolean) {
         val value = info ?: return
-        if (profile != ProfileManager.getActiveProfileId(context) || !LocalRecommendations.enabled(context) || LocalRecommendations.setting(context, "paused") ||
+        if (!IncognitoMode.isPublicSessionCurrent(defaults, privacyTicket) ||
+            profile != ProfileManager.getActiveProfileId(context) || !LocalRecommendations.enabled(context) || LocalRecommendations.setting(context, "paused") ||
             !defaults.getBoolean(context.getString(R.string.enable_watch_history_key), true)
         ) {
             lastSample = null
@@ -71,6 +74,7 @@ class RecommendationWatchTracker(private val context: Context) {
     }
     fun stop() {
         info = null
+        privacyTicket = -1L
         lastSample = null
         elapsedMillis = 0
     }
