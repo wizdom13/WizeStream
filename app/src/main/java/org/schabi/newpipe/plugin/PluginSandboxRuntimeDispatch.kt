@@ -32,6 +32,7 @@ internal class PluginSandboxRuntimeDispatch(private val context: Context) : Auto
     private var downloader: PluginSandboxSdkDownloader? = null
     private var service: StreamingService? = null
     private var lastQuery = 0L
+    private var forwarding: PluginSandboxExtractorForwarding? = null
 
     @Synchronized
     fun hasAttempted(): Boolean = attempted
@@ -85,6 +86,7 @@ internal class PluginSandboxRuntimeDispatch(private val context: Context) : Auto
         check(created.javaClass.classLoader === loader)
         ServiceList.register(created)
         service = created
+        forwarding = PluginSandboxExtractorForwarding(created)
         return true
     }
 
@@ -118,8 +120,19 @@ internal class PluginSandboxRuntimeDispatch(private val context: Context) : Auto
     }
 
     @Synchronized
+    fun extract(request: PluginSandboxExtractorWire.Request): PluginSandboxExtractorWire.Result {
+        check(Process.isIsolated() && !retired)
+        val current = requireNotNull(setup)
+        require(request.generation == current.generation && request.id > lastQuery)
+        lastQuery = request.id
+        return requireNotNull(forwarding).extract(request)
+    }
+
+    @Synchronized
     override fun close() {
         retired = true
+        forwarding?.close()
+        forwarding = null
         service?.let { ServiceList.unregister(it.serviceId) }
         service = null
         downloader?.close()

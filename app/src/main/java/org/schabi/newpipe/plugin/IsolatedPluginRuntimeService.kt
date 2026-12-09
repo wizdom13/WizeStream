@@ -44,6 +44,12 @@ class IsolatedPluginRuntimeService : Service() {
 
                         PluginSandboxExecutableWire.TRANSACT_EXECUTABLE -> dispatcher.load(data)
 
+                        PluginSandboxExtractorWire.TRANSACT_EXTRACT -> {
+                            val request = PluginSandboxExtractorWire.readRequest(data)
+                            PluginSandboxExtractorWire.writeResult(reply, request, dispatcher.extract(request))
+                            true
+                        }
+
                         else -> false
                     }
                 }
@@ -93,7 +99,8 @@ class IsolatedPluginRuntimeService : Service() {
             PluginSandboxWire.TRANSACT_QUERY,
             PluginSandboxExecutableWire.TRANSACT_EXECUTABLE,
             PluginSandboxSessionWire.TRANSACT_IDENTIFY,
-            PluginSandboxSessionWire.TRANSACT_PREPARE
+            PluginSandboxSessionWire.TRANSACT_PREPARE,
+            PluginSandboxExtractorWire.TRANSACT_EXTRACT
         )
     }
 }
