@@ -1,0 +1,271 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package org.schabi.newpipe.plugin
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.SharedPreferences
+import android.os.Build
+import android.os.IBinder
+import android.os.Looper
+import android.os.Parcel
+import android.os.Process
+import android.os.SystemClock
+import androidx.annotation.RequiresApi
+import androidx.annotation.WorkerThread
+import androidx.preference.PreferenceManager
+import java.io.IOException
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.URI
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.network.SavedProxyActivation
+import org.schabi.newpipe.network.VpnNetworkPolicy
+import org.schabi.newpipe.profiles.ProfileManager
+
+/**
+ * Host-side installed package connection. No fallback to the in-process loader.
+ * Not yet selected by PluginManager: callers need independently approved origins and
+ * qualified extractor adapters before exposing this path to users.
+ */
+@RequiresApi(Build.VERSION_CODES.R)
+internal class PluginSandboxHostSession private constructor(
+    private val app: Context,
+    private val identity: PluginSandboxBrokerPolicy.Identity,
+    private val policy: PluginSandboxBrokerPolicy
+) : AutoCloseable {
+    private val closed = AtomicBoolean()
+    private val bound = AtomicBoolean()
+    private val connected = CountDownLatch(1)
+    private val remote = AtomicReference<IBinder?>()
+    private val broker = AtomicReference<PluginSandboxNetworkChannel?>()
+    private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
+    private val installedState = app.getSharedPreferences("plugins", Context.MODE_PRIVATE)
+    private val savedProxyState = app.getSharedPreferences("saved_proxy_activation", Context.MODE_PRIVATE)
+    private val routeKeys = setOf(
+        ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY,
+        app.getString(R.string.plugins_enabled_key),
+        app.getString(R.string.proxy_mode_key),
+        app.getString(R.string.proxy_host_key),
+        app.getString(R.string.proxy_port_key),
+        app.getString(R.string.proxy_username_key),
+        VpnNetworkPolicy.PREFERENCE
+    )
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key in routeKeys) close()
+    }
+    private val installedListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> close() }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            if (!closed.get()) remote.set(binder)
+            connected.countDown()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) = close()
+        override fun onBindingDied(name: ComponentName) = close()
+        override fun onNullBinding(name: ComponentName) = close()
+    }
+
+    @WorkerThread
+    private fun start(input: PluginSandboxInstalledInput) {
+        requireWorker()
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        installedState.registerOnSharedPreferenceChangeListener(installedListener)
+        savedProxyState.registerOnSharedPreferenceChangeListener(installedListener)
+        checkCurrent()
+        val accepted = app.bindIsolatedService(
+            Intent(app, IsolatedPluginRuntimeService::class.java),
+            Context.BIND_AUTO_CREATE,
+            "plugin" + UUID.randomUUID().toString().replace("-", ""),
+            app.mainExecutor,
+            connection
+        )
+        if (!accepted) throw IOException("Unable to bind isolated plugin")
+        bound.set(true)
+        if (closed.get()) {
+            unbind()
+            throw IOException("Isolated plugin session retired")
+        }
+        if (!connected.await(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw IOException("Isolated plugin bind timed out")
+        val uid = transact(PluginSandboxSessionWire.TRANSACT_IDENTIFY, PluginSandboxSessionWire::writeIdentify) {
+            PluginSandboxSessionWire.readIdentity(it)
+        }
+        require(uid != Process.myUid())
+        val exchange = PluginSandboxNetworkExchange(policy, identity.generation, ::directRouteAllowed)
+        val channel = PluginSandboxNetworkChannel(identity.generation, uid, exchange)
+        broker.set(channel)
+        if (closed.get()) {
+            broker.getAndSet(null)?.close()
+            throw IOException("Isolated plugin session retired")
+        }
+        transact(PluginSandboxSessionWire.TRANSACT_PREPARE, {
+            PluginSandboxSessionWire.writePrepare(
+                it,
+                PluginSandboxSessionWire.Prepare(identity.generation, PluginManager.serviceIdFor(input.manifest), input.manifestText, channel)
+            )
+        }) { Unit }
+        PluginSandboxExecutableStaging.stage(app, input.dex.inputStream(), input.dex.size, input.digest).use { descriptor ->
+            transact(PluginSandboxExecutableWire.TRANSACT_EXECUTABLE, {
+                PluginSandboxExecutableWire.write(it, identity.generation, 1L, input.dex.size, input.digest, descriptor)
+            }) { Unit }
+        }
+    }
+
+    @WorkerThread
+    fun query(operation: Int, value: String): List<PluginSandboxWire.Stream> {
+        requireWorker()
+        checkCurrent()
+        val request = ledger.begin(operation, value) ?: throw IOException("Isolated plugin request unavailable")
+        return try {
+            val response = transact(PluginSandboxWire.TRANSACT_QUERY, {
+                PluginSandboxWire.writeRequest(it, request)
+            }) { PluginSandboxWire.readResponse(it, request) }
+            if (!ledger.accept(response)) throw IOException("Isolated plugin response retired")
+            response.streams
+        } catch (error: Exception) {
+            ledger.cancel(request)
+            close()
+            throw error
+        }
+    }
+
+    private fun directRouteAllowed(uri: URI): Boolean = isCurrent() && !VpnNetworkPolicy.isRequired() &&
+        SavedProxyActivation.selectedId(app) == null &&
+        runCatching { ProxySelector.getDefault()?.select(uri) == listOf(Proxy.NO_PROXY) }.getOrDefault(false)
+
+    internal fun isCurrent(): Boolean = !closed.get() && policy.allowsResponse(identity.generation)
+
+    private fun checkCurrent() {
+        if (!isCurrent()) throw IOException("Isolated plugin session retired")
+    }
+
+    @WorkerThread
+    private fun <T> transact(code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T {
+        requireWorker()
+        checkCurrent()
+        val binder = remote.get() ?: throw IOException("Isolated plugin disconnected")
+        // Synchronous Binder transactions cannot reliably be interrupted. A fixed global
+        // worker limit bounds stranded calls; timeout revokes the broker and unbinds the instance.
+        val future = try {
+            calls.submit(
+                Callable {
+                    checkCurrent()
+                    val data = Parcel.obtain()
+                    val reply = Parcel.obtain()
+                    try {
+                        write(data)
+                        if (!binder.transact(code, data, reply, 0)) throw IOException("Isolated plugin transaction rejected")
+                        reply.setDataPosition(0)
+                        read(reply)
+                    } finally {
+                        data.recycle()
+                        reply.recycle()
+                    }
+                }
+            )
+        } catch (_: RejectedExecutionException) {
+            close()
+            throw IOException("Isolated plugin runtime busy")
+        }
+        return try {
+            future.get(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS).also { checkCurrent() }
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            close()
+            throw IOException("Isolated plugin transaction timed out")
+        } catch (_: InterruptedException) {
+            future.cancel(true)
+            close()
+            Thread.currentThread().interrupt()
+            throw IOException("Isolated plugin request interrupted")
+        } catch (_: ExecutionException) {
+            close()
+            throw IOException("Isolated plugin transaction failed")
+        }
+    }
+
+    private fun unbind() {
+        if (bound.compareAndSet(true, false)) runCatching { app.unbindService(connection) }
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        ledger.retire()
+        broker.getAndSet(null)?.close()
+        remote.set(null)
+        connected.countDown()
+        preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        installedState.unregisterOnSharedPreferenceChangeListener(installedListener)
+        savedProxyState.unregisterOnSharedPreferenceChangeListener(installedListener)
+        unbind()
+    }
+
+    companion object {
+        private const val CALL_TIMEOUT_SECONDS = 12L
+        private val generations = AtomicLong()
+        private val calls = ThreadPoolExecutor(
+            0,
+            4,
+            30L,
+            TimeUnit.SECONDS,
+            SynchronousQueue()
+        ) { runnable -> Thread(runnable, "plugin-sandbox-host").apply { isDaemon = true } }
+
+        private fun requireWorker() {
+            check(Looper.myLooper() != Looper.getMainLooper()) { "Isolated plugin calls require a worker thread" }
+        }
+
+        /** Approved origins must come from trusted host consent, not a plugin-provided request. */
+        @WorkerThread
+        fun open(context: Context, pluginId: String, approvedOrigins: Set<String>): PluginSandboxHostSession {
+            requireWorker()
+            require(approvedOrigins.size <= 32)
+            val app = context.applicationContext
+            require(PluginManager.isEnabled(app) && PluginManager.canManage(app) && !PluginManager.isLoaded(pluginId))
+            val installed = PluginManager.getInstalled(app).single { it.pluginId == pluginId }
+            val profile = ProfileManager.getActiveProfileId(app)
+            val selectedProxy = SavedProxyActivation.selectedId(app)
+            val generation = generations.incrementAndGet()
+            val identity = PluginSandboxBrokerPolicy.Identity(pluginId, installed.sha256, profile, generation)
+            fun current(): PluginSandboxBrokerPolicy.Identity? {
+                if (!PluginManager.isEnabled(app) || !PluginManager.canManage(app) || PluginManager.isLoaded(pluginId) ||
+                    ProfileManager.getActiveProfileId(app) != profile ||
+                    SavedProxyActivation.selectedId(app) != selectedProxy ||
+                    PluginManager.getInstalled(app).singleOrNull { it.pluginId == pluginId } != installed ||
+                    PluginManager.trustedPublisher(app, pluginId) != installed.publicKey
+                ) {
+                    return null
+                }
+                return identity
+            }
+            val policy = PluginSandboxBrokerPolicy(identity, emptySet(), emptySet(), approvedOrigins.toSet(), ::current)
+            val session = PluginSandboxHostSession(app, identity, policy)
+            try {
+                val input = PluginSandboxInstalledInput.read(app, installed)
+                require(ServiceList.getById(PluginManager.serviceIdFor(input.manifest)) == null)
+                session.start(input)
+                return session
+            } catch (error: Exception) {
+                session.close()
+                if (error is InterruptedException) Thread.currentThread().interrupt()
+                throw error
+            }
+        }
+    }
+}
