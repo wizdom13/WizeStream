@@ -30,12 +30,9 @@ internal class NativeLamePcmEncoder(
     override fun encode(pcm: ByteBuffer) {
         check(handle != 0L && !finished)
         if (pcm.remaining() % (2 * channels) != 0) throw NativeMp3EncodingException("Incomplete PCM frame")
-        pcm.order(ByteOrder.LITTLE_ENDIAN)
-        while (pcm.hasRemaining()) {
-            val frames = minOf(4096, pcm.remaining() / (2 * channels))
-            for (index in 0 until frames * channels) {
-                this.pcm[index] = pcm.getShort()
-            }
+        val reader = NativePcmBuffer(pcm, channels)
+        while (reader.hasRemaining()) {
+            val frames = reader.readInto(this.pcm)
             write(nativeCall { nativeEncode(handle, this.pcm, frames, channels, encoded) })
         }
     }
@@ -80,5 +77,25 @@ internal class NativeLamePcmEncoder(
                 false
             }
         }
+    }
+}
+
+/** Bulk-copy interleaved PCM into the existing JNI input array, retaining the caller position. */
+internal class NativePcmBuffer(private val source: ByteBuffer, private val channels: Int) {
+    private val samples = source.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+
+    init {
+        require(channels in 1..2 && source.remaining() % (2 * channels) == 0)
+    }
+
+    fun hasRemaining(): Boolean = samples.hasRemaining()
+
+    fun readInto(destination: ShortArray): Int {
+        require(destination.size >= channels)
+        val frames = minOf(destination.size / channels, samples.remaining() / channels)
+        val count = frames * channels
+        samples.get(destination, 0, count)
+        source.position(source.position() + count * 2)
+        return frames
     }
 }
