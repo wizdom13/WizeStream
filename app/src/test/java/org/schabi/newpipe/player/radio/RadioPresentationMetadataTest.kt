@@ -108,5 +108,24 @@ class RadioPresentationMetadataTest {
         assertEquals(90_000L, local.durationMs)
     }
 
+    @Test
+    fun savedStationCoverIsFallbackWithoutPublishingPrivateFilePaths() {
+        val station = station()
+        val tag = LocalMediaItemTag.of(station)
+        val base = tag.asMediaItem().mediaMetadata
+        val saved = RadioTestImages.png()
+        val noTrack = RadioNowPlaying(station, null)
+        val fallback = RadioPresentationMetadata.merge(base, tag, noTrack, saved)
+        assertArrayEquals(saved, fallback.artworkData)
+        assertNull(fallback.artworkUri)
+        val embedded = requireNotNull(RadioArtwork.read(saved, "image/png"))
+        val playing = RadioNowPlaying(station, RadioTrack("Song", artwork = embedded))
+        val override = RadioPresentationMetadata.merge(base, tag, playing, byteArrayOf(1, 2))
+        assertArrayEquals(embedded.bytes(), override.artworkData)
+        val disabled = RadioPresentationMetadata.merge(base, tag, noTrack, saved, false)
+        assertNull(disabled.artworkData)
+        assertNull(disabled.artworkUri)
+    }
+
     private fun station(details: String? = "Station details", logo: String? = "https://images.example/station.png") = PlayQueueItem.radioStation("Station", "https://streams.example/radio", details, false, logo)
 }

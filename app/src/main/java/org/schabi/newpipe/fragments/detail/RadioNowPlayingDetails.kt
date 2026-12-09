@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.fragments.detail
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -15,20 +16,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import coil3.Image
 import coil3.imageLoader
-import coil3.request.CachePolicy
 import coil3.request.Disposable
-import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.fallback
 import coil3.target.Target
 import coil3.toBitmap
 import coil3.util.CoilUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.concurrent.Future
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.local.radio.RadioStationArtwork
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.radio.RadioArtwork
@@ -44,10 +45,11 @@ import org.schabi.newpipe.util.image.CoilHelper
 import org.schabi.newpipe.util.image.ImageStrategy
 
 /** View-lifetime radio metadata. Song updates never change the station or start a search. */
-class RadioNowPlayingDetails(
+class RadioNowPlayingDetails @JvmOverloads constructor(
     private val activity: AppCompatActivity,
     private val owner: LifecycleOwner,
-    private val binding: FragmentVideoDetailBinding
+    private val binding: FragmentVideoDetailBinding,
+    private val loadSavedArtwork: (Context, PlayQueueItem, (ByteArray?) -> Unit) -> Future<*> = RadioStationArtwork::load
 ) : DefaultLifecycleObserver {
     private val details = binding.directStreamDetails
     private val preferences = PreferenceManager.getDefaultSharedPreferences(activity)
@@ -60,6 +62,7 @@ class RadioNowPlayingDetails(
     private var artwork: RadioArtwork? = null
     private var artworkStation: PlayQueueItem? = null
     private var artworkRequest: Disposable? = null
+    private var savedArtworkRequest: Future<*>? = null
     private var artworkGeneration = 0
     private var closed = false
     private val profileListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -203,29 +206,39 @@ class RadioNowPlayingDetails(
         if (!inCurrentProfile() || !ImageStrategy.shouldLoadImages()) return
         val generation = artworkGeneration
         fun current() = !closed && generation == artworkGeneration && station === selected && inCurrentProfile()
-        fun request(embedded: RadioArtwork?) {
-            val builder = if (embedded == null) {
+        var requestNumber = 0
+        fun request(bytes: ByteArray?, fallback: () -> Unit) {
+            if (!current()) return
+            val number = ++requestNumber
+            val builder = if (bytes == null) {
                 CoilHelper.getImageRequest(activity, selected.localThumbnailUrl, R.drawable.ic_radio)
                     .fallback(R.drawable.ic_radio)
             } else {
-                ImageRequest.Builder(activity).data(embedded.bytes())
-                    .memoryCachePolicy(CachePolicy.DISABLED)
-                    .diskCachePolicy(CachePolicy.DISABLED)
+                RadioStationArtwork.uncached(activity, bytes)
             }
-            artworkRequest = activity.imageLoader.enqueue(
+            val disposable = activity.imageLoader.enqueue(
                 builder.size(512, 512).allowHardware(false).target(object : Target {
                     override fun onSuccess(result: Image) {
-                        if (current()) setArtwork(result.toBitmap())
+                        if (current() && number == requestNumber) setArtwork(result.toBitmap())
                     }
 
                     override fun onError(error: Image?) {
-                        if (!current()) return
-                        if (embedded != null) request(null) else setArtwork(null)
+                        if (current() && number == requestNumber) fallback()
                     }
                 }).build()
             )
+            if (current() && number == requestNumber) artworkRequest = disposable else disposable.dispose()
         }
-        request(image)
+        fun stationLogo() = request(null) { setArtwork(null) }
+        fun savedLogo() {
+            if (!current()) return
+            savedArtworkRequest = loadSavedArtwork(activity, selected) { bytes ->
+                if (current()) {
+                    if (bytes == null) stationLogo() else request(bytes, ::stationLogo)
+                }
+            }
+        }
+        if (image != null) request(image.bytes(), ::savedLogo) else savedLogo()
     }
 
     private fun setArtwork(bitmap: Bitmap?) {
@@ -238,6 +251,8 @@ class RadioNowPlayingDetails(
         artworkGeneration++
         artworkRequest?.dispose()
         artworkRequest = null
+        savedArtworkRequest?.cancel(true)
+        savedArtworkRequest = null
         artworkStation = null
         artwork = null
     }

@@ -5,6 +5,7 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import org.schabi.newpipe.local.media.LocalMediaThumbnailLoader;
+import org.schabi.newpipe.local.radio.RadioStationArtwork;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.OriginalVideoTitles;
 import org.schabi.newpipe.util.ServiceHelper;
@@ -47,7 +48,11 @@ public class PlayQueueItemBuilder {
             holder.itemDurationView.setVisibility(View.GONE);
         }
 
-        if (item.isLiveTv() || item.isRadio()) {
+        RadioStationArtwork.clearView(holder.itemThumbnailView);
+        if (item.isRadio()) {
+            LocalMediaThumbnailLoader.INSTANCE.clear(holder.itemThumbnailView);
+            RadioStationArtwork.loadView(holder.itemThumbnailView, item);
+        } else if (item.isLiveTv()) {
             LocalMediaThumbnailLoader.INSTANCE.clear(holder.itemThumbnailView);
             CoilHelper.INSTANCE.loadThumbnail(holder.itemThumbnailView,
                     item.getLocalThumbnailUrl());
