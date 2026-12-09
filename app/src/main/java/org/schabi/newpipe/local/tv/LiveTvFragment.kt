@@ -40,6 +40,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     private var query = ""
     private var group = ""
     private var sourceId: String? = null
+    private var directoriesOnly = false
     private var favoritesOnly = false
     private var work: Job? = null
     private var channels: TvChannelAdapter? = null
@@ -74,6 +75,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         query = state?.getString("query").orEmpty()
         group = state?.getString("group").orEmpty()
         sourceId = state?.getString("source")
+        directoriesOnly = state?.getBoolean("directoriesOnly") == true
         favoritesOnly = state?.getBoolean("favorites") == true
     }
 
@@ -109,6 +111,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         view.findViewById<View>(R.id.tv_clear_filters).setOnClickListener {
             group = ""
             sourceId = null
+            directoriesOnly = false
             favoritesOnly = false
             input.setText("")
             render()
@@ -120,6 +123,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         view.findViewById<View>(R.id.tv_add).setOnClickListener { addUrl() }
         view.findViewById<View>(R.id.tv_import_file).setOnClickListener { importFile.launch(arrayOf("*/*")) }
         view.findViewById<View>(R.id.tv_playlists).setOnClickListener { choosePlaylist() }
+        view.findViewById<View>(R.id.tv_manage_playlists).setOnClickListener { managePlaylists() }
         view.findViewById<View>(R.id.tv_browse).setOnClickListener {
             val target = profile
             val previous = library.playlists.asReversed().firstNotNullOfOrNull { TvDirectory.selection(requireContext(), it) }
@@ -130,6 +134,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
                     addPlaylist(loaded.first, loaded.second, target)
                     if (target == profile) {
                         sourceId = selection.id
+                        directoriesOnly = false
                         group = ""
                         favoritesOnly = false
                         input.setText("")
@@ -167,6 +172,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
                 query = ""
                 group = ""
                 sourceId = null
+                directoriesOnly = false
                 favoritesOnly = false
             }
             dialogs.toList().forEach { it.dismiss() }
@@ -195,6 +201,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         state.putString("query", query)
         state.putString("group", group)
         state.putString("source", sourceId)
+        state.putBoolean("directoriesOnly", directoriesOnly)
         state.putBoolean("favorites", favoritesOnly)
     }
 
@@ -237,14 +244,20 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     }
 
     private fun setActionsEnabled(enabled: Boolean) {
-        listOf(R.id.tv_browse, R.id.tv_add, R.id.tv_import_file, R.id.tv_playlists, R.id.tv_groups, R.id.tv_favorites, R.id.tv_clear_filters).forEach {
+        listOf(R.id.tv_browse, R.id.tv_add, R.id.tv_import_file, R.id.tv_playlists, R.id.tv_manage_playlists, R.id.tv_groups, R.id.tv_favorites, R.id.tv_clear_filters).forEach {
             view?.findViewById<View>(it)?.isEnabled = enabled
         }
     }
 
+    private fun selectedPlaylists(): List<TvPlaylist> = library.selectedPlaylists(requireContext(), sourceId, directoriesOnly)
+
     private fun render() {
         if (!ready) return
-        val visible = combineTvChannels(library.playlists.filter { sourceId == null || it.id == sourceId }.flatMap { it.channelsWithOrigins() }).filter {
+        if (sourceId != null && library.playlists.none { it.id == sourceId }) {
+            sourceId = null
+            group = ""
+        }
+        val visible = combineTvChannels(selectedPlaylists().flatMap { it.channelsWithOrigins() }).filter {
             (group.isEmpty() || group in it.group.split(';').map(String::trim)) && (!favoritesOnly || it.urls.any(library.favorites::contains)) &&
                 org.schabi.newpipe.local.search.ContextualSearchHelper.matches(query, it.name, it.group)
         }
@@ -253,6 +266,10 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
             library.playlists.isEmpty() -> getString(R.string.tv_empty)
             visible.isEmpty() -> getString(R.string.tv_no_matches)
             else -> getString(R.string.tv_channels_hint, visible.size)
+        }
+        view?.findViewById<TextView>(R.id.tv_playlists)?.text = when {
+            directoriesOnly -> getString(R.string.tv_directory_only)
+            else -> library.playlists.firstOrNull { it.id == sourceId }?.name ?: getString(R.string.tv_all_channels)
         }
         view?.findViewById<TextView>(R.id.tv_favorites)?.setText(if (favoritesOnly) R.string.tv_all_channels else R.string.tv_favorites)
     }
@@ -349,7 +366,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     }
 
     private fun chooseGroup() {
-        val options = library.playlists.filter { sourceId == null || it.id == sourceId }.flatMap { it.channels }.flatMap { it.group.split(';') }.map(String::trim).filter { it.isNotEmpty() }.distinct().sorted()
+        val options = selectedPlaylists().flatMap { it.channels }.flatMap { it.group.split(';') }.map(String::trim).filter { it.isNotEmpty() }.distinct().sorted()
         val labels = listOf(getString(R.string.tv_all_channels)) + options
         MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tv_groups)
             .setSingleChoiceItems(labels.toTypedArray(), options.indexOf(group) + 1) { dialog, index ->
@@ -360,53 +377,114 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
             .setNegativeButton(R.string.cancel, null).showTracked()
     }
 
+    private fun ownsLibrary(target: String): Boolean = ready && libraryReady && profile == target &&
+        ProfileManager.getActiveProfileId(requireContext()) == target
+
     private fun choosePlaylist() {
+        val target = profile
         val options = library.playlists
+        val labels = listOf(getString(R.string.tv_all_channels), getString(R.string.tv_directory_only)) + options.map { it.name }
+        val selected = if (directoriesOnly) 1 else options.indexOfFirst { it.id == sourceId }.let { if (it < 0) 0 else it + 2 }
         MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tv_playlists)
-            .setItems((listOf(getString(R.string.tv_all_channels)) + options.map { it.name }).toTypedArray()) { _, index ->
-                if (index == 0) {
-                    sourceId = null
-                    render()
-                } else {
-                    playlistActions(options[index - 1])
-                }
+            .setSingleChoiceItems(labels.toTypedArray(), selected) { dialog, index ->
+                dialog.dismiss()
+                if (!ownsLibrary(target)) return@setSingleChoiceItems
+                sourceId = options.getOrNull(index - 2)?.id
+                directoriesOnly = index == 1
+                group = ""
+                render()
             }.setNegativeButton(R.string.cancel, null).showTracked()
     }
 
-    private fun playlistActions(playlist: TvPlaylist) {
-        sourceId = playlist.id
-        group = ""
-        render()
-        val actions = if (playlist.address == null) arrayOf(getString(R.string.tv_remove_playlist)) else arrayOf(getString(R.string.tv_refresh), getString(R.string.tv_remove_playlist))
-        MaterialAlertDialogBuilder(requireContext()).setTitle(playlist.name).setItems(actions) { _, which ->
-            if (playlist.address != null && which == 0) {
-                val target = profile
-                runWork {
-                    val selection = TvDirectory.selection(requireContext(), playlist)
-                    val result = withContext(Dispatchers.IO) {
-                        if (selection != null) {
-                            TvDirectory.load(selection)
-                        } else {
-                            val loaded = TvPlaylistLoader.load(playlist.address, playlist.name)
-                            playlist.copy(address = loaded.first, channels = loaded.second.channels) to loaded.second.skipped
-                        }
-                    }
-                    addPlaylist(result.first, result.second, target)
+    private fun managePlaylists() {
+        val target = profile
+        val options = library.playlists
+        val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tv_manage_playlists)
+            .setNegativeButton(R.string.cancel, null)
+        if (options.isEmpty()) {
+            builder.setMessage(R.string.tv_empty)
+        } else {
+            builder.setItems(options.map { it.name }.toTypedArray()) { _, index ->
+                if (ownsLibrary(target)) playlistActions(options[index], target)
+            }
+        }
+        builder.showTracked()
+    }
+
+    private fun playlistActions(playlist: TvPlaylist, target: String) {
+        val context = requireContext()
+        val actions = buildList {
+            if (playlist.address != null) {
+                add(R.string.tv_copy_playlist_url)
+                add(R.string.tv_refresh)
+            }
+            if (!playlist.id.startsWith("directory:")) add(R.string.rename)
+            add(R.string.tv_remove_playlist)
+        }
+        MaterialAlertDialogBuilder(context).setTitle(playlist.name).setItems(actions.map(::getString).toTypedArray()) { _, index ->
+            if (!ownsLibrary(target)) return@setItems
+            when (actions[index]) {
+                R.string.tv_copy_playlist_url -> {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(playlist.name, requireNotNull(playlist.address)))
+                    android.widget.Toast.makeText(context, R.string.tv_playlist_url_copied, android.widget.Toast.LENGTH_SHORT).show()
                 }
-            } else {
-                MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tv_remove_playlist).setMessage(R.string.tv_remove_confirm)
-                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete) { _, _ ->
-                        runWork {
-                            sourceId = null
-                            persist { current ->
-                                val remaining = current.playlists.filterNot { it.id == playlist.id }
-                                val urls = remaining.flatMap { it.channels }.flatMap { it.urls }.toSet()
-                                TvLibrary(remaining, current.favorites.intersect(urls))
-                            }
-                        }
-                    }.showTracked()
+
+                R.string.tv_refresh -> refreshPlaylist(playlist, target)
+
+                R.string.rename -> renamePlaylist(playlist, target)
+
+                R.string.tv_remove_playlist -> removePlaylist(playlist, target)
             }
         }.setNegativeButton(R.string.cancel, null).showTracked()
+    }
+
+    private fun refreshPlaylist(playlist: TvPlaylist, target: String) {
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(requireContext())) return
+        val selection = TvDirectory.selection(requireContext(), playlist)
+        runWork {
+            val result = withContext(Dispatchers.IO) {
+                if (selection != null) {
+                    TvDirectory.load(selection)
+                } else {
+                    val loaded = TvPlaylistLoader.load(requireNotNull(playlist.address), playlist.name)
+                    playlist.copy(address = loaded.first, channels = loaded.second.channels, updatedAt = System.currentTimeMillis()) to loaded.second.skipped
+                }
+            }
+            persist(target) { current -> current.refreshExistingPlaylist(playlist, result.first) }
+        }
+    }
+
+    private fun renamePlaylist(playlist: TvPlaylist, target: String) {
+        val input = layoutInflater.inflate(R.layout.dialog_radio_input, null) as TextInputLayout
+        input.hint = getString(R.string.tv_playlist_name)
+        input.editText?.setText(playlist.name)
+        input.editText?.filters = arrayOf(android.text.InputFilter.LengthFilter(128))
+        val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.rename).setView(input)
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save, null).showTracked()
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (!ownsLibrary(target)) {
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            val name = input.editText?.text.toString().trim()
+            if (name.isBlank()) {
+                input.error = getString(R.string.tv_playlist_name)
+                return@setOnClickListener
+            }
+            if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(requireContext())) return@setOnClickListener
+            dialog.dismiss()
+            runWork { persist(target) { current -> current.renameCustomPlaylist(playlist.id, name) } }
+        }
+    }
+
+    private fun removePlaylist(playlist: TvPlaylist, target: String) {
+        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tv_remove_playlist).setMessage(R.string.tv_remove_confirm)
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete) { _, _ ->
+                if (!ownsLibrary(target)) return@setPositiveButton
+                if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(requireContext())) return@setPositiveButton
+                runWork { persist(target) { current -> current.removePlaylist(playlist.id) } }
+            }.showTracked()
     }
 
     private fun channelActions(channel: TvChannel) {
