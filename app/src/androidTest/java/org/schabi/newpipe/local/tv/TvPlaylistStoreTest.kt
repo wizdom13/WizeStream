@@ -10,6 +10,27 @@ import org.junit.Test
 
 class TvPlaylistStoreTest {
     @Test
+    fun managementPreservesIdentityAndRejectsStaleRefreshes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val channel = TvChannel("News", "https://example.org/news")
+        val custom = TvPlaylist("custom", "Original", "https://example.org/list", listOf(channel))
+        val directory = TvPlaylist("directory:iptv-org:LB", "Lebanon", "https://iptv-org.github.io/iptv/countries/lb.m3u", listOf(channel))
+        val original = TvLibrary(listOf(custom, directory), setOf(channel.url))
+        assertEquals(listOf(directory), original.selectedPlaylists(context, null, true))
+        assertEquals(listOf(custom), original.selectedPlaylists(context, custom.id, false))
+        val renamed = original.renameCustomPlaylist(custom.id, "Renamed")
+        assertEquals("Renamed", renamed.playlists.first().name)
+        assertEquals(custom.id, renamed.playlists.first().id)
+        assertEquals(original.favorites, renamed.favorites)
+        assertEquals(renamed, renamed.renameCustomPlaylist(directory.id, "Invalid"))
+        val refreshed = renamed.refreshExistingPlaylist(custom, custom.copy(updatedAt = 5L))
+        assertEquals("Renamed", refreshed.playlists.first { it.id == custom.id }.name)
+        val removed = refreshed.removePlaylist(custom.id)
+        assertEquals(setOf(channel.url), removed.favorites)
+        assertEquals(removed, removed.refreshExistingPlaylist(custom, custom))
+    }
+
+    @Test
     fun directoryMetadataAndAlternativesPersistAndOversizedRefreshLeavesTheCacheIntact() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = TvPlaylistStore(context, UUID.randomUUID().toString())
