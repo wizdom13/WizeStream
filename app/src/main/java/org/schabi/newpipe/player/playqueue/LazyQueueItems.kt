@@ -99,6 +99,22 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
     @Suppress("unused")
     private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else ArrayList(this)
 
+    /** Accumulates bounded pages directly into the final slots, without a second full seed list. */
+    internal class SeedBuilder(expectedSize: Int) {
+        private var slots: ArrayList<Slot>? = ArrayList(expectedSize)
+
+        fun addPage(seeds: List<QueueItemSeed>) {
+            val target = checkNotNull(slots)
+            seeds.forEach { target.add(Slot(it, null)) }
+        }
+
+        fun build(): LazyQueueItems {
+            val result = LazyQueueItems(checkNotNull(slots))
+            slots = null
+            return result
+        }
+    }
+
     companion object {
         private val compactCacheCopy = ThreadLocal<Boolean>()
 
