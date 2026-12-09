@@ -210,7 +210,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     @Override
     public void onSaveInstanceState(@NonNull final Bundle bundle) {
         super.onSaveInstanceState(bundle);
-        if (useDefaultStateSaving) {
+        if (useDefaultStateSaving && shouldPersistScreenContent()) {
             savedState = StateSaver
                     .tryToSave(activity.isChangingConfigurations(), savedState, bundle, this);
         }

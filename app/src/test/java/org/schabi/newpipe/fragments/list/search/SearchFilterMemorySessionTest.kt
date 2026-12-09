@@ -2,6 +2,7 @@
 package org.schabi.newpipe.fragments.list.search
 
 import android.app.Application
+import android.os.Bundle
 import androidx.preference.PreferenceManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ServiceHelper
 
@@ -105,6 +107,42 @@ class SearchFilterMemorySessionTest {
         assertTrue(recreated.contentFilter.isEmpty())
         ProfileManager.setActiveProfile(context, profile)
         assertEquals("music_playlists", RememberedSearchFilters(context, profile, youtube.serviceId, true).read(youtube)!!.content)
+    }
+
+    @Test
+    fun privateScreenDoesNotPersistFiltersAfterExit() {
+        store.save(youtube, RememberedSearchFilters.State("videos"))
+        IncognitoMode.setEnabled(context, true)
+        try {
+            val fragment = SearchFragment.getInstance(youtube.serviceId, "private")
+            val session = SearchFilterMemorySession(context, fragment)
+            session.restore(fragment, youtube, false)
+            assertTrue(fragment.contentFilter.isEmpty())
+            IncognitoMode.setEnabled(context, false)
+            fragment.contentFilter = arrayOf("channels")
+            SearchFilterMemorySession.remember(session, fragment, youtube)
+            assertEquals("videos", store.read(youtube)!!.content)
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+        }
+    }
+
+    @Test
+    fun publicScreenTicketRetiresAndPrivateMarkerStoresOnlyService() {
+        val privacy = SearchScreenPrivacy(context)
+        assertTrue(privacy.canPersist())
+        try {
+            IncognitoMode.setEnabled(context, true)
+            IncognitoMode.setEnabled(context, false)
+            assertFalse(privacy.canPersist())
+            val state = Bundle()
+            SearchScreenPrivacy.writeMarker(state, youtube.serviceId)
+            assertEquals(youtube.serviceId, SearchScreenPrivacy.restoredService(state))
+            assertEquals(1, state.size())
+            assertTrue(SearchScreenPrivacy(context).canPersist())
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+        }
     }
 
     private fun set(fragment: SearchFragment, name: String, value: Any) {

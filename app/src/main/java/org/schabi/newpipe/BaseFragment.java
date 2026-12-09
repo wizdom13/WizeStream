@@ -79,7 +79,13 @@ public abstract class BaseFragment extends Fragment {
     @Override
     public void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
-        Bridge.saveInstanceState(this, outState);
+        if (shouldPersistScreenContent()) {
+            Bridge.saveInstanceState(this, outState);
+        }
+    }
+
+    protected boolean shouldPersistScreenContent() {
+        return true;
     }
 
     protected void onRestoreInstanceState(@NonNull final Bundle savedInstanceState) {
