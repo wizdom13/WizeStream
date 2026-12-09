@@ -9,7 +9,6 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.common.Player.RepeatMode;
 import androidx.media3.session.CommandButton;
@@ -188,14 +187,7 @@ public class MediaSessionPlayerUi extends PlayerUi
 
             @Override
             public void seekTo(final int mediaItemIndex, final long positionMs) {
-                if (player.getPlayQueue() != null
-                        && mediaItemIndex >= 0
-                        && mediaItemIndex < player.getPlayQueue().size()) {
-                    player.selectQueueItem(player.getPlayQueue().getItem(mediaItemIndex));
-                    if (positionMs != C.TIME_UNSET && positionMs > 0) {
-                        player.seekTo(positionMs);
-                    }
-                } else {
+                if (!SessionIndexedSeek.handle(player, mediaItemIndex, positionMs)) {
                     super.seekTo(mediaItemIndex, positionMs);
                 }
             }
