@@ -9,7 +9,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import androidx.core.math.MathUtils
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -126,9 +125,7 @@ internal class PlayerLifecycleController(
         val repeatMode = previous.repeatMode
         val shuffle = previous.shuffleModeEnabled
         val trackSelectionParameters = player.getTrackSelectorForLifecycle()?.parameters
-        if (!previous.currentTimeline.isEmpty) {
-            queue.setRecovery(queue.index, previous.currentPosition.coerceAtLeast(0))
-        }
+        PlaybackCheckpointPosition.read(player, queue, previous)?.let { queue.setRecovery(queue.index, it) }
 
         destroyPlayer(
             preserveQueue = true,
@@ -185,20 +182,7 @@ internal class PlayerLifecycleController(
     fun setRecovery() {
         val queue = player.playQueue ?: return
         if (player.exoPlayerIsNull()) return
-        // The queue synchronizer consumes explicit timestamps/resume positions once the media
-        // source is ready. UI attachment must not replace that pending seek with the engine's 0.
-        val item = queue.item ?: return
-        if (item !== player.currentItem &&
-            item.recoveryPosition != org.schabi.newpipe.player.playqueue.PlayQueueItem.RECOVERY_UNSET
-        ) {
-            return
-        }
-        if (player.exoPlayer.currentTimeline.isEmpty) return
-        val position = MathUtils.clamp(
-            player.exoPlayer.currentPosition,
-            0,
-            player.exoPlayer.duration
-        )
+        val position = PlaybackCheckpointPosition.read(player, queue, player.exoPlayer) ?: return
         setRecovery(queue.index, position)
     }
 

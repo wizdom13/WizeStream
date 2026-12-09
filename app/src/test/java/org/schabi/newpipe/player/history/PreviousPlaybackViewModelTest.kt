@@ -24,6 +24,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.any
+import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.framework
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -35,6 +37,7 @@ import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -51,6 +54,7 @@ class PreviousPlaybackViewModelTest {
     private lateinit var model: PreviousPlaybackViewModel
     private lateinit var player: Player
     private lateinit var engine: ExoPlayer
+    private lateinit var window: Timeline.Window
 
     @Before
     fun setUp() {
@@ -63,7 +67,11 @@ class PreviousPlaybackViewModelTest {
         player = mock(Player::class.java)
         engine = mock(ExoPlayer::class.java)
         `when`(player.exoPlayer).thenReturn(engine)
-        `when`(engine.currentTimeline).thenReturn(mock(Timeline::class.java))
+        window = Timeline.Window().apply { durationUs = 300_000_000L }
+        val timeline = mock(Timeline::class.java)
+        `when`(timeline.windowCount).thenReturn(1)
+        `when`(timeline.getWindow(anyInt(), any(Timeline.Window::class.java))).thenReturn(window)
+        `when`(engine.currentTimeline).thenReturn(timeline)
     }
 
     @After
@@ -179,6 +187,15 @@ class PreviousPlaybackViewModelTest {
     }
 
     @Test
+    fun placeholderWindowDoesNotReplaceCapturedTimestampWithZero() {
+        val first = queue(1).apply { setRecovery(0, 63_000) }
+        begin(first, 0)
+        window.isPlaceholder = true
+        model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/2")
+        assertEquals(63_000L, model.takePrevious()!!.queue.item!!.recoveryPosition)
+    }
+
+    @Test
     fun cancelledOrFailedRestoreCanBeRetriedWithoutLosingItsQueueOrPosition() {
         begin(queue(1, 2), 91_234)
         model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/3")
@@ -280,6 +297,8 @@ class PreviousPlaybackViewModelTest {
         `when`(player.playWhenReady).thenReturn(playing)
         `when`(player.repeatMode).thenReturn(repeat)
         `when`(engine.currentMediaItemIndex).thenReturn(queue.index)
+        if (!engine.currentTimeline.isEmpty) `when`(engine.currentTimeline.windowCount).thenReturn(queue.size())
+        `when`(engine.currentMediaItem).thenReturn(LocalMediaItemTag.of(queue.item!!).asMediaItem())
         `when`(engine.contentPosition).thenReturn(position)
         model.bindPlayer(player)
     }

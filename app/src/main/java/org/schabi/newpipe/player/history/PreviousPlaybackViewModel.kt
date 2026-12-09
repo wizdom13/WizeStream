@@ -13,6 +13,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.preference.PreferenceManager
 import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.player.PlaybackCheckpointPosition
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -114,10 +115,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
         if (player != null && activeQueue != null && activeQueue === queue && queueEligible && scopeAllowed) {
             val item = activeQueue.item
             val engine = player.takeUnless { it.exoPlayerIsNull() }?.exoPlayer
-            val position = engine?.takeIf {
-                player.currentItem === item && !it.currentTimeline.isEmpty &&
-                    it.currentMediaItemIndex == activeQueue.index
-            }?.contentPosition?.takeIf { it >= 0 }
+            val position = engine?.let { PlaybackCheckpointPosition.read(player, activeQueue, it) }
                 ?: item?.recoveryPosition?.takeIf { it != PlayQueueItem.RECOVERY_UNSET }
                 ?: 0L
             history.push(activeQueue, position, player.playWhenReady, player.repeatMode)
