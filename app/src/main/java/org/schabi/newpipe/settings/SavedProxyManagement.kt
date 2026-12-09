@@ -13,6 +13,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.schabi.newpipe.R
+import org.schabi.newpipe.network.AppProxySelector
 import org.schabi.newpipe.network.SavedProxyActivation
 import org.schabi.newpipe.network.SavedProxyEndpoint
 import org.schabi.newpipe.network.SavedProxyEndpointStore
@@ -202,6 +203,7 @@ internal object SavedProxyManagement {
                         val values = listOf(name, host, port, username).map { it.text.toString() }
                         work(fragment, {
                             SavedProxyEndpointStore(app).add(values[0], protocols[position], values[1], values[2].toInt(), values[3])
+                            AppProxySelector.refreshInstalled()
                         }) { show(fragment) }
                     }.show()
             }.setNegativeButton(android.R.string.cancel, null).show()
