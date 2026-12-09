@@ -53,6 +53,8 @@ internal class PluginSandboxHostSession private constructor(
     private val connected = CountDownLatch(1)
     private val remote = AtomicReference<IBinder?>()
     private val broker = AtomicReference<PluginSandboxNetworkChannel?>()
+    private val extractorIds = AtomicLong()
+    private val protocol = AtomicLong()
     private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
     private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
     private val installedState = app.getSharedPreferences("plugins", Context.MODE_PRIVATE)
@@ -131,6 +133,7 @@ internal class PluginSandboxHostSession private constructor(
     fun query(operation: Int, value: String): List<PluginSandboxWire.Stream> {
         requireWorker()
         checkCurrent()
+        check(protocol.compareAndSet(0, 1) || protocol.get() == 1L) { "Extractor protocol already selected" }
         val request = ledger.begin(operation, value) ?: throw IOException("Isolated plugin request unavailable")
         return try {
             val response = transact(PluginSandboxWire.TRANSACT_QUERY, {
@@ -140,6 +143,25 @@ internal class PluginSandboxHostSession private constructor(
             response.streams
         } catch (error: Exception) {
             ledger.cancel(request)
+            close()
+            throw error
+        }
+    }
+
+    /** Typed results are inert. A later media adapter must authorize each transport URL. */
+    @Synchronized
+    @WorkerThread
+    fun extract(operation: PluginSandboxExtractorWire.Operation, value: String): PluginSandboxExtractorWire.Result {
+        requireWorker()
+        checkCurrent()
+        check(protocol.compareAndSet(0, 2) || protocol.get() == 2L) { "Extractor protocol already selected" }
+        val id = extractorIds.incrementAndGet()
+        val request = PluginSandboxExtractorWire.Request(identity.generation, id, operation, value)
+        return try {
+            transact(PluginSandboxExtractorWire.TRANSACT_EXTRACT, {
+                PluginSandboxExtractorWire.writeRequest(it, request)
+            }) { PluginSandboxExtractorWire.readResult(it, request) }
+        } catch (error: Exception) {
             close()
             throw error
         }
