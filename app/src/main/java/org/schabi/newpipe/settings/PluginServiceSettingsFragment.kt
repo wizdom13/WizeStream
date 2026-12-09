@@ -3,18 +3,23 @@
  */
 package org.schabi.newpipe.settings
 
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.plugin.PluginLogin
 import org.schabi.newpipe.extractor.plugin.PluginSetting
 import org.schabi.newpipe.plugin.AndroidPluginPreferences
 import org.schabi.newpipe.plugin.PluginManager
+import org.schabi.newpipe.plugin.PluginSandboxGrantStore
+import org.schabi.newpipe.plugin.PluginSandboxInstalledInput
+import org.schabi.newpipe.plugin.PluginSandboxPermissions
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.NavigationHelper
 
@@ -85,6 +90,88 @@ class PluginServiceSettingsFragment : BasePreferenceFragment() {
             screen.addPreference(preference)
         }
         manifest.login?.let(::addLoginPreferences)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) addSandboxPermissions(manifest.pluginId)
+    }
+
+    private fun addSandboxPermissions(pluginId: String) {
+        val context = requireContext()
+        preferenceScreen.addPreference(
+            Preference(context).apply {
+                setTitle(R.string.plugin_sandbox_permissions)
+                setSummary(R.string.plugin_sandbox_permissions_preview)
+                isIconSpaceReserved = false
+                isEnabled = PluginManager.canManage(context)
+                setOnPreferenceClickListener {
+                    if (canChange()) reviewSandboxPermissions(pluginId)
+                    true
+                }
+            }
+        )
+    }
+
+    private fun reviewSandboxPermissions(pluginId: String) {
+        val app = requireContext().applicationContext
+        val activity = requireActivity()
+        val profile = pluginPreferences.profileId
+        Thread {
+            val result = runCatching {
+                val plugin = PluginManager.getInstalled(app).single { it.pluginId == pluginId }
+                val input = PluginSandboxInstalledInput.read(app, plugin)
+                val permissions = PluginSandboxPermissions.parse(input.manifest, input.manifestText)
+                Triple(plugin, permissions, PluginSandboxGrantStore(app).read(plugin, profile, permissions))
+            }
+            activity.runOnUiThread {
+                if (!isAdded || view == null || !canChange()) return@runOnUiThread
+                val (plugin, permissions, existing) = result.getOrElse {
+                    Toast.makeText(app, R.string.plugin_sandbox_permissions_failed, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val origins = permissions.origins.sorted()
+                val keys = permissions.preferences.sorted()
+                val labels = origins.map { getString(R.string.plugin_sandbox_network_origin, it) } +
+                    keys.map { getString(R.string.plugin_sandbox_preference_key, it) } +
+                    listOfNotNull(permissions.loginOrigin?.let { getString(R.string.plugin_sandbox_login_origin, it) })
+                val selected = BooleanArray(labels.size) { index ->
+                    when {
+                        index < origins.size -> origins[index] in existing?.origins.orEmpty()
+                        index < origins.size + keys.size -> keys[index - origins.size] in existing?.preferences.orEmpty()
+                        else -> existing?.login == true
+                    }
+                }
+                fun save(revoke: Boolean) {
+                    if (!canChange()) return
+                    val chosen = permissions.restrict(
+                        PluginSandboxPermissions.Grant(
+                            origins.filterIndexed { index, _ -> selected[index] }.toSet(),
+                            keys.filterIndexed { index, _ -> selected[origins.size + index] }.toSet(),
+                            permissions.loginOrigin != null && selected.lastOrNull() == true
+                        )
+                    )
+                    Thread {
+                        val saved = runCatching {
+                            val store = PluginSandboxGrantStore(app)
+                            if (revoke) store.revoke(plugin, profile) else store.save(plugin, profile, permissions, chosen)
+                        }.isSuccess
+                        activity.runOnUiThread {
+                            if (isAdded && view != null && canChange()) {
+                                Toast.makeText(
+                                    app,
+                                    if (saved) R.string.plugin_sandbox_permissions_saved else R.string.plugin_sandbox_permissions_failed,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }.start()
+                }
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.plugin_sandbox_permissions)
+                    .setMultiChoiceItems(labels.toTypedArray(), selected) { _, index, checked -> selected[index] = checked }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setNeutralButton(R.string.plugin_sandbox_revoke) { _, _ -> save(true) }
+                    .setPositiveButton(R.string.plugin_sandbox_approve) { _, _ -> save(false) }
+                    .show()
+            }
+        }.start()
     }
 
     private fun canChange(): Boolean = PluginManager.canManage(requireContext()) &&
