@@ -2,6 +2,7 @@
 package org.schabi.newpipe.network
 
 import android.content.Context
+import java.net.InetSocketAddress
 import java.net.Proxy
 
 /** Device-local active selection; never overwrite the legacy preferences or credential slot. */
@@ -15,8 +16,20 @@ internal object SavedProxyActivation {
         val host: String,
         val port: Int,
         val username: String,
-        val password: String?
-    )
+        val password: String?,
+        val alternatives: List<Route> = emptyList()
+    ) {
+        private fun toProxy(): Proxy = Proxy(type, InetSocketAddress.createUnresolved(host, port))
+
+        fun proxies(): List<Proxy> = java.util.Collections.unmodifiableList(
+            listOf(toProxy()) + alternatives.map { it.toProxy() }
+        )
+
+        /** A request must match the actual transport and address, never a username alone. */
+        fun find(type: Proxy.Type, host: String?, port: Int): Route? = (sequenceOf(this) + alternatives.asSequence()).singleOrNull {
+            it.type == type && it.host.equals(host, ignoreCase = true) && it.port == port
+        }
+    }
 
     fun selectedId(context: Context): String? = context.applicationContext
         .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)
@@ -32,43 +45,10 @@ internal object SavedProxyActivation {
     }
 
     @JvmStatic
-    fun alternatives(context: Context, activeHost: String, activePort: Int): List<Proxy> {
-        val app = context.applicationContext
-        if (!failoverEnabled(app)) return emptyList()
-        val id = selectedId(app) ?: return emptyList()
-        return try {
-            eligibleAlternatives(id, activeHost, activePort, SavedProxyEndpointStore(app).read())
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    internal fun eligibleAlternatives(
-        id: String,
-        activeHost: String,
-        activePort: Int,
-        endpoints: List<SavedProxyEndpoint>
-    ): List<Proxy> {
-        val active = endpoints.singleOrNull { it.id == id } ?: return emptyList()
-        if (active.username.isNotEmpty() || active.host != activeHost || active.port != activePort) return emptyList()
-        // Authenticated alternatives need route-specific credentials, not the global authenticator.
-        // Never try another identity at the same host and port.
-        return endpoints.asSequence()
-            .filter { it.id != id && it.username.isEmpty() }
-            .filter { it.host != active.host || it.port != active.port }
-            .distinctBy { it.host to it.port }
-            .map {
-                val type = if (it.protocol == SavedProxyEndpoint.Protocol.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS
-                Proxy(type, java.net.InetSocketAddress.createUnresolved(it.host, it.port))
-            }.toList()
-    }
-
-    @JvmStatic
     fun read(context: Context): Route? {
         val app = context.applicationContext
-        val id = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return null
-        return resolve(id, { SavedProxyEndpointStore(app).read() }) {
+        val id = selectedId(app) ?: return null
+        return resolveRoutes(id, failoverEnabled(app), { SavedProxyEndpointStore(app).read() }) {
             ProxyCredentialStore(app, it).readPassword()
         }
     }
@@ -134,17 +114,46 @@ internal object SavedProxyActivation {
         id: String,
         endpoints: () -> List<SavedProxyEndpoint>,
         password: (String) -> String?
+    ): Route = resolveRoutes(id, false, endpoints, password)
+
+    internal fun resolveRoutes(
+        id: String,
+        failover: Boolean,
+        endpoints: () -> List<SavedProxyEndpoint>,
+        password: (String) -> String?
     ): Route = try {
-        val endpoint = endpoints().single { it.id == id }
-        Route(
-            if (endpoint.protocol == SavedProxyEndpoint.Protocol.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS,
-            endpoint.host,
-            endpoint.port,
-            endpoint.username,
-            password(endpoint.id)
-        )
+        val all = endpoints()
+        val active = all.single { it.id == id }
+        val alternatives = if (failover) {
+            // A shared address with multiple identities is ambiguous for JVM authenticators.
+            // Never choose between such alternatives or substitute one for the active endpoint.
+            all.groupBy { it.host to it.port }.values.asSequence()
+                .filter { it.size == 1 }
+                .map { it.single() }
+                .filter { it.id != id && (it.host != active.host || it.port != active.port) }
+                .mapNotNull { endpoint ->
+                    val route = routeFor(endpoint, password)
+                    route.takeIf { it.username.isBlank() || it.password != null }
+                }.toList()
+        } else {
+            emptyList()
+        }
+        routeFor(active, password, alternatives)
     } catch (_: Exception) {
         // A stale or unreadable selection must not silently enable direct or legacy routing.
         Route(Proxy.Type.HTTP, "127.0.0.1", 1, "", null)
     }
+
+    private fun routeFor(
+        endpoint: SavedProxyEndpoint,
+        password: (String) -> String?,
+        alternatives: List<Route> = emptyList()
+    ): Route = Route(
+        if (endpoint.protocol == SavedProxyEndpoint.Protocol.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS,
+        endpoint.host,
+        endpoint.port,
+        endpoint.username,
+        password(endpoint.id),
+        alternatives
+    )
 }
