@@ -36,7 +36,7 @@ public final class LocalMediaPlayQueue extends PlayQueue {
 
     /** @return whether this queue contains at least one device-local item. */
     public boolean containsLocalMedia() {
-        return getStreams().stream().anyMatch(PlayQueueItem::isLocalMedia);
+        return LazyQueueItems.containsLocalMedia(getStreams());
     }
 
     /**
