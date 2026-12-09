@@ -89,7 +89,11 @@ internal class PluginSandboxHostSession private constructor(
     }
 
     @WorkerThread
-    private fun start(input: PluginSandboxInstalledInput, preferenceValues: Map<String, String?>) {
+    private fun start(
+        input: PluginSandboxInstalledInput,
+        preferenceValues: Map<String, String?>,
+        credential: PluginSandboxLoginCredential?
+    ) {
         requireWorker()
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         installedState.registerOnSharedPreferenceChangeListener(installedListener)
@@ -114,7 +118,7 @@ internal class PluginSandboxHostSession private constructor(
             PluginSandboxSessionWire.readIdentity(it)
         }
         require(uid != Process.myUid())
-        val exchange = PluginSandboxNetworkExchange(policy, identity.generation, ::directRouteAllowed)
+        val exchange = PluginSandboxNetworkExchange(policy, identity.generation, ::directRouteAllowed, login = credential)
         val channel = PluginSandboxNetworkChannel(identity.generation, uid, exchange)
         broker.set(channel)
         if (closed.get()) {
@@ -281,6 +285,11 @@ internal class PluginSandboxHostSession private constructor(
             val grant = requireNotNull(grants.read(installed, profile, permissions)) { "Isolated plugin permissions not approved" }
             val pluginPreferences = app.getSharedPreferences(AndroidPluginPreferences.fileName(pluginId, profile), Context.MODE_PRIVATE)
             val values = PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences)
+            val credential = PluginSandboxLoginCredential.capture(manifest, permissions, grant, pluginPreferences)
+            fun credentialUnchanged(): Boolean {
+                val current = PluginSandboxLoginCredential.capture(manifest, permissions, grant, pluginPreferences)
+                return if (credential == null) current == null else credential.sameAs(current)
+            }
             val generation = generations.incrementAndGet()
             val identity = PluginSandboxBrokerPolicy.Identity(pluginId, installed.sha256, profile, generation)
             fun current(): PluginSandboxBrokerPolicy.Identity? {
@@ -290,7 +299,8 @@ internal class PluginSandboxHostSession private constructor(
                     PluginManager.getInstalled(app).singleOrNull { it.pluginId == pluginId } != installed ||
                     PluginManager.trustedPublisher(app, pluginId) != installed.publicKey ||
                     grants.read(installed, profile, permissions) != grant ||
-                    PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences) != values
+                    PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences) != values ||
+                    !credentialUnchanged()
                 ) {
                     return null
                 }
@@ -300,7 +310,7 @@ internal class PluginSandboxHostSession private constructor(
             val session = PluginSandboxHostSession(app, identity, policy)
             try {
                 require(ServiceList.getById(PluginManager.serviceIdFor(input.manifest)) == null)
-                session.start(input, values)
+                session.start(input, values, credential)
                 return session
             } catch (error: Exception) {
                 session.close()
