@@ -120,6 +120,21 @@ object VpnNetworkPolicy {
         context?.let { LegacyTlsCompat.configure(it, connection) } ?: connection
     }
 
+    /** Keep VPN-compatible alternatives in their original priority order. */
+    @JvmStatic
+    @Throws(IOException::class)
+    fun compatibleProxies(proxies: List<Proxy>): List<Proxy> = compatibleProxyRoutes(proxies, isRequired())
+
+    @JvmStatic
+    @Throws(IOException::class)
+    fun openObservedConnection(
+        url: URL,
+        proxy: Proxy,
+        observer: java.util.function.Consumer<IOException>
+    ): HttpURLConnection = policy.openObservedConnection(url, proxy, observer::accept) { connection ->
+        context?.let { LegacyTlsCompat.configure(it, connection) } ?: connection
+    }
+
     private fun readRoute(): VpnRoute = routeFor(connectivity, isRequired())
 
     internal fun routeFor(manager: ConnectivityManager?, required: Boolean): VpnRoute {
@@ -134,6 +149,19 @@ object VpnNetworkPolicy {
             }
         }.getOrNull()
         return VpnRoute(true, vpn)
+    }
+}
+
+/** SOCKS sockets cannot be bound to the required VPN. Never invent an alternate route. */
+internal fun compatibleProxyRoutes(proxies: List<Proxy>, required: Boolean): List<Proxy> {
+    if (!required || proxies.none { it.type() == Proxy.Type.SOCKS }) return proxies
+    return proxies.filterNot { it.type() == Proxy.Type.SOCKS }.also {
+        if (it.isEmpty()) {
+            throw VpnRequiredException(
+                "No VPN-compatible proxy route. Select an HTTP proxy.",
+                retryWithCurrentRoute = false
+            )
+        }
     }
 }
 
@@ -329,7 +357,7 @@ internal class VpnConnectionPolicy(
                     proxySelector(object : ProxySelector() {
                         override fun select(uri: URI): List<Proxy> {
                             lease.check()
-                            return base.proxySelector.select(uri).onEach { lease.checkProxy(it) }
+                            return compatibleProxyRoutes(base.proxySelector.select(uri), lease.route.required)
                         }
                         override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) {
                             base.proxySelector.connectFailed(uri, address, error)
@@ -340,7 +368,14 @@ internal class VpnConnectionPolicy(
         }
     }
 
-    fun openConnection(url: URL, proxy: Proxy?, configure: (HttpURLConnection) -> HttpURLConnection): HttpURLConnection {
+    fun openConnection(url: URL, proxy: Proxy?, configure: (HttpURLConnection) -> HttpURLConnection): HttpURLConnection = openObservedConnection(url, proxy, {}, configure)
+
+    fun openObservedConnection(
+        url: URL,
+        proxy: Proxy?,
+        observer: (IOException) -> Unit,
+        configure: (HttpURLConnection) -> HttpURLConnection
+    ): HttpURLConnection {
         refresh()
         val lease = synchronized(lock) { Lease(generation, route) }
         lease.check()
@@ -354,9 +389,13 @@ internal class VpnConnectionPolicy(
                 } as HttpURLConnection
             )
         } catch (error: IOException) {
-            throw lease.translate(error)
+            val translated = lease.translate(error)
+            if (translated !is VpnRequiredException) observer(translated)
+            throw translated
         }
-        val guarded = VpnHttpConnection(connection, lease::check, lease::verify) { closed -> synchronized(lock) { connections.remove(closed) } }
+        val guarded = VpnHttpConnection(connection, lease::check, lease::verify, observer) { closed ->
+            synchronized(lock) { connections.remove(closed) }
+        }
         synchronized(lock) { connections[guarded] = Unit }
         try {
             lease.check()
