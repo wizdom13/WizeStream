@@ -5,6 +5,7 @@ package org.schabi.newpipe.local.media
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -58,6 +59,7 @@ import org.schabi.newpipe.local.playlist.LocalLikeActions
 import org.schabi.newpipe.local.playlist.LocalLikeSource
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.recommendations.LocalRecommendations
 import org.schabi.newpipe.util.GridLayoutManagerHelper
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.NavigationHelper
@@ -96,7 +98,7 @@ class LocalMediaFragment : Fragment() {
     }
 
     private enum class Filter { ALL, AUDIO, VIDEO, BROWSE }
-    private enum class Sort { TITLE, ARTIST, ALBUM, FOLDER, RECENT }
+    private enum class Sort { TITLE, ARTIST, ALBUM, FOLDER, RECENT, RECOMMENDED }
 
     private val disposables = CompositeDisposable()
     private var allItems = emptyList<LocalMediaItem>()
@@ -112,6 +114,21 @@ class LocalMediaFragment : Fragment() {
     private var facetGroups: List<LocalMediaGroup>? = null
     private var facetJob: Job? = null
     private var facetReader: LocalMediaFacetReader? = null
+    private var recommendationJob: Job? = null
+    private var recommendationOrder: LocalMediaRecommendationOrder? = null
+    private var recommendationProfile: String? = null
+    private var recommendationGeneration = 0L
+    private var recommendationPreferences = emptyList<SharedPreferences>()
+    private val recommendationListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == IncognitoMode.KEY || key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
+            key == context?.getString(R.string.enable_watch_history_key) ||
+            key.endsWith(":enabled") || key.endsWith(":paused") || key.endsWith(":generation")
+        ) {
+            if (view != null && sort == Sort.RECOMMENDED) {
+                viewLifecycleOwner.lifecycleScope.launch { refreshRecommendationOrder() }
+            }
+        }
+    }
     private lateinit var adapter: LocalMediaAdapter
     private lateinit var groupAdapter: LocalMediaGroupAdapter
     private lateinit var documentAdapter: LocalMediaDocumentAdapter
@@ -183,6 +200,11 @@ class LocalMediaFragment : Fragment() {
         searchField = view.findViewById(R.id.localMediaSearch)
         list.adapter = adapter
         applyItemViewMode()
+        recommendationPreferences = listOf(
+            PreferenceManager.getDefaultSharedPreferences(requireContext()),
+            requireContext().getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
+        )
+        recommendationPreferences.forEach { it.registerOnSharedPreferenceChangeListener(recommendationListener) }
 
         view.findViewById<View>(R.id.localMediaGrantAccess).setOnClickListener {
             permissionLauncher.launch(requiredPermissions())
@@ -308,6 +330,7 @@ class LocalMediaFragment : Fragment() {
             browserViewModel.refresh()
         }
         requireActivity().invalidateOptionsMenu()
+        if (sort == Sort.RECOMMENDED) refreshRecommendationOrder()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -350,6 +373,9 @@ class LocalMediaFragment : Fragment() {
         searchField = null
         cancelFacetScan()
         facetReader = null
+        clearRecommendationOrder()
+        recommendationPreferences.forEach { it.unregisterOnSharedPreferenceChangeListener(recommendationListener) }
+        recommendationPreferences = emptyList()
         if (::viewModel.isInitialized) viewModel.setGenreIndexEnabled(false)
         super.onDestroyView()
     }
@@ -382,6 +408,7 @@ class LocalMediaFragment : Fragment() {
         view?.findViewById<View>(R.id.localMediaMessagePanel)?.visibility = View.GONE
         viewModel.load(access, force = true)
         if (filter == Filter.BROWSE) browserViewModel.refresh()
+        if (sort == Sort.RECOMMENDED) refreshRecommendationOrder()
     }
 
     private fun toggleSearch() {
@@ -641,6 +668,7 @@ class LocalMediaFragment : Fragment() {
                 Sort.ALBUM -> compareBy(String.CASE_INSENSITIVE_ORDER, LocalMediaItem::album)
                 Sort.FOLDER -> compareBy(String.CASE_INSENSITIVE_ORDER, LocalMediaItem::folder)
                 Sort.RECENT -> compareByDescending(LocalMediaItem::addedAtSeconds)
+                Sort.RECOMMENDED -> recommendationComparator()
             }
         }
         val sourceItems = activeGroup?.items ?: allItems
@@ -1201,20 +1229,72 @@ class LocalMediaFragment : Fragment() {
         ).show()
     }
 
+    private fun clearRecommendationOrder() {
+        recommendationGeneration++
+        recommendationJob?.cancel()
+        recommendationJob = null
+        recommendationOrder = null
+        recommendationProfile = null
+    }
+
+    private fun refreshRecommendationOrder() {
+        clearRecommendationOrder()
+        val app = context?.applicationContext ?: return
+        if (sort != Sort.RECOMMENDED || view == null) return
+        if (!LocalMediaRecommendationOrder.allowed(app)) {
+            sort = Sort.TITLE
+            view?.findViewById<Chip>(R.id.localMediaSort)?.setText(R.string.local_media_sort_title)
+            updateList()
+            return
+        }
+        val owner = ProfileManager.getActiveProfileId(app)
+        val generation = recommendationGeneration
+        // Immediately retire old-profile scores; title order is the safe fallback during loading.
+        updateList()
+        recommendationJob = viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    LocalMediaRecommendationOrder(NewPipeDatabase.getInstance(app).streamHistoryDAO().getRecentLocalMediaAffinity(owner))
+                }.getOrNull()
+            }
+            if (generation == recommendationGeneration && sort == Sort.RECOMMENDED && LocalMediaRecommendationOrder.allowed(app, owner)) {
+                recommendationOrder = result
+                recommendationProfile = owner
+                recommendationJob = null
+                updateList()
+            }
+        }
+    }
+
+    private fun recommendationComparator(): Comparator<LocalMediaItem> {
+        val owner = recommendationProfile
+        val snapshot = recommendationOrder?.takeIf { owner != null && LocalMediaRecommendationOrder.allowed(requireContext(), owner) }
+        return compareByDescending<LocalMediaItem> { snapshot?.score(it) ?: 0.0 }
+            .thenBy(String.CASE_INSENSITIVE_ORDER, LocalMediaItem::title)
+    }
+
     private fun showSortDialog() {
-        val options = arrayOf(
+        val options = mutableListOf(
             getString(R.string.local_media_sort_title),
             getString(R.string.local_media_sort_artist),
             getString(R.string.local_media_sort_album),
             getString(R.string.local_media_sort_folder),
             getString(R.string.local_media_sort_recent)
         )
+        if (LocalMediaRecommendationOrder.allowed(requireContext())) {
+            options.add(getString(R.string.local_media_sort_recommended_history))
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.local_media_sort)
-            .setSingleChoiceItems(options, sort.ordinal) { dialog, which ->
-                sort = Sort.values()[which]
+            .setSingleChoiceItems(options.toTypedArray(), sort.ordinal.takeIf { it < options.size } ?: Sort.TITLE.ordinal) { dialog, which ->
+                sort = Sort.entries[which]
                 view?.findViewById<Chip>(R.id.localMediaSort)?.text = options[which]
-                updateList()
+                if (sort == Sort.RECOMMENDED) {
+                    refreshRecommendationOrder()
+                } else {
+                    clearRecommendationOrder()
+                    updateList()
+                }
                 dialog.dismiss()
             }.show()
     }
