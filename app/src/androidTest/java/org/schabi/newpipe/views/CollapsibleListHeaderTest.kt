@@ -21,9 +21,9 @@ import org.schabi.newpipe.about.AboutActivity
 @RunWith(AndroidJUnit4::class)
 class CollapsibleListHeaderTest {
     @Test
-    fun playlistAndChannelControlsCollapseAndReappearOnNestedVerticalScroll() {
+    fun playlistChannelAndSearchControlsCollapseAndReappearOnNestedVerticalScroll() {
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
-            for (layout in listOf(R.layout.fragment_playlist, R.layout.fragment_channel_tab)) {
+            for (layout in listOf(R.layout.fragment_playlist, R.layout.fragment_channel_tab, R.layout.fragment_search)) {
                 scenario.onActivity { activity ->
                     val root = LayoutInflater.from(activity).inflate(layout, null) as CoordinatorLayout
                     val header = root.findViewById<CollapsibleListHeader>(R.id.list_controls_header)
@@ -37,6 +37,15 @@ class CollapsibleListHeaderTest {
                         assertEquals(header.bottom, viewport.top)
                         assertEquals(root.height, viewport.bottom)
                         assertEquals(root.height - header.bottom, viewport.measuredHeight)
+                    }
+                    if (layout == R.layout.fragment_search) {
+                        root.findViewById<View>(R.id.podcast_search_notice).visibility = View.VISIBLE
+                        root.findViewById<View>(R.id.deep_search_controls).visibility = View.VISIBLE
+                        root.findViewById<View>(R.id.correct_suggestion).visibility = View.GONE
+                        root.findViewById<View>(R.id.search_meta_info_text_view).visibility = View.GONE
+                        root.findViewById<View>(R.id.search_meta_info_separator).visibility = View.GONE
+                        assertTrue(root.findViewById<View>(R.id.suggestions_panel).parent === root)
+                        assertTrue(root.findViewById<View>(R.id.error_panel).parent === root)
                     }
                     val scroller = root.findViewById<View>(R.id.history_date_fast_scroller)
                     root.findViewById<View>(R.id.history_date_jump_button)?.visibility = View.VISIBLE
