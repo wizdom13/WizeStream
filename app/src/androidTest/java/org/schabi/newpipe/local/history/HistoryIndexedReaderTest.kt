@@ -60,6 +60,10 @@ class HistoryIndexedReaderTest {
         }
         val reader = HistoryIndexedReader(dao, profile)
         val full = dao.getStatisticsForProfile(profile).blockingFirst()
+        // The streaming projection must be identical to Room's existing mapped result.
+        val projected = mutableListOf<org.schabi.newpipe.database.history.model.HistoryIndexRow>()
+        dao.visitStatisticsIndexForProfile(profile, Long.MIN_VALUE, Long.MAX_VALUE, projected::add)
+        assertEquals(dao.getStatisticsIndexForProfile(profile).blockingGet(), projected)
         val criteria = listOf(
             HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE),
             HistorySelectionCriteria("", "éDi", Long.MIN_VALUE, Long.MAX_VALUE),
