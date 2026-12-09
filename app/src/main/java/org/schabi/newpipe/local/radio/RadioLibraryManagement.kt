@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.local.radio
 
+import android.content.ActivityNotFoundException
 import android.content.DialogInterface
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
@@ -29,6 +31,36 @@ internal class RadioLibraryManagement(
 ) {
     private var dialog: AlertDialog? = null
     private var dialogProfile: String? = null
+    private var artworkTarget: Pair<String, String>? = null
+    private val imagePicker = fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = artworkTarget
+        artworkTarget = null
+        if (uri == null || target == null || !ownsProfile(target.first)) return@registerForActivityResult
+        val context = fragment.requireContext().applicationContext
+        change(target.first) { store ->
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open artwork")
+            input.use { store.replaceArtwork(target.second, it) }
+        }
+    }
+
+    fun chooseArtwork(station: RadioStation, target: String) {
+        if (!ownsProfile(target) || !station.canEditSavedMetadata || artworkTarget != null) return
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(fragment.requireContext())) return
+        artworkTarget = target to station.url
+        try {
+            imagePicker.launch("image/*")
+        } catch (_: ActivityNotFoundException) {
+            artworkTarget = null
+            Toast.makeText(fragment.requireContext(), R.string.radio_saved_change_failed, Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            artworkTarget = null
+            Toast.makeText(fragment.requireContext(), R.string.radio_saved_change_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun removeArtwork(url: String, target: String) = change(target) { it.removeArtwork(url) }
+
+    fun favorite(station: RadioStation, favorite: Boolean, target: String) = change(target) { it.setFavorite(station, favorite) }
 
     fun onViewCreated() {
         (fragment.requireActivity() as MenuHost).addMenuProvider(
@@ -56,12 +88,14 @@ internal class RadioLibraryManagement(
 
     fun checkProfile() {
         if (dialogProfile?.let { !ownsProfile(it) } == true) onDestroyView()
+        if (artworkTarget?.let { !ownsProfile(it.first) } == true) artworkTarget = null
     }
 
     fun onDestroyView() {
         dialog?.dismiss()
         dialog = null
         dialogProfile = null
+        artworkTarget = null
     }
 
     fun showEdit(station: RadioStation, target: String) {
@@ -137,6 +171,8 @@ internal class RadioLibraryManagement(
             val saved = try {
                 withContext(Dispatchers.IO) { write(RadioStationStore(context, target)) }
             } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
                 null
             }
             if (!ownsProfile(target)) return@launch
