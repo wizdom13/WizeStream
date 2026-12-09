@@ -42,8 +42,10 @@ object QueueRecoveryUi {
         if (!available(activity)) return
         val owner = ProfileManager.getActiveProfileId(activity)
         val epoch = QueueRecovery.generation.get()
+        val ticket = IncognitoMode.capturePublicSession(activity)
         fun valid() = !activity.isFinishing && !activity.isDestroyed && available(activity) &&
-            epoch == QueueRecovery.generation.get() && owner == ProfileManager.getActiveProfileId(activity)
+            epoch == QueueRecovery.generation.get() && owner == ProfileManager.getActiveProfileId(activity) &&
+            IncognitoMode.isPublicSessionCurrent(activity, ticket)
         QueueRecovery.load(activity.applicationContext, owner) { snapshots ->
             if (!valid()) return@load
             if (snapshots.isEmpty()) {
@@ -62,6 +64,7 @@ object QueueRecoveryUi {
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.queue_recovery_title)
                 .setItems(labels) { _, index ->
+                    if (!valid()) return@setItems
                     MaterialAlertDialogBuilder(activity)
                         .setTitle(R.string.queue_recovery_title)
                         .setMessage(R.string.queue_recovery_confirm)
