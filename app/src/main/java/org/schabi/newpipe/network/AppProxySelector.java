@@ -170,6 +170,11 @@ public final class AppProxySelector extends ProxySelector {
 
     @NonNull
     private ProxyConfiguration readConfiguration() {
+        final SavedProxyActivation.Route saved = SavedProxyActivation.read(context);
+        if (saved != null) {
+            return new ProxyConfiguration(saved.getType(), saved.getHost(), saved.getPort(),
+                    saved.getUsername(), saved.getPassword());
+        }
         final String mode = preferences.getString(context.getString(R.string.proxy_mode_key),
                 context.getString(R.string.proxy_mode_disabled_value));
         final String host = preferences.getString(context.getString(R.string.proxy_host_key), "");
