@@ -113,8 +113,12 @@ public class HistoryRecordManager {
             return Maybe.empty();
         }
 
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
         return Maybe.fromCallable(() -> {
+            if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)) {
+                return null;
+            }
             final StreamEntity stream;
             final long duration;
             // Duration will not exist if the item was loaded with fast mode, so fetch it if empty
@@ -135,7 +139,8 @@ public class HistoryRecordManager {
 
             // Resolve metadata before taking the database write lock.
             return database.runInTransaction(() -> {
-                if (IncognitoMode.isEnabled(sharedPreferences)
+                if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
+                        || !isStreamHistoryEnabled()
                         || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                     return null;
                 }
@@ -170,8 +175,12 @@ public class HistoryRecordManager {
                 }
             });
         }).subscribeOn(Schedulers.io())
-                .doOnSuccess(ignored -> RecommendationWorkDispatcher.manuallySetWatched(
-                        recommendationContext, info, true, profileId));
+                .doOnSuccess(ignored -> {
+                    if (IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)) {
+                        RecommendationWorkDispatcher.manuallySetWatched(
+                                recommendationContext, info, true, profileId);
+                    }
+                });
     }
 
     /**
@@ -184,9 +193,11 @@ public class HistoryRecordManager {
         if (!item.isLocalMedia() || !isStreamHistoryEnabled()) {
             return Maybe.empty();
         }
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
-                if (IncognitoMode.isEnabled(sharedPreferences)
+                if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
+                        || !isStreamHistoryEnabled()
                         || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                     return null;
                 }
@@ -211,9 +222,11 @@ public class HistoryRecordManager {
             return Maybe.empty();
         }
 
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
-                if (IncognitoMode.isEnabled(sharedPreferences)
+                if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
+                        || !isStreamHistoryEnabled()
                         || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                     return null;
                 }
@@ -249,9 +262,11 @@ public class HistoryRecordManager {
         if ((!item.isLocalMedia() && !item.isLiveTv()) || !isStreamHistoryEnabled()) {
             return Maybe.empty();
         }
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
-            if (!isStreamHistoryEnabled()
+            if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
+                    || !isStreamHistoryEnabled()
                     || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                 return null;
             }
@@ -401,9 +416,8 @@ public class HistoryRecordManager {
         if (canonicalSearch.isEmpty()) {
             return Maybe.empty();
         }
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         final OffsetDateTime currentTime = OffsetDateTime.now(ZoneOffset.UTC);
-        RecommendationWorkDispatcher.searched(
-                recommendationContext, serviceId, canonicalSearch, profileId);
         final SearchHistoryEntry newEntry = new SearchHistoryEntry(
                 currentTime,
                 serviceId,
@@ -413,7 +427,8 @@ public class HistoryRecordManager {
         );
 
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
-                if (IncognitoMode.isEnabled(sharedPreferences)
+                if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
+                        || !isSearchHistoryEnabled()
                         || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                     return null;
                 }
@@ -424,7 +439,13 @@ public class HistoryRecordManager {
                     currentTime.toInstant().toEpochMilli()
             );
             return searchHistoryTable.insert(newEntry);
-        })).subscribeOn(Schedulers.io());
+        })).subscribeOn(Schedulers.io())
+                .doOnSuccess(ignored -> {
+                    if (IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)) {
+                        RecommendationWorkDispatcher.searched(
+                                recommendationContext, serviceId, canonicalSearch, profileId);
+                    }
+                });
     }
 
     public Single<Integer> deleteSearchHistory(final String search) {
@@ -468,33 +489,37 @@ public class HistoryRecordManager {
     ///////////////////////////////////////////////////////
 
     public Maybe<StreamStateEntity> loadStreamState(final PlayQueueItem queueItem) {
-        if (StreamTypeUtil.isLiveStream(queueItem.getStreamType())
-                || IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(queueItem.getStreamType())) {
             return Maybe.empty();
         }
-        final Single<Long> streamId = queueItem.isLocalMedia()
-                ? Single.fromCallable(() -> streamTable.upsert(new StreamEntity(queueItem)))
-                : queueItem.getStream().map(info -> streamTable.upsert(new StreamEntity(info)));
-        return streamId
-                .flatMapPublisher(streamUid ->
-                        streamStateTable.getStateForProfile(profileId, streamUid))
-                .firstElement()
-                .flatMap(list -> list.isEmpty() ? Maybe.empty() : Maybe.just(list.get(0)))
-                .filter(state -> state.isValid(queueItem.getDuration()))
-                .subscribeOn(Schedulers.io());
+        return loadExistingStreamState(queueItem.getServiceId(), queueItem.getUrl(),
+                queueItem.getDuration());
     }
 
     public Maybe<StreamStateEntity> loadStreamState(final StreamInfo info) {
-        if (StreamTypeUtil.isLiveStream(info.getStreamType())
-                || IncognitoMode.isEnabled(sharedPreferences)) {
+        if (StreamTypeUtil.isLiveStream(info.getStreamType())) {
             return Maybe.empty();
         }
-        return Single.fromCallable(() -> streamTable.upsert(new StreamEntity(info)))
-                .flatMapPublisher(streamId ->
-                        streamStateTable.getStateForProfile(profileId, streamId))
-                .firstElement()
-                .flatMap(list -> list.isEmpty() ? Maybe.empty() : Maybe.just(list.get(0)))
-                .filter(state -> state.isValid(info.getDuration()))
+        return loadExistingStreamState(info.getServiceId(), info.getUrl(), info.getDuration());
+    }
+
+    // Resume lookup is read-only: an unopened or private stream must not create metadata.
+    private Maybe<StreamStateEntity> loadExistingStreamState(final int serviceId,
+                                                             final String url,
+                                                             final long duration) {
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
+        if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)) {
+            return Maybe.empty();
+        }
+        return Maybe.<StreamStateEntity>fromCallable(() -> database.runInTransaction(() -> {
+            if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)) {
+                return null;
+            }
+            final StreamEntity stream = streamTable.getStreamDirect(serviceId, url);
+            return stream == null ? null
+                    : streamStateTable.getStateDirectForProfile(profileId, stream.getUid());
+        })).filter(state -> state.isValid(duration)
+                && IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket))
                 .subscribeOn(Schedulers.io());
     }
 
@@ -503,8 +528,9 @@ public class HistoryRecordManager {
                 || IncognitoMode.isEnabled(sharedPreferences)) {
             return Completable.complete();
         }
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         return Completable.fromAction(() -> database.runInTransaction(() -> {
-            if (IncognitoMode.isEnabled(sharedPreferences)
+            if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
                     || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                 return;
             }
@@ -535,8 +561,9 @@ public class HistoryRecordManager {
                 || IncognitoMode.isEnabled(sharedPreferences)) {
             return Completable.complete();
         }
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         return Completable.fromAction(() -> database.runInTransaction(() -> {
-            if (IncognitoMode.isEnabled(sharedPreferences)
+            if (!IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
                     || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                 return;
             }

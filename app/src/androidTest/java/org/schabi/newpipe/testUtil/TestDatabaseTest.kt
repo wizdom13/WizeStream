@@ -17,10 +17,12 @@ import org.junit.runners.model.Statement
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.history.HistoryRecordManager
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.profiles.ProfileManager
 
 class TestDatabaseTest {
     @get:Rule
@@ -93,7 +95,12 @@ class TestDatabaseTest {
                 assertOriginalDatabaseRestored()
                 val nextItem = PlayQueueItem.localMedia("Next playback", "file:///fixture-$index.mp4", 60, "", "", "", "video/mp4", -1, true, null)
                 assertNull(HistoryRecordManager(context).loadStreamState(nextItem).blockingGet())
-                assertEquals("Next playback", originalDatabase.database.streamDAO().getStreamDirect(nextItem.serviceId, nextItem.url)?.title)
+                assertNull(originalDatabase.database.streamDAO().getStreamDirect(nextItem.serviceId, nextItem.url))
+                val streamId = originalDatabase.database.streamDAO().upsert(StreamEntity(nextItem))
+                originalDatabase.database.streamStateDAO().upsert(
+                    StreamStateEntity(streamId, 30_000L, ProfileManager.getActiveProfileId(context))
+                )
+                assertEquals(30_000L, HistoryRecordManager(context).loadStreamState(nextItem).blockingGet()?.progressMillis)
             }
         } finally {
             preferences.edit().apply {
