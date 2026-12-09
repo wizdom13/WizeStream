@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_manage_playlists">Manage playlists</string>
+    <string name="tv_directory_only">Directory channels only (IPTV-org and Free-TV)</string>
+    <string name="tv_copy_playlist_url">Copy playlist URL</string>
+    <string name="tv_playlist_url_copied">Playlist URL copied</string>
+</resources>
