@@ -45,6 +45,9 @@ internal class PluginSandboxRuntimeDispatch(private val context: Context) : Auto
         val parsed = PluginManifest.parse(request.manifest)
         require(parsed.isApiCompatible && parsed.minAndroidSdk <= Build.VERSION.SDK_INT)
         require(parsed.entryClass.length in 1..512 && parsed.entryClass.none(Char::isISOControl))
+        val permissions = PluginSandboxPermissions.parse(parsed, request.manifest)
+        require(permissions.preferences.containsAll(request.preferences.keys))
+        parsed.login?.key?.let { require(it !in request.preferences.keys) }
         setup = request
         manifest = parsed
         return true
@@ -64,9 +67,11 @@ internal class PluginSandboxRuntimeDispatch(private val context: Context) : Auto
         NewPipe.init(adapter)
         val loader = PluginSandboxInMemoryLoader.create(context, parsed, input.bytes)
         val prefs = object : PluginPreferences {
-            private val defaults = parsed.settings.associate { it.key to it.defaultValue }
-            override fun getString(key: String): String? = defaults[key]
-            override fun getBoolean(key: String): Boolean = defaults[key].equals("true", ignoreCase = true)
+            private val values = parsed.settings.filter { it.key != parsed.login?.key }.associate {
+                it.key to it.defaultValue
+            } + request.preferences
+            override fun getString(key: String): String? = values[key]
+            override fun getBoolean(key: String): Boolean = values[key].equals("true", ignoreCase = true)
             override fun putString(key: String, value: String?) = throw UnsupportedOperationException("Isolated preferences are read-only")
             override fun putBoolean(key: String, value: Boolean) = throw UnsupportedOperationException("Isolated preferences are read-only")
             override fun addChangeListener(listener: PluginPreferences.ChangeListener) = Unit
