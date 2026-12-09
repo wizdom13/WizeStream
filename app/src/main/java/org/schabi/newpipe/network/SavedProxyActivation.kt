@@ -74,6 +74,7 @@ internal object SavedProxyActivation {
     }
 
     /** Null explicitly returns to legacy routing. Call from a background thread. */
+    @Synchronized
     fun select(context: Context, id: String?): Boolean {
         val app = context.applicationContext
         if (id != null && SavedProxyEndpointStore(app).read().none { it.id == id }) return false
@@ -82,6 +83,51 @@ internal object SavedProxyActivation {
         val saved = editor.commit()
         AppProxySelector.refreshInstalled()
         return saved
+    }
+
+    /** Edit only an inactive endpoint so the active route is never changed implicitly. */
+    @Synchronized
+    fun editInactive(
+        context: Context,
+        id: String,
+        protocol: SavedProxyEndpoint.Protocol,
+        host: String,
+        port: Int,
+        username: String
+    ): Boolean {
+        val app = context.applicationContext
+        if (selectedId(app) == id) return false
+        val replacement = SavedProxyEndpointStore(app).replaceConnection(id, protocol, host, port, username)
+            ?: return false
+        if (replacement.id == id) return true
+        // The replacement is already committed under a new ID. Even if cleanup fails,
+        // no route can acquire the old credential through the new endpoint.
+        return try {
+            ProxyCredentialStore(app, id).clearPassword()
+        } finally {
+            AppProxySelector.refreshInstalled()
+        }
+    }
+
+    @Synchronized
+    fun updatePassword(context: Context, id: String, password: String): Boolean {
+        val app = context.applicationContext
+        if (SavedProxyEndpointStore(app).read().none { it.id == id }) return false
+        val saved = ProxyCredentialStore(app, id).savePassword(password)
+        if (saved) AppProxySelector.refreshInstalled()
+        return saved
+    }
+
+    @Synchronized
+    fun removeInactive(context: Context, id: String): Boolean {
+        val app = context.applicationContext
+        if (selectedId(app) == id) return false
+        val store = SavedProxyEndpointStore(app)
+        if (store.read().none { it.id == id }) return false
+        if (!ProxyCredentialStore(app, id).clearPassword()) return false
+        val removed = store.remove(id)
+        if (removed) AppProxySelector.refreshInstalled()
+        return removed
     }
 
     internal fun resolve(

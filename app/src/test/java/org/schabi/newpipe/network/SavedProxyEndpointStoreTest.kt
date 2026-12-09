@@ -42,6 +42,29 @@ class SavedProxyEndpointStoreTest {
     }
 
     @Test
+    fun changedConnectionGetsFreshCredentialIdentityWithoutChangingOrder() {
+        val store = SavedProxyEndpointStore(temporary.newFolder().resolve("proxies.json"))
+        val first = store.add("Work", SavedProxyEndpoint.Protocol.HTTP, "proxy.example.org", 8080, "account")
+        val second = store.add("Travel", SavedProxyEndpoint.Protocol.HTTP, "other.example.org", 8080)
+        val same = requireNotNull(store.replaceConnection(first.id, first.protocol, "PROXY.EXAMPLE.ORG", first.port, first.username))
+        assertEquals(first.id, same.id)
+
+        val changed = requireNotNull(store.replaceConnection(first.id, SavedProxyEndpoint.Protocol.SOCKS5, "new.example.org", 1080, "new-user"))
+        assertNotEquals(first.id, changed.id)
+        assertEquals(first.name, changed.name)
+        assertEquals(listOf(changed.id, second.id), store.read().map { it.id })
+        assertEquals(SavedProxyEndpoint.Protocol.SOCKS5, changed.protocol)
+        assertEquals("new.example.org", changed.host)
+        assertEquals(1080, changed.port)
+        assertEquals("new-user", changed.username)
+        assertEquals(null, store.replaceConnection(first.id, first.protocol, first.host, first.port, first.username))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.replaceConnection(changed.id, changed.protocol, "https://invalid.example.org", changed.port, changed.username)
+        }
+        assertEquals(listOf(changed.id, second.id), store.read().map { it.id })
+    }
+
+    @Test
     fun rejectsInvalidHostsPortsAndLabelsWithoutChangingSavedEntries() {
         val store = SavedProxyEndpointStore(temporary.newFolder().resolve("proxies.json"))
         val saved = store.add("Valid", SavedProxyEndpoint.Protocol.HTTP, "localhost", 3128)

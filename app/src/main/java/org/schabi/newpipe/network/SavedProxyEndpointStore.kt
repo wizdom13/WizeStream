@@ -40,6 +40,28 @@ internal class SavedProxyEndpointStore internal constructor(file: File) {
         true
     }
 
+    /** Keep order, but give changed connection details a new, empty credential identity. */
+    fun replaceConnection(
+        id: String,
+        protocol: SavedProxyEndpoint.Protocol,
+        host: String,
+        port: Int,
+        username: String
+    ): SavedProxyEndpoint? = synchronized(lock) {
+        val current = readLocked()
+        val index = current.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val old = current[index]
+        val replacement = SavedProxyEndpoint.new(old.name, protocol, host, port, username)
+        if (old.protocol == replacement.protocol && old.host == replacement.host &&
+            old.port == replacement.port && old.username == replacement.username
+        ) {
+            return old
+        }
+        writeLocked(current.toMutableList().apply { set(index, replacement) })
+        replacement
+    }
+
     // Endpoint removal and credential cleanup are coordinated by the manager before this method
     // is exposed to users. Never recycle an old endpoint ID or modify the legacy password here.
     fun remove(id: String): Boolean = synchronized(lock) {
