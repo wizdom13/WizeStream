@@ -513,7 +513,9 @@ public abstract class PlayQueue implements Serializable {
         streams.add(0, currentItem);
         queueIndex.set(0);
 
-        history.add(currentItem);
+        if (history.isEmpty() || history.get(history.size() - 1) != currentItem) {
+            history.add(currentItem);
+        }
 
         broadcast(new ReorderEvent(originalIndex, 0));
     }
@@ -573,8 +575,10 @@ public abstract class PlayQueue implements Serializable {
         } else {
             queueIndex.set(0);
         }
-        if (streams.size() > queueIndex.get()) {
-            history.add(streams.get(queueIndex.get()));
+        final PlayQueueItem selected = getItem();
+        if (selected != null && (history.isEmpty()
+                || history.get(history.size() - 1) != selected)) {
+            history.add(selected);
         }
 
         broadcast(new ReorderEvent(originIndex, queueIndex.get()));
