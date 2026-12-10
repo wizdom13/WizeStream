@@ -13,6 +13,7 @@ import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 public class ManagedMediaSourcePlaylist {
     @NonNull
     private final ConcatenatingMediaSource internalSource;
+    private final ResolvedSourceSlots resolved = new ResolvedSourceSlots();
 
     public ManagedMediaSourcePlaylist() {
         internalSource = new ConcatenatingMediaSource(/*isPlaylistAtomic=*/false,
@@ -72,7 +73,9 @@ public class ManagedMediaSourcePlaylist {
      * @param source {@link ManagedMediaSource} to append
      */
     public synchronized void append(@NonNull final ManagedMediaSource source) {
+        final int index = internalSource.getSize();
         internalSource.addMediaSource(source);
+        resolved.replace(index, source != PlaceholderMediaSource.COPY);
     }
 
     /**
@@ -88,6 +91,7 @@ public class ManagedMediaSourcePlaylist {
         }
 
         internalSource.removeMediaSource(index);
+        resolved.remove(index);
     }
 
     /**
@@ -108,6 +112,7 @@ public class ManagedMediaSourcePlaylist {
         }
 
         internalSource.moveMediaSource(source, target);
+        resolved.move(source, target);
     }
 
     /**
@@ -174,5 +179,16 @@ public class ManagedMediaSourcePlaylist {
         // Because of the above race condition, it is thus only safe to synchronize the player
         // in the finalizing action AFTER the removal is complete and the timeline has changed.
         internalSource.removeMediaSource(index, handler, finalizingAction);
+        resolved.replace(index, source != PlaceholderMediaSource.COPY);
+    }
+
+    /**
+     * Retire expensive off-window sources without changing the logical queue indices.
+     * @param retained indices whose resolved sources must be preserved
+     */
+    public synchronized void pruneResolvedSources(@NonNull final java.util.Set<Integer> retained) {
+        for (final int index : resolved.outside(retained)) {
+            invalidate(index, null, null);
+        }
     }
 }
