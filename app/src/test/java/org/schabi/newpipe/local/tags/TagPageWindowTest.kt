@@ -19,7 +19,7 @@ class TagPageWindowTest {
         assertEquals(500, window.size)
         assertEquals(3, window.retainedPages)
         assertNull(window.item(0))
-        assertEquals("00099", window.after(1))
+        assertEquals("00099", window.after(1)?.tagKey)
         assertTrue(window.accept(0, rows(0)))
         assertEquals("00000", window.item(0)?.tagKey)
         assertFalse(window.accept(1, rows(101)))
