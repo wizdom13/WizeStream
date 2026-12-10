@@ -142,10 +142,12 @@ class CommentTranslationSessionTest {
         val method = CommentTranslationBackend::class.java.getDeclaredMethod(
             "translateWithSession",
             Translator::class.java,
-            CommentTranslationRequest::class.java
+            CommentTranslationRequest::class.java,
+            TranslationAdmission.Lease::class.java
         ).apply { isAccessible = true }
+        val lease = checkNotNull(TranslationAdmission().tryAcquire())
         try {
-            method.invoke(CommentTranslationBackend, translator, request)
+            method.invoke(CommentTranslationBackend, translator, request, lease)
         } catch (failure: InvocationTargetException) {
             throw failure.targetException
         }
