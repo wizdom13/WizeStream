@@ -849,7 +849,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         if (!isPlaylistListFiltered()) {
             actions.add(separator);
         }
-        new MaterialAlertDialogBuilder(requireContext())
+        PlaylistActionMenu.builder(requireContext(), item.getOrderingName())
                 .setItems(actions.toArray(new String[0]), (dialog, which) -> {
                     final String selected = actions.get(which);
                     if (handlePlaylistAction(selected, action ->
@@ -922,7 +922,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             }
         };
 
-        new MaterialAlertDialogBuilder(requireContext())
+        PlaylistActionMenu.builder(requireContext(), selectedItem.getOrderingName())
                 .setItems(items.toArray(new String[0]), action)
                 .show();
     }
