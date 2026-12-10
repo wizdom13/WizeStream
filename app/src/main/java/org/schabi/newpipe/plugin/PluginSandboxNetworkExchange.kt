@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.plugin
 
+import androidx.media3.datasource.DataSource
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -39,6 +40,7 @@ internal class PluginSandboxNetworkExchange(
 
     private val lock = Any()
     private val calls = mutableSetOf<Call>()
+    private val mediaCalls = mutableSetOf<Call>()
     private var closed = false
 
     private val client = OkHttpClient.Builder()
@@ -79,6 +81,41 @@ internal class PluginSandboxNetworkExchange(
         }
         .build()
 
+    // Same credential isolation, DNS admission, network interceptors and redirect policy;
+    // media must stream instead of materializing the extractor's bounded response body.
+    private val mediaClient by lazy {
+        client.newBuilder().callTimeout(0, TimeUnit.MILLISECONDS)
+            .readTimeout(10, TimeUnit.SECONDS).build()
+    }
+
+    internal fun mediaFactory(): DataSource.Factory = PluginSandboxMediaTransport.factory(
+        ::allowsMediaRequest,
+        ::newMediaCall,
+        ::releaseMediaCall
+    )
+
+    private fun allowsMediaRequest(method: String, url: String): Boolean = synchronized(lock) {
+        !closed && policy.allowsNetwork(method, url) && directRouteAllowed(URI(url))
+    }
+
+    private fun newMediaCall(request: Request): Call = synchronized(lock) {
+        checkCurrent()
+        if (!allowsMediaRequest(request.method, request.url.toString()) || mediaCalls.size >= MAX_MEDIA_CALLS) {
+            throw IOException("Plugin media route denied or busy")
+        }
+        val clean = request.newBuilder()
+            .removeHeader("Cookie")
+            .removeHeader("Authorization")
+            .removeHeader("Proxy-Authorization")
+            .build()
+        mediaClient.newCall(clean).also { mediaCalls.add(it) }
+    }
+
+    private fun releaseMediaCall(call: Call) {
+        synchronized(lock) { mediaCalls.remove(call) }
+        call.cancel()
+    }
+
     /** Bounded read-only exchange. Redirect targets must be separately admitted by the host. */
     @Throws(IOException::class)
     fun execute(method: String, url: String): Result {
@@ -117,7 +154,7 @@ internal class PluginSandboxNetworkExchange(
         val pending = synchronized(lock) {
             closed = true
             policy.revoke()
-            calls.toList()
+            (calls + mediaCalls).toList().also { mediaCalls.clear() }
         }
         pending.forEach(Call::cancel)
         client.connectionPool.evictAll()
@@ -125,6 +162,7 @@ internal class PluginSandboxNetworkExchange(
 
     companion object {
         private const val MAX_IN_FLIGHT = 2
+        private const val MAX_MEDIA_CALLS = 8
         internal const val MAX_BODY_BYTES = 128 * 1024
 
         internal fun readBounded(input: InputStream): ByteArray {

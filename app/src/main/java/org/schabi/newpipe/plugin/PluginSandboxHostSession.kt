@@ -53,6 +53,7 @@ internal class PluginSandboxHostSession private constructor(
     private val connected = CountDownLatch(1)
     private val remote = AtomicReference<IBinder?>()
     private val broker = AtomicReference<PluginSandboxNetworkChannel?>()
+    private val mediaExchange = AtomicReference<PluginSandboxNetworkExchange?>()
     private val extractorIds = AtomicLong()
     private val protocol = AtomicLong()
     private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
@@ -121,8 +122,10 @@ internal class PluginSandboxHostSession private constructor(
         val exchange = PluginSandboxNetworkExchange(policy, identity.generation, ::directRouteAllowed, login = credential)
         val channel = PluginSandboxNetworkChannel(identity.generation, uid, exchange)
         broker.set(channel)
+        mediaExchange.set(exchange)
         if (closed.get()) {
             broker.getAndSet(null)?.close()
+            mediaExchange.getAndSet(null)?.close()
             throw IOException("Isolated plugin session retired")
         }
         transact(PluginSandboxSessionWire.TRANSACT_PREPARE, {
@@ -179,6 +182,17 @@ internal class PluginSandboxHostSession private constructor(
         } catch (error: Exception) {
             close()
             throw error
+        }
+    }
+
+    /** The caller must keep this session alive until Media3 releases all its sources. */
+    @WorkerThread
+    fun playback(): PluginSandboxPlayback {
+        requireWorker()
+        checkCurrent()
+        val exchange = mediaExchange.get() ?: throw IOException("Isolated plugin media session unavailable")
+        return PluginSandboxPlayback(exchange.mediaFactory()) {
+            policy.allowsNetwork("GET", it) && directRouteAllowed(URI(it))
         }
     }
 
@@ -245,6 +259,7 @@ internal class PluginSandboxHostSession private constructor(
         if (!closed.compareAndSet(false, true)) return
         ledger.retire()
         broker.getAndSet(null)?.close()
+        mediaExchange.getAndSet(null)?.close()
         remote.set(null)
         connected.countDown()
         preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
