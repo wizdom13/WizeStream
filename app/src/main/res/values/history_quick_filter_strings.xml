@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_sort_control_description">Sort: %1$s</string>
+</resources>
