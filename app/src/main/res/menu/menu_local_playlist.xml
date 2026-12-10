@@ -24,6 +24,13 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_item_finish_playlist_edit"
+        android:icon="@drawable/ic_done"
+        android:title="@string/playlist_edit_done"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/menu_item_sort_playlist"
         android:icon="@drawable/ic_sort"
         android:title="@string/local_playlist_sort_title"

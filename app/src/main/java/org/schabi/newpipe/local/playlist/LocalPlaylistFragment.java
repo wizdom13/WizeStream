@@ -306,26 +306,15 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
             }
         });
 
-        editToggle = requireView().findViewById(R.id.playlist_edit_toggle);
-        selectMove = requireView().findViewById(R.id.collection_select_move);
+        editToggle = headerBinding.playlistEditToggle;
+        selectMove = headerBinding.collectionSelectMove;
         headerBinding.playlistTitleView.setOnClickListener(view -> createRenameDialog());
         selectionController = new LocalPlaylistSelectionController(this, itemsList,
                 itemListAdapter, selectMove, playlistProfileId, () -> playlistId,
                 this::getSelectionItems,
                 () -> debounceSaver != null && debounceSaver.getIsModified(),
                 selectionSaveGate, this::saveImmediate, this::handleResult);
-        editToggle.setOnClickListener(view -> {
-            if (!selectionController.finishBeforeChange()) {
-                return;
-            }
-            captureUnfilteredItemsFromAdapter();
-            editMode = !editMode;
-            if (!editMode) {
-                applyPlaylistSearch();
-            }
-            updateEditMode();
-            requireActivity().invalidateOptionsMenu();
-        });
+        editToggle.setOnClickListener(view -> toggleEditMode());
         updateEditMode();
 
         itemTouchHelper = new ItemTouchHelper(getItemTouchCallback());
@@ -447,6 +436,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
         menu.findItem(R.id.menu_item_delete_playlist).setVisible(!useAsFrontPage);
         menu.findItem(R.id.menu_item_sort_playlist).setVisible(!editMode);
+        menu.findItem(R.id.menu_item_finish_playlist_edit).setVisible(editMode);
 
         final MenuItem searchItem = menu.findItem(R.id.menu_item_search_content);
         searchItem.setVisible(!useAsFrontPage);
@@ -465,6 +455,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     public void onPrepareOptionsMenu(@NonNull final Menu menu) {
         super.onPrepareOptionsMenu(menu);
         menu.findItem(R.id.menu_item_sort_playlist).setVisible(!editMode);
+        menu.findItem(R.id.menu_item_finish_playlist_edit).setVisible(editMode);
         menu.findItem(R.id.menu_item_learning_review).setVisible(
                 LearningDifficulty.isEnabled(requireContext())
                         && learningContentManager.isLocalPlaylistMarked(playlistId));
@@ -588,6 +579,12 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
+        if (item.getItemId() == R.id.menu_item_finish_playlist_edit) {
+            if (editMode) {
+                toggleEditMode();
+            }
+            return true;
+        }
         if (selectionController != null && !selectionController.finishBeforeChange()) {
             return true;
         }
@@ -1173,9 +1170,22 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     }
 
 
+    private void toggleEditMode() {
+        if (selectionController == null || !selectionController.finishBeforeChange()) {
+            return;
+        }
+        captureUnfilteredItemsFromAdapter();
+        editMode = !editMode;
+        if (!editMode) {
+            applyPlaylistSearch();
+        }
+        updateEditMode();
+        requireActivity().invalidateOptionsMenu();
+    }
+
     private void updateEditMode() {
-        if (selectMove != null) {
-            PlaylistCompactControls.update(requireView(), editMode);
+        if (selectMove != null && headerBinding != null) {
+            PlaylistCompactControls.update(headerBinding.getRoot(), editMode);
         }
         if (itemListAdapter != null) {
             itemListAdapter.setItemHandleEnabled(editMode && !isPlaylistFiltered());
