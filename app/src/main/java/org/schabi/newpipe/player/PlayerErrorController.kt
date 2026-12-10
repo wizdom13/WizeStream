@@ -41,6 +41,7 @@ import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOri
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.PlayerDataSource
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.resolver.PlaybackResolver
 import org.schabi.newpipe.player.resolver.VideoPlaybackResolver
@@ -55,6 +56,9 @@ internal class PlayerErrorController(
 ) {
     private var networkFailure: Pair<PlaybackException, PlaybackNetworkDiagnostics.Snapshot>? = null
     private val recoveryGuard = PlayerHttpErrorRecovery.RecoveryGuard()
+    private val background403Policy = Background403RecoveryPolicy()
+    private data class PendingBackground403(val queue: PlayQueue, val item: PlayQueueItem, val task: Runnable)
+    private var pendingBackground403: PendingBackground403? = null
     private val rejectedFormatRecoveryGuard = PlayerHttpErrorRecovery.OneShotRecoveryGuard()
     private val decoderRecoveryGuard = PlayerHttpErrorRecovery.OneShotRecoveryGuard()
     private val surfaceRecoveryGuard = PlayerHttpErrorRecovery.OneShotRecoveryGuard()
@@ -114,6 +118,7 @@ internal class PlayerErrorController(
         }
         if (InvidiousMediaOrigins.isBlockedOrigin(error)) {
             // A trust-policy denial cannot be fixed by retrying a URL or advancing the queue.
+            cancelPendingBackground403()
             player.saveStreamProgressState()
             cancelPendingMediaUrlRecovery()
             cancelPendingLiveSegmentRecovery()
@@ -211,6 +216,7 @@ internal class PlayerErrorController(
     fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
         livePreparationRecovery.onPlayWhenReadyChanged(playWhenReady)
         if (!playWhenReady) {
+            cancelPendingBackground403()
             liveUrlRecoveryHealth.reset()
             liveReadySince = null
             cancelPendingLiveStallRecovery()
@@ -229,6 +235,7 @@ internal class PlayerErrorController(
         val key = item?.let { "${it.serviceId}:${it.url}" }
         when (playbackState) {
             Media3Player.STATE_READY -> {
+                cancelPendingBackground403()
                 cancelPendingLiveStallRecovery()
                 if (item != null && !player.isNormalLive() && isYouTubeManifestLive(item) &&
                     player.exoPlayer.isCurrentMediaItemSeekable && player.exoPlayer.duration > 60_000L
@@ -349,6 +356,8 @@ internal class PlayerErrorController(
         networkFailure = null
         liveUrlRecoveryHealth.reset()
         livePreparationRecovery.reset()
+        cancelPendingBackground403()
+        background403Policy.reset()
         cancelPendingMediaUrlRecovery()
         cancelPendingLiveStallRecovery()
         cancelPendingLiveSegmentRecovery()
@@ -696,7 +705,13 @@ internal class PlayerErrorController(
         return true
     }
     private fun tryRecoverFromMediaUrlFailure(error: PlaybackException): Boolean {
-        val item = player.playQueue?.item ?: return false
+        val queue = player.playQueue ?: return false
+        val item = queue.item ?: return false
+        val pending = pendingBackground403
+        if (pending != null) {
+            if (pending.queue === queue && pending.item === item && background403Eligible(error, item)) return true
+            cancelPendingBackground403()
+        }
         if (!PlayerHttpErrorRecovery.isRecoverableMediaUrlFailure(error, item)) {
             return false
         }
@@ -710,6 +725,7 @@ internal class PlayerErrorController(
                     "${PlayerHttpErrorRecovery.RecoveryGuard.MAX_ATTEMPTS} attempts"
             )
             cancelPendingMediaUrlRecovery()
+            if (background403Eligible(error, item) && scheduleBackground403(queue, item, recoveryKey)) return true
             invalidateMediaCaches(item)
             recoveryGuard.reset()
             if (tryRecoverFromLiveDashHttpFailure(error, item) ||
@@ -766,6 +782,45 @@ internal class PlayerErrorController(
         pendingMediaUrlRecovery = recovery
         recoveryHandler.postDelayed(recovery, attempt.delayMillis)
         return true
+    }
+
+    private fun background403Eligible(error: PlaybackException, item: PlayQueueItem): Boolean {
+        val type = player.currentStreamInfo.orElse(null)?.streamType
+        return Background403RecoveryPolicy.eligible(
+            PlayerHttpErrorRecovery.findInvalidResponseCode(error),
+            PlayerHttpErrorRecovery.isYouTubeService(item.serviceId),
+            player.playbackPresentationMode == PlaybackPresentationMode.AUDIO_BACKGROUND,
+            type == StreamType.VIDEO_STREAM || type == StreamType.AUDIO_STREAM,
+            player.playWhenReady,
+            !player.isPlaybackBlockedByVpn()
+        ) && !item.isLocalMedia
+    }
+
+    private fun scheduleBackground403(queue: PlayQueue, item: PlayQueueItem, key: String): Boolean {
+        val attempt = background403Policy.acquire(key, SystemClock.elapsedRealtime()) ?: return false
+        player.setRecovery()
+        player.onBuffering()
+        val recovery = Runnable {
+            pendingBackground403 = null
+            if (player.playQueue !== queue || queue.item !== item || !player.playWhenReady ||
+                player.exoPlayerIsNull() || player.isPlaybackBlockedByVpn() ||
+                player.playbackPresentationMode != PlaybackPresentationMode.AUDIO_BACKGROUND
+            ) {
+                return@Runnable
+            }
+
+            Log.w(Player.TAG, "Refreshing background VOD after exhausted quick HTTP 403 retries (delayed attempt ${attempt.number})")
+            invalidateMediaCaches(item)
+            player.reloadPlayQueueManager()
+        }
+        pendingBackground403 = PendingBackground403(queue, item, recovery)
+        recoveryHandler.postDelayed(recovery, attempt.delayMillis)
+        return true
+    }
+
+    private fun cancelPendingBackground403() {
+        pendingBackground403?.task?.let(recoveryHandler::removeCallbacks)
+        pendingBackground403 = null
     }
 
     private fun tryRecoverFromRejectedYouTubeVideo(
