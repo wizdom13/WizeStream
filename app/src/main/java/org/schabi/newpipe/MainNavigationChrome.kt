@@ -27,7 +27,12 @@ internal class MainNavigationChrome(private val binding: ActivityMainBinding) {
         setHeight(toolbar.toolbarContextualSearchContainer.root, toolbarHeight)
 
         val privacyStatusHeight = if (toolbar.incognitoStatus.visibility == View.VISIBLE) toolbar.incognitoStatus.height else 0
-        val topMargin = (if (compact) toolbarHeight else defaultFragmentTopMargin) + privacyStatusHeight
+        val normalToolbarHeight = when {
+            toolbar.toolbar.visibility == View.GONE -> 0
+            compact -> toolbarHeight
+            else -> defaultFragmentTopMargin
+        }
+        val topMargin = normalToolbarHeight + privacyStatusHeight
         val fragmentParams = binding.fragmentHolder.layoutParams as ViewGroup.MarginLayoutParams
         if (fragmentParams.topMargin != topMargin) {
             fragmentParams.topMargin = topMargin

@@ -280,7 +280,22 @@ class PlaylistSelectionUiTest {
             assertMenuEnabled(R.string.playlist_copy_to_playlist, true)
             assertMenuEnabled(R.string.playlist_download_selected, false)
             savePreview("playlist-selection-local-media")
+            scenario.onActivity {
+                assertEquals(View.GONE, fragment.requireView().findViewById<View>(R.id.local_playlist_edit_controls).visibility)
+            }
+            // Back dismisses the overflow popup; it need not also finish contextual selection.
             pressBack()
+            if (selecting(scenario, fragment)) {
+                onView(withId(androidx.appcompat.R.id.action_mode_close_button)).perform(click())
+            }
+            waitFor { !selecting(scenario, fragment) }
+            waitFor {
+                var visible = false
+                scenario.onActivity {
+                    visible = isDisplayingAtLeast(90).matches(fragment.requireView().findViewById<View>(R.id.playlist_edit_toggle))
+                }
+                visible
+            }
             onView(withId(R.id.playlist_edit_toggle)).perform(click())
             onView(withId(R.id.playlist_edit_toggle)).perform(click())
             scenario.onActivity { fragment.setContextualSearchQuery("") }
