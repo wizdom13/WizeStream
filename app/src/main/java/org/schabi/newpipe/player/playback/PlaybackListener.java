@@ -57,6 +57,15 @@ public interface PlaybackListener {
     void onPlaybackSynchronize(@NonNull PlayQueueItem item, boolean wasBlocked);
 
     /**
+     * Identifies the actual engine source, rather than the requested queue index.
+     * @return the active source, or null if it is not safe to prune yet
+     */
+    @Nullable
+    default org.schabi.newpipe.player.mediasource.ManagedMediaSource activeManagedSource() {
+        return null;
+    }
+
+    /**
      * Requests the listener to resolve a stream info into a media source
      * according to the listener's implementation (background, popup or main video player).
      * <p>
