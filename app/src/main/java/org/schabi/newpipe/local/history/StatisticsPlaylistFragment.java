@@ -58,6 +58,7 @@ import org.schabi.newpipe.settings.HistorySettingsFragment;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 
 import java.time.LocalDate;
@@ -241,7 +242,10 @@ public class StatisticsPlaylistFragment
         if (!historyFilterOwner.isEmpty() && !historyFilterOwner.equals(profileId)) {
             selectedStreamFilters = "";
             historyQuickFiltersEnabled = true;
-            historyQuickFiltersCollapsed = false;
+        }
+        if (!historyFilterOwner.equals(profileId) || !IncognitoMode.isEnabled(requireContext())) {
+            historyQuickFiltersCollapsed = QuickFilterVisibilityPreferences.historyCollapsed(
+                    requireContext(), profileId);
         }
         historyFilterOwner = profileId;
     }
@@ -268,6 +272,8 @@ public class StatisticsPlaylistFragment
                     onHistoryViewChanged();
                 }, () -> {
                     historyQuickFiltersCollapsed = !historyQuickFiltersCollapsed;
+                    QuickFilterVisibilityPreferences.setHistoryCollapsed(requireContext(),
+                            recordManager.getProfileId(), historyQuickFiltersCollapsed);
                     HistoryQuickFilterControls.update(contentBinding, historyQuickFiltersEnabled,
                             historyQuickFiltersCollapsed);
                 });
