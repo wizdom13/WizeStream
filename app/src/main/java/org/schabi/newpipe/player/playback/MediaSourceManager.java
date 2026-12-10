@@ -186,6 +186,7 @@ public class MediaSourceManager {
 
         playQueueReactor.cancel();
         loaderReactor.dispose();
+        loadingItems.clear();
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -413,11 +414,17 @@ public class MediaSourceManager {
             }
 
             loadingItems.add(item);
-            final Disposable loader = getLoadedMediaSource(item)
-                    .observeOn(AndroidSchedulers.mainThread())
-                    /* No exception handling since getLoadedMediaSource guarantees nonnull return */
-                    .subscribe(mediaSource -> onMediaSourceReceived(item, mediaSource));
-            loaderReactor.add(loader);
+            if (!SourceLoadSubscriptions.subscribe(loaderReactor,
+                    getLoadedMediaSource(item).observeOn(AndroidSchedulers.mainThread()),
+                    mediaSource -> onMediaSourceReceived(item, mediaSource),
+                    error -> {
+                        loadingItems.remove(item);
+                        io.reactivex.rxjava3.plugins.RxJavaPlugins.onError(
+                                new io.reactivex.rxjava3.exceptions.OnErrorNotImplementedException(
+                                        error));
+                    })) {
+                loadingItems.remove(item);
+            }
         }
     }
 
