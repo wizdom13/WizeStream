@@ -16,6 +16,12 @@ class CompactPlaylistControlsLayout @JvmOverloads constructor(
             val actions = getChildAt(1)
             val labelParams = label.layoutParams as LayoutParams
             val actionParams = actions.layoutParams as LayoutParams
+            if (label.visibility == View.GONE) {
+                // A collapsed playlist filter row contains only end-aligned action buttons.
+                orientation = VERTICAL
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                return
+            }
             val natural = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             label.measure(natural, natural)
             if (actions.visibility != View.GONE) actions.measure(natural, natural)
