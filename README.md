@@ -123,18 +123,18 @@ release. See the [release history](docs/changelogs.md) and [published releases](
 for version-specific availability.
 
 The latest published release is
-[**WizeStream 1.63.0 (6 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.63.0),
-tagged at [`ad4d51ce`](https://github.com/wizdom13/WizeStream/tree/ad4d51ce7934ad8fc93041c5ec9e1a5d49ee1054),
-with Android version code **1063000**. See the
-[numbered release notes](docs/changelogs.md#wizestream-1630-1063000)
+[**WizeStream 1.64.0 (8 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.64.0),
+tagged at [`2808cc57`](https://github.com/wizdom13/WizeStream/tree/2808cc57481470de1dd95ff9965115eeaa534db8),
+with Android version code **1064000**. See the
+[numbered release notes](docs/changelogs.md#wizestream-1640-1064000)
 and [published releases](https://github.com/wizdom13/WizeStream/releases) for version-specific details.
 
 The existing comparison below remains pinned to its reviewed 1.59.0 snapshot. Changes
-merged to `pipe` after the 1.63.0 tag are development changes, not yet part of that release.
+merged to `pipe` after the 1.64.0 tag are development changes, not yet part of that release.
 
-The current source is being prepared as **WizeStream 1.64.0 (`1064000`)**, with
-[numbered release notes](docs/changelogs.md#wizestream-1640-1064000) dated 8 December 2026.
-**1.63.0 remains the latest published release.**
+The current source is being prepared as **WizeStream 1.65.0 (`1065000`)**, with
+[numbered release notes](docs/changelogs.md#wizestream-1650-1065000) dated 10 December 2026.
+**1.64.0 remains the latest published release.**
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
