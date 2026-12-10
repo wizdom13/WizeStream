@@ -107,6 +107,45 @@ class HistorySelectionAllocationTest {
     }
 
     @Test
+    fun chronologicalCursorPreservesLargeOrderedSelectionAndDates() {
+        val result = readCancellableChronologicalIndex { accept ->
+            repeat(67_000) { index -> accept(index.toLong(), -86_400_000L) }
+        }.blockingGet()
+
+        assertEquals(67_000, result.size)
+        assertEquals(listOf(0L, 1L, 2L), result.windowIds(0, 3))
+        assertEquals(listOf(66_998L, 66_999L), result.windowIds(66_998, 200))
+        assertEquals("1969-12-31", result.dateAt(66_999).toString())
+        readCancellableChronologicalIndex { }.test()
+            .assertValue { it.size == 0 }.assertComplete()
+    }
+
+    @Test
+    fun chronologicalCursorStopsOnDisposalAndPropagatesActiveErrors() {
+        val observer = TestObserver<HistorySelectionIndex>()
+        var visited = 0
+        var closed = false
+        readCancellableChronologicalIndex { accept ->
+            try {
+                repeat(67_000) { index ->
+                    visited++
+                    if (index == 5) observer.dispose()
+                    accept(index.toLong(), 0L)
+                }
+            } finally {
+                closed = true
+            }
+        }.subscribe(observer)
+        assertEquals(6, visited)
+        assertTrue(closed)
+        observer.assertNoValues().assertNoErrors().assertNotComplete()
+
+        val failure = IllegalStateException("fixture read failure")
+        readCancellableChronologicalIndex { throw failure }
+            .test().assertError(failure).assertNoValues()
+    }
+
+    @Test
     fun titleKeysUseUnicodeAndRetainLatestAccessTieBreaking() {
         val rows = listOf(row(1, "ÄLTER", 0), row(2, "Alpha", 1), row(3, "älter", 2))
         val result = HistorySelectionIndex.build(rows, criteria(), "TITLE")
