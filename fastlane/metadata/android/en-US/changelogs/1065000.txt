@@ -1,0 +1,1 @@
+Add compact History and playlist filters, contextual selection fixes, sidebar service controls, playlist titles and radio artwork. Improve queue recovery, History loading, privacy, DVR and proxy management. Advance experimental HTTP/3, native MP3 and plugin isolation; production isolation and QUIC routing remain disabled.

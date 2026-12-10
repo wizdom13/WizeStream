@@ -4,6 +4,41 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.65.0 (`1065000`)
+
+### Interface, playlists and navigation
+
+- Add collapsible quick filters and an enable/disable switch to History and local playlists; preserve selected chips, contextual search, sorting and saved playlist order. Move History sorting beside Jump to date.
+- Keep local playlist selection controls and the normal toolbar from appearing together; restore their visibility and content spacing on exit, including the incognito indicator. Preserve the active Material You palette in contextual selection menus.
+- Show local and remote playlist names in their action dialogs, and expose the existing service-section visibility preference in Customize Sidebar.
+- Round channel playlist and podcast thumbnails with their count badges, keep unplayed detail previews aligned during scrolling, apply floating navigation styling to video detail tabs, and collapse search controls with the list header.
+- Add safe subscription group moves and profile-owned unsubscribe actions; separate Live TV playlist selection from management.
+
+### Playback, local media and networking
+
+- Add optional chapter navigation on the player overlay and improve previous-playback position recovery, notification seeks, queue ordering after exhaustion and Media3 source-removal guards.
+- Respect safe DVR seek positions and end accelerated catch-up near live buffer exhaustion. Prefer complete progressive MP4 for compatible on-demand Cast receivers and retain active YouTube storyboard metadata.
+- Keep shared live chat retry available after upstream failure and recover explicit Bandcamp album metadata from valid embeds and YouTube channel join dates from alternate About metadata.
+- Choose local artwork for custom radio stations, retain artwork picker ownership, include profile-owned station artwork in explicit radio backups, and use artwork in playback and queue surfaces.
+- Refresh local media session metadata, reject stale tag results, expose local likes in verified download-library actions, and recommend visible local files using bounded profile History.
+- Add saved proxy management, optional failover for eligible routes, credential scoping, shared connection recovery and explicit TCP connection latency measurement. Keep public IPv6 destinations on the configured proxy.
+
+### Performance, privacy and reliability
+
+- Stream filtered History metadata into compact indexes, prefilter date ranges in SQL, cancel obsolete selection scans and sorting, and resume pending windows after read failures.
+- Reduce playback queue allocations and unnecessary lazy-item hydration, remove stale navigation references after edits, release completed media-source subscriptions, and separate bounded queue metadata windows from complete queue snapshots. Fully incremental History playback remains outstanding.
+- Extend opt-in large-History playback memory-soak coverage to sixty minutes. Physical-device memory and stutter measurements remain outstanding.
+- Retire automatic History, radio, live TV and recommendation work across private-session transitions; prevent private queue recovery and search state persistence, protect private autofill, and keep activity restoration within the owning profile.
+- Preserve interruption during Device Sync transport recovery. Paired physical-device synchronization verification remains outstanding.
+
+### Plugins and experimental transport and encoding
+
+- Advance isolated plugin execution with bounded executable descriptor frames, verified installed inputs, actual runtime dispatch, typed extractor pages and playback metadata, host-mediated network requests, signed permission declarations and profile-scoped consent.
+- Scope approved plugin login cookies to their exact origins and add session-guarded isolated progressive, HLS, DASH and subtitle media sources. Production service registration and full compatibility qualification remain outstanding; ordinary plugin loading is unchanged.
+- Add an Android 14+ platform HttpEngine and Media3 HTTP/3 qualification candidate; production HTTP/3 routing and performance claims remain pending.
+- Bulk-copy PCM frames into the reusable native MP3 encoder buffer and add a separately signed ARM test APK. Ordinary releases retain Java LAME; physical ARM performance and native distribution qualification are still required.
+- Prepare typed provider disclosure data for local recommendation ranking; verified provider list-level disclosure extraction remains outstanding.
+
 ## WizeStream 1.64.0 (`1064000`)
 
 ### Home, subscriptions and navigation
