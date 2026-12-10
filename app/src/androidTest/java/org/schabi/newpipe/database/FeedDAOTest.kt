@@ -121,6 +121,40 @@ class FeedDAOTest {
     }
 
     @Test
+    fun retiredExtractionCannotBackfillFeedDurationAfterPrivateSessionEnds() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val previous = prefs.all[org.schabi.newpipe.local.history.IncognitoMode.KEY] as? Boolean
+        val profile = org.schabi.newpipe.profiles.ProfileManager.getActiveProfileId(context)
+        val subscription = SubscriptionEntity.from(channelInfo("privacy", "https://example.com/channel/privacy", "Privacy"))
+            .apply {
+                uid = 80
+                profileId = profile
+            }
+        val stream = stream1.copy(uid = 80, duration = 0, url = "https://example.com/video/privacy")
+        subscriptionDAO.insertAll(listOf(subscription))
+        streamDAO.insertAll(listOf(stream))
+        feedDAO.insertAll(listOf(FeedEntity(80, 80)))
+        try {
+            org.schabi.newpipe.local.history.IncognitoMode.setEnabled(context, false)
+            val old = checkNotNull(org.schabi.newpipe.local.history.ExtractionPrivacyScope.capture(context))
+            org.schabi.newpipe.local.history.IncognitoMode.setEnabled(context, true)
+            assertNull(org.schabi.newpipe.local.history.ExtractionPrivacyScope.capture(context))
+            org.schabi.newpipe.local.history.IncognitoMode.setEnabled(context, false)
+            val retiredWrite = org.schabi.newpipe.local.feed.FeedDurationCache.writeIfCurrent(context, db, old, serviceId, stream.url, 120)
+            assertEquals(0, retiredWrite)
+            assertEquals(0L, streamDAO.getStreamDirect(serviceId, stream.url)?.duration)
+            val fresh = checkNotNull(org.schabi.newpipe.local.history.ExtractionPrivacyScope.capture(context))
+            val freshWrite = org.schabi.newpipe.local.feed.FeedDurationCache.writeIfCurrent(context, db, fresh, serviceId, stream.url, 120)
+            assertEquals(1, freshWrite)
+            assertEquals(120L, streamDAO.getStreamDirect(serviceId, stream.url)?.duration)
+        } finally {
+            org.schabi.newpipe.local.history.IncognitoMode.setEnabled(context, previous == true)
+            if (previous == null) prefs.edit().remove(org.schabi.newpipe.local.history.IncognitoMode.KEY).commit()
+        }
+    }
+
+    @Test
     fun excludedSubscriptionsAreFilteredBeforePaginationOnlyForAllFeed() {
         clearAndFillTables()
         val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
