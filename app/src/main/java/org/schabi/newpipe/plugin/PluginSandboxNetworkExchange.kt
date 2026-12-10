@@ -21,7 +21,8 @@ import okhttp3.Request
 
 /**
  * A host-owned exchange for one approved plugin generation. No application downloader,
- * cookies, account credentials, redirects or persistent caches are inherited.
+ * cookies, account credentials, redirects or persistent caches are inherited. One explicitly
+ * approved named plugin login cookie may be attached by the host at its exact origin.
  *
  * Not registered with installed plugins yet. The host must provide a current route
  * admission function, and retire this exchange on profile, package or network-policy changes.
@@ -31,6 +32,7 @@ internal class PluginSandboxNetworkExchange(
     private val policy: PluginSandboxBrokerPolicy,
     private val generation: Long,
     private val directRouteAllowed: (URI) -> Boolean,
+    private val login: PluginSandboxLoginCredential? = null,
     private val lookup: (String) -> List<InetAddress> = { Dns.SYSTEM.lookup(it) }
 ) : AutoCloseable {
     data class Result(val status: Int, val body: ByteArray)
@@ -46,6 +48,17 @@ internal class PluginSandboxNetworkExchange(
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
+        .addNetworkInterceptor { chain ->
+            val request = chain.request()
+            val url = request.url.toString()
+            if (!policy.allowsNetwork(request.method, url) || !directRouteAllowed(URI(url))) {
+                throw IOException("Plugin network route retired")
+            }
+            val authenticated = request.newBuilder().removeHeader("Cookie").removeHeader("Authorization")
+                .apply { login?.headerFor(url)?.let { header("Cookie", it) } }
+                .build()
+            chain.proceed(authenticated)
+        }
         .callTimeout(10, TimeUnit.SECONDS)
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
