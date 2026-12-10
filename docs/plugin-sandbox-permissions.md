@@ -19,3 +19,5 @@ The plugin settings permission review is a preview. It does not switch installed
 ## Candidate media transport
 
 The host session can create Media3 progressive, HLS, DASH and subtitle sources using the same approved-origin and host-held cookie policy. All subsidiary media requests use an HTTP-only guarded factory with no persistent cache or local URI resolver. Session retirement cancels its owned calls. Custom plugin media headers, inline manifests, unsupported delivery types and unapproved origins fail closed. The main player does not yet register or select these sources; the session lifetime, full extractor adapters and real-device playback must be qualified before enabling production isolation.
+
+The experimental isolated host session also binds its authorization to the public-session generation. Entering or leaving incognito retires its broker and any guarded media source; the candidate cannot open in private mode until independent ephemeral preferences, credential handling and transport have been qualified. This is a fail-closed restriction on the candidate, not a change to existing plugin execution or a claim of complete incognito privacy.

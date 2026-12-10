@@ -211,6 +211,47 @@ class PluginPackageCompatibilityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 30)
+    fun isolatedCredentialsAndBrokerAreRetiredAcrossPrivateSessionTransitions() {
+        val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
+        val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
+        val bytes = assets.open("native-fixture.ppp").use { it.readBytes() }
+        PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
+        val installed = PluginManager.getInstalled(context).single()
+        val profile = ProfileManager.getActiveProfileId(context)
+        val input = PluginSandboxInstalledInput.read(context, installed)
+        val permissions = PluginSandboxPermissions.parse(input.manifest, input.manifestText)
+        val grants = PluginSandboxGrantStore(context)
+        val previous = grants.read(installed, profile, permissions)
+        val incognito = org.schabi.newpipe.local.history.IncognitoMode
+        try {
+            incognito.setEnabled(context, false)
+            grants.save(installed, profile, permissions, PluginSandboxPermissions.Grant(emptySet(), emptySet(), false))
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
+                assertTrue(session.isCurrent())
+                incognito.setEnabled(context, true)
+                assertFalse(session.isCurrent())
+                assertThrows(IllegalArgumentException::class.java) {
+                    PluginSandboxHostSession.open(context, entry.pluginId).close()
+                }
+                incognito.setEnabled(context, false)
+                assertFalse(session.isCurrent())
+            }
+            instrumentation.waitForIdleSync()
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
+                assertTrue(session.isCurrent())
+            }
+        } finally {
+            incognito.setEnabled(context, false)
+            if (previous == null) {
+                grants.revoke(installed, profile)
+            } else {
+                grants.save(installed, profile, permissions, previous)
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
     fun signedPackagesExecuteSearchAndStreamMetadataInsideSeparateIsolatedProcesses() {
         for (native in listOf(false, true)) {
             val contract = if (native) "native" else "legacy"

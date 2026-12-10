@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.network.SavedProxyActivation
 import org.schabi.newpipe.network.VpnNetworkPolicy
 import org.schabi.newpipe.profiles.ProfileManager
@@ -66,6 +67,7 @@ internal class PluginSandboxHostSession private constructor(
     )
     private val routeKeys = setOf(
         ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY,
+        IncognitoMode.KEY,
         app.getString(R.string.plugins_enabled_key),
         app.getString(R.string.proxy_mode_key),
         app.getString(R.string.proxy_host_key),
@@ -289,6 +291,8 @@ internal class PluginSandboxHostSession private constructor(
         fun open(context: Context, pluginId: String): PluginSandboxHostSession {
             requireWorker()
             val app = context.applicationContext
+            val publicSession = IncognitoMode.capturePublicSession(app)
+            require(publicSession >= 0L) { "Isolated plugin private execution is not qualified" }
             require(PluginManager.isEnabled(app) && PluginManager.canManage(app) && !PluginManager.isLoaded(pluginId))
             val installed = PluginManager.getInstalled(app).single { it.pluginId == pluginId }
             val profile = ProfileManager.getActiveProfileId(app)
@@ -308,7 +312,8 @@ internal class PluginSandboxHostSession private constructor(
             val generation = generations.incrementAndGet()
             val identity = PluginSandboxBrokerPolicy.Identity(pluginId, installed.sha256, profile, generation)
             fun current(): PluginSandboxBrokerPolicy.Identity? {
-                if (!PluginManager.isEnabled(app) || !PluginManager.canManage(app) || PluginManager.isLoaded(pluginId) ||
+                if (!IncognitoMode.isPublicSessionCurrent(app, publicSession) ||
+                    !PluginManager.isEnabled(app) || !PluginManager.canManage(app) || PluginManager.isLoaded(pluginId) ||
                     ProfileManager.getActiveProfileId(app) != profile ||
                     SavedProxyActivation.selectedId(app) != selectedProxy ||
                     PluginManager.getInstalled(app).singleOrNull { it.pluginId == pluginId } != installed ||
