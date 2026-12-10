@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.schabi.newpipe.R
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 
@@ -70,11 +71,34 @@ class SidebarVisibilityTest {
     }
 
     @Test
+    fun serviceSectionsShareAppearancePreferenceWithoutChangingIndividualKioskChoices() {
+        val owner = ProfileManager.getActiveProfileId(context)
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val key = context.getString(R.string.show_service_sections_key)
+        val kiosk = requireNotNull(SidebarVisibility.kioskKey(0, "Trending"))
+        assertTrue(SidebarVisibility.serviceSectionsEnabled(context))
+        assertTrue(SidebarVisibility.save(context, owner, mapOf(kiosk to false), false))
+        assertFalse(prefs.getBoolean(key, true))
+        assertFalse(SidebarVisibility.serviceSectionsEnabled(context))
+        assertEquals(setOf(kiosk), SidebarVisibility.hidden(context, owner))
+        prefs.edit().putBoolean(key, true).commit()
+        assertTrue(SidebarVisibility.serviceSectionsEnabled(context))
+        assertTrue(SidebarVisibility.save(context, owner, emptyMap(), false))
+        assertEquals(setOf(kiosk), SidebarVisibility.hidden(context, owner))
+        val other = requireNotNull(ProfileManager.createProfile(context, "Other")).id
+        assertEquals(other, ProfileManager.getActiveProfileId(context))
+        assertFalse(SidebarVisibility.save(context, owner, emptyMap(), true))
+        assertFalse(SidebarVisibility.serviceSectionsEnabled(context))
+        assertTrue(SidebarVisibility.hidden(context, other).isEmpty())
+    }
+
+    @Test
     fun lockedParentControlsAndUnavailableEntriesAreNotOverridden() {
         val owner = ProfileManager.getActiveProfileId(context)
         context.getSharedPreferences(KidsMode.PREFERENCES, Context.MODE_PRIVATE).edit()
             .putStringSet("profiles", setOf(owner)).commit()
-        assertFalse(SidebarVisibility.save(context, owner, mapOf("HISTORY" to false)))
+        assertFalse(SidebarVisibility.save(context, owner, mapOf("HISTORY" to false), false))
+        assertTrue(SidebarVisibility.serviceSectionsEnabled(context))
         val menu = PopupMenu(context, View(context)).menu
         menu.add(1, 21, 0, "Settings").isVisible = false
         SidebarVisibility.apply(context, menu, emptyMap())

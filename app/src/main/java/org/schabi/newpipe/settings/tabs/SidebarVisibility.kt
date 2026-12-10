@@ -53,11 +53,23 @@ object SidebarVisibility {
         ProfileManager.getProfile(context, profileId) != null &&
         !KidsMode.requiresParentAccess(context)
 
-    internal fun save(context: Context, profileId: String, choices: Map<String, Boolean>): Boolean = synchronized(lock) {
+    internal fun serviceSectionsEnabled(context: Context): Boolean =
+        DrawerServiceSectionsPolicy.shouldShow(preferences(context), context.getString(R.string.show_service_sections_key))
+
+    internal fun save(
+        context: Context,
+        profileId: String,
+        choices: Map<String, Boolean>,
+        showServiceSections: Boolean? = null
+    ): Boolean = synchronized(lock) {
         if (!allowed(context, profileId)) return false
-        preferences(context).edit()
+        val editor = preferences(context).edit()
             .putStringSet(PREFIX + profileId, updateHidden(hidden(context, profileId), choices))
-            .commit()
+        // The existing Appearance setting is device-wide; the hidden-item set stays profile-owned.
+        if (showServiceSections != null) {
+            editor.putBoolean(context.getString(R.string.show_service_sections_key), showServiceSections)
+        }
+        editor.commit()
     }
 
     @JvmStatic
@@ -87,15 +99,16 @@ object SidebarVisibility {
             keys[item.itemId]?.let { it to item.title.toString() }
         }.distinctBy { it.first }.take(MAX_KEYS)
         val hidden = hidden(activity, profile)
-        val checked = entries.map { it.first !in hidden }.toBooleanArray()
+        val labels = listOf(activity.getString(R.string.show_service_sections_title)) + entries.map { it.second }
+        val checked = (listOf(serviceSectionsEnabled(activity)) + entries.map { it.first !in hidden }).toBooleanArray()
         fun current() = !activity.isFinishing && !activity.isDestroyed &&
             allowed(activity, profile) && ServiceHelper.getSelectedServiceId(activity) == service &&
             ServiceHelper.isYoutubeMusicMode(activity) == musicMode &&
             ServiceVisibility.keyForService(service) == provider
 
-        fun applyChoices(choices: Map<String, Boolean>) {
+        fun applyChoices(choices: Map<String, Boolean>, showServiceSections: Boolean) {
             if (!current()) return
-            if (save(activity, profile, choices)) {
+            if (save(activity, profile, choices, showServiceSections)) {
                 refresh.run()
             } else {
                 Toast.makeText(activity, R.string.sidebar_save_failed, Toast.LENGTH_SHORT).show()
@@ -104,15 +117,15 @@ object SidebarVisibility {
 
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.sidebar_customize)
-            .setMultiChoiceItems(entries.map { it.second }.toTypedArray(), checked) { _, index, visible ->
+            .setMultiChoiceItems(labels.toTypedArray(), checked) { _, index, visible ->
                 checked[index] = visible
             }
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.sidebar_show_all) { _, _ ->
-                applyChoices((hidden + entries.map { it.first }).associateWith { true })
+                applyChoices((hidden + entries.map { it.first }).associateWith { true }, true)
             }
             .setPositiveButton(R.string.ok) { _, _ ->
-                applyChoices(entries.mapIndexed { index, entry -> entry.first to checked[index] }.toMap())
+                applyChoices(entries.mapIndexed { index, entry -> entry.first to checked[index + 1] }.toMap(), checked[0])
             }.create()
         dialog.show()
     }
