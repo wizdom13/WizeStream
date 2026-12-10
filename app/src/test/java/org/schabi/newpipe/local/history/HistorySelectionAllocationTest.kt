@@ -3,7 +3,9 @@ package org.schabi.newpipe.local.history
 
 import io.reactivex.rxjava3.observers.TestObserver
 import java.time.OffsetDateTime
+import java.util.concurrent.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
@@ -69,6 +71,39 @@ class HistorySelectionAllocationTest {
         val failure = IllegalStateException("fixture read failure")
         readCancellableHistoryIndex(criteria(), "TITLE") { throw failure }
             .test().assertError(failure).assertNoValues()
+    }
+
+    @Test
+    fun supersededSortStopsInsideComparatorBeforeBuildingIndex() {
+        val selection = HistorySelectionIndex.Accumulator(criteria(), "TITLE")
+        repeat(1_000) { index ->
+            selection.accept(row(index.toLong(), "Title ${1_000 - index}", 0))
+        }
+        val cancellation = CancellationException("fixture disposed")
+        var checkpoints = 0
+
+        val result = runCatching {
+            selection.build {
+                if (++checkpoints == 32) throw cancellation
+            }
+        }
+
+        assertSame(cancellation, result.exceptionOrNull())
+        assertEquals(32, checkpoints)
+    }
+
+    @Test
+    fun activeSortChecksCancellationWithoutChangingTieOrder() {
+        val selection = HistorySelectionIndex.Accumulator(criteria(), "TITLE")
+        selection.accept(row(1, "Same", 0))
+        selection.accept(row(2, "Alpha", 1))
+        selection.accept(row(3, "same", 0))
+        var checkpoints = 0
+
+        val result = selection.build { checkpoints++ }
+
+        assertEquals(listOf(2L, 1L, 3L), result.windowIds(0, 100))
+        assertTrue(checkpoints > 2)
     }
 
     @Test
