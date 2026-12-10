@@ -226,6 +226,9 @@ class DeviceSyncManager private constructor(context: Context) {
 
     @Synchronized
     fun syncInBackground(): DeviceSyncSummary = operationGate.run {
+        if (!defaultPreferences.getBoolean(applicationContext.getString(R.string.device_sync_background_key), true)) {
+            throw java.util.concurrent.CancellationException("Background synchronization disabled")
+        }
         syncAndRecord(background = true)
     }
 
@@ -241,7 +244,9 @@ class DeviceSyncManager private constructor(context: Context) {
                 )
             }
         } catch (error: Exception) {
-            syncLogRepository.recordFailure(background, error)
+            if (!DeviceSyncTransportRecovery.isCancellation(error)) {
+                syncLogRepository.recordFailure(background, error)
+            }
             throw error
         }
     }

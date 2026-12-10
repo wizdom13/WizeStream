@@ -25,29 +25,45 @@ class DeviceSyncBackgroundWorker(
     appContext: Context,
     workerParameters: WorkerParameters
 ) : Worker(appContext, workerParameters) {
+    private val cancellation = BackgroundSyncCancellation()
+
     override fun doWork(): Result {
-        if (!hasLocalNetwork(applicationContext)) {
-            return Result.success()
-        }
-
-        val manager = DeviceSyncManager.get(applicationContext)
-        if (manager.trustedPeers.isEmpty()) {
-            return Result.success()
-        }
-
         return try {
-            val summary = manager.syncInBackground()
-            Log.i(
-                TAG,
-                "Background synchronization completed: " +
-                    "${summary.succeeded} succeeded, ${summary.failed} unavailable"
-            )
-            Result.success()
+            cancellation.run {
+                if (isStopped || !hasLocalNetwork(applicationContext) || !isBackgroundEnabled()) {
+                    return@run Result.success()
+                }
+
+                val manager = DeviceSyncManager.get(applicationContext)
+                if (manager.trustedPeers.isEmpty()) return@run Result.success()
+                cancellation.requireActive()
+                val summary = manager.syncInBackground()
+                cancellation.requireActive()
+                Log.i(
+                    TAG,
+                    "Background synchronization completed: " +
+                        "${summary.succeeded} succeeded, ${summary.failed} unavailable"
+                )
+                Result.success()
+            }
         } catch (error: Exception) {
-            Log.w(TAG, "Background synchronization could not run", error)
+            if (isStopped || DeviceSyncTransportRecovery.isCancellation(error)) {
+                Log.i(TAG, "Background synchronization retired")
+            } else {
+                Log.w(TAG, "Background synchronization could not run", error)
+            }
+            // WorkManager owns the cancellation state; do not request a retry for a retired job.
             Result.success()
         }
     }
+
+    override fun onStopped() {
+        cancellation.stop()
+        super.onStopped()
+    }
+
+    private fun isBackgroundEnabled(): Boolean = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+        .getBoolean(applicationContext.getString(R.string.device_sync_background_key), true)
 
     private fun hasLocalNetwork(context: Context): Boolean {
         val connectivityManager = context.getSystemService<ConnectivityManager>()
