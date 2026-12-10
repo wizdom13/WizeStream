@@ -51,6 +51,26 @@ internal class HistorySelectionIndex private constructor(
         }.build()
     }
 
+    /** Collect preordered SQL values without intermediate row objects. */
+    internal class ChronologicalAccumulator {
+        private var ids = LongArray(256)
+        private var dates = LongArray(ids.size)
+        private var count = 0
+
+        fun accept(id: Long, millis: Long) {
+            if (count == ids.size) {
+                val capacity = ids.size + ids.size / 2
+                ids = ids.copyOf(capacity)
+                dates = dates.copyOf(capacity)
+            }
+            ids[count] = id
+            dates[count] = millis
+            count++
+        }
+
+        fun build(): HistorySelectionIndex = HistorySelectionIndex(ids.copyOf(count), dates.copyOf(count))
+    }
+
     /** Retain only matched IDs, dates and the keys actually needed by the selected sort. */
     internal class Accumulator(
         private val criteria: HistorySelectionCriteria,
@@ -147,6 +167,26 @@ internal fun readCancellableHistoryIndex(
     }
 }
 
+/** Traverse a SQL-ordered projection without constructing a list of row objects. */
+internal fun readCancellableChronologicalIndex(
+    visit: ((Long, Long) -> Unit) -> Unit
+): Single<HistorySelectionIndex> = Single.create { emitter ->
+    if (emitter.isDisposed) return@create
+    try {
+        val selection = HistorySelectionIndex.ChronologicalAccumulator()
+        visit { id, millis ->
+            if (emitter.isDisposed) throw CancellationException("History selection disposed")
+            selection.accept(id, millis)
+        }
+        if (!emitter.isDisposed) {
+            val index = selection.build()
+            if (!emitter.isDisposed) emitter.onSuccess(index)
+        }
+    } catch (error: Exception) {
+        emitter.tryOnError(error)
+    }
+}
+
 /** Each read is transactional, but the index and windows are not a shared database snapshot. */
 internal class HistoryIndexedReader(
     private val dao: StreamHistoryDAO,
@@ -160,11 +200,19 @@ internal class HistoryIndexedReader(
         val index = if (criteria.isUnfiltered() &&
             (sortMode == "LAST_PLAYED" || sortMode == "EARLIEST_PLAYED")
         ) {
-            dao.getChronologicalIndexForProfile(profileId, sortMode == "EARLIEST_PLAYED")
-                .map { HistorySelectionIndex.chronological(it) }
+            readCancellableChronologicalIndex { accept ->
+                dao.visitChronologicalIndexForProfile(profileId, sortMode == "EARLIEST_PLAYED", accept)
+            }
         } else if (criteria.isDateOnly() && sortMode != "TITLE") {
-            dao.getCompactSelectionIndexForProfile(profileId, sortMode, criteria.dateFrom, criteria.dateTo)
-                .map { HistorySelectionIndex.chronological(it) }
+            readCancellableChronologicalIndex { accept ->
+                dao.visitCompactSelectionIndexForProfile(
+                    profileId,
+                    sortMode,
+                    criteria.dateFrom,
+                    criteria.dateTo,
+                    accept
+                )
+            }
         } else {
             readCancellableHistoryIndex(criteria, sortMode) { accept ->
                 dao.visitStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo, accept)
