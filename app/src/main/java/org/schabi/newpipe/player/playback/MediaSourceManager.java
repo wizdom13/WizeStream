@@ -114,6 +114,8 @@ public class MediaSourceManager {
     private ManagedMediaSourcePlaylist playlist;
 
     private final Handler removeMediaSourceHandler = new Handler();
+    private final AtomicBoolean disposed = new AtomicBoolean(false);
+    private long sourceGeneration;
 
     public MediaSourceManager(@NonNull final PlaybackListener listener,
                               @NonNull final PlayQueue playQueue) {
@@ -177,6 +179,10 @@ public class MediaSourceManager {
      * Dispose the manager and releases all message buses and loaders.
      */
     public void dispose() {
+        if (!disposed.compareAndSet(false, true)) {
+            return;
+        }
+        removeMediaSourceHandler.removeCallbacksAndMessages(null);
         if (DEBUG) {
             Log.d(TAG, "close() called.");
         }
@@ -218,6 +224,9 @@ public class MediaSourceManager {
     }
 
     private void onPlayQueueChanged(final PlayQueueEvent event) {
+        if (disposed.get()) {
+            return;
+        }
         if (playQueue.isEmpty() && playQueue.isComplete()) {
             playbackListener.onPlaybackShutdown();
             return;
@@ -352,9 +361,25 @@ public class MediaSourceManager {
     }
 
     private synchronized void maybeSynchronizePlayer() {
-        if (isPlayQueueReady() && isPlaybackReady()) {
+        if (!disposed.get() && isPlayQueueReady() && isPlaybackReady()) {
             final boolean isBlockReleased = maybeUnblock();
             maybeSync(isBlockReleased);
+            prunePreparedSources();
+        }
+    }
+
+    private Set<Integer> retainedSourceIndices() {
+        return org.schabi.newpipe.player.mediasource.ResolvedSourceSlots.retained(
+                playQueue.size(), playQueue.getIndex(), preparationWindow.getAsInt());
+    }
+
+    private void prunePreparedSources() {
+        final ManagedMediaSource selected = playlist.get(playQueue.getIndex());
+        // A queue edit or seek can temporarily disagree with Media3. Never evict the
+        // source the engine is still playing until it reports the new source itself.
+        if (!disposed.get() && !isBlocked.get() && selected != null
+                && selected == playbackListener.activeManagedSource()) {
+            playlist.pruneResolvedSources(retainedSourceIndices());
         }
     }
 
@@ -382,6 +407,10 @@ public class MediaSourceManager {
     }
 
     private void loadImmediate() {
+        if (disposed.get()) {
+            return;
+        }
+        prunePreparedSources();
         if (DEBUG) {
             Log.d(TAG, "MediaSource - loadImmediate() called");
         }
@@ -403,7 +432,8 @@ public class MediaSourceManager {
         if (DEBUG) {
             Log.d(TAG, "maybeLoadItem() called.");
         }
-        if (playQueue.indexOf(item) >= playlist.size()) {
+        final int index = playQueue.indexOf(item);
+        if (index < 0 || index >= playlist.size() || !retainedSourceIndices().contains(index)) {
             return;
         }
 
@@ -414,10 +444,17 @@ public class MediaSourceManager {
             }
 
             loadingItems.add(item);
+            final long generation = sourceGeneration;
             if (!SourceLoadSubscriptions.subscribe(loaderReactor,
                     getLoadedMediaSource(item).observeOn(AndroidSchedulers.mainThread()),
-                    mediaSource -> onMediaSourceReceived(item, mediaSource),
-                    error -> {
+                    mediaSource -> {
+                        if (!disposed.get() && generation == sourceGeneration) {
+                            onMediaSourceReceived(item, mediaSource);
+                        }
+                    }, error -> {
+                        if (disposed.get() || generation != sourceGeneration) {
+                            return;
+                        }
                         loadingItems.remove(item);
                         io.reactivex.rxjava3.plugins.RxJavaPlugins.onError(
                                 new io.reactivex.rxjava3.exceptions.OnErrorNotImplementedException(
@@ -507,14 +544,21 @@ public class MediaSourceManager {
         loadingItems.remove(item);
 
         final int itemIndex = playQueue.indexOf(item);
-        // Only update the playlist timeline for items at the current index or after.
+        // Results for a superseded preparation window must not repopulate retired slots.
+        if (!retainedSourceIndices().contains(itemIndex)) {
+            return;
+        }
         if (isCorrectionNeeded(item)) {
             if (DEBUG) {
                 Log.d(TAG, "MediaSource - Updating index=[" + itemIndex + "] with "
                         + "title=[" + item.getTitle() + "] at url=[" + item.getUrl() + "]");
             }
-            playlist.update(itemIndex, mediaSource, removeMediaSourceHandler,
-                    this::maybeSynchronizePlayer);
+            final ManagedMediaSourcePlaylist target = playlist;
+            target.update(itemIndex, mediaSource, removeMediaSourceHandler, () -> {
+                if (!disposed.get() && target == playlist) {
+                    maybeSynchronizePlayer();
+                }
+            });
         }
     }
 
@@ -568,7 +612,12 @@ public class MediaSourceManager {
             Log.d(TAG, "MediaSource - Reloading currently playing, "
                     + "index=[" + currentIndex + "], item=[" + currentItem.getTitle() + "]");
         }
-        playlist.invalidate(currentIndex, removeMediaSourceHandler, this::loadImmediate);
+        final ManagedMediaSourcePlaylist target = playlist;
+        target.invalidate(currentIndex, removeMediaSourceHandler, () -> {
+            if (!disposed.get() && target == playlist) {
+                loadImmediate();
+            }
+        });
     }
 
     private void maybeClearLoaders() {
@@ -591,6 +640,9 @@ public class MediaSourceManager {
         if (DEBUG) {
             Log.d(TAG, "resetSources() called.");
         }
+        sourceGeneration++;
+        loaderReactor.clear();
+        loadingItems.clear();
         playlist = new ManagedMediaSourcePlaylist();
     }
 
