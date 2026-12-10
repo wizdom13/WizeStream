@@ -1,32 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/colorSurface">
 
-    <org.schabi.newpipe.views.NewPipeTextView
-        android:id="@+id/playlist_title_view"
+    <LinearLayout
+        android:id="@+id/playlist_title_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:ellipsize="end"
-        android:focusable="true"
-        android:maxLines="2"
-        android:paddingHorizontal="@dimen/video_item_search_padding"
-        android:paddingTop="@dimen/video_item_search_padding"
-        android:paddingBottom="6dp"
-        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/playlist_detail_title_text_size"
-        tools:text="Mix musics #23 title Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc tristique vitae sem vitae blanditLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsum" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:id="@+id/playlist_title_view"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:maxLines="2"
+            android:paddingHorizontal="@dimen/video_item_search_padding"
+            android:paddingVertical="6dp"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/playlist_detail_title_text_size"
+            tools:text="Mix musics #23 title Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc tristique vitae sem vitae blanditLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsumLorem ipsum" />
+
+        <LinearLayout
+            android:id="@+id/local_playlist_edit_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="4dp"
+            android:orientation="horizontal"
+            android:visibility="visible">
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/playlist_edit_toggle"
+                style="@style/Widget.WizeStream.CompactPlaylistAction"
+                android:contentDescription="@string/playlist_edit_mode"
+                app:srcCompat="@drawable/ic_edit" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/collection_select_move"
+                style="@style/Widget.WizeStream.CompactPlaylistAction"
+                android:contentDescription="@string/playlist_select_items"
+                app:srcCompat="@drawable/ic_checklist" />
+        </LinearLayout>
+    </LinearLayout>
 
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/playlist_stream_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@id/playlist_title_view"
+        android:layout_below="@id/playlist_title_row"
         android:layout_alignParentStart="true"
         android:ellipsize="end"
         android:gravity="right|center_vertical"

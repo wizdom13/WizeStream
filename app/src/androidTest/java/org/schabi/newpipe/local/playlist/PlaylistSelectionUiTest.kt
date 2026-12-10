@@ -128,10 +128,10 @@ class PlaylistSelectionUiTest {
     fun enteringReverseEditingPreservesOrderWithoutChangingSavedEntries() {
         withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
             assertDisplayedIds(scenario, fragment, originalIds.reversed())
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             scenario.onActivity { assertTrue(fragment.editMode) }
             assertDisplayedIds(scenario, fragment, originalIds.reversed())
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             assertDisplayedIds(scenario, fragment, originalIds.reversed())
             assertEquals(originalIds, persistedIds())
             assertEquals(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER, LocalPlaylistSortPreferences.get(context, profile, playlistId))
@@ -139,9 +139,31 @@ class PlaylistSelectionUiTest {
     }
 
     @Test
+    fun doneMenuFinishesEditingWithoutNeedingTheTitleRow() {
+        withPlaylist { scenario, fragment ->
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
+            scenario.onActivity { activity ->
+                assertTrue(fragment.editMode)
+                val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+                (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(adapter(fragment).getAdapterPositionForItemIndex(2), 0)
+                val menu = androidx.appcompat.widget.PopupMenu(activity, recycler).menu
+                activity.menuInflater.inflate(R.menu.menu_local_playlist, menu)
+                fragment.onPrepareOptionsMenu(menu)
+                val done = menu.findItem(R.id.menu_item_finish_playlist_edit)
+                assertTrue(done.isVisible)
+                assertTrue(fragment.onOptionsItemSelected(done))
+                assertFalse(fragment.editMode)
+                fragment.onPrepareOptionsMenu(menu)
+                assertFalse(done.isVisible)
+            }
+            assertEquals(originalIds, persistedIds())
+        }
+    }
+
+    @Test
     fun reverseDragPersistsAndRetainsItsDisplayAcrossRecreationWhileEditing() {
         withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             moveFirstTwoRows(scenario, fragment)
             val expected = originalIds.toMutableList().apply { add(lastIndex - 1, removeAt(lastIndex)) }
             waitFor { persistedIds() == expected }
@@ -158,7 +180,7 @@ class PlaylistSelectionUiTest {
     @Test
     fun metadataSortedEditingChangesToSavedOrderOnlyAfterAnActualMove() {
         withPlaylist(LocalPlaylistSortMode.LONGEST_FIRST) { scenario, fragment ->
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             assertDisplayedIds(scenario, fragment, originalIds)
             assertEquals(LocalPlaylistSortMode.LONGEST_FIRST, LocalPlaylistSortPreferences.get(context, profile, playlistId))
             moveFirstTwoRows(scenario, fragment)
@@ -174,7 +196,7 @@ class PlaylistSelectionUiTest {
         withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
             scenario.onActivity { fragment.setContextualSearchQuery("Match") }
             waitFor { rowCount(scenario, fragment) == 3 }
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             moveFirstTwoRows(scenario, fragment, accepted = false)
             assertEquals(originalIds, persistedIds())
             scenario.onActivity { fragment.setContextualSearchQuery("") }
@@ -186,7 +208,7 @@ class PlaylistSelectionUiTest {
     fun selectItemsIsAvailableOutsideEditAndRemovesOnlyTheConfirmedDuplicateOccurrence() {
         withPlaylist { scenario, fragment ->
             scenario.onActivity { assertFalse(fragment.editMode) }
-            onView(withId(R.id.collection_select_move)).check(matches(withContentDescription(R.string.playlist_select_items))).check(matches(isDisplayed())).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).check(matches(withContentDescription(R.string.playlist_select_items))).check(matches(isDisplayed())).perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 2)
             assertSelectionCount(1)
@@ -209,7 +231,7 @@ class PlaylistSelectionUiTest {
         withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
             scenario.onActivity { fragment.setContextualSearchQuery("Match") }
             waitFor { rowCount(scenario, fragment) == 3 }
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             chooseAction(R.id.selection_all, R.string.collection_select_all)
             assertSelectionCount(3)
@@ -219,7 +241,7 @@ class PlaylistSelectionUiTest {
             val moved = listOf(originalIds[1], originalIds[4], originalIds[0], originalIds[2], originalIds[3])
             waitFor { persistedIds() == moved && !selecting(scenario, fragment) }
             assertEquals(3, rowCount(scenario, fragment))
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             chooseAction(R.id.selection_all, R.string.collection_select_all)
             chooseAction(R.id.playlist_selection_remove, R.string.playlist_remove_selected)
@@ -241,7 +263,7 @@ class PlaylistSelectionUiTest {
         withPlaylist(LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER) { scenario, fragment ->
             scenario.onActivity { fragment.setContextualSearchQuery("Match") }
             waitFor { rowCount(scenario, fragment) == 3 }
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 0)
             tapRow(scenario, fragment, 1)
@@ -266,13 +288,18 @@ class PlaylistSelectionUiTest {
     @Test
     fun changingSearchEndsSelectionAndLocalMediaKeepsQueueAndPlaylistActions() {
         withPlaylist { scenario, fragment ->
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 0)
             scenario.onActivity { fragment.setContextualSearchQuery("Local clip") }
             waitFor { rowCount(scenario, fragment) == 1 && !selecting(scenario, fragment) }
             assertEquals(originalIds, persistedIds())
-            onView(withId(R.id.collection_select_move)).perform(click())
+            val select = headerAction(scenario, fragment, R.id.collection_select_move)
+            lateinit var normalControls: View
+            scenario.onActivity {
+                normalControls = fragment.requireView().findViewById(R.id.local_playlist_edit_controls)
+            }
+            select.perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 0)
             openSelectionOverflow()
@@ -281,7 +308,7 @@ class PlaylistSelectionUiTest {
             assertMenuEnabled(R.string.playlist_download_selected, false)
             savePreview("playlist-selection-local-media")
             scenario.onActivity {
-                assertEquals(View.GONE, fragment.requireView().findViewById<View>(R.id.local_playlist_edit_controls).visibility)
+                assertEquals(View.GONE, normalControls.visibility)
             }
             // Back dismisses the overflow popup; it need not also finish contextual selection.
             pressBack()
@@ -289,15 +316,9 @@ class PlaylistSelectionUiTest {
                 onView(withId(androidx.appcompat.R.id.action_mode_close_button)).perform(click())
             }
             waitFor { !selecting(scenario, fragment) }
-            waitFor {
-                var visible = false
-                scenario.onActivity {
-                    visible = isDisplayingAtLeast(90).matches(fragment.requireView().findViewById<View>(R.id.playlist_edit_toggle))
-                }
-                visible
-            }
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            scenario.onActivity { assertEquals(View.VISIBLE, normalControls.visibility) }
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             scenario.onActivity { fragment.setContextualSearchQuery("") }
             waitFor { rowCount(scenario, fragment) == originalIds.size }
             assertEquals("Leaving Edit while filtered must retain hidden playlist entries", originalIds, persistedIds())
@@ -354,17 +375,17 @@ class PlaylistSelectionUiTest {
             clickChip(scenario, fragment, R.id.filter_videos)
             clickChip(scenario, fragment, R.id.filter_unwatched)
             assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
-            onView(withId(R.id.playlist_edit_toggle)).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
+            headerAction(scenario, fragment, R.id.playlist_edit_toggle).perform(click())
             assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 0)
             clickChip(scenario, fragment, R.id.filter_partially_watched)
             waitFor { !selecting(scenario, fragment) }
             assertEquals(originalIds, persistedIds())
             clickChip(scenario, fragment, R.id.filter_partially_watched)
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             chooseAction(R.id.selection_all, R.string.collection_select_all)
             chooseAction(R.id.playlist_selection_move, R.string.playlist_reorder_selected)
@@ -372,7 +393,7 @@ class PlaylistSelectionUiTest {
             val moved = listOf(originalIds[1], originalIds[3], originalIds[4], originalIds[0], originalIds[2])
             waitFor { persistedIds() == moved && !selecting(scenario, fragment) }
             assertDisplayedIds(scenario, fragment, listOf(originalIds[0], originalIds[2]))
-            onView(withId(R.id.collection_select_move)).perform(click())
+            headerAction(scenario, fragment, R.id.collection_select_move).perform(click())
             waitFor { selecting(scenario, fragment) }
             tapRow(scenario, fragment, 1)
             chooseAction(R.id.playlist_selection_remove, R.string.playlist_remove_selected)
@@ -472,6 +493,22 @@ class PlaylistSelectionUiTest {
             waitFor { rowCount(scenario, fragment) == originalIds.size }
             block(scenario, fragment)
         }
+    }
+
+    private fun headerAction(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, id: Int): androidx.test.espresso.ViewInteraction {
+        scenario.onActivity {
+            val recycler = fragment.requireView().findViewById<RecyclerView>(R.id.items_list)
+            (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
+        }
+        waitFor {
+            var visible = false
+            scenario.onActivity {
+                val action = fragment.requireView().findViewById<View>(id)
+                visible = action != null && !action.isLayoutRequested && isDisplayingAtLeast(90).matches(action)
+            }
+            visible
+        }
+        return onView(withId(id))
     }
 
     private fun tapRow(scenario: ActivityScenario<SettingsActivity>, fragment: LocalPlaylistFragment, itemIndex: Int, longPress: Boolean = false) {

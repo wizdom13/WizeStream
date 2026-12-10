@@ -226,7 +226,7 @@ class LocalPlaylistSelectionController(
                     snapshot = PlaylistSelectionSnapshot(profileId, boundPlaylistId, source, displayed())
                     mode = activity.startSupportActionMode(this)
                     if (mode != null) {
-                        selectionChrome.hide(activity.findViewById<View>(R.id.toolbar), fragment.view?.findViewById<View>(R.id.local_playlist_edit_controls))
+                        selectionChrome.hide(activity.findViewById<View>(R.id.toolbar), button.parent as? View)
                         recycler.addItemDecoration(decoration)
                         adapter.setSelectionToggle { item ->
                             if (!writing && item is PlaylistStreamEntry && ensureCurrent()) {
