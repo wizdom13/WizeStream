@@ -151,6 +151,33 @@ class LazyQueueItemsTest {
         assertTrue(runCatching { builder.addPage(rows) }.isFailure)
     }
 
+    @Test
+    fun emptyQueueCanResetSelectionAfterAnError() {
+        val queue = LocalMediaPlayQueue(emptyList(), 0)
+        queue.error()
+        assertEquals(1, queue.index)
+        queue.index = 0
+        assertEquals(0, queue.index)
+        assertTrue(queue.isEmpty)
+        assertEquals(null, queue.item)
+        assertFalse(queue.previous())
+    }
+
+    @Test
+    fun exhaustedQueueDoesNotInsertNullWhenShuffled() {
+        val items = seeds(3)
+        val queue = LocalMediaPlayQueue(items, 2)
+        queue.error()
+        assertEquals(3, queue.index)
+        assertEquals(null, queue.item)
+        queue.shuffle()
+        assertFalse(queue.isShuffled)
+        assertEquals(3, queue.size())
+        assertEquals(3, queue.index)
+        assertEquals(1, items.materializedCount())
+        assertEquals((0 until 3).map { "https://fixture.example/$it" }, queue.streams.map { it.url })
+    }
+
     private fun seeds(count: Int): LazyQueueItems = LazyQueueItems.fromSeeds(
         List(count) { index ->
             QueueItemSeed.from(

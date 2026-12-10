@@ -171,7 +171,7 @@ public abstract class PlayQueue implements Serializable {
 
         queueIndex.set(newIndex);
 
-        if (oldIndex != newIndex) {
+        if (oldIndex != newIndex && !streams.isEmpty()) {
             history.add(streams.get(newIndex));
         }
 
@@ -481,6 +481,11 @@ public abstract class PlayQueue implements Serializable {
      * top, so shuffling a size-2 list does nothing)
      */
     public synchronized void shuffle() {
+        // An exhausted queue can have an index beyond its last item after error().
+        // Do not insert a null current item or mutate its original ordering.
+        if (size() > 2 && getItem() == null) {
+            return;
+        }
         learningPlaylistContext = null;
         // Create a backup if it doesn't already exist
         // Note: The backup-list has to be created at all cost (even when size <= 2).
