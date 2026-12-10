@@ -135,6 +135,27 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun processLocalCopyOfReadOnlyViewDoesNotMaterializeDormantItems() {
+        val items = seeds(10_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val view = queue.streams
+        val serialized = ByteArrayOutputStream().also { output ->
+            ObjectOutputStream(output).use {
+                LazyQueueItems.writeForMemoryCache(it, view as java.io.Serializable)
+            }
+        }.toByteArray()
+        assertEquals(1, items.materializedCount())
+        val restored = ObjectInputStream(ByteArrayInputStream(serialized)).use {
+            @Suppress("UNCHECKED_CAST")
+            it.readObject() as List<PlayQueueItem>
+        }
+        assertEquals(10_000, restored.size)
+        assertEquals("https://fixture.example/5000", restored[5_000].url)
+        assertEquals(5_000, restored.indexOf(restored[5_000]))
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
     fun seedBuilderKeepsOrderedPagesAndTransfersOwnershipOnce() {
         val builder = LazyQueueItems.SeedBuilder(3)
         val rows = (0..2).map { index ->
