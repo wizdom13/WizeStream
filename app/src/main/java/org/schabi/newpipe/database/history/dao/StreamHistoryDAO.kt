@@ -48,6 +48,35 @@ private const val HISTORY_INDEX_SQL = """
     ORDER BY history.latestAccess DESC, history.stream_id ASC
     """
 
+private const val HISTORY_CHRONOLOGICAL_SQL = """
+        SELECT stream_history.stream_id AS streamId, MAX(access_date) AS latestAccessMillis
+        FROM stream_history
+        INNER JOIN streams ON streams.uid = stream_history.stream_id
+        WHERE stream_history.profile_id = :profileId
+        GROUP BY stream_history.stream_id
+        ORDER BY CASE WHEN :earliest THEN latestAccessMillis END ASC,
+            latestAccessMillis DESC, streamId ASC
+        """
+
+private const val HISTORY_COMPACT_SELECTION_SQL = """
+        SELECT history.streamId, history.latestAccessMillis
+        FROM (
+            SELECT stream_history.stream_id AS streamId,
+                MAX(access_date) AS latestAccessMillis, SUM(repeat_count) AS watchCount
+            FROM stream_history
+            INNER JOIN streams ON streams.uid = stream_history.stream_id
+            WHERE stream_history.profile_id = :profileId
+            GROUP BY stream_history.stream_id
+        ) AS history
+        WHERE (CASE WHEN latestAccessMillis < 0
+            THEN (latestAccessMillis + 1) / 86400000 - 1
+            ELSE latestAccessMillis / 86400000 END) BETWEEN :dateFrom AND :dateTo
+        ORDER BY CASE WHEN :sortMode = 'EARLIEST_PLAYED' THEN latestAccessMillis END ASC,
+            CASE WHEN :sortMode = 'MOST_PLAYED' THEN watchCount END DESC,
+            CASE WHEN :sortMode = 'LEAST_PLAYED' THEN watchCount END ASC,
+            latestAccessMillis DESC, streamId ASC
+        """
+
 /**
  * Joined history readers use transactions so concurrent writes cannot change the rows while
  * Room hydrates stream metadata across multiple CursorWindows.
@@ -338,17 +367,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
 
     /** Only IDs and timestamps are needed for an unfiltered chronological selection. */
     @Transaction
-    @Query(
-        """
-        SELECT stream_history.stream_id AS streamId, MAX(access_date) AS latestAccessMillis
-        FROM stream_history
-        INNER JOIN streams ON streams.uid = stream_history.stream_id
-        WHERE stream_history.profile_id = :profileId
-        GROUP BY stream_history.stream_id
-        ORDER BY CASE WHEN :earliest THEN latestAccessMillis END ASC,
-            latestAccessMillis DESC, streamId ASC
-        """
-    )
+    @Query(HISTORY_CHRONOLOGICAL_SQL)
     abstract fun getChronologicalIndexForProfile(
         profileId: String,
         earliest: Boolean
@@ -359,32 +378,52 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
      * latest visit, not individual visits, and use floor division for pre-1970 UTC dates.
      */
     @Transaction
-    @Query(
-        """
-        SELECT history.streamId, history.latestAccessMillis
-        FROM (
-            SELECT stream_history.stream_id AS streamId,
-                MAX(access_date) AS latestAccessMillis, SUM(repeat_count) AS watchCount
-            FROM stream_history
-            INNER JOIN streams ON streams.uid = stream_history.stream_id
-            WHERE stream_history.profile_id = :profileId
-            GROUP BY stream_history.stream_id
-        ) AS history
-        WHERE (CASE WHEN latestAccessMillis < 0
-            THEN (latestAccessMillis + 1) / 86400000 - 1
-            ELSE latestAccessMillis / 86400000 END) BETWEEN :dateFrom AND :dateTo
-        ORDER BY CASE WHEN :sortMode = 'EARLIEST_PLAYED' THEN latestAccessMillis END ASC,
-            CASE WHEN :sortMode = 'MOST_PLAYED' THEN watchCount END DESC,
-            CASE WHEN :sortMode = 'LEAST_PLAYED' THEN watchCount END ASC,
-            latestAccessMillis DESC, streamId ASC
-        """
-    )
+    @Query(HISTORY_COMPACT_SELECTION_SQL)
     abstract fun getCompactSelectionIndexForProfile(
         profileId: String,
         sortMode: String,
         dateFrom: Long,
         dateTo: Long
     ): Single<List<HistoryChronologicalRow>>
+
+    @Query(HISTORY_CHRONOLOGICAL_SQL)
+    abstract fun getChronologicalIndexCursorForProfile(
+        profileId: String,
+        earliest: Boolean
+    ): Cursor
+
+    @Query(HISTORY_COMPACT_SELECTION_SQL)
+    abstract fun getCompactSelectionIndexCursorForProfile(
+        profileId: String,
+        sortMode: String,
+        dateFrom: Long,
+        dateTo: Long
+    ): Cursor
+
+    /** Consume ordered primitive values inside the transaction, without hydrating row objects. */
+    @Transaction
+    open fun visitChronologicalIndexForProfile(
+        profileId: String,
+        earliest: Boolean,
+        visitor: (Long, Long) -> Unit
+    ) {
+        getChronologicalIndexCursorForProfile(profileId, earliest).use { cursor ->
+            while (cursor.moveToNext()) visitor(cursor.getLong(0), cursor.getLong(1))
+        }
+    }
+
+    @Transaction
+    open fun visitCompactSelectionIndexForProfile(
+        profileId: String,
+        sortMode: String,
+        dateFrom: Long,
+        dateTo: Long,
+        visitor: (Long, Long) -> Unit
+    ) {
+        getCompactSelectionIndexCursorForProfile(profileId, sortMode, dateFrom, dateTo).use { cursor ->
+            while (cursor.moveToNext()) visitor(cursor.getLong(0), cursor.getLong(1))
+        }
+    }
 
     /** A compact selection projection: no artwork, media metadata or UI items are hydrated. */
     @Transaction
