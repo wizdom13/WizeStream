@@ -9,8 +9,6 @@ import androidx.collection.LruCache;
 import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.player.playqueue.LazyQueueItems;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.UUID;
@@ -62,7 +60,7 @@ public final class SerializedCache {
     public <T extends Serializable> boolean put(@NonNull final String key, @NonNull final T item,
                                                 @NonNull final Class<T> type) {
         if (DEBUG) {
-            Log.d(TAG, "put() called with: key = [" + key + "], item = [" + item + "]");
+            Log.d(TAG, "put() called with: key = [" + key + "]");
         }
         synchronized (LRU_CACHE) {
             try {
@@ -98,14 +96,14 @@ public final class SerializedCache {
     @NonNull
     private <T extends Serializable> T clone(@NonNull final T item,
                                              @NonNull final Class<T> type) throws Exception {
-        final ByteArrayOutputStream bytesOutput = new ByteArrayOutputStream();
+        final MemorySerializationBuffer bytesOutput = new MemorySerializationBuffer();
         try (ObjectOutputStream objectOutput = new ObjectOutputStream(bytesOutput)) {
             LazyQueueItems.writeForMemoryCache(objectOutput, item);
             objectOutput.flush();
         }
-        final Object clone = new PluginObjectInputStream(
-                new ByteArrayInputStream(bytesOutput.toByteArray())).readObject();
-        return type.cast(clone);
+        try (PluginObjectInputStream input = new PluginObjectInputStream(bytesOutput.openInput())) {
+            return type.cast(input.readObject());
+        }
     }
 
     private static final class CacheData<T> {
