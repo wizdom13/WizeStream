@@ -261,6 +261,15 @@
         <item name="toolbarSearchColor">?attr/colorOnSurface</item>
     </style>
     <style name="ToolbarPopupTheme" parent="WizeStreamPopupMenu" />
+
+    <style name="ContextualSelectionPopupTheme" parent="WizeStreamPopupMenu">
+        <item name="actionOverflowMenuStyle">@style/Widget.WizeStream.ContextualSelection.Overflow</item>
+    </style>
+
+    <style name="Widget.WizeStream.ContextualSelection.Overflow" parent="Widget.Material3.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/popup_menu_background</item>
+        <item name="android:popupElevation">6dp</item>
+    </style>
     <style name="ContrastToolbarTheme" parent="ToolbarTheme">
         <item name="android:textColorPrimary">?attr/colorOnSurface</item>
         <item name="android:textColorSecondary">?attr/colorOnSurfaceVariant</item>
