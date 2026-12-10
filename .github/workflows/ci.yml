@@ -15,6 +15,17 @@ on:
       - fix-**
       - isolated-plugin-**
       - radio-tv-details
+      # Existing universal Tags stack uses these exact base branch names.
+      - universal-tag-catalog-contract
+      - collected-tag-index
+      - collected-tag-admission
+      - tags-home-section
+      - tags-paged-chips
+      - tags-search-facets
+      - tags-content-navigation
+      - native-tag-adapters
+      - saved-tag-topics
+      - tags-privacy-qualification
     paths-ignore:
       - 'README.md'
       # Keep the changelog and other existing docs covered by CI.
