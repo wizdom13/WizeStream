@@ -70,6 +70,24 @@ class LocalPlaylistFilteringTest {
     }
 
     @Test
+    fun quickFilterBypassRetainsSearchSortAndDuplicateOccurrences() {
+        val source = listOf(entry(1), entry(2, progress = 590_000), entry(1).copy(joinIndex = 2), entry(3))
+        val notes = mapOf(1L to "Lesson", 2L to "Lesson")
+        val saved = "UNWATCHED"
+        fun display(enabled: Boolean) = LocalPlaylistFiltering.itemsForDisplay(
+            source,
+            PlaylistQuickFilterControls.effectiveSelection(saved, enabled),
+            "lesson",
+            notes,
+            LocalPlaylistSortMode.REVERSE_PLAYLIST_ORDER
+        )
+        assertEquals(listOf(2, 0), display(true).map { it.joinIndex })
+        assertEquals(listOf(2, 1, 0), display(false).map { it.joinIndex })
+        assertEquals(listOf(2, 0), display(true).map { it.joinIndex })
+        assertEquals(listOf(1L, 2L, 1L, 3L), source.map { it.streamId })
+    }
+
+    @Test
     fun filteredSnapshotKeepsUnicodeSearchAndDuplicateOccurrences() {
         val first = entry(1).let { it.copy(streamEntity = it.streamEntity.copy(title = "ÄLTER")) }
         val duplicate = first.copy(joinIndex = 9)
