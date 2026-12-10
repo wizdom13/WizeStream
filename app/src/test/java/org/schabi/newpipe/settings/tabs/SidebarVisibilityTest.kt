@@ -70,6 +70,30 @@ class SidebarVisibilityTest {
     }
 
     @Test
+    fun serviceSectionsUseTheExistingAppearancePreferenceAndKeepIndividualChoices() {
+        val owner = ProfileManager.getActiveProfileId(context)
+        val key = context.getString(org.schabi.newpipe.R.string.show_service_sections_key)
+        val kiosk = requireNotNull(SidebarVisibility.kioskKey(0, "Trending"))
+        assertTrue(SidebarVisibility.serviceSectionsShown(context))
+        assertTrue(SidebarVisibility.save(context, owner, mapOf(kiosk to false), false))
+        assertFalse(PreferenceManager.getDefaultSharedPreferences(context).getBoolean(key, true))
+        assertFalse(SidebarVisibility.serviceSectionsShown(context))
+        assertTrue(SidebarVisibility.save(context, owner, emptyMap(), true))
+        assertTrue(SidebarVisibility.serviceSectionsShown(context))
+        assertEquals(setOf(kiosk), SidebarVisibility.hidden(context, owner))
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(key, false).commit()
+        assertFalse(SidebarVisibility.serviceSectionsShown(context))
+
+        val second = requireNotNull(ProfileManager.createProfile(context, "Second")).id
+        assertFalse(SidebarVisibility.save(context, owner, emptyMap(), true))
+        assertFalse(SidebarVisibility.serviceSectionsShown(context))
+        context.getSharedPreferences(KidsMode.PREFERENCES, Context.MODE_PRIVATE).edit()
+            .putStringSet("profiles", setOf(second)).commit()
+        assertFalse(SidebarVisibility.save(context, second, emptyMap(), true))
+        assertFalse(SidebarVisibility.serviceSectionsShown(context))
+    }
+
+    @Test
     fun lockedParentControlsAndUnavailableEntriesAreNotOverridden() {
         val owner = ProfileManager.getActiveProfileId(context)
         context.getSharedPreferences(KidsMode.PREFERENCES, Context.MODE_PRIVATE).edit()
