@@ -135,6 +135,14 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
     companion object {
         private val compactCacheCopy = ThreadLocal<Boolean>()
 
+        /** Copy queue ordering without materializing an existing lazy public view. */
+        @JvmStatic
+        fun copyQueueItems(items: List<PlayQueueItem>): MutableList<PlayQueueItem> = when (items) {
+            is ReadOnly -> items.items.copyForQueue()
+            is LazyQueueItems -> items.copyForQueue()
+            else -> ArrayList(items)
+        }
+
         @JvmStatic
         fun containsLocalMedia(items: List<PlayQueueItem>): Boolean = when (items) {
             is ReadOnly -> items.items.slots.any { it.isLocalMedia() }
