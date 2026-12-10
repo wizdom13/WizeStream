@@ -14,16 +14,20 @@ object IncognitoToolbarUi {
     @JvmStatic
     fun bindContentInset(binding: ToolbarLayoutBinding, content: View) {
         binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val toolbarHeight = binding.toolbar.height
-            if (toolbarHeight <= 0) return@addOnLayoutChangeListener
-            val statusHeight = if (binding.incognitoStatus.isVisible) binding.incognitoStatus.height else 0
-            val params = content.layoutParams as? ViewGroup.MarginLayoutParams
-                ?: return@addOnLayoutChangeListener
-            val topMargin = toolbarHeight + statusHeight
-            if (params.topMargin != topMargin) {
-                params.topMargin = topMargin
-                content.layoutParams = params
-            }
+            updateContentInset(binding, content)
+        }
+    }
+
+    internal fun updateContentInset(binding: ToolbarLayoutBinding, content: View) {
+        val toolbarGone = binding.toolbar.visibility == View.GONE
+        val toolbarHeight = if (toolbarGone) 0 else binding.toolbar.height
+        if (!toolbarGone && toolbarHeight <= 0) return
+        val statusHeight = if (binding.incognitoStatus.isVisible) binding.incognitoStatus.height else 0
+        val params = content.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        val topMargin = toolbarHeight + statusHeight
+        if (params.topMargin != topMargin) {
+            params.topMargin = topMargin
+            content.layoutParams = params
         }
     }
 

@@ -18,6 +18,8 @@ import androidx.appcompat.view.ActionMode
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
@@ -68,6 +70,7 @@ class LocalPlaylistSelectionController(
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val disposables = CompositeDisposable()
     private var mode: ActionMode? = null
+    private val selectionChrome = PlaylistSelectionChrome()
     private var dialog: AlertDialog? = null
     private var snapshot: PlaylistSelectionSnapshot? = null
     private var source = emptyList<PlaylistStreamEntry>()
@@ -136,7 +139,16 @@ class LocalPlaylistSelectionController(
         }
     }
 
+    private val lifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onPause(owner: LifecycleOwner) {
+            pendingStart = false
+            finishMode()
+            updateButton()
+        }
+    }
+
     init {
+        fragment.viewLifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         button.visibility = View.VISIBLE
         button.setOnClickListener { requestSelection() }
         adapter.registerAdapterDataObserver(observer)
@@ -191,7 +203,10 @@ class LocalPlaylistSelectionController(
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe({ persisted ->
                     loading = false
-                    if (closed || !pendingStart || !samePlaylist()) return@subscribe
+                    if (closed || !pendingStart || !samePlaylist()) {
+                        if (!closed) updateButton()
+                        return@subscribe
+                    }
                     if (saveGate.hasPendingWrites || dirty.asBoolean) {
                         continueSelectionRequest()
                         return@subscribe
@@ -211,6 +226,7 @@ class LocalPlaylistSelectionController(
                     snapshot = PlaylistSelectionSnapshot(profileId, boundPlaylistId, source, displayed())
                     mode = activity.startSupportActionMode(this)
                     if (mode != null) {
+                        selectionChrome.hide(activity.findViewById<View>(R.id.toolbar), fragment.view?.findViewById<View>(R.id.local_playlist_edit_controls))
                         recycler.addItemDecoration(decoration)
                         adapter.setSelectionToggle { item ->
                             if (!writing && item is PlaylistStreamEntry && ensureCurrent()) {
@@ -531,6 +547,7 @@ class LocalPlaylistSelectionController(
 
     override fun onDestroyActionMode(mode: ActionMode) {
         this.mode = null
+        selectionChrome.restore()
         dialog?.dismiss()
         dialog = null
         recycler.removeItemDecoration(decoration)
@@ -547,13 +564,18 @@ class LocalPlaylistSelectionController(
 
     private fun finishMode() {
         mode?.finish()
-        if (mode == null && (!writing || closed) && adapter.isSelecting) adapter.setSelectionToggle(null)
+        if (mode == null) {
+            selectionChrome.restore()
+            if ((!writing || closed) && adapter.isSelecting) adapter.setSelectionToggle(null)
+        }
     }
 
     override fun close() {
         closed = true
+        fragment.viewLifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
         pendingStart = false
         finishMode()
+        selectionChrome.restore()
         dialog?.dismiss()
         disposables.dispose()
         adapter.unregisterAdapterDataObserver(observer)
