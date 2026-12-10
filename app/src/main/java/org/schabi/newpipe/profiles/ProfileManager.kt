@@ -296,6 +296,7 @@ object ProfileManager {
         org.schabi.newpipe.local.feed.FeedAllExclusions.clearProfile(context, profileId)
         org.schabi.newpipe.local.subscription.GroupColorPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences.clearProfile(context, profileId)
+        org.schabi.newpipe.local.tags.TagCollector.forgetProfile(context, profileId)
         org.schabi.newpipe.settings.tabs.HomeTabPresentation.clearProfile(context, profileId)
         org.schabi.newpipe.fragments.detail.ChannelSectionPreferences.clearProfile(context, profileId)
         KidsMode.forgetProfile(context, profileId)
