@@ -101,7 +101,7 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         override fun lastIndexOf(element: PlayQueueItem): Int = items.lastIndexOf(element)
 
         @Suppress("unused")
-        private fun writeReplace(): Any = Collections.unmodifiableList(ArrayList(items))
+        private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else Collections.unmodifiableList(ArrayList(items))
     }
 
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
