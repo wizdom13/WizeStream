@@ -685,6 +685,10 @@ class Player(
 
     override fun onPlaybackSynchronize(item: PlayQueueItem, wasBlocked: Boolean) = queueSynchronizer.synchronize(item, wasBlocked)
 
+    override fun activeManagedSource(): org.schabi.newpipe.player.mediasource.ManagedMediaSource? = MediaItemTag.from(media3Player?.currentMediaItem)
+        .flatMap { it.getMaybeExtras(org.schabi.newpipe.player.mediasource.ManagedMediaSource::class.java) }
+        .orElse(null)
+
     fun canSeekCurrentWindow(): Boolean = seekController.canSeekCurrentWindow()
 
     fun seekTo(positionMillis: Long) = seekController.seekTo(positionMillis)
