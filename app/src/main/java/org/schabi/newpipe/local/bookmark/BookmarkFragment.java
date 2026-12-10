@@ -849,8 +849,8 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         if (!isPlaylistListFiltered()) {
             actions.add(separator);
         }
-        new MaterialAlertDialogBuilder(requireContext())
-                .setItems(actions.toArray(new String[0]), (dialog, which) -> {
+        PlaylistActionDialog.builder(requireContext(), item.getOrderingName(),
+                actions.toArray(new String[0]), (dialog, which) -> {
                     final String selected = actions.get(which);
                     if (handlePlaylistAction(selected, action ->
                             loadRemotePlaylistQueue(item, action))) {
@@ -922,9 +922,8 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             }
         };
 
-        new MaterialAlertDialogBuilder(requireContext())
-                .setItems(items.toArray(new String[0]), action)
-                .show();
+        PlaylistActionDialog.builder(requireContext(), selectedItem.getOrderingName(),
+                items.toArray(new String[0]), action).show();
     }
 
     private ArrayList<String> playlistActions() {
