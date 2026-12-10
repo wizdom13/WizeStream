@@ -6,6 +6,7 @@ import android.os.Parcel
 import java.net.URI
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
@@ -14,8 +15,8 @@ import org.schabi.newpipe.extractor.stream.StreamType
  */
 internal object PluginSandboxExtractorWire {
     const val TRANSACT_EXTRACT = IBinder.FIRST_CALL_TRANSACTION + 4
-    private const val DESCRIPTOR = "org.schabi.newpipe.plugin.sandbox.extractor.v1"
-    private const val VERSION = 1
+    private const val DESCRIPTOR = "org.schabi.newpipe.plugin.sandbox.extractor.v2"
+    private const val VERSION = 2
     private const val MAX_FRAME = 256 * 1024
     internal const val MAX_ITEMS = 64
     internal const val MAX_STREAMS = 32
@@ -36,7 +37,14 @@ internal object PluginSandboxExtractorWire {
         val uploader: String?,
         val streamType: StreamType?,
         val duration: Long,
-        val count: Long
+        val count: Long,
+        val uploaderUrl: String? = null,
+        val uploaderId: String? = null,
+        val membershipRequired: Boolean? = null,
+        val shortForm: Boolean? = null,
+        val upcoming: Boolean? = null,
+        val uploadMillis: Long? = null,
+        val approximateDate: Boolean = false
     )
 
     data class Media(
@@ -57,7 +65,12 @@ internal object PluginSandboxExtractorWire {
         val hls: String?,
         val dash: String?,
         val manifestRequiresHeaders: Boolean,
-        val media: List<Media>
+        val media: List<Media>,
+        val tags: List<String> = emptyList(),
+        val category: String? = null,
+        val contentLanguage: String? = null,
+        val privacy: StreamExtractor.Privacy? = null,
+        val ageLimit: Int? = null
     )
 
     data class Result(
@@ -133,6 +146,14 @@ internal object PluginSandboxExtractorWire {
         parcel.writeString(item.streamType?.name)
         parcel.writeLong(item.duration)
         parcel.writeLong(item.count)
+        parcel.writeString(item.uploaderUrl)
+        parcel.writeString(item.uploaderId)
+        writeNullableFlag(parcel, item.membershipRequired)
+        writeNullableFlag(parcel, item.shortForm)
+        writeNullableFlag(parcel, item.upcoming)
+        parcel.writeInt(if (item.uploadMillis == null) 0 else 1)
+        item.uploadMillis?.let(parcel::writeLong)
+        parcel.writeInt(if (item.approximateDate) 1 else 0)
     }
 
     private fun readItem(parcel: Parcel): Item = Item(
@@ -143,7 +164,14 @@ internal object PluginSandboxExtractorWire {
         parcel.readString(),
         parcel.readString()?.let(StreamType::valueOf),
         parcel.readLong(),
-        parcel.readLong()
+        parcel.readLong(),
+        parcel.readString(),
+        parcel.readString(),
+        readNullableFlag(parcel),
+        readNullableFlag(parcel),
+        readNullableFlag(parcel),
+        if (readFlag(parcel)) parcel.readLong() else null,
+        readFlag(parcel)
     ).also(::validate)
 
     private fun writeDetail(parcel: Parcel, detail: Detail) {
@@ -166,6 +194,12 @@ internal object PluginSandboxExtractorWire {
             parcel.writeInt(media.bitrate)
             parcel.writeInt(if (media.requiresHeaders) 1 else 0)
         }
+        parcel.writeInt(detail.tags.size)
+        detail.tags.forEach(parcel::writeString)
+        parcel.writeString(detail.category)
+        parcel.writeString(detail.contentLanguage)
+        parcel.writeString(detail.privacy?.name)
+        parcel.writeInt(detail.ageLimit ?: -1)
     }
 
     private fun readDetail(parcel: Parcel): Detail {
@@ -189,7 +223,28 @@ internal object PluginSandboxExtractorWire {
                 readFlag(parcel)
             )
         }
-        return Detail(id, item, description, hls, dash, requiresHeaders, media).also(::validate)
+        val tagCount = parcel.readInt()
+        require(tagCount in 0..100)
+        val tags = List(tagCount) { requireNotNull(parcel.readString()) }
+        val category = parcel.readString()
+        val language = parcel.readString()
+        val privacy = parcel.readString()?.let(StreamExtractor.Privacy::valueOf)
+        val age = parcel.readInt()
+        require(age >= -1)
+        return Detail(
+            id,
+            item,
+            description,
+            hls,
+            dash,
+            requiresHeaders,
+            media,
+            tags,
+            category,
+            language,
+            privacy,
+            age.takeIf { it >= 0 }
+        ).also(::validate)
     }
 
     private fun validate(request: Request) {
@@ -207,6 +262,13 @@ internal object PluginSandboxExtractorWire {
         require(item.uploader == null || text(item.uploader, MAX_TITLE))
         require((item.kind == Kind.STREAM) == (item.streamType != null))
         require(item.duration in -1..Long.MAX_VALUE / 1000 && item.count >= -3)
+        require(item.uploaderUrl == null || url(item.uploaderUrl))
+        require(item.uploaderId == null || text(item.uploaderId, MAX_TITLE))
+        require(!item.approximateDate || item.uploadMillis != null)
+        require(
+            item.kind == Kind.STREAM || item.membershipRequired == null && item.shortForm == null &&
+                item.upcoming == null && item.uploadMillis == null
+        )
     }
 
     private fun validate(detail: Detail) {
@@ -216,11 +278,31 @@ internal object PluginSandboxExtractorWire {
         require(detail.hls == null || url(detail.hls))
         require(detail.dash == null || url(detail.dash))
         require(detail.media.size <= MAX_STREAMS)
+        require(detail.tags.size <= 100 && detail.tags.all { text(it, 160) && it.isNotBlank() })
+        require(detail.category == null || text(detail.category, 160))
+        require(detail.contentLanguage == null || text(detail.contentLanguage, 64))
+        require(detail.ageLimit == null || detail.ageLimit in 0..150)
         detail.media.forEach {
             require(text(it.id, MAX_TITLE) && it.id.isNotBlank() && url(it.url) && text(it.label, MAX_TITLE))
             require(it.delivery in setOf(DeliveryMethod.PROGRESSIVE_HTTP, DeliveryMethod.HLS, DeliveryMethod.DASH))
             require(it.bitrate >= -1)
         }
+    }
+
+    private fun writeNullableFlag(parcel: Parcel, value: Boolean?) {
+        val encoded = when (value) {
+            null -> -1
+            false -> 0
+            true -> 1
+        }
+        parcel.writeInt(encoded)
+    }
+
+    private fun readNullableFlag(parcel: Parcel): Boolean? = when (parcel.readInt()) {
+        -1 -> null
+        0 -> false
+        1 -> true
+        else -> error("Invalid optional boolean field")
     }
 
     private fun readFlag(parcel: Parcel): Boolean = when (parcel.readInt()) {

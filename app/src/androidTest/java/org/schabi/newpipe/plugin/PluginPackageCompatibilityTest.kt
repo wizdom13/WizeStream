@@ -292,7 +292,12 @@ class PluginPackageCompatibilityTest {
                             PluginSandboxExtractorWire.writeRequest(it, typedSearch)
                         }) { PluginSandboxExtractorWire.readResult(it, typedSearch) }
                         assertEquals(if (native) 1 else 4, typed.items.size)
-                        assertEquals(expected, typed.items.first { it.kind == PluginSandboxExtractorWire.Kind.STREAM }.title)
+                        val typedStream = typed.items.first { it.kind == PluginSandboxExtractorWire.Kind.STREAM }
+                        assertEquals(expected, typedStream.title)
+                        val hostItem = PluginSandboxListingItems.detach(serviceId, typedStream) as org.schabi.newpipe.extractor.stream.StreamInfoItem
+                        assertEquals(expected, hostItem.name)
+                        assertEquals(typedStream.membershipRequired, hostItem.requiresMembership())
+                        assertNull(hostItem.thumbnailUrl)
 
                         val typedDetail = PluginSandboxExtractorWire.Request(1, 4, PluginSandboxExtractorWire.Operation.STREAM, "$base/watch/lesson")
                         val playback = sandboxCall(binder, PluginSandboxExtractorWire.TRANSACT_EXTRACT, {

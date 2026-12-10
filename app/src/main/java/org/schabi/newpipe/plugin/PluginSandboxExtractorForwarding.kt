@@ -85,7 +85,23 @@ internal class PluginSandboxExtractorForwarding(private val service: StreamingSe
                 is ChannelInfoItem -> info.subscriberCount
                 is PlaylistInfoItem -> info.streamCount
                 else -> -1
-            }.coerceAtLeast(-3)
+            }.coerceAtLeast(-3),
+            uploaderUrl = when (info) {
+                is StreamInfoItem -> safeUrl(info.uploaderUrl)
+                is PlaylistInfoItem -> safeUrl(info.uploaderUrl)
+                else -> null
+            },
+            uploaderId = when (info) {
+                is StreamInfoItem -> info.uploaderId
+                is PlaylistInfoItem -> info.uploaderId
+                is ChannelInfoItem -> info.uploaderId
+                else -> null
+            }?.clean(512),
+            membershipRequired = (info as? StreamInfoItem)?.requiresMembership(),
+            shortForm = (info as? StreamInfoItem)?.isShortFormContent,
+            upcoming = (info as? StreamInfoItem)?.upcomingStatus,
+            uploadMillis = (info as? StreamInfoItem)?.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+            approximateDate = (info as? StreamInfoItem)?.uploadDate?.isApproximation == true
         )
     }
 
@@ -115,7 +131,13 @@ internal class PluginSandboxExtractorForwarding(private val service: StreamingSe
             info.uploaderName?.clean(512),
             info.streamType,
             info.duration.coerceAtLeast(-1),
-            info.viewCount.coerceAtLeast(-3)
+            info.viewCount.coerceAtLeast(-3),
+            uploaderUrl = safeUrl(info.uploaderUrl),
+            membershipRequired = info.requiresMembership(),
+            shortForm = info.isShortFormContent,
+            upcoming = info.upcomingStatus,
+            uploadMillis = info.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+            approximateDate = info.uploadDate?.isApproximation == true
         )
         return Result(
             info.relatedItems.orEmpty().filter { it.serviceId == service.serviceId }.take(PluginSandboxExtractorWire.MAX_ITEMS).map(::item),
@@ -126,7 +148,13 @@ internal class PluginSandboxExtractorForwarding(private val service: StreamingSe
                 safeUrl(info.hlsUrl),
                 safeUrl(info.dashMpdUrl),
                 !info.manifestRequestHeaders.isNullOrEmpty(),
-                media
+                media,
+                tags = info.tags.orEmpty().asSequence().filter { it.isNotBlank() && it.length <= 160 && it.none(Char::isISOControl) }
+                    .distinct().take(100).toList(),
+                category = info.category?.clean(160)?.takeIf { it.isNotBlank() },
+                contentLanguage = info.languageInfo?.toLanguageTag()?.takeIf { it != "und" && it.length <= 64 },
+                privacy = info.privacy,
+                ageLimit = info.ageLimit.takeIf { it in 0..150 }
             )
         )
     }
