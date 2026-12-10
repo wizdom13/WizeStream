@@ -567,7 +567,7 @@ public abstract class PlayQueue implements Serializable {
         streams = backup;
         backup = null;
 
-        final int newIndex = streams.indexOf(current);
+        final int newIndex = current == null ? -1 : streams.indexOf(current);
         if (newIndex != -1) {
             queueIndex.set(newIndex);
         } else {
