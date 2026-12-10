@@ -82,6 +82,7 @@ import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 import org.schabi.newpipe.util.StreamFilterSelection;
 import org.schabi.newpipe.util.debounce.DebounceSavable;
@@ -189,7 +190,11 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         if (!playlistFilterOwner.isEmpty() && !playlistFilterOwner.equals(filterOwner)) {
             selectedStreamFilters = "";
             playlistQuickFiltersEnabled = true;
-            playlistQuickFiltersCollapsed = false;
+        }
+        if (playlistId != null && (!playlistFilterOwner.equals(filterOwner)
+                || !org.schabi.newpipe.local.history.IncognitoMode.isEnabled(requireContext()))) {
+            playlistQuickFiltersCollapsed = QuickFilterVisibilityPreferences.playlistCollapsed(
+                    requireContext(), playlistProfileId, playlistId);
         }
         playlistFilterOwner = filterOwner;
         playlistManager = new LocalPlaylistManager(
@@ -264,6 +269,10 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                     applyPlaylistSearch();
                 }, () -> {
                     playlistQuickFiltersCollapsed = !playlistQuickFiltersCollapsed;
+                    if (playlistId != null) {
+                        QuickFilterVisibilityPreferences.setPlaylistCollapsed(requireContext(),
+                                playlistProfileId, playlistId, playlistQuickFiltersCollapsed);
+                    }
                     PlaylistQuickFilterControls.update(quickFilterBinding,
                             playlistQuickFiltersEnabled, playlistQuickFiltersCollapsed);
                 });
@@ -949,6 +958,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(() -> {
                     LocalPlaylistSortPreferences.clear(appContext, profileId, playlistId);
+                    QuickFilterVisibilityPreferences.clearPlaylist(appContext, profileId,
+                            playlistId);
                     if (debounceSaver != null) {
                         debounceSaver.setNoChangesToSave();
                     }
