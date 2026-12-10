@@ -599,6 +599,18 @@ public abstract class PlayQueue implements Serializable {
      * @return true if history is not empty and the item can be played
      * */
     public synchronized boolean previous() {
+        if (getItem() == null) {
+            // Exhaustion leaves no current item to discard from navigation history.
+            while (!history.isEmpty()) {
+                final PlayQueueItem last = history.remove(history.size() - 1);
+                final int previousIndex = indexOf(last);
+                if (previousIndex >= 0) {
+                    setIndex(previousIndex);
+                    return true;
+                }
+            }
+            return false;
+        }
         if (history.size() <= 1) {
             return false;
         }
