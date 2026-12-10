@@ -10,6 +10,8 @@ The isolated runtime accepts only explicit, signed manifest declarations and dev
 }
 ```
 
-Origins are exact HTTPS origins on port 443, without paths, wildcards or credentials. Preference keys must be declared in the plugin settings and explicitly approved; the login cookie key is never part of the preference snapshot. Approved settings are read-only in the current isolated runtime and changed settings invalidate the session. Credentials must remain in the host; the login permission is reserved for a separately qualified host transport.
+Origins are exact HTTPS origins on port 443, without paths, wildcards or credentials. Preference keys must be declared in the plugin settings and explicitly approved; the login cookie key is never part of the preference snapshot. Approved settings are read-only in the current isolated runtime and changed settings invalidate the session. Credentials must remain in the host; the login permission is implemented by a restricted host transport awaiting qualification.
+
+A separately approved login grant permits only the cookie named by the signed login declaration to be sent by the host to the declared exact login origin. Duplicate or malformed cookies are rejected. Cookies are never serialized into the isolated runtime, and no redirect, challenge-based authentication or plugin-supplied credential header is allowed. A changed login invalidates the runtime session. Other cookie names and origins are not authorized by this grant.
 
 The plugin settings permission review is a preview. It does not switch installed plugins from the existing in-process implementation. Do not interpret it as a security guarantee before production registration and media routing are qualified.
