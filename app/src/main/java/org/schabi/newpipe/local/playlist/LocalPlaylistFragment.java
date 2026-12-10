@@ -49,6 +49,7 @@ import org.schabi.newpipe.database.playlist.PlaylistStreamEntry;
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity;
 import org.schabi.newpipe.database.stream.model.StreamEntity;
 import org.schabi.newpipe.databinding.DialogEditTextBinding;
+import org.schabi.newpipe.databinding.FragmentPlaylistBinding;
 import org.schabi.newpipe.databinding.ListStreamFilterChipsBinding;
 import org.schabi.newpipe.databinding.LocalPlaylistHeaderBinding;
 import org.schabi.newpipe.databinding.PlaylistControlBinding;
@@ -116,6 +117,12 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     protected String contextualSearchQuery = "";
     @State
     protected String selectedStreamFilters = "";
+    @State
+    boolean playlistQuickFiltersEnabled = true;
+    @State
+    boolean playlistQuickFiltersCollapsed;
+    @State
+    String playlistFilterOwner = "";
     private java.util.Map<Long, String> noteSearchText = Collections.emptyMap();
     @State
     protected boolean standaloneSearchExpanded;
@@ -127,6 +134,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     private View selectMove;
     private PlaylistControlBinding playlistControlBinding;
     private ListStreamFilterChipsBinding streamFilterBinding;
+    private FragmentPlaylistBinding quickFilterBinding;
 
     private ItemTouchHelper itemTouchHelper;
     @State
@@ -177,6 +185,13 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                     ProfileManager.getActiveProfileId(requireContext()), playlistId).name();
         }
         playlistProfileId = ProfileManager.getActiveProfileId(requireContext());
+        final String filterOwner = playlistProfileId + ":" + playlistId;
+        if (!playlistFilterOwner.isEmpty() && !playlistFilterOwner.equals(filterOwner)) {
+            selectedStreamFilters = "";
+            playlistQuickFiltersEnabled = true;
+            playlistQuickFiltersCollapsed = false;
+        }
+        playlistFilterOwner = filterOwner;
         playlistManager = new LocalPlaylistManager(
                 NewPipeDatabase.getInstance(requireContext()), playlistProfileId);
         learningContentManager = LearningContentManager.getInstance(requireContext());
@@ -212,16 +227,16 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         super.initViews(rootView, savedInstanceState);
         fastScroller = org.schabi.newpipe.local.history.ListFastScroller.attach(itemsList);
         setTitle(name);
-        streamFilterBinding = ListStreamFilterChipsBinding.bind(
-                rootView.findViewById(R.id.stream_filter_chips));
+        quickFilterBinding = FragmentPlaylistBinding.bind(rootView);
+        streamFilterBinding = quickFilterBinding.streamFilterChips;
         bindStreamFilterControls();
     }
 
     private void bindStreamFilterControls() {
         StreamFilterControls.bind(streamFilterBinding, selectedStreamFilters, true, true,
                 selection -> {
-                    if (selectionController != null
-                            && !selectionController.finishBeforeChange()) {
+                    if (!playlistQuickFiltersEnabled || (selectionController != null
+                            && !selectionController.finishBeforeChange())) {
                         bindStreamFilterControls();
                         return;
                     }
@@ -232,6 +247,31 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                     selectedStreamFilters = selection;
                     applyPlaylistSearch();
                 });
+        PlaylistQuickFilterControls.bind(quickFilterBinding, playlistQuickFiltersEnabled,
+                playlistQuickFiltersCollapsed, enabled -> {
+                    if (selectionController != null
+                            && !selectionController.finishBeforeChange()) {
+                        bindStreamFilterControls();
+                        return;
+                    }
+                    if (swipeRemovalSnackbar != null) {
+                        swipeRemovalSnackbar.dismiss();
+                    }
+                    captureUnfilteredItemsFromAdapter();
+                    playlistQuickFiltersEnabled = enabled;
+                    PlaylistQuickFilterControls.update(quickFilterBinding, enabled,
+                            playlistQuickFiltersCollapsed);
+                    applyPlaylistSearch();
+                }, () -> {
+                    playlistQuickFiltersCollapsed = !playlistQuickFiltersCollapsed;
+                    PlaylistQuickFilterControls.update(quickFilterBinding,
+                            playlistQuickFiltersEnabled, playlistQuickFiltersCollapsed);
+                });
+    }
+
+    private String effectiveStreamFilters() {
+        return PlaylistQuickFilterControls.effectiveSelection(
+                selectedStreamFilters, playlistQuickFiltersEnabled);
     }
 
     @Override
@@ -252,7 +292,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         DownloadedAvailabilityIndex.INSTANCE.getUpdates().observe(getViewLifecycleOwner(),
                 ignored -> {
                     if (isLoadingComplete.get()
-                            && StreamFilterSelection.parse(selectedStreamFilters)
+                            && StreamFilterSelection.parse(effectiveStreamFilters())
                                     .getDownloadedOnly()) {
                         applyPlaylistSearch();
                     }
@@ -468,6 +508,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         selectMove = null;
         playlistControlBinding = null;
         streamFilterBinding = null;
+        quickFilterBinding = null;
 
 
         if (databaseSubscription != null) {
@@ -818,7 +859,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
     }
 
     private boolean isPlaylistFiltered() {
-        return LocalPlaylistFiltering.isActive(contextualSearchQuery, selectedStreamFilters);
+        return LocalPlaylistFiltering.isActive(contextualSearchQuery, effectiveStreamFilters());
     }
 
     private void applyPlaylistSearch() {
@@ -844,7 +885,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                     }
                 });
         final List<PlaylistStreamEntry> displayedItems = LocalPlaylistFiltering.itemsForDisplay(
-                unfilteredItems, selectedStreamFilters, contextualSearchQuery, noteSearchText,
+                unfilteredItems, effectiveStreamFilters(), contextualSearchQuery, noteSearchText,
                 LocalPlaylistSortMode.fromName(playlistSortName));
         final boolean filtered = isPlaylistFiltered();
         itemListAdapter.setItemHandleEnabled(editMode && !filtered);
@@ -1446,7 +1487,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
     private List<PlaylistStreamEntry> getSelectionItems() {
         return LocalPlaylistSelectionController.savedOrder(itemListAdapter,
-                unfilteredItems, contextualSearchQuery, playlistSortName, selectedStreamFilters);
+                unfilteredItems, contextualSearchQuery, playlistSortName, effectiveStreamFilters());
     }
 
     private void setInitialData(final long pid, final String title) {
