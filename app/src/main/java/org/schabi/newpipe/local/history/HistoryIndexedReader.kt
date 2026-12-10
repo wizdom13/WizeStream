@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.concurrent.CancellationException
 import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
@@ -112,6 +113,32 @@ internal class HistorySelectionIndex private constructor(
     }
 }
 
+/**
+ * Stop the cursor visitor when a superseded History request is disposed.
+ * Throwing from the visitor unwinds the DAO's cursor.use and read transaction.
+ */
+internal fun readCancellableHistoryIndex(
+    criteria: HistorySelectionCriteria,
+    sortMode: String,
+    visit: ((HistoryIndexRow) -> Unit) -> Unit
+): Single<HistorySelectionIndex> = Single.create { emitter ->
+    if (emitter.isDisposed) return@create
+    try {
+        val selection = HistorySelectionIndex.Accumulator(criteria, sortMode)
+        visit { row ->
+            if (emitter.isDisposed) throw CancellationException("History selection disposed")
+            selection.accept(row)
+        }
+        if (!emitter.isDisposed) {
+            val index = selection.build()
+            if (!emitter.isDisposed) emitter.onSuccess(index)
+        }
+    } catch (error: Exception) {
+        // Disposal races must not publish an obsolete result or an undeliverable error.
+        emitter.tryOnError(error)
+    }
+}
+
 /** Each read is transactional, but the index and windows are not a shared database snapshot. */
 internal class HistoryIndexedReader(
     private val dao: StreamHistoryDAO,
@@ -131,10 +158,8 @@ internal class HistoryIndexedReader(
             dao.getCompactSelectionIndexForProfile(profileId, sortMode, criteria.dateFrom, criteria.dateTo)
                 .map { HistorySelectionIndex.chronological(it) }
         } else {
-            Single.fromCallable {
-                val selection = HistorySelectionIndex.Accumulator(criteria, sortMode)
-                dao.visitStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo, selection::accept)
-                selection.build()
+            readCancellableHistoryIndex(criteria, sortMode) { accept ->
+                dao.visitStatisticsIndexForProfile(profileId, criteria.dateFrom, criteria.dateTo, accept)
             }
         }
         return index.subscribeOn(Schedulers.io())
