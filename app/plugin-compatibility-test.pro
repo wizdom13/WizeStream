@@ -140,3 +140,9 @@
 # a separate instrumentation APK. Keep them only in the minified test host.
 -keep class org.schabi.newpipe.plugin.PluginSandbox** { *; }
 -keep class org.schabi.newpipe.plugin.IsolatedPluginRuntimeService { *; }
+
+# Private-session instrumentation calls this singleton from its separate test APK.
+-keep,allowoptimization class org.schabi.newpipe.local.history.IncognitoMode {
+    public static final org.schabi.newpipe.local.history.IncognitoMode INSTANCE;
+    public static void setEnabled(android.content.Context, boolean);
+}
