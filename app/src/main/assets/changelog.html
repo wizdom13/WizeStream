@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1065000">WizeStream 1.65.0 (2026-12-10)</a></li>
 <li><a href="#release-1064000">WizeStream 1.64.0 (2026-12-08)</a></li>
 <li><a href="#release-1063000">WizeStream 1.63.0 (2026-12-06)</a></li>
 <li><a href="#release-1062000">WizeStream 1.62.0 (2026-12-05)</a></li>
@@ -137,6 +138,44 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1065000" data-version="1.65.0" data-version-code="1065000">
+<h2>WizeStream 1.65.0 (<time datetime="2026-12-10">2026-12-10</time>)</h2>
+<div class="release-notes">
+<h3>Interface, playlists and navigation</h3>
+<ul>
+<li>Add collapsible quick filters and an enable/disable switch to History and local playlists; preserve selected chips, contextual search, sorting and saved playlist order. Move History sorting beside Jump to date.</li>
+<li>Keep local playlist selection controls and the normal toolbar from appearing together; restore their visibility and content spacing on exit, including the incognito indicator. Preserve the active Material You palette in contextual selection menus.</li>
+<li>Show local and remote playlist names in their action dialogs, and expose the existing service-section visibility preference in Customize Sidebar.</li>
+<li>Round channel playlist and podcast thumbnails with their count badges, keep unplayed detail previews aligned during scrolling, apply floating navigation styling to video detail tabs, and collapse search controls with the list header.</li>
+<li>Add safe subscription group moves and profile-owned unsubscribe actions; separate Live TV playlist selection from management.</li>
+</ul>
+<h3>Playback, local media and networking</h3>
+<ul>
+<li>Add optional chapter navigation on the player overlay and improve previous-playback position recovery, notification seeks, queue ordering after exhaustion and Media3 source-removal guards.</li>
+<li>Respect safe DVR seek positions and end accelerated catch-up near live buffer exhaustion. Prefer complete progressive MP4 for compatible on-demand Cast receivers and retain active YouTube storyboard metadata.</li>
+<li>Keep shared live chat retry available after upstream failure and recover explicit Bandcamp album metadata from valid embeds and YouTube channel join dates from alternate About metadata.</li>
+<li>Choose local artwork for custom radio stations, retain artwork picker ownership, include profile-owned station artwork in explicit radio backups, and use artwork in playback and queue surfaces.</li>
+<li>Refresh local media session metadata, reject stale tag results, expose local likes in verified download-library actions, and recommend visible local files using bounded profile History.</li>
+<li>Add saved proxy management, optional failover for eligible routes, credential scoping, shared connection recovery and explicit TCP connection latency measurement. Keep public IPv6 destinations on the configured proxy.</li>
+</ul>
+<h3>Performance, privacy and reliability</h3>
+<ul>
+<li>Stream filtered History metadata into compact indexes, prefilter date ranges in SQL, cancel obsolete selection scans and sorting, and resume pending windows after read failures.</li>
+<li>Reduce playback queue allocations and unnecessary lazy-item hydration, remove stale navigation references after edits, release completed media-source subscriptions, and separate bounded queue metadata windows from complete queue snapshots. Fully incremental History playback remains outstanding.</li>
+<li>Extend opt-in large-History playback memory-soak coverage to sixty minutes. Physical-device memory and stutter measurements remain outstanding.</li>
+<li>Retire automatic History, radio, live TV and recommendation work across private-session transitions; prevent private queue recovery and search state persistence, protect private autofill, and keep activity restoration within the owning profile.</li>
+<li>Preserve interruption during Device Sync transport recovery. Paired physical-device synchronization verification remains outstanding.</li>
+</ul>
+<h3>Plugins and experimental transport and encoding</h3>
+<ul>
+<li>Advance isolated plugin execution with bounded executable descriptor frames, verified installed inputs, actual runtime dispatch, typed extractor pages and playback metadata, host-mediated network requests, signed permission declarations and profile-scoped consent.</li>
+<li>Scope approved plugin login cookies to their exact origins and add session-guarded isolated progressive, HLS, DASH and subtitle media sources. Production service registration and full compatibility qualification remain outstanding; ordinary plugin loading is unchanged.</li>
+<li>Add an Android 14+ platform HttpEngine and Media3 HTTP/3 qualification candidate; production HTTP/3 routing and performance claims remain pending.</li>
+<li>Bulk-copy PCM frames into the reusable native MP3 encoder buffer and add a separately signed ARM test APK. Ordinary releases retain Java LAME; physical ARM performance and native distribution qualification are still required.</li>
+<li>Prepare typed provider disclosure data for local recommendation ranking; verified provider list-level disclosure extraction remains outstanding.</li>
+</ul>
+</div>
+</section>
 <section id="release-1064000" data-version="1.64.0" data-version-code="1064000">
 <h2>WizeStream 1.64.0 (<time datetime="2026-12-08">2026-12-08</time>)</h2>
 <div class="release-notes">
