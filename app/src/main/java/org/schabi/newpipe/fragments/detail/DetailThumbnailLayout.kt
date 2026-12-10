@@ -2,6 +2,7 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.view.ViewGroup
+import com.google.android.material.appbar.CollapsingToolbarLayout
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 
 /** Initializes the Details thumbnail without touching a separately playing popup's surface. */
@@ -22,6 +23,18 @@ internal object DetailThumbnailLayout {
             content.layoutParams = margin
         }
         return height
+    }
+
+    /** A still preview scrolls with its text; only an attached playback view uses parallax. */
+    @JvmStatic
+    fun updateCollapseParallax(binding: FragmentVideoDetailBinding, playerAttached: Boolean): Boolean {
+        val thumbnail = binding.detailThumbnailRootLayout
+        val params = thumbnail.layoutParams as CollapsingToolbarLayout.LayoutParams
+        val multiplier = if (playerAttached) 0.5f else 0f
+        if (params.parallaxMultiplier == multiplier) return false
+        params.parallaxMultiplier = multiplier
+        thumbnail.layoutParams = params
+        return true
     }
 
     @JvmStatic
