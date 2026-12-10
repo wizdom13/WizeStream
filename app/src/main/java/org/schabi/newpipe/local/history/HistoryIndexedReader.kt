@@ -90,7 +90,8 @@ internal class HistorySelectionIndex private constructor(
             count++
         }
 
-        fun build(): HistorySelectionIndex {
+        fun build(checkCancelled: () -> Unit = {}): HistorySelectionIndex {
+            checkCancelled()
             val keys = sortKeys
             if (keys == null) {
                 return HistorySelectionIndex(ids.copyOf(count), dates.copyOf(count))
@@ -102,7 +103,11 @@ internal class HistorySelectionIndex private constructor(
                 "LEAST_PLAYED" -> compareBy<SortKey> { it.watchCount }.thenByDescending { it.millis }
                 else -> compareBy<SortKey> { it.title }.thenByDescending { it.millis }
             }
-            keys.sortWith(comparator)
+            keys.sortWith { left, right ->
+                checkCancelled()
+                comparator.compare(left, right)
+            }
+            checkCancelled()
             return HistorySelectionIndex(
                 LongArray(keys.size) { keys[it].id },
                 LongArray(keys.size) { keys[it].millis }
@@ -125,12 +130,15 @@ internal fun readCancellableHistoryIndex(
     if (emitter.isDisposed) return@create
     try {
         val selection = HistorySelectionIndex.Accumulator(criteria, sortMode)
-        visit { row ->
+        val checkCancelled = {
             if (emitter.isDisposed) throw CancellationException("History selection disposed")
+        }
+        visit { row ->
+            checkCancelled()
             selection.accept(row)
         }
         if (!emitter.isDisposed) {
-            val index = selection.build()
+            val index = selection.build(checkCancelled)
             if (!emitter.isDisposed) emitter.onSuccess(index)
         }
     } catch (error: Exception) {
