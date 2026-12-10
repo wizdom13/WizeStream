@@ -31,4 +31,27 @@ class SourcePlaceholderBatchTest {
         assertSame(PlaceholderMediaSource.COPY, playlist.get(10_000))
         assertSame(first, playlist.parentMediaSource.getMediaSource(0))
     }
+
+    @Test
+    fun removalIgnoresIndicesOutsideThePlaylist() {
+        val playlist = ManagedMediaSourcePlaylist()
+        playlist.remove(0)
+        playlist.remove(-1)
+        assertEquals(0, playlist.size())
+
+        SourcePlaceholderBatch.expandToSize(playlist, 2)
+        val first = playlist.parentMediaSource.getMediaSource(0)
+        playlist.remove(-1)
+        playlist.remove(2)
+        playlist.remove(Int.MAX_VALUE)
+        assertEquals(2, playlist.size())
+        assertSame(first, playlist.parentMediaSource.getMediaSource(0))
+
+        playlist.remove(1)
+        assertEquals(1, playlist.size())
+        playlist.remove(0)
+        assertEquals(0, playlist.size())
+        playlist.remove(0)
+        assertEquals(0, playlist.size())
+    }
 }
