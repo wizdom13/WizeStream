@@ -393,9 +393,15 @@ public abstract class PlayQueue implements Serializable {
             backup.remove(getItem(removeIndex));
         }
 
-        history.remove(streams.remove(removeIndex));
-        if (streams.size() > queueIndex.get()) {
-            history.add(streams.get(queueIndex.get()));
+        final PlayQueueItem removed = streams.remove(removeIndex);
+        if (!streams.contains(removed)) {
+            // A removed item may have been visited more than once.
+            history.removeAll(Collections.singleton(removed));
+        }
+        final PlayQueueItem selected = getItem();
+        if (selected != null && (history.isEmpty()
+                || history.get(history.size() - 1) != selected)) {
+            history.add(selected);
         }
     }
 
