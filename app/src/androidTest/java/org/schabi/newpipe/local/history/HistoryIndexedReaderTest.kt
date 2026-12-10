@@ -228,6 +228,13 @@ class HistoryIndexedReaderTest {
                 val expected = HistoryViewOptions.sort(full.filter(selection::matches), mode)
                 val index = reader.readIndex(selection, mode).blockingGet()
                 assertEquals(expected.map { it.streamId }, index.windowIds(0, 10))
+
+                val mapped = dao.getCompactSelectionIndexForProfile(profile, mode, day, day).blockingGet()
+                val visited = mutableListOf<Pair<Long, Long>>()
+                dao.visitCompactSelectionIndexForProfile(profile, mode, day, day) { id, millis ->
+                    visited.add(id to millis)
+                }
+                assertEquals(mapped.map { it.streamId to it.latestAccessMillis }, visited)
             }
         }
         val negative = HistorySelectionCriteria("", "", -1L, -1L)
@@ -265,5 +272,38 @@ class HistoryIndexedReaderTest {
         assertEquals(listOf(ids[0], ids[1], ids[2]), latest.map { it.streamId })
         assertEquals(start.plusDays(2).toInstant().toEpochMilli(), latest.first().latestAccessMillis)
         assertTrue(dao.getChronologicalIndexForProfile("missing-profile", false).blockingGet().isEmpty())
+
+        for ((ascending, mapped) in listOf(true to earliest, false to latest)) {
+            val visited = mutableListOf<Pair<Long, Long>>()
+            dao.visitChronologicalIndexForProfile(profile, ascending) { id, millis ->
+                visited.add(id to millis)
+            }
+            assertEquals(mapped.map { it.streamId to it.latestAccessMillis }, visited)
+        }
+        dao.visitChronologicalIndexForProfile("missing-profile", false) { _, _ ->
+            error("Missing profile must not yield rows")
+        }
+        dao.visitCompactSelectionIndexForProfile("missing-profile", "LAST_PLAYED", -1L, 0L) { _, _ ->
+            error("Missing profile must not yield rows")
+        }
+
+        // A cancelled consumer must release the transaction and leave subsequent reads usable.
+        val failure = java.util.concurrent.CancellationException("fixture cancellation")
+        val chronologicalFailure = runCatching {
+            dao.visitChronologicalIndexForProfile(profile, false) { _, _ -> throw failure }
+        }.exceptionOrNull()
+        assertEquals(failure, chronologicalFailure)
+        assertTrue(!database.inTransaction())
+
+        val compactFailure = runCatching {
+            dao.visitCompactSelectionIndexForProfile(profile, "LAST_PLAYED", Long.MIN_VALUE, Long.MAX_VALUE) { _, _ ->
+                throw failure
+            }
+        }.exceptionOrNull()
+        assertEquals(failure, compactFailure)
+        assertTrue(!database.inTransaction())
+        val recovered = mutableListOf<Long>()
+        dao.visitChronologicalIndexForProfile(profile, false) { id, _ -> recovered.add(id) }
+        assertEquals(latest.map { it.streamId }, recovered)
     }
 }
