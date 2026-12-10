@@ -18,6 +18,8 @@
     <style name="Base.V21" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="viewInflaterClass">org.schabi.newpipe.util.AppFontViewInflater</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MaterialAlertDialog</item>
+        <!-- Standalone AppCompat ActionMode uses this instead of Toolbar.popupTheme. -->
+        <item name="actionBarPopupTheme">@style/ContextualSelectionPopupTheme</item>
         <item name="main_navigation_background_color">?attr/colorSurfaceContainer</item>
         <item name="actionColor">?attr/colorOnSurface</item>
         <item name="floatingActionButtonStyle">@style/FloatingActionButtonTheme</item>
