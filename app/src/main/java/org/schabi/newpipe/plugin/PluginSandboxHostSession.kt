@@ -55,6 +55,8 @@ internal class PluginSandboxHostSession private constructor(
     private val remote = AtomicReference<IBinder?>()
     private val broker = AtomicReference<PluginSandboxNetworkChannel?>()
     private val mediaExchange = AtomicReference<PluginSandboxNetworkExchange?>()
+    private val grantWatch = AtomicReference<AutoCloseable?>()
+    private val listenerLock = Any()
     private val extractorIds = AtomicLong()
     private val protocol = AtomicLong()
     private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
@@ -95,13 +97,21 @@ internal class PluginSandboxHostSession private constructor(
     private fun start(
         input: PluginSandboxInstalledInput,
         preferenceValues: Map<String, String?>,
-        credential: PluginSandboxLoginCredential?
+        credential: PluginSandboxLoginCredential?,
+        grants: PluginSandboxGrantStore,
+        authorization: PluginSandboxGrantStore.Authorization
     ) {
         requireWorker()
-        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
-        installedState.registerOnSharedPreferenceChangeListener(installedListener)
-        savedProxyState.registerOnSharedPreferenceChangeListener(installedListener)
-        pluginPreferences.registerOnSharedPreferenceChangeListener(installedListener)
+        synchronized(listenerLock) {
+            checkCurrent()
+            preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+            installedState.registerOnSharedPreferenceChangeListener(installedListener)
+            savedProxyState.registerOnSharedPreferenceChangeListener(installedListener)
+            pluginPreferences.registerOnSharedPreferenceChangeListener(installedListener)
+            grantWatch.set(grants.observeRetirement(authorization, ::close))
+            // Registration may synchronously discover a retired grant.
+            if (closed.get()) grantWatch.getAndSet(null)?.close()
+        }
         checkCurrent()
         val accepted = app.bindIsolatedService(
             Intent(app, IsolatedPluginRuntimeService::class.java),
@@ -264,10 +274,13 @@ internal class PluginSandboxHostSession private constructor(
         mediaExchange.getAndSet(null)?.close()
         remote.set(null)
         connected.countDown()
-        preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
-        installedState.unregisterOnSharedPreferenceChangeListener(installedListener)
-        savedProxyState.unregisterOnSharedPreferenceChangeListener(installedListener)
-        pluginPreferences.unregisterOnSharedPreferenceChangeListener(installedListener)
+        synchronized(listenerLock) {
+            grantWatch.getAndSet(null)?.close()
+            preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+            installedState.unregisterOnSharedPreferenceChangeListener(installedListener)
+            savedProxyState.unregisterOnSharedPreferenceChangeListener(installedListener)
+            pluginPreferences.unregisterOnSharedPreferenceChangeListener(installedListener)
+        }
         unbind()
     }
 
@@ -301,7 +314,8 @@ internal class PluginSandboxHostSession private constructor(
             val manifest = input.manifest
             val permissions = PluginSandboxPermissions.parse(manifest, input.manifestText)
             val grants = PluginSandboxGrantStore(app)
-            val grant = requireNotNull(grants.read(installed, profile, permissions)) { "Isolated plugin permissions not approved" }
+            val authorization = requireNotNull(grants.authorize(installed, profile, permissions)) { "Isolated plugin permissions not approved" }
+            val grant = authorization.grant
             val pluginPreferences = app.getSharedPreferences(AndroidPluginPreferences.fileName(pluginId, profile), Context.MODE_PRIVATE)
             val values = PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences)
             val credential = PluginSandboxLoginCredential.capture(manifest, permissions, grant, pluginPreferences)
@@ -312,7 +326,7 @@ internal class PluginSandboxHostSession private constructor(
             val generation = generations.incrementAndGet()
             val identity = PluginSandboxBrokerPolicy.Identity(pluginId, installed.sha256, profile, generation)
             fun current(): PluginSandboxBrokerPolicy.Identity? {
-                if (!IncognitoMode.isPublicSessionCurrent(app, publicSession) ||
+                if (!grants.isCurrent(authorization) || !IncognitoMode.isPublicSessionCurrent(app, publicSession) ||
                     !PluginManager.isEnabled(app) || !PluginManager.canManage(app) || PluginManager.isLoaded(pluginId) ||
                     ProfileManager.getActiveProfileId(app) != profile ||
                     SavedProxyActivation.selectedId(app) != selectedProxy ||
@@ -320,7 +334,7 @@ internal class PluginSandboxHostSession private constructor(
                     PluginManager.trustedPublisher(app, pluginId) != installed.publicKey ||
                     grants.read(installed, profile, permissions) != grant ||
                     PluginSandboxPermissions.snapshot(manifest, grant, pluginPreferences) != values ||
-                    !credentialUnchanged()
+                    !credentialUnchanged() || !grants.isCurrent(authorization)
                 ) {
                     return null
                 }
@@ -330,7 +344,7 @@ internal class PluginSandboxHostSession private constructor(
             val session = PluginSandboxHostSession(app, identity, policy)
             try {
                 require(ServiceList.getById(PluginManager.serviceIdFor(input.manifest)) == null)
-                session.start(input, values, credential)
+                session.start(input, values, credential, grants, authorization)
                 return session
             } catch (error: Exception) {
                 session.close()
