@@ -9,6 +9,7 @@ import com.google.android.material.button.MaterialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,8 +27,9 @@ import org.schabi.newpipe.util.StreamFilterSelection
 class PlaylistCompactControlsTest {
     @Test
     fun localIconsKeepEditSelectionAndDownloadedFilterActionsIndependent() {
-        val root = inflate(R.layout.fragment_playlist)
-        val filters = FragmentPlaylistBinding.bind(root).streamFilterChips
+        val root = inflate(R.layout.local_playlist_header)
+        val filterRoot = inflate(R.layout.fragment_playlist)
+        val filters = FragmentPlaylistBinding.bind(filterRoot).streamFilterChips
         var savedFilters = ""
         StreamFilterControls.bind(filters, "", true) { savedFilters = it }
         var editing = false
@@ -42,7 +44,8 @@ class PlaylistCompactControlsTest {
 
         PlaylistCompactControls.update(root, false)
         val pencil = edit.drawable
-        assertEquals(View.VISIBLE, filters.localPlaylistEditControls.visibility)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.local_playlist_edit_controls).visibility)
+        assertNull(filterRoot.findViewById<View>(R.id.local_playlist_edit_controls))
         assertEquals(View.VISIBLE, select.visibility)
         assertEquals(root.context.getString(R.string.playlist_edit_mode), edit.contentDescription)
         assertEquals(root.context.getString(R.string.playlist_select_items), select.contentDescription)
@@ -71,7 +74,7 @@ class PlaylistCompactControlsTest {
         val root = inflate(R.layout.list_stream_filter_chips)
         val filters = ListStreamFilterChipsBinding.bind(root)
         StreamFilterControls.bind(filters, "DOWNLOADED", true) { }
-        assertEquals(View.GONE, filters.localPlaylistEditControls.visibility)
+        assertNull(root.findViewById<View>(R.id.local_playlist_edit_controls))
         assertTrue(filters.filterDownloaded.isChecked)
     }
 

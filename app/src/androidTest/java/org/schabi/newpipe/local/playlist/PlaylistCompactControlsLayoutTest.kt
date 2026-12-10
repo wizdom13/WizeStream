@@ -19,6 +19,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,43 +34,62 @@ class PlaylistCompactControlsLayoutTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun compactRowsKeepTheirLabelsAndTouchTargetsWhenAppLanguageFontOrWidthChanges() = withAppLanguages { activity, rtl ->
+    fun compactCategoryRowKeepsItsLabelsAndTouchTargetsWhenAppLanguageFontOrWidthChanges() = withAppLanguages { activity, rtl ->
         for (scale in listOf(1f, 2f)) {
             val configuration = Configuration(activity.resources.configuration).apply { fontScale = scale }
             val context = ContextThemeWrapper(activity.createConfigurationContext(configuration), R.style.LightTheme)
-            for (layoutId in listOf(R.layout.fragment_playlist, R.layout.fragment_bookmarks)) {
-                val root = LayoutInflater.from(context).inflate(layoutId, null) as ViewGroup
-                activity.setContentView(root)
-                PlaylistCompactControls.update(root, true)
-                val local = layoutId == R.layout.fragment_playlist
-                val row = root.findViewById<CompactPlaylistControlsLayout>(
-                    if (local) R.id.stream_filter_downloaded_controls else R.id.playlist_category_controls
-                )
-                val label = root.findViewById<TextView>(if (local) R.id.filter_downloaded else R.id.playlist_category_filter)
-                val labelText = label.text.toString()
-                val ids = listOf(R.id.playlist_edit_toggle, R.id.collection_select_move) +
-                    if (local) emptyList() else listOf(R.id.playlist_category_manage)
-                // Large fonts now apply to all watch choices as well as the Downloaded label.
-                val wideWidth = if (local) 1200 else 600
-                for (width in listOf(320, 600, 1200, 320)) {
-                    measure(root, width)
-                    val metrics = "layout=$layoutId rtl=$rtl scale=$scale width=$width"
-                    assertEquals(metrics, configuration.layoutDirection, root.layoutDirection)
-                    assertEquals(labelText, label.text.toString())
-                    assertTrue(label.isShown && label.width > 0)
-                    assertRow(row, ids.map { root.findViewById<View>(it) }, rtl, metrics)
-                    assertTrue("Labels must retain their full height: $metrics", label.layout.getLineBottom(label.lineCount - 1) <= label.height - label.compoundPaddingTop - label.compoundPaddingBottom)
-                    if (!local) {
-                        repeat(label.lineCount) { line -> assertEquals("The selected category must remain readable: $metrics", 0, label.layout.getEllipsisCount(line)) }
-                    }
-                    if (width == 320 && scale == 2f) {
-                        assertEquals("Large labels need the available width: $metrics", LinearLayout.VERTICAL, row.orientation)
-                    } else if (width >= wideWidth) {
-                        assertEquals("Wide windows should reuse one row: $metrics", LinearLayout.HORIZONTAL, row.orientation)
-                    }
-                    val controls = root.findViewById<View>(if (local) R.id.playlist_controls else R.id.playlist_category_controls)
-                    assertTrue(root.findViewById<View>(R.id.items_list).top >= controls.bottom)
+            val root = LayoutInflater.from(context).inflate(R.layout.fragment_bookmarks, null) as ViewGroup
+            activity.setContentView(root)
+            PlaylistCompactControls.update(root, true)
+            val row = root.findViewById<CompactPlaylistControlsLayout>(R.id.playlist_category_controls)
+            val label = root.findViewById<TextView>(R.id.playlist_category_filter)
+            val labelText = label.text.toString()
+            val ids = listOf(R.id.playlist_edit_toggle, R.id.collection_select_move, R.id.playlist_category_manage)
+            for (width in listOf(320, 600, 1200, 320)) {
+                measure(root, width)
+                val metrics = "rtl=$rtl scale=$scale width=$width"
+                assertEquals(metrics, configuration.layoutDirection, root.layoutDirection)
+                assertEquals(labelText, label.text.toString())
+                assertTrue(label.isShown && label.width > 0)
+                assertRow(row, ids.map { root.findViewById<View>(it) }, rtl, metrics)
+                assertTrue("Labels must retain their full height: $metrics", label.layout.getLineBottom(label.lineCount - 1) <= label.height - label.compoundPaddingTop - label.compoundPaddingBottom)
+                repeat(label.lineCount) { line -> assertEquals("The selected category must remain readable: $metrics", 0, label.layout.getEllipsisCount(line)) }
+                if (width == 320 && scale == 2f) {
+                    assertEquals("Large labels need the available width: $metrics", LinearLayout.VERTICAL, row.orientation)
+                } else if (width >= 600) {
+                    assertEquals("Wide windows should reuse one row: $metrics", LinearLayout.HORIZONTAL, row.orientation)
                 }
+                assertTrue(root.findViewById<View>(R.id.items_list).top >= row.bottom)
+            }
+        }
+    }
+
+    @Test
+    fun localPlaylistTitleAndActionsShareOneRowInBothDirectionsAndAtLargeFontSizes() = withAppLanguages { activity, rtl ->
+        for (scale in listOf(1f, 2f)) {
+            val configuration = Configuration(activity.resources.configuration).apply { fontScale = scale }
+            val context = ContextThemeWrapper(activity.createConfigurationContext(configuration), R.style.LightTheme)
+            val root = LayoutInflater.from(context).inflate(R.layout.local_playlist_header, null) as ViewGroup
+            activity.setContentView(root)
+            val title = root.findViewById<TextView>(R.id.playlist_title_view)
+            val text = if (rtl) "قائمة تشغيل طويلة جداً ".repeat(20) else "A very long playlist title ".repeat(20)
+            title.text = text
+            val row = root.findViewById<LinearLayout>(R.id.playlist_title_row)
+            val buttons = listOf(R.id.playlist_edit_toggle, R.id.collection_select_move).map { root.findViewById<View>(it) }
+            for (width in listOf(320, 600, 1200, 320)) {
+                PlaylistCompactControls.update(root, width == 600)
+                measure(root, width)
+                val metrics = "rtl=$rtl scale=$scale width=$width"
+                assertEquals(metrics, configuration.layoutDirection, row.layoutDirection)
+                assertEquals(text, title.text.toString())
+                assertEquals(LinearLayout.HORIZONTAL, row.orientation)
+                assertRow(row, buttons, rtl, metrics)
+                assertTrue(metrics, title.width > 0 && title.lineCount in 1..2)
+                assertTrue(metrics, title.layout.getLineBottom(title.lineCount - 1) <= title.height - title.compoundPaddingTop - title.compoundPaddingBottom)
+                if (width == 320) {
+                    assertTrue(metrics, title.layout.getEllipsisCount(title.lineCount - 1) > 0)
+                }
+                assertTrue(metrics, root.findViewById<View>(R.id.playlist_stream_count).top >= row.bottom)
             }
         }
     }
@@ -81,7 +101,7 @@ class PlaylistCompactControlsLayoutTest {
         StreamFilterControls.bind(filters, "DOWNLOADED", true) { }
         measure(filters.root, 320)
         assertEquals(if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR, filters.root.layoutDirection)
-        assertEquals(View.GONE, filters.localPlaylistEditControls.visibility)
+        assertNull(filters.root.findViewById<View>(R.id.local_playlist_edit_controls))
         assertEquals(LinearLayout.HORIZONTAL, filters.streamFilterDownloadedControls.orientation)
         assertEquals(filters.watchFilterScroll.height, filters.streamFilterDownloadedControls.height)
         assertEquals(filters.streamFilterDownloadedControls.width, filters.watchFilterScroll.width)
@@ -90,7 +110,7 @@ class PlaylistCompactControlsLayoutTest {
         assertFalse(filters.watchFilterScroll.isHorizontalFadingEdgeEnabled)
     }
 
-    private fun assertRow(row: CompactPlaylistControlsLayout, buttons: List<View>, rtl: Boolean, metrics: String) {
+    private fun assertRow(row: LinearLayout, buttons: List<View>, rtl: Boolean, metrics: String) {
         val label = row.getChildAt(0)
         val actions = row.getChildAt(1) as ViewGroup
         val labelBounds = bounds(row, label)
