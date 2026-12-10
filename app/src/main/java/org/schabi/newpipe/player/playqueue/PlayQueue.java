@@ -312,12 +312,27 @@ public abstract class PlayQueue implements Serializable {
             backup.addAll(itemList);
             Collections.shuffle(itemList);
         }
+        PlayQueueItem replaced = null;
         if (!itemList.isEmpty() && !streams.isEmpty()
                 && streams.get(streams.size() - 1).isAutoQueued()
                 && !itemList.get(0).isAutoQueued()) {
-            streams.remove(streams.size() - 1);
+            replaced = streams.remove(streams.size() - 1);
+            if (backup != null) {
+                backup.remove(replaced);
+            }
         }
         streams.addAll(itemList);
+
+        if (replaced != null) {
+            if (!streams.contains(replaced)) {
+                history.removeAll(Collections.singleton(replaced));
+            }
+            final PlayQueueItem selected = getItem();
+            if (selected != null && (history.isEmpty()
+                    || history.get(history.size() - 1) != selected)) {
+                history.add(selected);
+            }
+        }
 
         broadcast(new AppendEvent(itemList.size()));
     }
