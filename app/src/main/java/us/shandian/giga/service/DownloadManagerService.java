@@ -3,7 +3,6 @@ package us.shandian.giga.service;
 import static org.schabi.newpipe.BuildConfig.APPLICATION_ID;
 import static org.schabi.newpipe.BuildConfig.DEBUG;
 
-import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -96,7 +95,7 @@ public class DownloadManagerService extends Service {
     private DownloadWindowMonitor downloadWindowMonitor;
     private VpnDownloadMonitor vpnDownloadMonitor;
     private DownloadManager mManager;
-    private Notification mNotification;
+    private DownloadProgressNotifications progressNotifications;
     private Handler mHandler;
     private boolean mForeground = false;
     private NotificationManager mNotificationManager = null;
@@ -162,17 +161,10 @@ public class DownloadManagerService extends Service {
 
         icLauncher = BitmapFactory.decodeResource(this.getResources(), R.mipmap.ic_launcher);
 
-        Builder builder = new Builder(this, getString(R.string.notification_channel_id))
-                .setContentIntent(mOpenDownloadList)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setLargeIcon(icLauncher)
-                .setContentTitle(getString(R.string.msg_running))
-                .setContentText(getString(R.string.msg_running_detail));
-
-        mNotification = builder.build();
-
         mNotificationManager = ContextCompat.getSystemService(this,
                 NotificationManager.class);
+        progressNotifications = new DownloadProgressNotifications(this, mManager,
+                mOpenDownloadList, icLauncher, FOREGROUND_NOTIFICATION_ID);
         mConnectivityManager = ContextCompat.getSystemService(this,
                 ConnectivityManager.class);
 
@@ -232,6 +224,7 @@ public class DownloadManagerService extends Service {
 
     @Override
     public void onDestroy() {
+        if (progressNotifications != null) progressNotifications.stop();
         if (vpnDownloadMonitor != null) vpnDownloadMonitor.close();
         if (downloadWindowMonitor != null) downloadWindowMonitor.close();
         super.onDestroy();
@@ -344,6 +337,8 @@ public class DownloadManagerService extends Service {
                 mManager.mPrefMaxRetry = 0;
             }
             mManager.updateMaximumAttempts();
+        } else if (org.schabi.newpipe.local.history.IncognitoMode.KEY.equals(key)) {
+            progressNotifications.refresh();
         } else if (getString(R.string.downloads_cross_network).equals(key)) {
             mManager.mPrefMeteredDownloads = prefs.getBoolean(key, false);
         } else if (getString(R.string.downloads_queue_limit).equals(key)) {
@@ -359,8 +354,9 @@ public class DownloadManagerService extends Service {
         if (state == mForeground) return;
 
         if (state) {
-            startForeground(FOREGROUND_NOTIFICATION_ID, mNotification);
+            startForeground(FOREGROUND_NOTIFICATION_ID, progressNotifications.start());
         } else {
+            progressNotifications.stop();
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         }
 
