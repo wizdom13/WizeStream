@@ -298,6 +298,7 @@ object ProfileManager {
         org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.tags.TagCollector.forgetProfile(context, profileId)
         org.schabi.newpipe.local.tags.TagPresetStore.forgetProfile(context, profileId)
+        org.schabi.newpipe.local.tags.TagSavedStore.forgetProfile(context, profileId)
         org.schabi.newpipe.settings.tabs.HomeTabPresentation.clearProfile(context, profileId)
         org.schabi.newpipe.fragments.detail.ChannelSectionPreferences.clearProfile(context, profileId)
         KidsMode.forgetProfile(context, profileId)
