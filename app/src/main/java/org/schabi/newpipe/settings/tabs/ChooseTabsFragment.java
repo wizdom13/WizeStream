@@ -307,6 +307,7 @@ public class ChooseTabsFragment extends Fragment {
 
         final ArrayList<ChooseTabListItem> currentService = new ArrayList<>();
         addSingletonTabIfAvailable(context, currentService, Tab.Type.DEFAULT_KIOSK);
+        addSingletonTabIfAvailable(context, currentService, Tab.Type.TAGS);
         addCurrentServiceKiosks(context, currentService);
         appendGroup(returnList, R.string.add_tab_current_service, currentService);
 
