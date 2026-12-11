@@ -43,11 +43,22 @@ class TagsHomeFragment : Fragment() {
     private var owner: TagScope? = null
     private var job: Job? = null
     private var generation = 0L
+    private var privacyTicket = -1L
+    private var filterDialog: androidx.appcompat.app.AlertDialog? = null
     private var started = false
     private var prefs: SharedPreferences? = null
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        list?.post {
-            if (started && (!isCurrent() || owner == null)) reset()
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        val context = context
+        if (context != null) {
+            val changed = key == IncognitoMode.KEY ||
+                key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
+                key == context.getString(R.string.current_service_key) ||
+                org.schabi.newpipe.util.ContentBlockingHelper.isPreferenceKey(context, key)
+            if (changed) {
+                list?.post {
+                    if (started) reset()
+                }
+            }
         }
     }
 
@@ -122,6 +133,9 @@ class TagsHomeFragment : Fragment() {
         job?.cancel()
         job = null
         owner = null
+        privacyTicket = -1L
+        filterDialog?.dismiss()
+        filterDialog = null
         facetJob?.cancel()
         facetJob = null
         contentJob?.cancel()
@@ -135,7 +149,7 @@ class TagsHomeFragment : Fragment() {
     private fun isCurrent(): Boolean {
         val context = context ?: return false
         val scope = owner ?: return false
-        return started && !IncognitoMode.isEnabled(context) && !KidsMode.isEnabled(context) &&
+        return started && IncognitoMode.isPublicSessionCurrent(context, privacyTicket) && TagAccessPolicy.permits(context) &&
             ServiceHelper.getSelectedServiceId(context) == scope.serviceId && scope.isCurrent(context) &&
             TagCollector.isEnabled(context, scope.profileId)
     }
@@ -152,6 +166,12 @@ class TagsHomeFragment : Fragment() {
             status?.setText(R.string.tags_private_unavailable)
             return
         }
+        if (!TagAccessPolicy.permits(context)) {
+            spec = TagBrowseSpec()
+            filterScope = null
+            status?.setText(R.string.tags_blocking_unavailable)
+            return
+        }
         val scope = TagScope.capture(context, ServiceHelper.getSelectedServiceId(context))
         if (scope == null || !scope.isCurrent(context)) {
             status?.setText(R.string.tags_service_unavailable)
@@ -163,7 +183,7 @@ class TagsHomeFragment : Fragment() {
                 visibility = View.VISIBLE
                 setText(R.string.tags_enable_collection)
                 setOnClickListener {
-                    MaterialAlertDialogBuilder(context)
+                    filterDialog = MaterialAlertDialogBuilder(context)
                         .setTitle(R.string.tags_enable_collection)
                         .setMessage(R.string.tags_collection_explanation)
                         .setNegativeButton(R.string.cancel, null)
@@ -180,6 +200,7 @@ class TagsHomeFragment : Fragment() {
             window = TagPageWindow(spec.sort)
         }
         owner = scope
+        privacyTicket = IncognitoMode.capturePublicSession(context)
         filterControl?.apply {
             visibility = View.VISIBLE
             setText(R.string.tags_filters)
@@ -249,6 +270,27 @@ class TagsHomeFragment : Fragment() {
         }
     }
 
+    private fun confirmClear(scope: TagScope) {
+        if (!isCurrent() || owner != scope) return
+        val context = requireContext().applicationContext
+        val expected = generation
+        filterDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_pause_clear)
+            .setMessage(R.string.tags_pause_clear_help).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (generation != expected || !isCurrent() || owner != scope) return@setPositiveButton
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val cleared = withContext(Dispatchers.IO) { TagCollector.pauseAndClear(context, scope) }
+                        if (generation == expected && cleared) reset()
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        if (generation == expected) status?.setText(R.string.tags_load_failed)
+                    }
+                }
+            }.show()
+    }
+
     private fun applyFilters(next: TagBrowseSpec) {
         if (!isCurrent()) return
         spec = next
@@ -274,9 +316,10 @@ class TagsHomeFragment : Fragment() {
                 getString(R.string.tags_load_preset),
                 getString(R.string.tags_delete_preset),
                 getString(R.string.tags_saved_topics),
+                getString(R.string.tags_pause_clear),
                 getString(R.string.tags_reset_filters)
             )
-        MaterialAlertDialogBuilder(context).setTitle(R.string.tags_filters)
+        filterDialog = MaterialAlertDialogBuilder(context).setTitle(R.string.tags_filters)
             .setItems(labels.toTypedArray()) { _, which ->
                 if (!isCurrent() || owner != scope) return@setItems
                 when (which) {
@@ -296,7 +339,7 @@ class TagsHomeFragment : Fragment() {
                         val presets = TagPresetStore.read(context, scope)
                         if (presets.isEmpty()) return@setItems
                         val names = presets.keys.toTypedArray()
-                        MaterialAlertDialogBuilder(context).setTitle(labels[which])
+                        filterDialog = MaterialAlertDialogBuilder(context).setTitle(labels[which])
                             .setItems(names) { _, index ->
                                 if (isCurrent() && owner == scope) {
                                     if (which == 9) {
@@ -310,6 +353,8 @@ class TagsHomeFragment : Fragment() {
 
                     11 -> showSavedTopics()
 
+                    12 -> confirmClear(scope)
+
                     else -> applyFilters(TagBrowseSpec())
                 }
             }.setNegativeButton(R.string.cancel, null).show()
@@ -321,9 +366,10 @@ class TagsHomeFragment : Fragment() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(maxLength))
             setText(initial)
         }
-        MaterialAlertDialogBuilder(requireContext()).setTitle(title).setView(edit)
+        val expected = generation
+        filterDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(title).setView(edit)
             .setNegativeButton(R.string.cancel, null).setPositiveButton(android.R.string.ok) { _, _ ->
-                if (isCurrent()) action(edit.text.toString().trim().filterNot(Char::isISOControl))
+                if (generation == expected && isCurrent()) action(edit.text.toString().trim().filterNot(Char::isISOControl))
             }.show()
     }
 
@@ -336,7 +382,7 @@ class TagsHomeFragment : Fragment() {
             R.string.tags_sort_discovered,
             R.string.tags_sort_active
         ).map(::getString)
-        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_sort)
+        filterDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_sort)
             .setSingleChoiceItems(labels.toTypedArray(), sorts.indexOf(spec.sort)) { dialog, which ->
                 dialog.dismiss()
                 applyFilters(spec.copy(sort = sorts[which]))
@@ -358,7 +404,7 @@ class TagsHomeFragment : Fragment() {
                 val selected = request.facets[facet].orEmpty().toMutableSet()
                 val options = (selected + rows.map { it.value }).toList()
                 val labels = options.map { it ?: getString(R.string.tags_unknown) }.toTypedArray()
-                MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+                filterDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(title)
                     .setMultiChoiceItems(labels, BooleanArray(options.size) { options[it] in selected }) { dialog, index, checked ->
                         if (!checked) {
                             selected.remove(options[index])
@@ -389,7 +435,7 @@ class TagsHomeFragment : Fragment() {
             R.string.tags_past_year,
             R.string.tags_unknown
         ).map(::getString)
-        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_publication)
+        filterDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_publication)
             .setItems(labels.toTypedArray()) { _, which ->
                 if (!isCurrent()) return@setItems
                 val now = java.time.LocalDate.now(java.time.ZoneOffset.UTC)

@@ -16,6 +16,10 @@ internal class NativeTagSession(
     private val currentOwner: () -> Boolean
 ) {
     @Volatile private var retired = false
+    private var catalogRequest: TagBrowseRequest? = null
+    private var contentRequest: TagContentRequest? = null
+    private val catalogCursors = CursorChain()
+    private val contentCursors = CursorChain()
 
     fun retire() {
         retired = true
@@ -34,17 +38,24 @@ internal class NativeTagSession(
 
     @Synchronized
     fun catalog(request: TagBrowseRequest, cursor: String?): TagPage {
+        if (cursor == null) catalogRequest = request
+        check(catalogRequest === request) { "Catalog continuation request changed" }
+        catalogCursors.begin(cursor)
         val capabilities = capabilities(request.context)
         require(capabilities.supportsCatalog)
         validate(request.selections, capabilities.catalogFilters)
         val page = provider.getTags(request, cursor)
         requireCurrent()
-        check(page.entries.size <= request.pageSize && (page.nextCursor == null || page.nextCursor != cursor))
+        check(page.entries.size <= request.pageSize)
+        catalogCursors.finish(page.nextCursor)
         return page
     }
 
     @Synchronized
     fun content(request: TagContentRequest, cursor: String?): TagContentPage {
+        if (cursor == null) contentRequest = request
+        check(contentRequest === request) { "Content continuation request changed" }
+        contentCursors.begin(cursor)
         val capabilities = capabilities(request.context)
         require(capabilities.supportsTagContent && request.combination in capabilities.combinations)
         require(request.excludedTagIds.isEmpty() || capabilities.supportsExclusions)
@@ -52,9 +63,30 @@ internal class NativeTagSession(
         val page = provider.getTagContent(request, cursor)
         requireCurrent()
         check(page.items.size <= request.pageSize && page.items.all { it.serviceId == serviceId })
-        check(page.nextCursor == null || page.nextCursor != cursor)
+        contentCursors.finish(page.nextCursor)
         check(capabilities.supportsRelatedTags || page.relatedTags.isEmpty())
         return page
+    }
+
+    internal class CursorChain {
+        private val seen = HashSet<String>()
+        private var next: String? = null
+
+        fun begin(cursor: String?) {
+            if (cursor == null) {
+                seen.clear()
+                next = null
+            } else {
+                check(cursor == next && cursor in seen) { "Stale tag continuation" }
+            }
+        }
+
+        fun finish(cursor: String?) {
+            if (cursor != null) {
+                check(seen.size < 500 && seen.add(cursor)) { "Cyclic or oversized tag continuation" }
+            }
+            next = cursor
+        }
     }
 
     private fun validate(selections: Map<String, List<String>>, groups: List<TagFilterGroup>) {

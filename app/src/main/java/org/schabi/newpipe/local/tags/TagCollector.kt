@@ -2,7 +2,6 @@
 package org.schabi.newpipe.local.tags
 
 import android.content.Context
-import androidx.preference.PreferenceManager
 import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
@@ -51,7 +50,7 @@ data class TagScope(val profileId: String, val serviceId: Int, val serviceKey: S
         }
     }
 
-    fun isCurrent(context: Context): Boolean = !KidsMode.isEnabled(context) &&
+    fun isCurrent(context: Context): Boolean = TagAccessPolicy.permits(context) &&
         ProfileManager.getProfile(context, profileId) != null &&
         ServiceVisibility.isVisible(context, serviceId) &&
         capture(context, serviceId) == this
@@ -82,26 +81,27 @@ object TagText {
 /** Explicit opt-in, public network extraction only. No extra requests or cached metadata reads. */
 object TagCollector {
     private const val PREFIX = "collected_tags_enabled_"
+    private const val FILE = "tag_discovery_collection"
+    private fun preferences(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private val retention = TimeUnit.DAYS.toMillis(180)
 
     @JvmStatic
-    fun isEnabled(context: Context, profileId: String): Boolean = PreferenceManager.getDefaultSharedPreferences(context)
-        .getBoolean(PREFIX + profileId, false)
+    fun isEnabled(context: Context, profileId: String): Boolean = preferences(context).getBoolean(PREFIX + profileId, false)
 
     @JvmStatic
     fun setEnabled(context: Context, profileId: String, enabled: Boolean): Boolean {
         if (ProfileManager.getActiveProfileId(context) != profileId ||
-            KidsMode.isEnabled(context) || IncognitoMode.isEnabled(context)
+            !TagAccessPolicy.permits(context)
         ) {
             return false
         }
-        return PreferenceManager.getDefaultSharedPreferences(context).edit()
+        return preferences(context).edit()
             .putBoolean(PREFIX + profileId, enabled).commit()
     }
 
     @JvmStatic
     fun forgetProfile(context: Context, profileId: String) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit().remove(PREFIX + profileId).commit()
+        check(preferences(context).edit().remove(PREFIX + profileId).commit()) { "Unable to clear tag collection preference" }
     }
 
     class Admission internal constructor(internal val scope: TagScope, internal val ticket: Long)
@@ -126,7 +126,8 @@ object TagCollector {
         if (admission == null) return
         try {
             if (!current(context, admission) || info.serviceId != admission.scope.serviceId ||
-                info.privacy != StreamExtractor.Privacy.PUBLIC
+                info.privacy != StreamExtractor.Privacy.PUBLIC || info.requiresMembership() ||
+                info.ageLimit != StreamExtractor.NO_AGE_LIMIT
             ) {
                 return
             }
@@ -174,6 +175,13 @@ object TagCollector {
         } catch (_: Exception) {
             // Optional collection cannot fail a playback or reveal metadata in logs.
         }
+    }
+
+    /** Disable collection before clearing observations; saved topics are independent. */
+    internal fun pauseAndClear(context: Context, scope: TagScope): Boolean {
+        if (!scope.isCurrent(context) || !setEnabled(context, scope.profileId, false)) return false
+        TagIndexDatabase.forgetProfile(context, scope.profileId)
+        return true
     }
 
     internal fun safePage(value: String, id: String): Boolean = try {
