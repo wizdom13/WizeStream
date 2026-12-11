@@ -10,12 +10,7 @@ internal object HistoryQuickFilterControls {
         fun changed(enabled: Boolean)
     }
 
-    private fun header(binding: FragmentPlaylistBinding) = ListControlsHeader(
-        binding.historyQuickFiltersPanel,
-        binding.historyQuickFiltersEnabled,
-        binding.historyQuickFiltersExpand,
-        binding.streamFilterChips
-    )
+    private fun header(binding: FragmentPlaylistBinding) = ListControlsHeader.of(binding.listControls)
 
     @JvmStatic
     fun effectiveSelection(saved: String, enabled: Boolean): String = ListControlsHeader.effectiveSelection(saved, enabled)

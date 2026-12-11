@@ -174,53 +174,12 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/feed_quick_filters_panel"
+                <include
+                    android:id="@+id/list_controls"
+                    layout="@layout/list_controls_header"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:minHeight="48dp"
-                        android:orientation="horizontal"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp">
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/feed_quick_filters_enabled"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1"
-                            android:checked="true"
-                            android:minHeight="48dp"
-                            android:saveEnabled="false"
-                            android:text="@string/feed_quick_filters"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleSmall" />
-
-                        <ImageButton
-                            android:id="@+id/feed_quick_filters_expand"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/feed_quick_filters_collapse"
-                            android:foreground="@drawable/tv_focus_ring"
-                            android:padding="12dp"
-                            android:rotation="180"
-                            android:src="@drawable/ic_expand_more"
-                            app:tint="?attr/colorOnSurfaceVariant" />
-                    </LinearLayout>
-
-                    <include
-                        android:id="@+id/stream_filter_chips"
-                        layout="@layout/list_stream_filter_chips"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
+                    android:layout_weight="1" />
 
                 <ImageButton
                     android:id="@+id/cancel_refresh_button"

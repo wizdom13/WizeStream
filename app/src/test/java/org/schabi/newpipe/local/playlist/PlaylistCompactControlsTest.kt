@@ -29,7 +29,7 @@ class PlaylistCompactControlsTest {
     fun localIconsKeepEditSelectionAndDownloadedFilterActionsIndependent() {
         val root = inflate(R.layout.local_playlist_header)
         val filterRoot = inflate(R.layout.fragment_playlist)
-        val filters = FragmentPlaylistBinding.bind(filterRoot).streamFilterChips
+        val filters = FragmentPlaylistBinding.bind(filterRoot).listControls.streamFilterChips
         var savedFilters = ""
         StreamFilterControls.bind(filters, "", true) { savedFilters = it }
         var editing = false
