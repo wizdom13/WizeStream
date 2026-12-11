@@ -294,7 +294,7 @@ public abstract class PlayQueue implements Serializable {
      * @param items {@link PlayQueueItem}s to append
      */
     public synchronized void append(@NonNull final List<PlayQueueItem> items) {
-        if (items.stream().anyMatch(item -> !item.isAutoQueued())) {
+        if (LazyQueueItems.containsManualItems(items)) {
             learningPlaylistContext = null;
         }
         appendFromSource(items);
@@ -305,22 +305,22 @@ public abstract class PlayQueue implements Serializable {
      * @param items the items fetched from the original playlist
      */
     protected synchronized void appendFromSource(@NonNull final List<PlayQueueItem> items) {
-        final List<PlayQueueItem> itemList = new ArrayList<>(items);
+        final List<PlayQueueItem> itemList = LazyQueueItems.copyQueueItems(items);
 
         if (isShuffled()) {
-            backup.addAll(itemList);
-            Collections.shuffle(itemList);
+            LazyQueueItems.appendQueueItems(backup, itemList);
+            LazyQueueItems.shuffleQueueItems(itemList);
         }
         PlayQueueItem replaced = null;
         if (!itemList.isEmpty() && !streams.isEmpty()
-                && streams.get(streams.size() - 1).isAutoQueued()
-                && !itemList.get(0).isAutoQueued()) {
+                && LazyQueueItems.isAutoQueuedAt(streams, streams.size() - 1)
+                && !LazyQueueItems.isAutoQueuedAt(itemList, 0)) {
             replaced = streams.remove(streams.size() - 1);
             if (backup != null) {
                 backup.remove(replaced);
             }
         }
-        streams.addAll(itemList);
+        LazyQueueItems.appendQueueItems(streams, itemList);
 
         if (replaced != null) {
             if (!streams.contains(replaced)) {
