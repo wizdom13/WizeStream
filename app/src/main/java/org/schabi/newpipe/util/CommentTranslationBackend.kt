@@ -30,6 +30,7 @@ import org.schabi.newpipe.util.CommentTranslationProvider.Failure
 @RequiresApi(Build.VERSION_CODES.S)
 object CommentTranslationBackend {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val admission = TranslationAdmission()
     private val scheduler = CommentTranslationScheduler(
         object : CommentTranslationScheduler.Delivery {
             override fun post(runnable: Runnable) {
@@ -70,11 +71,22 @@ object CommentTranslationBackend {
                         preparation.capability.sourceSpec,
                         preparation.capability.targetSpec
                     ).build()
-                    if (!request.isDisposed()) {
+                    if (request.isDisposed()) return@submit
+                    val lease = admission.tryAcquire()
+                    if (lease == null) {
+                        fail(request, Failure.TRANSLATION_FAILED)
+                        return@submit
+                    }
+                    // Creation has no cancellation handle. Keep its lease until the platform
+                    // returns a translator (even when the original UI request is already gone).
+                    try {
                         preparation.manager.createOnDeviceTranslator(
                             translationContext,
                             completionExecutor
-                        ) { translator -> translateWithSession(translator, request) }
+                        ) { translator -> translateWithSession(translator, request, lease) }
+                    } catch (_: RuntimeException) {
+                        lease.close()
+                        fail(request, Failure.TRANSLATION_FAILED)
                     }
                 }
             }
@@ -134,12 +146,17 @@ object CommentTranslationBackend {
             CommentTranslationPolicy.capabilityMatches(capability.targetSpec.locale.toLanguageTag(), targetLocale.toLanguageTag())
     }
 
-    private fun translateWithSession(translator: Translator?, request: CommentTranslationRequest<Callback>) {
+    private fun translateWithSession(
+        translator: Translator?,
+        request: CommentTranslationRequest<Callback>,
+        lease: TranslationAdmission.Lease
+    ) {
         if (translator == null) {
+            lease.close()
             fail(request, Failure.ON_DEVICE_UNAVAILABLE)
             return
         }
-        val session = TranslationSession(translator)
+        val session = TranslationSession(translator, lease)
         request.onCancel(session::cancel)
         val text = request.text
         if (text == null || request.isDisposed()) {
@@ -184,7 +201,7 @@ object CommentTranslationBackend {
         request.deliver { it.onFailure(failure) }
     }
 
-    private class TranslationSession(private val translator: Translator) {
+    private class TranslationSession(private val translator: Translator, private val lease: TranslationAdmission.Lease) {
         val cancellationSignal = CancellationSignal()
         private val destroyed = AtomicBoolean()
 
@@ -204,6 +221,8 @@ object CommentTranslationBackend {
                     translator.destroy()
                 } catch (_: RuntimeException) {
                     // A dead platform service must not prevent cancellation of other requests.
+                } finally {
+                    lease.close()
                 }
             }
         }
