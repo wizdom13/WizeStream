@@ -307,8 +307,10 @@ public class HistoryRecordManager {
     }
 
     public Completable markLocalMediaAsUnwatched(@NonNull final PlayQueueItem item) {
+        final long privacyTicket = IncognitoMode.capturePublicSession(sharedPreferences);
         return Completable.fromAction(() -> database.runInTransaction(() -> {
-            if (!item.isLocalMedia() || IncognitoMode.isEnabled(sharedPreferences)
+            if (!item.isLocalMedia()
+                    || !IncognitoMode.isPublicSessionCurrent(sharedPreferences, privacyTicket)
                     || !HistoryWriteScope.canWrite(recommendationContext, profileId)) {
                 return;
             }
