@@ -158,6 +158,46 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun appendingLargeLazyPublicViewToShuffledLazyQueuePreservesSlotsAndOriginalOrder() {
+        val items = seeds(67_000)
+        val source = LocalMediaPlayQueue(items, 5_000)
+        source.setRecovery(5_000, 1234)
+        val destinationItems = seeds(3)
+        val destination = LocalMediaPlayQueue(destinationItems, 1)
+        val selected = requireNotNull(destination.item)
+        destination.shuffle()
+
+        destination.append(source.streams)
+        assertEquals(67_003, destination.size())
+        assertSame(selected, destination.item)
+        assertEquals(1, items.materializedCount())
+        assertEquals(1, destinationItems.materializedCount())
+
+        destination.unshuffle()
+        assertEquals(1, destination.index)
+        assertSame(selected, destination.item)
+        assertSame(source.item, destination.getItem(5_003))
+        assertEquals(1234L, destination.getItem(5_003)?.recoveryPosition)
+        assertEquals(67_000, source.size())
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
+    fun manualLazyAppendReplacesAutoQueuedTailWithoutHydratingIncomingItems() {
+        val items = seeds(10_000)
+        val source = LocalMediaPlayQueue(items, 5_000)
+        val destination = LocalMediaPlayQueue(seeds(3), 0)
+        val tail = requireNotNull(destination.getItem(2))
+        tail.setAutoQueued(true)
+        destination.append(source.streams)
+
+        assertEquals(10_002, destination.size())
+        assertFalse(destination.streams.contains(tail))
+        assertSame(source.item, destination.getItem(5_002))
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
     fun processLocalCopyOfReadOnlyViewDoesNotMaterializeDormantItems() {
         val items = seeds(10_000)
         val queue = LocalMediaPlayQueue(items, 5_000)

@@ -41,6 +41,10 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
         @Synchronized
         fun isLocalMedia(): Boolean = item?.isLocalMedia ?: checkNotNull(seed).isLocalMedia()
+
+        // Database seeds construct ordinary, never automatically queued items.
+        @Synchronized
+        fun isAutoQueued(): Boolean = item?.isAutoQueued ?: false
     }
 
     override val size: Int get() = slots.size
@@ -106,6 +110,10 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
 
+    private fun appendSlots(other: LazyQueueItems) {
+        if (slots.addAll(other.slots)) modCount++
+    }
+
     fun shuffleSlots() {
         Collections.shuffle(slots)
     }
@@ -141,6 +149,41 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             is ReadOnly -> items.items.copyForQueue()
             is LazyQueueItems -> items.copyForQueue()
             else -> ArrayList(items)
+        }
+
+        private fun lazyItems(items: List<PlayQueueItem>): LazyQueueItems? = when (items) {
+            is ReadOnly -> items.items
+            is LazyQueueItems -> items
+            else -> null
+        }
+
+        @JvmStatic
+        fun containsManualItems(items: List<PlayQueueItem>): Boolean {
+            return lazyItems(items)?.slots?.any { !it.isAutoQueued() } ?: items.any { !it.isAutoQueued }
+        }
+
+        @JvmStatic
+        fun isAutoQueuedAt(items: List<PlayQueueItem>, index: Int): Boolean {
+            return lazyItems(items)?.slots?.get(index)?.isAutoQueued() ?: items[index].isAutoQueued
+        }
+
+        @JvmStatic
+        fun appendQueueItems(destination: MutableList<PlayQueueItem>, source: List<PlayQueueItem>) {
+            val lazySource = lazyItems(source)
+            if (destination is LazyQueueItems && lazySource != null) {
+                destination.appendSlots(lazySource)
+            } else {
+                destination.addAll(source)
+            }
+        }
+
+        @JvmStatic
+        fun shuffleQueueItems(items: MutableList<PlayQueueItem>) {
+            if (items is LazyQueueItems) {
+                items.shuffleSlots()
+            } else {
+                Collections.shuffle(items)
+            }
         }
 
         @JvmStatic
