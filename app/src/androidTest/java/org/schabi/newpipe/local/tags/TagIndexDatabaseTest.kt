@@ -89,6 +89,29 @@ class TagIndexDatabaseTest {
     }
 
     @Test
+    fun exactTagContentAndRelatedTagsRespectAllAnyAndExclusions() {
+        val scope = TagScope("a", 0, "youtube", "main")
+        dao.observe(
+            listOf(
+                row("a", "physics", "one"),
+                row("a", "science", "one"),
+                row("a", "physics", "two"),
+                row("a", "music", "two"),
+                row("a", "science", "three")
+            ),
+            0,
+            100
+        )
+        dao.observe(listOf(row("b", "physics", "private")), 0, 100)
+        val all = LocalTagSelection(setOf("physics", "science"))
+        assertEquals(listOf("one"), dao.contentPage(TagContentQueries.content(scope, TagBrowseSpec(), all, null)).map { it.contentKey })
+        val any = all.copy(requireAll = false, exclude = setOf("music"))
+        assertEquals(listOf("one", "three"), dao.contentPage(TagContentQueries.content(scope, TagBrowseSpec(), any, null)).map { it.contentKey })
+        val related = dao.filteredPage(TagContentQueries.related(scope, TagBrowseSpec(), LocalTagSelection(setOf("physics"))))
+        assertEquals(setOf("music", "science"), related.map { it.tagKey }.toSet())
+    }
+
+    @Test
     fun keysetPagesAndRetentionAreBounded() {
         for (batch in (0 until 205).chunked(100)) {
             dao.observe(batch.map { row("a", "%03d".format(it), "$it", it.toLong()) }, 0, 300)
