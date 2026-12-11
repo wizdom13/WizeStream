@@ -15,10 +15,15 @@ import org.schabi.newpipe.recommendations.LocalRecommendations
  * Read-only, device-local ordering for files already visible in the library.
  * Does not put file URIs into the provider recommendation model or fetch network metadata.
  */
-internal class LocalMediaRecommendationOrder(rows: List<LocalMediaAffinityRow>, nowMillis: Long = System.currentTimeMillis()) {
+internal class LocalMediaRecommendationOrder(
+    rows: List<LocalMediaAffinityRow>,
+    nowMillis: Long = System.currentTimeMillis(),
+    likes: List<LocalFileLike> = emptyList()
+) {
     private data class ArtistKey(val video: Boolean, val artist: String)
     private data class AlbumKey(val artist: ArtistKey, val album: String)
     private val tracks = mutableMapOf<String, Double>()
+    private val likedTracks = likes.take(LocalFileLikesStore.MAX_LIKES).associateBy { it.uri }
     private val artists = mutableMapOf<ArtistKey, Double>()
     private val albums = mutableMapOf<AlbumKey, Double>()
 
@@ -40,10 +45,19 @@ internal class LocalMediaRecommendationOrder(rows: List<LocalMediaAffinityRow>, 
                 albums[key] = ((albums[key] ?: 0.0) + weight).coerceAtMost(5.0)
             }
         }
+        for (like in likedTracks.values) {
+            val artist = normalized(like.artist)?.let { ArtistKey(like.isVideo, it) } ?: continue
+            artists[artist] = ((artists[artist] ?: 0.0) + 2.0).coerceAtMost(5.0)
+            normalized(like.album)?.let { album ->
+                val key = AlbumKey(artist, album)
+                albums[key] = ((albums[key] ?: 0.0) + 2.0).coerceAtMost(5.0)
+            }
+        }
     }
 
     fun score(item: LocalMediaItem): Double {
-        val direct = (tracks[item.contentUri] ?: 0.0) * 2.0
+        val direct = (tracks[item.contentUri] ?: 0.0) * 2.0 +
+            if (likedTracks[item.contentUri]?.matches(item) == true) 6.0 else 0.0
         val artist = normalized(item.artist)?.let { ArtistKey(item.isVideo, it) } ?: return direct
         val album = normalized(item.album)?.let { albums[AlbumKey(artist, it)] } ?: 0.0
         return direct + (artists[artist] ?: 0.0) + album

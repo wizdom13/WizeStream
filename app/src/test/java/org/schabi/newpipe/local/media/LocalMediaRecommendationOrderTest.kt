@@ -40,6 +40,17 @@ class LocalMediaRecommendationOrderTest {
         assertTrue(order.score(item("content://local/1", "<unknown>", "")) > 0.0)
     }
 
+    @Test
+    fun aDeletedLikedFileStillRanksOtherMatchingLocalMetadataWithoutProviderIdentity() {
+        val deleted = LocalFileLike("content://local/deleted", "Missing track", "Artist", "Album", false, 10, now)
+        val order = LocalMediaRecommendationOrder(emptyList(), now, listOf(deleted))
+        assertTrue(order.score(item("content://local/new", "artist", "album")) > order.score(item("content://local/new", "other", "album")))
+        assertTrue(
+            order.score(item("content://local/deleted", "artist", "album").copy(addedAtSeconds = 10)) >
+                order.score(item("content://local/deleted", "artist", "album").copy(addedAtSeconds = 20))
+        )
+    }
+
     private fun item(uri: String, artist: String, album: String) = LocalMediaItem(
         mediaStoreId = -1,
         contentUri = uri,

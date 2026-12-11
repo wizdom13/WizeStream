@@ -15,4 +15,9 @@
         android:orderInCategory="1"
         android:title="@string/local_media_refresh"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_item_local_file_likes"
+        android:orderInCategory="2"
+        android:title="@string/local_file_likes"
+        app:showAsAction="never" />
 </menu>

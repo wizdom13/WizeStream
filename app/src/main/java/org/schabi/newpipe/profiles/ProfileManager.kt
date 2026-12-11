@@ -301,6 +301,7 @@ object ProfileManager {
         KidsMode.forgetProfile(context, profileId)
         org.schabi.newpipe.local.playlist.LocalPlaylistSortPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.util.QuickFilterVisibilityPreferences.clearProfile(context, profileId)
+        org.schabi.newpipe.local.media.LocalFileLikesStore.forgetProfile(context, profileId)
         org.schabi.newpipe.local.bookmark.PlaylistOpeningPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.util.ServiceVisibility.clearProfile(context, profileId)
         org.schabi.newpipe.settings.tabs.SidebarVisibility.clearProfile(context, profileId)

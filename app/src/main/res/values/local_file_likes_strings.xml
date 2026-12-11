@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_file_like">Like local file</string>
+    <string name="local_file_unlike">Unlike local file</string>
+    <string name="local_file_likes">Liked local files</string>
+    <string name="local_file_likes_empty">No saved local file likes.</string>
+    <string name="local_file_remove_like_prompt">Remove this saved local file like and its recommendation signal? The media file will not be deleted.</string>
+    <string name="local_file_like_failed">Could not save local file like, or the 1,000-file limit was reached.</string>
+</resources>
