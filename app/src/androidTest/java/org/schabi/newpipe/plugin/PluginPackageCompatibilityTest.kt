@@ -211,6 +211,43 @@ class PluginPackageCompatibilityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 30)
+    fun identicalReapprovalCannotRestoreAnIsolatedSession() {
+        val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
+        val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
+        val bytes = assets.open("native-fixture.ppp").use { it.readBytes() }
+        PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
+        val installed = PluginManager.getInstalled(context).single()
+        val profile = ProfileManager.getActiveProfileId(context)
+        val input = PluginSandboxInstalledInput.read(context, installed)
+        val permissions = PluginSandboxPermissions.parse(input.manifest, input.manifestText)
+        val grants = PluginSandboxGrantStore(context)
+        val previous = grants.read(installed, profile, permissions)
+        val approved = PluginSandboxPermissions.Grant(emptySet(), emptySet(), false)
+        try {
+            grants.save(installed, profile, permissions, approved)
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
+                assertTrue(session.isCurrent())
+                // Do not consult the old session between revoke and identical reapproval.
+                grants.revoke(installed, profile)
+                grants.save(installed, profile, permissions, approved)
+                assertFalse(session.isCurrent())
+            }
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
+                assertTrue(session.isCurrent())
+                grants.save(installed, profile, permissions, approved)
+                assertFalse(session.isCurrent())
+            }
+        } finally {
+            if (previous == null) {
+                grants.revoke(installed, profile)
+            } else {
+                grants.save(installed, profile, permissions, previous)
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
     fun isolatedCredentialsAndBrokerAreRetiredAcrossPrivateSessionTransitions() {
         val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
         val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()

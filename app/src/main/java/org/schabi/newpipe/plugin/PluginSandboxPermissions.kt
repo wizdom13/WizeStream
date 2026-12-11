@@ -8,6 +8,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.plugin.PluginManifest
@@ -85,6 +87,26 @@ internal data class PluginSandboxPermissions(
 internal class PluginSandboxGrantStore(context: Context) {
     private val app = context.applicationContext
 
+    data class Authorization(val grant: PluginSandboxPermissions.Grant, internal val revision: Long)
+
+    fun authorize(
+        plugin: PluginManager.InstalledPlugin,
+        profile: String,
+        permissions: PluginSandboxPermissions
+    ): Authorization? = synchronized(lock) {
+        read(plugin, profile, permissions)?.let { Authorization(it, revision.get()) }
+    }
+
+    fun isCurrent(authorization: Authorization): Boolean = authorization.revision == revision.get()
+
+    /** A rapid revoke/reapproval must not resurrect a previously authorized runtime. */
+    fun observeRetirement(authorization: Authorization, retire: () -> Unit): AutoCloseable {
+        val watcher = Watcher(authorization.revision, retire)
+        watchers.add(watcher)
+        retireIfStale(watcher)
+        return AutoCloseable { watchers.remove(watcher) }
+    }
+
     fun read(
         plugin: PluginManager.InstalledPlugin,
         profile: String,
@@ -115,9 +137,10 @@ internal class PluginSandboxGrantStore(context: Context) {
         profile: String,
         permissions: PluginSandboxPermissions,
         grant: PluginSandboxPermissions.Grant
-    ) = synchronized(lock) {
+    ) = mutate {
         requireOwner(plugin, profile)
         require(permissions.restrict(grant) == grant)
+        revision.incrementAndGet()
         val file = storage(plugin.pluginId, profile)
         val directory = requireNotNull(file.baseFile.parentFile)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create sandbox grant directory")
@@ -138,8 +161,9 @@ internal class PluginSandboxGrantStore(context: Context) {
         check(read(plugin, profile, permissions) == grant)
     }
 
-    fun revoke(plugin: PluginManager.InstalledPlugin, profile: String) = synchronized(lock) {
+    fun revoke(plugin: PluginManager.InstalledPlugin, profile: String) = mutate {
         requireOwner(plugin, profile)
+        revision.incrementAndGet()
         val file = storage(plugin.pluginId, profile)
         file.delete()
         check(!file.baseFile.exists())
@@ -163,8 +187,30 @@ internal class PluginSandboxGrantStore(context: Context) {
         return (0 until array.length()).map { array.getString(it) }.toSet()
     }
 
+    // Grant changes are infrequent. Retire all candidate sessions conservatively rather
+    // than retain an unbounded revision map keyed by deleted plugins or profiles.
+    private inline fun <T> mutate(block: () -> T): T {
+        try {
+            return synchronized(lock, block)
+        } finally {
+            // Retirement can cancel a broker or Binder session. Never invoke it while
+            // holding the durable-grant lock used by authorization checks.
+            watchers.forEach(::retireIfStale)
+        }
+    }
+
+    private class Watcher(val revision: Long, val retire: () -> Unit)
+
+    private fun retireIfStale(watcher: Watcher) {
+        if (watcher.revision != revision.get() && watchers.remove(watcher)) {
+            watcher.retire()
+        }
+    }
+
     private companion object {
         val lock = Any()
+        val revision = AtomicLong()
+        val watchers = CopyOnWriteArraySet<Watcher>()
         const val MAX_BYTES = 48L * 1024
     }
 }
