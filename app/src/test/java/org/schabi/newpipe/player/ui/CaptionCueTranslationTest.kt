@@ -74,6 +74,26 @@ class CaptionCueTranslationTest {
     }
 
     @Test
+    fun obsoleteCaptionDoesNotDelayTheNewTrackAndSharedTextRemainsEligible() {
+        val f = Fixture()
+        val old = f.cue("old")
+        val shared = f.cue("shared")
+        val current = f.cue("current")
+        f.controller.render(CaptionCueTranslation.Track.PRIMARY, listOf(old))
+        val late = f.requests.single().second
+        f.controller.render(CaptionCueTranslation.Track.SECONDARY, listOf(shared))
+        f.controller.render(CaptionCueTranslation.Track.PRIMARY, listOf(current))
+        assertEquals("shared", f.requests.last().first)
+        late("retired")
+        f.requests.last().second("translated shared")
+        assertEquals("current", f.requests.last().first)
+        assertEquals("translated shared", f.controller.render(CaptionCueTranslation.Track.SECONDARY, listOf(shared)).single().text.toString())
+        f.controller.clearTrack(CaptionCueTranslation.Track.PRIMARY)
+        f.requests.last().second("retired current")
+        assertEquals(3, f.requests.size)
+    }
+
+    @Test
     fun seekAndProfileChangeRetirePreviousRequestsAndDisableUsesOriginal() {
         val f = Fixture()
         val cue = f.cue("source")
