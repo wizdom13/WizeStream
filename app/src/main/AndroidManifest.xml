@@ -295,7 +295,14 @@
             android:launchMode="singleTask" />
 
         <service android:name="us.shandian.giga.service.DownloadManagerService"
+            android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:name="us.shandian.giga.service.DownloadNotificationCancelActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/download_progress_cancel" />
 
         <activity
             android:name=".util.FilePickerActivityHelper"

@@ -6,11 +6,16 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.preference.PreferenceManager
+import java.util.IdentityHashMap
+import java.util.UUID
 import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
 import us.shandian.giga.get.DownloadMission
@@ -24,11 +29,14 @@ class DownloadProgressNotifications(
     private val icon: Bitmap,
     private val notificationId: Int
 ) {
+    private data class Entry(val token: String = UUID.randomUUID().toString(), var sample: DownloadProgressSample? = null)
+
     private val handler = Handler(Looper.getMainLooper())
     private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    private val entries = IdentityHashMap<DownloadMission, Entry>()
+    private val postedChildren = mutableSetOf<String>()
     private var active = false
-    private var sampledMission: DownloadMission? = null
-    private var sample: DownloadProgressSample? = null
     private val tick = object : Runnable {
         override fun run() {
             if (!active) return
@@ -40,7 +48,7 @@ class DownloadProgressNotifications(
     fun start(): Notification {
         active = true
         handler.removeCallbacks(tick)
-        val notification = build()
+        val notification = build(false)
         handler.postDelayed(tick, UPDATE_INTERVAL_MS)
         return notification
     }
@@ -48,8 +56,8 @@ class DownloadProgressNotifications(
     fun stop() {
         active = false
         handler.removeCallbacks(tick)
-        sampledMission = null
-        sample = null
+        clearChildren()
+        entries.clear()
     }
 
     fun refresh() {
@@ -58,13 +66,33 @@ class DownloadProgressNotifications(
         }
     }
 
+    /** Only a still-owned active mission can consume an opaque service-lifetime action token. */
+    fun handleAction(intent: Intent): Boolean {
+        val action = intent.action
+        if (action != ACTION_PAUSE && action != ACTION_CANCEL) return false
+        if (!active || IncognitoMode.isEnabled(context)) return true
+        val token = intent.getStringExtra(EXTRA_TOKEN) ?: return true
+        val mission = entries.entries.firstOrNull { it.value.token == token }?.key ?: return true
+        if (!manager.pendingMissionsSnapshot.any { it === mission } || mission.deleted ||
+            !mission.running || mission.isFinished
+        ) {
+            return true
+        }
+        if (action == ACTION_PAUSE) {
+            if (!mission.isPsRunning) manager.pauseMission(mission)
+        } else {
+            manager.cancelActiveNotificationMission(mission)
+        }
+        refresh()
+        return true
+    }
+
     @SuppressLint("MissingPermission")
     private fun publish() {
-        // A denied notification permission must not stop active downloads.
         try {
-            notifications?.notify(notificationId, build())
+            notifications?.notify(notificationId, build(true))
         } catch (_: SecurityException) {
-            // The foreground service remains responsible for the mission.
+            // Denied notification permission must not stop active downloads.
         }
     }
 
@@ -86,49 +114,68 @@ class DownloadProgressNotifications(
         .setProgress(0, 0, true)
         .build()
 
-    private fun build(): Notification {
-        val missions = manager.pendingMissionsSnapshot.filter { it.running && !it.deleted }
+    private fun applyPrivacy(builder: NotificationCompat.Builder): NotificationCompat.Builder {
+        return when (DownloadNotificationPresentation.visibility(preferences.getString(LOCKSCREEN, "private"))) {
+            "public" -> builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            "secret" -> builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            else -> builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(generic())
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun build(postChildren: Boolean): Notification {
+        val missions = manager.pendingMissionsSnapshot.filter { it.running && !it.deleted && !it.isFinished }
         if (IncognitoMode.isEnabled(context) || missions.isEmpty()) {
-            sampledMission = null
-            sample = null
+            entries.clear()
+            clearChildren()
             return generic()
         }
-        if (missions.size > 1) {
-            sampledMission = null
-            sample = null
-            val title = context.resources.getQuantityString(
-                R.plurals.download_progress_active_count,
-                missions.size,
-                missions.size
-            )
-            val summary = missions.take(MAX_SUMMARY_ITEMS).joinToString("\n") { mission ->
-                missionTitle(mission)
-            }
-            return builder()
-                .setContentTitle(title)
-                .setContentText(missionTitle(missions.first()))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
-                .setPublicVersion(generic())
-                .setProgress(0, 0, true)
-                .build()
+        val individual = preferences.getBoolean(INDIVIDUAL, true)
+        val visible = missions.take(DownloadNotificationPresentation.visibleCount(missions.size, individual))
+        entries.keys.retainAll(visible.toSet())
+        visible.forEach { if (!entries.containsKey(it)) entries[it] = Entry() }
+        if (missions.size == 1) {
+            clearChildren()
+            return missionNotification(missions.single(), checkNotNull(entries[missions.single()]), false)
         }
-        val mission = missions.single()
+        val title = context.resources.getQuantityString(
+            R.plurals.download_progress_active_count,
+            missions.size,
+            missions.size
+        )
+        val summary = missions.take(MAX_SUMMARY_ITEMS).joinToString("\n") { missionTitle(it) }
+        val desired = if (individual) visible.map { checkNotNull(entries[it]).token }.toSet() else emptySet()
+        val obsolete = postedChildren - desired
+        obsolete.forEach { notifications?.cancel(childTag(it), notificationId) }
+        postedChildren.removeAll(obsolete)
+        if (postChildren && individual) {
+            visible.forEach { mission ->
+                val entry = checkNotNull(entries[mission])
+                notifications?.notify(childTag(entry.token), notificationId, missionNotification(mission, entry, true))
+                postedChildren.add(entry.token)
+            }
+        }
+        val builder = builder().setContentTitle(title)
+            .setContentText(missionTitle(missions.first()))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
+            .setProgress(0, 0, true)
+        if (individual) {
+            builder.setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+        }
+        return applyPrivacy(builder).build()
+    }
+
+    private fun missionNotification(mission: DownloadMission, entry: Entry, grouped: Boolean): Notification {
         val done = mission.done.coerceAtLeast(0)
         val postProcessing = mission.isPsRunning
         val total = if (mission.unknownLength || !mission.isInitialized || postProcessing || mission.isRecovering) {
             null
         } else {
-            runCatching { mission.getLength() }.getOrNull()
-                ?.takeIf { it > 0 }
+            runCatching { mission.getLength() }.getOrNull()?.takeIf { it > 0 }
         }
         val next = DownloadProgressSample(done, SystemClock.elapsedRealtime())
-        val speed = if (sampledMission === mission && !postProcessing && !mission.isRecovering) {
-            sample?.let { next.speedSince(it) }
-        } else {
-            null
-        }
-        sampledMission = mission
-        sample = if (postProcessing || mission.isRecovering) null else next
+        val speed = if (!postProcessing && !mission.isRecovering) entry.sample?.let { next.speedSince(it) } else null
+        entry.sample = if (postProcessing || mission.isRecovering) null else next
         val percent = DownloadProgressSample.percent(done, total)
         val state = when {
             postProcessing -> context.getString(
@@ -166,14 +213,42 @@ class DownloadProgressNotifications(
         }
         val uploader = mission.uploader.orEmpty().trim().take(MAX_TEXT_LENGTH)
         val detail = listOf(uploader, state).filter(String::isNotBlank).joinToString("\n")
-        return builder()
-            .setContentTitle(missionTitle(mission))
+        val builder = builder().setContentTitle(missionTitle(mission))
             .setContentText(state)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
-            .setPublicVersion(generic())
             .setProgress(100, percent ?: 0, percent == null)
-            .build()
+        if (grouped) builder.setGroup(GROUP).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+        if (!postProcessing) {
+            builder.addAction(android.R.drawable.ic_media_pause, context.getString(R.string.pause), pauseIntent(entry.token))
+        }
+        builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, context.getString(R.string.download_progress_cancel), cancelIntent(entry.token))
+        builder.addAction(android.R.drawable.ic_menu_view, context.getString(R.string.downloads), openDownloads)
+        return applyPrivacy(builder).build()
     }
+
+    private fun pauseIntent(token: String): PendingIntent = PendingIntent.getService(
+        context,
+        0,
+        actionIntent(context, ACTION_PAUSE, token),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun cancelIntent(token: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, DownloadNotificationCancelActivity::class.java).apply {
+            data = Uri.parse("wizestream-download-confirm:" + token)
+            putExtra(EXTRA_TOKEN, token)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun clearChildren() {
+        postedChildren.forEach { notifications?.cancel(childTag(it), notificationId) }
+        postedChildren.clear()
+    }
+
+    private fun childTag(token: String): String = "active-download-" + token
 
     private fun missionTitle(mission: DownloadMission): String = mission.title.orEmpty().trim()
         .take(MAX_TEXT_LENGTH).ifBlank {
@@ -184,7 +259,35 @@ class DownloadProgressNotifications(
         private const val UPDATE_INTERVAL_MS = 1000L
         private const val MAX_TEXT_LENGTH = 180
         private const val MAX_SUMMARY_ITEMS = 3
+        private const val GROUP = "wizestream.active.downloads"
+        private const val INDIVIDUAL = "download_progress_individual_notifications"
+        private const val LOCKSCREEN = "download_progress_lockscreen"
+        internal const val EXTRA_TOKEN = "download_progress_action_token"
+        internal const val ACTION_CANCEL = "org.schabi.newpipe.download.CANCEL_CONFIRMED"
+        private const val ACTION_PAUSE = "org.schabi.newpipe.download.PAUSE"
+
+        @JvmStatic
+        fun isPresentationPreference(key: String?): Boolean = key == INDIVIDUAL || key == LOCKSCREEN
+
+        internal fun actionIntent(context: Context, action: String, token: String): Intent {
+            return Intent(context, DownloadManagerService::class.java).apply {
+                this.action = action
+                data = Uri.parse("wizestream-download-action:" + token)
+                putExtra(EXTRA_TOKEN, token)
+            }
+        }
     }
+}
+
+internal object DownloadNotificationPresentation {
+    fun visibleCount(active: Int, individual: Boolean): Int = when {
+        active <= 0 -> 0
+        active == 1 -> 1
+        individual -> active.coerceAtMost(5)
+        else -> 0
+    }
+
+    fun visibility(value: String?): String = value.takeIf { it in setOf("private", "public", "secret") } ?: "private"
 }
 
 internal data class DownloadProgressSample(val bytes: Long, val elapsedMs: Long) {

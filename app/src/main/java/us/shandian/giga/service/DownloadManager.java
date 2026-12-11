@@ -312,6 +312,19 @@ public class DownloadManager {
         }
     }
 
+    boolean cancelActiveNotificationMission(DownloadMission mission) {
+        synchronized (this) {
+            synchronized (mission) {
+                // Completion owns the same mission monitor. Never delete a completed file
+                // when a confirmation or notification action has outlived its download.
+                if (!mMissionsPending.contains(mission) || mission.deleted
+                        || !mission.running || mission.isFinished()) return false;
+                deleteMission(mission, true);
+                return true;
+            }
+        }
+    }
+
     public void deleteMission(Mission mission, boolean alsoDeleteFile) {
         synchronized (this) {
             if (alsoDeleteFile && mission.storage != null) {
