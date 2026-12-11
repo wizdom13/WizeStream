@@ -67,6 +67,7 @@ internal class PlayerStateController(
         if (Player.DEBUG) {
             Log.d(Player.TAG, "Playback - onPlaybackBlock() called")
         }
+        player.learningQueueStart.begin(player.playQueue)
         player.clearCurrentPlaybackForBlock()
         player.exoPlayer.stop()
         isPrepared = false
@@ -80,6 +81,7 @@ internal class PlayerStateController(
         if (player.exoPlayerIsNull()) {
             return
         }
+        player.learningQueueStart.begin(player.playQueue)
         if (currentState == Player.STATE_BLOCKED) {
             changeState(Player.STATE_BUFFERING)
         }
