@@ -290,13 +290,16 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
     }
 
     private fun displayItems() {
+        val owner = itemsList ?: return
         if (infoListAdapter == null) return
-        if (itemsList.isComputingLayout) {
+        if (owner.isComputingLayout) {
             if (!displayUpdatePosted) {
                 displayUpdatePosted = true
-                itemsList.post {
-                    displayUpdatePosted = false
-                    if (view != null) displayItems()
+                owner.post {
+                    if (itemsList === owner) {
+                        displayUpdatePosted = false
+                        displayItems()
+                    }
                 }
             }
             return
