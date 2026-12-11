@@ -47,7 +47,8 @@ import org.schabi.newpipe.profiles.ProfileManager
 internal class PluginSandboxHostSession private constructor(
     private val app: Context,
     private val identity: PluginSandboxBrokerPolicy.Identity,
-    private val policy: PluginSandboxBrokerPolicy
+    private val policy: PluginSandboxBrokerPolicy,
+    serviceId: Int
 ) : AutoCloseable {
     private val closed = AtomicBoolean()
     private val bound = AtomicBoolean()
@@ -59,6 +60,7 @@ internal class PluginSandboxHostSession private constructor(
     private val listenerLock = Any()
     private val extractorIds = AtomicLong()
     private val protocol = AtomicLong()
+    val listing = PluginSandboxListingSession(serviceId, ::isCurrent, ::extract)
     private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
     private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
     private val installedState = app.getSharedPreferences("plugins", Context.MODE_PRIVATE)
@@ -341,7 +343,7 @@ internal class PluginSandboxHostSession private constructor(
                 return identity
             }
             val policy = PluginSandboxBrokerPolicy(identity, permissions.preferences, grant.preferences, grant.origins, ::current)
-            val session = PluginSandboxHostSession(app, identity, policy)
+            val session = PluginSandboxHostSession(app, identity, policy, PluginManager.serviceIdFor(manifest))
             try {
                 require(ServiceList.getById(PluginManager.serviceIdFor(input.manifest)) == null)
                 session.start(input, values, credential, grants, authorization)
