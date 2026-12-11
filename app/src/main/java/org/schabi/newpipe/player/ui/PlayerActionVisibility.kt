@@ -26,6 +26,7 @@ object PlayerActionVisibility {
         Action("cast_tv", R.string.cast_to_tv, R.id.castToTv, R.id.detail_controls_cast),
         Action("browser", R.string.open_in_browser, R.id.openInBrowser, R.id.detail_controls_open_in_browser),
         Action("share", R.string.share, R.id.share, R.id.detail_controls_share),
+        Action("screenshot", R.string.video_screenshot_title, R.id.videoScreenshotButton),
         Action("info", R.string.playback_information, R.id.playbackInformationButton),
         Action("seek_back", R.string.seek_history_back, R.id.seekHistoryBack),
         Action("seek_forward", R.string.seek_history_forward, R.id.seekHistoryForward),

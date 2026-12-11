@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_screenshot_title">Video screenshot</string>
+    <string name="video_screenshot_placement_title">Screenshot button location</string>
+    <string name="video_screenshot_format_title">Screenshot image format</string>
+    <string name="video_screenshot_captions_title">Include displayed subtitles</string>
+    <string name="video_screenshot_destination_title">Screenshot destination</string>
+    <string name="video_screenshot_action_title">After taking a screenshot</string>
+    <string name="video_screenshot_save">Save</string>
+    <string name="video_screenshot_save_share">Save and share</string>
+    <string name="video_screenshot_saved">Screenshot saved</string>
+    <string name="video_screenshot_save_failed">Could not save the screenshot</string>
+    <string name="video_screenshot_unavailable">Video screenshot unavailable for this playback</string>
+    <string-array name="video_screenshot_placement_entries">
+        <item>More player controls</item><item>Primary player controls</item><item>Hidden</item>
+    </string-array>
+    <string-array name="video_screenshot_placement_values" translatable="false">
+        <item>secondary</item><item>primary</item><item>off</item>
+    </string-array>
+    <string-array name="video_screenshot_format_entries" translatable="false">
+        <item>PNG</item><item>JPEG</item>
+    </string-array>
+    <string-array name="video_screenshot_format_values" translatable="false">
+        <item>png</item><item>jpeg</item>
+    </string-array>
+    <string-array name="video_screenshot_destination_entries">
+        <item>Pictures/WizeStream (choose folder on older Android)</item><item>Choose location each time</item>
+    </string-array>
+    <string-array name="video_screenshot_destination_values" translatable="false">
+        <item>pictures</item><item>ask</item>
+    </string-array>
+    <string-array name="video_screenshot_action_entries">
+        <item>Preview</item><item>Save</item><item>Save and share</item>
+    </string-array>
+    <string-array name="video_screenshot_action_values" translatable="false">
+        <item>preview</item><item>save</item><item>share</item>
+    </string-array>
+</resources>
