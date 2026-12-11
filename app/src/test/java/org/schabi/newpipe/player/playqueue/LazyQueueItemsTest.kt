@@ -135,6 +135,29 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun rebuildingQueueFromPublicViewKeepsDormantItemsAndIndependentOrdering() {
+        val items = seeds(67_000)
+        val original = LocalMediaPlayQueue(items, 5_000)
+        original.setRecovery(5_000, 1234)
+        val rebuilt = LocalMediaPlayQueue(original.streams, 7_000)
+
+        assertEquals(67_000, rebuilt.size())
+        assertTrue(original.equalStreams(rebuilt))
+        assertEquals(2, items.materializedCount())
+        assertSame(original.item, rebuilt.getItem(5_000))
+        assertEquals(1234L, rebuilt.getItem(5_000)?.recoveryPosition)
+        assertSame(original.getItem(7_000), rebuilt.item)
+
+        rebuilt.move(7_000, 7_001)
+        assertEquals(7_001, rebuilt.index)
+        assertSame(rebuilt.item, original.getItem(7_000))
+        assertEquals(5_000, original.index)
+        assertEquals(2, items.materializedCount())
+        assertFalse(original.equalStreams(rebuilt))
+        assertEquals(2, items.materializedCount())
+    }
+
+    @Test
     fun processLocalCopyOfReadOnlyViewDoesNotMaterializeDormantItems() {
         val items = seeds(10_000)
         val queue = LocalMediaPlayQueue(items, 5_000)
