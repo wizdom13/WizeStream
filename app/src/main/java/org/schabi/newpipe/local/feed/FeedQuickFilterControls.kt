@@ -7,14 +7,10 @@ import org.schabi.newpipe.util.ListControlsHeader
 
 /** Feed-specific refresh visibility and session-state adapter. */
 internal object FeedQuickFilterControls {
-    private fun header(binding: FragmentFeedBinding) = ListControlsHeader(
-        binding.feedQuickFiltersPanel,
-        binding.feedQuickFiltersEnabled,
-        binding.feedQuickFiltersExpand,
-        binding.streamFilterChips
-    )
+    private fun header(binding: FragmentFeedBinding) = ListControlsHeader.of(binding.listControls)
 
     fun bind(binding: FragmentFeedBinding, state: FeedQuickFilterState, onEnabledChanged: () -> Unit) {
+        binding.listControls.root.isVisible = !binding.refreshProgressContainer.isVisible
         header(binding).bind(state.enabled, state.collapsed, !binding.refreshProgressContainer.isVisible, { enabled ->
             state.enabled = enabled
             update(binding, state)
@@ -26,6 +22,7 @@ internal object FeedQuickFilterControls {
     }
 
     fun update(binding: FragmentFeedBinding, state: FeedQuickFilterState) {
+        binding.listControls.root.isVisible = !binding.refreshProgressContainer.isVisible
         header(binding).update(state.enabled, state.collapsed, !binding.refreshProgressContainer.isVisible)
     }
 }

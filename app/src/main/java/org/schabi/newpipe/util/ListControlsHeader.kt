@@ -8,6 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import org.schabi.newpipe.R
+import org.schabi.newpipe.databinding.ListControlsHeaderBinding
 import org.schabi.newpipe.databinding.ListStreamFilterChipsBinding
 
 /** Shared presentation and callback wiring; the owning screen controls filter persistence and queries. */
@@ -51,6 +52,41 @@ class ListControlsHeader @JvmOverloads constructor(
     }
 
     companion object {
+        @JvmStatic
+        @JvmOverloads
+        fun of(binding: ListControlsHeaderBinding, collapseRowsOnly: Boolean = false) = ListControlsHeader(
+            binding.historyQuickFiltersPanel,
+            binding.historyQuickFiltersEnabled,
+            binding.historyQuickFiltersExpand,
+            binding.streamFilterChips,
+            collapseRowsOnly
+        )
+
+        @JvmStatic
+        fun setSortVisible(binding: ListControlsHeaderBinding, visible: Boolean) {
+            binding.sortButton.isVisible = visible
+            updateActions(binding)
+        }
+
+        @JvmStatic
+        fun setDateJumpVisible(binding: ListControlsHeaderBinding, visible: Boolean) {
+            binding.historyDateJumpButton.isVisible = visible
+            updateActions(binding)
+        }
+
+        @JvmStatic
+        fun setSortLabel(binding: ListControlsHeaderBinding, label: CharSequence, description: CharSequence) {
+            binding.sortButtonText.text = label
+            binding.sortButton.contentDescription = description
+        }
+
+        private fun updateActions(binding: ListControlsHeaderBinding) {
+            val sort = binding.sortButton.isVisible
+            val date = binding.historyDateJumpButton.isVisible
+            binding.listControlsActions.isVisible = sort || date
+            binding.listControlsActionSpacer.isVisible = sort && !date
+        }
+
         @JvmStatic
         fun effectiveSelection(saved: String, enabled: Boolean): String = if (enabled) saved else ""
     }

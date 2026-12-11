@@ -58,6 +58,7 @@ import org.schabi.newpipe.settings.HistorySettingsFragment;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.ListControlsHeader;
 import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 
@@ -230,7 +231,7 @@ public class StatisticsPlaylistFragment
         });
 
         bindHistoryQuickFilters();
-        contentBinding.sortButton.setVisibility(View.VISIBLE);
+        ListControlsHeader.setSortVisible(contentBinding.listControls, true);
         updateSortHeader();
         if (!useAsFrontPage) {
             setTitle(getString(R.string.title_last_played));
@@ -259,7 +260,8 @@ public class StatisticsPlaylistFragment
         if (contentBinding == null) {
             return;
         }
-        StreamFilterControls.bind(contentBinding.streamFilterChips, selectedStreamFilters,
+        StreamFilterControls.bind(contentBinding.listControls.streamFilterChips,
+                selectedStreamFilters,
                 true, true, true, true, selection -> {
                     selectedStreamFilters = selection;
                     onHistoryViewChanged();
@@ -292,8 +294,9 @@ public class StatisticsPlaylistFragment
     protected void initListeners() {
         super.initListeners();
 
-        contentBinding.historyDateJumpButton.setOnClickListener(view -> showDatePicker());
-        contentBinding.sortButton.setOnClickListener(view -> showSortPicker());
+        contentBinding.listControls.historyDateJumpButton
+                .setOnClickListener(view -> showDatePicker());
+        contentBinding.listControls.sortButton.setOnClickListener(view -> showSortPicker());
         historyScrollListener = new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull final RecyclerView recyclerView,
@@ -845,8 +848,8 @@ public class StatisticsPlaylistFragment
                 label = R.string.title_last_played;
                 break;
         }
-        contentBinding.sortButtonText.setText(label);
-        contentBinding.sortButton.setContentDescription(getString(
+        contentBinding.listControls.sortButtonText.setText(label);
+        contentBinding.listControls.sortButton.setContentDescription(getString(
                 R.string.history_sort_control_description, getString(label)));
     }
 
@@ -880,7 +883,7 @@ public class StatisticsPlaylistFragment
         if (contentBinding == null) {
             return;
         }
-        contentBinding.historyDateJumpButton.setVisibility(View.GONE);
+        ListControlsHeader.setDateJumpVisible(contentBinding.listControls, false);
         hideFastScrollerImmediately();
         contentBinding.historyDateFastScroller.dismissBubble();
         if (itemsList != null) {
@@ -896,8 +899,7 @@ public class StatisticsPlaylistFragment
         final boolean chronological = displayedHistoryComplete
                 && sortMode == StatisticSortMode.LAST_PLAYED
                 && historySize() > 1;
-        contentBinding.historyDateJumpButton.setVisibility(
-                chronological ? View.VISIBLE : View.GONE);
+        ListControlsHeader.setDateJumpVisible(contentBinding.listControls, chronological);
 
         dateFastScrollEnabled = chronological
                 && historySize() >= MIN_FAST_SCROLL_ITEMS;

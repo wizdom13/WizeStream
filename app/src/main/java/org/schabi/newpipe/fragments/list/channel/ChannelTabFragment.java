@@ -38,11 +38,14 @@ import org.schabi.newpipe.local.search.ContextualSearchHelper;
 import org.schabi.newpipe.local.search.ContextualSearchable;
 import org.schabi.newpipe.player.playqueue.ChannelTabPlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
+import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.util.ChannelTabHelper;
 import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.PlayButtonHelper;
 import org.schabi.newpipe.util.ServiceHelper;
+import org.schabi.newpipe.util.ListControlsHeader;
+import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 import org.schabi.newpipe.util.StreamFilterSelection;
 
@@ -68,6 +71,12 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     protected String channelName;
     @State
     protected String selectedStreamFilters = "";
+    @State
+    protected boolean quickFiltersEnabled = true;
+    @State
+    protected boolean quickFiltersCollapsed;
+    @State
+    protected String quickFilterOwner = "";
     @State
     protected String selectedChannelVideoSort;
     @State
@@ -130,28 +139,47 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
         ChannelTabRefreshControls.bind(binding.channelTabRefresh, itemsList,
                 () -> isResumed() && !isLoading.get(),
                 this::isChannelHeaderCollapsed, this::reloadContent);
-        historyRecordManager = new HistoryRecordManager(requireContext());
+        final String owner = ProfileManager.getActiveProfileId(requireContext());
+        historyRecordManager = new HistoryRecordManager(requireContext(), owner);
+        if (!quickFilterOwner.isEmpty() && !quickFilterOwner.equals(owner)) {
+            selectedStreamFilters = "";
+            quickFiltersEnabled = true;
+        }
+        if (!quickFilterOwner.equals(owner)
+                || !org.schabi.newpipe.local.history.IncognitoMode.isEnabled(requireContext())) {
+            quickFiltersCollapsed = QuickFilterVisibilityPreferences.remoteCollapsed(
+                    requireContext(), owner, serviceId, true);
+        }
+        quickFilterOwner = owner;
         final boolean showStreamFilters = ChannelTabHelper.isStreamsTab(tabHandler);
         final boolean showChannelVideoSort = availableChannelVideoSortFilters.size() > 1;
         binding.channelTabControls.setVisibility(
                 showStreamFilters || showChannelVideoSort ? View.VISIBLE : View.GONE);
-        binding.streamFilterChips.getRoot().setVisibility(
-                showStreamFilters ? View.VISIBLE : View.GONE);
-        binding.channelVideoSortButton.setVisibility(
-                showChannelVideoSort ? View.VISIBLE : View.GONE);
+        ListControlsHeader.setSortVisible(binding.listControls, showChannelVideoSort);
         if (showChannelVideoSort) {
             updateChannelVideoSortButton();
-            binding.channelVideoSortButton.setOnClickListener(
+            binding.listControls.sortButton.setOnClickListener(
                     ignored -> showChannelVideoSortDialog());
         }
-        StreamFilterControls.bind(binding.streamFilterChips, selectedStreamFilters,
+        StreamFilterControls.bind(binding.listControls.streamFilterChips, selectedStreamFilters,
                 false, selection -> {
                     selectedStreamFilters = selection;
                     applyStreamFilter();
                 });
+        final ListControlsHeader controls = ListControlsHeader.of(binding.listControls);
+        controls.bind(quickFiltersEnabled, quickFiltersCollapsed, showStreamFilters, enabled -> {
+            quickFiltersEnabled = enabled;
+            controls.update(enabled, quickFiltersCollapsed, showStreamFilters);
+            applyStreamFilter();
+        }, () -> {
+            quickFiltersCollapsed = !quickFiltersCollapsed;
+            QuickFilterVisibilityPreferences.setRemoteCollapsed(requireContext(),
+                    quickFilterOwner, serviceId, true, quickFiltersCollapsed);
+            controls.update(quickFiltersEnabled, quickFiltersCollapsed, showStreamFilters);
+        });
         DownloadedAvailabilityIndex.INSTANCE.getUpdates().observe(getViewLifecycleOwner(),
                 ignored -> {
-                    if (StreamFilterSelection.parse(selectedStreamFilters).getDownloadedOnly()) {
+                    if (StreamFilterSelection.parse(effectiveStreamFilters()).getDownloadedOnly()) {
                         applyStreamFilter();
                     }
                 });
@@ -249,8 +277,8 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
         final String label = ServiceHelper.getTranslatedFilterString(
                 availableChannelVideoSortFilters.get(selectedIndex).getName(),
                 requireContext());
-        binding.channelVideoSortButton.setText(label);
-        binding.channelVideoSortButton.setContentDescription(
+        binding.listControls.sortButtonText.setText(label);
+        binding.listControls.sortButton.setContentDescription(
                 getString(ChannelTabs.LIVESTREAMS.equals(ChannelTabHelper.getTabName(tabHandler))
                         ? R.string.channel_live_sort_content_description
                         : R.string.channel_video_sort_content_description, label));
@@ -395,13 +423,18 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
                 }, throwable -> Log.w(TAG, "Unable to load channel stream states", throwable));
     }
 
+    private String effectiveStreamFilters() {
+        return ListControlsHeader.effectiveSelection(selectedStreamFilters, quickFiltersEnabled);
+    }
+
     private void applyStreamFilter() {
         if (!ChannelTabHelper.isStreamsTab(tabHandler)
                 || infoListAdapter == null
                 || currentInfo == null) {
             return;
         }
-        final StreamFilterSelection selection = StreamFilterSelection.parse(selectedStreamFilters);
+        final StreamFilterSelection selection =
+                StreamFilterSelection.parse(effectiveStreamFilters());
         final List<InfoItem> displayedItems = unfilteredItems.stream()
                 .filter(item -> !selection.isActive()
                         || item instanceof StreamInfoItem

@@ -326,7 +326,7 @@ class PostCommentsNavigationTest {
         val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? PlaylistFragment
         val root = fragment?.view
         fragment?.isResumed == true && root != null &&
-            root.findViewById<View>(R.id.playlist_sort_button)?.isShown == true &&
+            root.findViewById<View>(R.id.sortButton)?.isShown == true &&
             root.findViewById<View>(R.id.loading_progress_bar)?.isShown == false
     }
 
