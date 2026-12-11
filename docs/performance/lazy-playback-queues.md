@@ -23,3 +23,14 @@ serialization, and some consumers may hydrate all items. Materialized items are
 retained to preserve identity and mutable state. Further improvements need profiling
 of those consumers and an explicit windowed timeline/recovery design. No end-to-end
 memory or startup improvement is claimed without measurement.
+
+## In-flight media-source window
+
+The source manager now cancels individual in-flight loads outside the current preparation
+window before admitting new work. The selected source and eligible neighbors retain their
+requests by item identity even if queue indices change. Superseded owners cannot deliver
+results into a replacement request; existing generation and resolved-slot checks remain.
+This bounds admitted requests after each load pass even when the selected request stalls.
+It does not bound the full Media3 placeholder timeline, retained queue seeds, or the engine's
+asynchronous release of previously prepared sources. Device memory and playback qualification
+remain outstanding.
