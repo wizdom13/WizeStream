@@ -23,7 +23,6 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ReorderEvent;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -32,7 +31,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.core.Single;
-import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.internal.subscriptions.EmptySubscription;
 import io.reactivex.rxjava3.schedulers.Schedulers;
@@ -103,9 +101,7 @@ public class MediaSourceManager {
     private Subscription playQueueReactor;
 
     @NonNull
-    private final CompositeDisposable loaderReactor;
-    @NonNull
-    private final Set<PlayQueueItem> loadingItems;
+    private final WindowedSourceLoads<PlayQueueItem, ManagedMediaSource> loaderReactor;
 
     @NonNull
     private final AtomicBoolean isBlocked;
@@ -158,13 +154,11 @@ public class MediaSourceManager {
         this.debouncedLoader = getDebouncedLoader();
 
         this.playQueueReactor = EmptySubscription.INSTANCE;
-        this.loaderReactor = new CompositeDisposable();
+        this.loaderReactor = new WindowedSourceLoads<>();
 
         this.isBlocked = new AtomicBoolean(false);
 
         this.playlist = new ManagedMediaSourcePlaylist();
-
-        this.loadingItems = Collections.synchronizedSet(new ArraySet<>());
 
         playQueue.getBroadcastReceiver()
                 .observeOn(AndroidSchedulers.mainThread())
@@ -192,7 +186,6 @@ public class MediaSourceManager {
 
         playQueueReactor.cancel();
         loaderReactor.dispose();
-        loadingItems.clear();
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -419,8 +412,8 @@ public class MediaSourceManager {
             return;
         }
 
-        // Evict the previous items being loaded to free up memory, before start loading new ones
-        maybeClearLoaders();
+        // Retire obsolete requests even when the selected source is still loading.
+        loaderReactor.retainWindow(itemsToLoad.center, itemsToLoad.neighbors);
 
         maybeLoadItem(itemsToLoad.center);
         for (final PlayQueueItem item : itemsToLoad.neighbors) {
@@ -437,15 +430,14 @@ public class MediaSourceManager {
             return;
         }
 
-        if (!loadingItems.contains(item) && isCorrectionNeeded(item)) {
+        if (!loaderReactor.contains(item) && isCorrectionNeeded(item)) {
             if (DEBUG) {
                 Log.d(TAG, "MediaSource - Loading=[" + item.getTitle() + "] "
                         + "with url=[" + item.getUrl() + "]");
             }
 
-            loadingItems.add(item);
             final long generation = sourceGeneration;
-            if (!SourceLoadSubscriptions.subscribe(loaderReactor,
+            loaderReactor.subscribe(item,
                     getLoadedMediaSource(item).observeOn(AndroidSchedulers.mainThread()),
                     mediaSource -> {
                         if (!disposed.get() && generation == sourceGeneration) {
@@ -455,13 +447,10 @@ public class MediaSourceManager {
                         if (disposed.get() || generation != sourceGeneration) {
                             return;
                         }
-                        loadingItems.remove(item);
                         io.reactivex.rxjava3.plugins.RxJavaPlugins.onError(
                                 new io.reactivex.rxjava3.exceptions.OnErrorNotImplementedException(
                                         error));
-                    })) {
-                loadingItems.remove(item);
-            }
+                    });
         }
     }
 
@@ -541,8 +530,6 @@ public class MediaSourceManager {
                     + "] with url=[" + item.getUrl() + "]");
         }
 
-        loadingItems.remove(item);
-
         final int itemIndex = playQueue.indexOf(item);
         // Results for a superseded preparation window must not repopulate retired slots.
         if (!retainedSourceIndices().contains(itemIndex)) {
@@ -620,18 +607,6 @@ public class MediaSourceManager {
         });
     }
 
-    private void maybeClearLoaders() {
-        if (DEBUG) {
-            Log.d(TAG, "MediaSource - maybeClearLoaders() called.");
-        }
-        if (!loadingItems.contains(playQueue.getItem())
-                && loaderReactor.size() > org.schabi.newpipe.player.helper.SourcePreparationPolicy
-                        .maximumLoaders(preparationWindow.getAsInt())) {
-            loaderReactor.clear();
-            loadingItems.clear();
-        }
-    }
-
     /*//////////////////////////////////////////////////////////////////////////
     // MediaSource Playlist Helpers
     //////////////////////////////////////////////////////////////////////////*/
@@ -642,7 +617,6 @@ public class MediaSourceManager {
         }
         sourceGeneration++;
         loaderReactor.clear();
-        loadingItems.clear();
         playlist = new ManagedMediaSourcePlaylist();
     }
 
