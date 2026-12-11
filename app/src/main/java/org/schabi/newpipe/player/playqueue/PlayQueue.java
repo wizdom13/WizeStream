@@ -14,6 +14,8 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ReorderEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.SelectEvent;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,6 +77,26 @@ public abstract class PlayQueue implements Serializable {
         }
 
         queueIndex = new AtomicInteger(index);
+    }
+
+    /**
+     * Restore slot-backed storage before exposing any live queue views. Persistent
+     * queue state uses the legacy list format; compact in-process copies already
+     * contain slots and must retain their shared slot graph.
+     *
+     * @param input the serialized queue input stream
+     * @throws IOException if the stream cannot be read
+     * @throws ClassNotFoundException if a serialized class cannot be resolved
+     */
+    private void readObject(final ObjectInputStream input)
+            throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (!(streams instanceof LazyQueueItems)) {
+            streams = LazyQueueItems.copyPlaybackQueueItems(streams);
+        }
+        if (backup != null && !(backup instanceof LazyQueueItems)) {
+            backup = LazyQueueItems.copyPlaybackQueueItems(backup);
+        }
     }
 
     /*//////////////////////////////////////////////////////////////////////////

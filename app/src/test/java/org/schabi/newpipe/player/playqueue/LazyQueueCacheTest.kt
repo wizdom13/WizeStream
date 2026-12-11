@@ -6,9 +6,11 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.io.ObjectStreamClass
 import java.io.Serializable
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -66,8 +68,8 @@ class LazyQueueCacheTest {
         val key = requireNotNull(cache.put(queue, PlayQueue::class.java))
         val clone = requireNotNull(cache.take(key, PlayQueue::class.java))
         assertEquals(1, backing(clone).materializedCount())
-        val restored = roundTrip(clone)
-        assertTrue(streams(restored) is ArrayList<*>)
+        val restored = roundTripLegacyWire(clone)
+        assertEquals(20, backing(restored).materializedCount())
         val selected = requireNotNull(restored.item)
         restored.unshuffle()
         assertSame(selected, restored.item)
@@ -83,15 +85,38 @@ class LazyQueueCacheTest {
                 LazyQueueItems.writeForMemoryCache(it, FailingSnapshot())
             }
         }
-        val restored = roundTrip(LocalMediaPlayQueue(seeds(5), 2))
-        assertTrue(streams(restored) is ArrayList<*>)
+        val restored = roundTripLegacyWire(LocalMediaPlayQueue(seeds(5), 2))
+        assertEquals(5, backing(restored).materializedCount())
         assertEquals(5, restored.size())
     }
 
-    private fun roundTrip(queue: PlayQueue): PlayQueue {
+    private fun roundTripLegacyWire(queue: PlayQueue): PlayQueue {
         val output = ByteArrayOutputStream()
         ObjectOutputStream(output).use { it.writeObject(queue) }
-        return ObjectInputStream(ByteArrayInputStream(output.toByteArray())).use { it.readObject() as PlayQueue }
+        val wireLists = mutableListOf<ArrayList<*>>()
+        val descriptors = mutableSetOf<String>()
+        val restored = object : ObjectInputStream(ByteArrayInputStream(output.toByteArray())) {
+            init {
+                enableResolveObject(true)
+            }
+
+            override fun readClassDescriptor(): ObjectStreamClass = super.readClassDescriptor().also { descriptors.add(it.name) }
+
+            override fun resolveObject(obj: Any?): Any? {
+                // Observe the decoded lists before PlayQueue.readObject normalizes them.
+                if (obj is ArrayList<*> && obj.size == queue.size() && obj.all { it is PlayQueueItem }) {
+                    wireLists.add(obj)
+                }
+                return obj
+            }
+        }.use { it.readObject() as PlayQueue }
+
+        assertFalse(descriptors.any { it.startsWith(LazyQueueItems::class.java.name) })
+        assertFalse(QueueItemSeed::class.java.name in descriptors)
+        assertEquals(if (queue.isShuffled) 2 else 1, wireLists.size)
+        assertTrue(wireLists.any { it == restored.streams })
+        assertTrue(streams(restored) is LazyQueueItems)
+        return restored
     }
 
     private fun streams(queue: PlayQueue): Any = PlayQueue::class.java.getDeclaredField("streams").apply {
