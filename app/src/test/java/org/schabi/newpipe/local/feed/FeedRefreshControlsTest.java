@@ -61,10 +61,11 @@ public class FeedRefreshControlsTest {
                 document, "@+id/feed_refresh_progress_bar");
         final Element indeterminateProgress = findByAndroidId(
                 document, "@+id/feed_refresh_indeterminate_progress_bar");
-        final Element filters = findByAndroidId(
-                document, "@+id/stream_filter_chips");
         final Element filterPanel = findByAndroidId(
-                document, "@+id/feed_quick_filters_panel");
+                document, "@+id/list_controls");
+        final Document sharedHeader = parseLayout("list_controls_header.xml");
+        final Element filters = findByAndroidId(
+                sharedHeader, "@+id/stream_filter_chips");
         final Element cancel = findByAndroidId(
                 document, "@+id/cancel_refresh_button");
 
@@ -110,6 +111,9 @@ public class FeedRefreshControlsTest {
         assertEquals("match_parent",
                 filters.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
         assertNotNull(filterPanel);
+        assertEquals("include", filterPanel.getTagName());
+        assertEquals("@layout/list_controls_header", filterPanel.getAttribute("layout"));
+        assertEquals("@layout/list_stream_filter_chips", filters.getAttribute("layout"));
         assertEquals("0dp",
                 filterPanel.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
         assertEquals("1",
@@ -129,7 +133,7 @@ public class FeedRefreshControlsTest {
                 cancel.getAttributeNS(ANDROID_NAMESPACE, "src"));
 
         assertTrue(progressContainer.getParentNode() == controlsRow);
-        assertTrue(filters.getParentNode() == filterPanel);
+        assertTrue(filters.getParentNode() == sharedHeader.getDocumentElement());
         assertTrue(filterPanel.getParentNode() == controlsRow);
         assertTrue(cancel.getParentNode() == controlsRow);
     }
@@ -205,6 +209,10 @@ public class FeedRefreshControlsTest {
     }
 
     private Document parseLayout() throws Exception {
+        return parseLayout("fragment_feed.xml");
+    }
+
+    private Document parseLayout(final String filename) throws Exception {
         final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -213,7 +221,7 @@ public class FeedRefreshControlsTest {
         factory.setFeature(
                 "http://xml.org/sax/features/external-parameter-entities", false);
         return factory.newDocumentBuilder()
-                .parse(resourcesDirectory.resolve("layout/fragment_feed.xml").toFile());
+                .parse(resourcesDirectory.resolve("layout").resolve(filename).toFile());
     }
 
     private Element findByAndroidId(final Document document, final String id) {

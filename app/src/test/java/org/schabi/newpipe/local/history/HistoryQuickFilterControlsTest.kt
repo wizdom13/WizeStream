@@ -24,11 +24,11 @@ class HistoryQuickFilterControlsTest {
     fun collapseAndBypassAreIndependentAndPreserveSelectedChips() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
         val binding = FragmentPlaylistBinding.inflate(LayoutInflater.from(context))
-        assertFalse(binding.historyQuickFiltersPanel.isVisible)
-        assertFalse(binding.sortButton.isVisible)
+        assertFalse(binding.listControls.historyQuickFiltersPanel.isVisible)
+        assertFalse(binding.listControls.sortButton.isVisible)
         val saved = "UNWATCHED"
-        StreamFilterControls.bind(binding.streamFilterChips, saved, true, true, true, true) { }
-        val checked = binding.streamFilterChips.watchFilterChipGroup.checkedChipIds
+        StreamFilterControls.bind(binding.listControls.streamFilterChips, saved, true, true, true, true) { }
+        val checked = binding.listControls.streamFilterChips.watchFilterChipGroup.checkedChipIds
         var enabled = true
         var collapsed = false
         var queryChanges = 0
@@ -41,22 +41,22 @@ class HistoryQuickFilterControlsTest {
             HistoryQuickFilterControls.update(binding, enabled, collapsed)
         })
 
-        binding.historyQuickFiltersExpand.performClick()
-        assertFalse(binding.streamFilterChips.root.isVisible)
+        binding.listControls.historyQuickFiltersExpand.performClick()
+        assertFalse(binding.listControls.streamFilterChips.root.isVisible)
         assertEquals(saved, HistoryQuickFilterControls.effectiveSelection(saved, enabled))
         assertEquals(0, queryChanges)
-        binding.historyQuickFiltersEnabled.isChecked = false
+        binding.listControls.historyQuickFiltersEnabled.isChecked = false
         assertEquals("", HistoryQuickFilterControls.effectiveSelection(saved, enabled))
         assertEquals(1, queryChanges)
-        binding.historyQuickFiltersExpand.performClick()
-        assertTrue(binding.streamFilterChips.root.isVisible)
-        assertFalse(binding.streamFilterChips.filterWatchAll.isEnabled)
-        assertEquals(checked, binding.streamFilterChips.watchFilterChipGroup.checkedChipIds)
-        binding.historyQuickFiltersEnabled.isChecked = true
-        assertTrue(binding.streamFilterChips.filterWatchAll.isEnabled)
+        binding.listControls.historyQuickFiltersExpand.performClick()
+        assertTrue(binding.listControls.streamFilterChips.root.isVisible)
+        assertFalse(binding.listControls.streamFilterChips.filterWatchAll.isEnabled)
+        assertEquals(checked, binding.listControls.streamFilterChips.watchFilterChipGroup.checkedChipIds)
+        binding.listControls.historyQuickFiltersEnabled.isChecked = true
+        assertTrue(binding.listControls.streamFilterChips.filterWatchAll.isEnabled)
         assertEquals(saved, HistoryQuickFilterControls.effectiveSelection(saved, enabled))
-        assertEquals(checked, binding.streamFilterChips.watchFilterChipGroup.checkedChipIds)
+        assertEquals(checked, binding.listControls.streamFilterChips.watchFilterChipGroup.checkedChipIds)
         assertEquals(2, queryChanges)
-        assertEquals(binding.historyDateJumpButton.parent, binding.sortButton.parent)
+        assertEquals(binding.listControls.historyDateJumpButton.parent, binding.listControls.sortButton.parent)
     }
 }

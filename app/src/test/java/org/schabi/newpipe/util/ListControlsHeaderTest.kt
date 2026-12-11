@@ -14,6 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.databinding.FragmentChannelTabBinding
+import org.schabi.newpipe.databinding.FragmentFeedBinding
 import org.schabi.newpipe.databinding.FragmentPlaylistBinding
 
 @RunWith(RobolectricTestRunner::class)
@@ -23,11 +25,11 @@ class ListControlsHeaderTest {
     fun capabilityHiddenContentRowsStayHiddenAfterCollapseAndBypass() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
         val binding = FragmentPlaylistBinding.inflate(LayoutInflater.from(context))
-        val chips = binding.streamFilterChips
+        val chips = binding.listControls.streamFilterChips
         val header = ListControlsHeader(
-            binding.historyQuickFiltersPanel,
-            binding.historyQuickFiltersEnabled,
-            binding.historyQuickFiltersExpand,
+            binding.listControls.historyQuickFiltersPanel,
+            binding.listControls.historyQuickFiltersEnabled,
+            binding.listControls.historyQuickFiltersExpand,
             chips
         )
         var enabled = true
@@ -44,17 +46,48 @@ class ListControlsHeaderTest {
             header.update(enabled, collapsed, true)
         })
         assertFalse(chips.streamFilterScroll.isVisible)
-        binding.historyQuickFiltersExpand.performClick()
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertFalse(chips.root.isVisible)
-        binding.historyQuickFiltersEnabled.performClick()
+        binding.listControls.historyQuickFiltersEnabled.performClick()
         assertEquals(listOf(""), changes)
-        binding.historyQuickFiltersExpand.performClick()
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertTrue(chips.root.isVisible)
         assertFalse(chips.streamFilterScroll.isVisible)
         assertFalse(chips.filterDownloaded.isEnabled)
         assertTrue(chips.filterDownloaded.isChecked)
-        binding.historyQuickFiltersEnabled.performClick()
+        binding.listControls.historyQuickFiltersEnabled.performClick()
         assertEquals(listOf("", saved), changes)
         assertTrue(chips.filterDownloaded.isEnabled)
+    }
+
+    @Test
+    fun everySurfaceSharesTheSameHeaderAndSortRemainsAvailableWhenCollapsed() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
+        val inflater = LayoutInflater.from(context)
+        val headers = listOf(
+            FragmentPlaylistBinding.inflate(inflater).listControls,
+            FragmentChannelTabBinding.inflate(inflater).listControls,
+            FragmentFeedBinding.inflate(inflater).listControls
+        )
+        headers.forEach { binding ->
+            StreamFilterControls.bind(binding.streamFilterChips, "WATCHED", false) { }
+            val controls = ListControlsHeader.of(binding)
+            ListControlsHeader.setSortVisible(binding, true)
+            ListControlsHeader.setSortLabel(binding, "Newest", "Sort: Newest")
+            controls.update(false, true, true)
+            assertFalse(binding.streamFilterChips.root.isVisible)
+            assertTrue(binding.sortButton.isVisible)
+            assertTrue(binding.listControlsActionSpacer.isVisible)
+            assertEquals("Newest", binding.sortButtonText.text.toString())
+            ListControlsHeader.setDateJumpVisible(binding, true)
+            assertFalse(binding.listControlsActionSpacer.isVisible)
+            assertEquals(binding.sortButton.parent, binding.historyDateJumpButton.parent)
+            ListControlsHeader.setSortVisible(binding, false)
+            ListControlsHeader.setDateJumpVisible(binding, false)
+            assertFalse(binding.listControlsActions.isVisible)
+            controls.update(true, false, true)
+            assertTrue(binding.streamFilterChips.root.isVisible)
+            assertFalse(binding.streamFilterChips.streamFilterScroll.isVisible)
+        }
     }
 }

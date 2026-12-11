@@ -99,6 +99,7 @@ import org.schabi.newpipe.themes.GlassFeedLayout
 import org.schabi.newpipe.util.ContentBlockingHelper
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.GridLayoutManagerHelper
+import org.schabi.newpipe.util.ListControlsHeader
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.MembersOnlyContentHelper
 import org.schabi.newpipe.util.NavigationHelper
@@ -216,6 +217,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         val factory = FeedViewModel.getFactory(requireContext(), groupId)
         viewModel = ViewModelProvider(this, factory)[FeedViewModel::class.java]
+        updateFeedSortHeader()
         viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         childFragmentManager.setFragmentResultListener(FeedVisibilityDialog.RESULT_KEY, viewLifecycleOwner) { _, _ ->
             restartFilteredPagination()
@@ -433,6 +435,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         bindStreamFilters()
         viewModel.updateVisibility(quickFilters.selection(selectedStreamFilters))
         viewModel.selectGroup(id)
+        updateFeedSortHeader()
     }
 
     private fun setupListViewMode() {
@@ -496,16 +499,67 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         bindStreamFilters()
     }
 
+    private fun showFeedSortDialog() {
+        val modes = buildList {
+            add(FeedSortMode.PUBLICATION)
+            add(FeedSortMode.DISCOVERY)
+            add(FeedSortMode.VIEWS_DESC)
+            if (LocalRecommendations.enabled(requireContext())) {
+                add(FeedSortMode.RELEVANCE)
+            }
+        }
+        val labels = modes.map { mode ->
+            getString(
+                when (mode) {
+                    FeedSortMode.PUBLICATION -> R.string.feed_sort_publication
+                    FeedSortMode.DISCOVERY -> R.string.feed_sort_discovery
+                    FeedSortMode.RELEVANCE -> R.string.feed_sort_relevance
+                    FeedSortMode.VIEWS_DESC -> R.string.feed_sort_views
+                }
+            )
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.feed_sort_title)
+            .setSingleChoiceItems(
+                labels,
+                modes.indexOf(viewModel.getSortMode()).coerceAtLeast(0)
+            ) { dialog, which ->
+                viewModel.setSortMode(modes[which])
+                updateFeedSortHeader()
+                activity.invalidateOptionsMenu()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateFeedSortHeader() {
+        val controls = _feedBinding?.listControls ?: return
+        if (!::viewModel.isInitialized) return
+        val label = getString(
+            when (viewModel.getSortMode()) {
+                FeedSortMode.PUBLICATION -> R.string.feed_sort_publication
+                FeedSortMode.DISCOVERY -> R.string.feed_sort_discovery
+                FeedSortMode.RELEVANCE -> R.string.feed_sort_relevance
+                FeedSortMode.VIEWS_DESC -> R.string.feed_sort_views
+            }
+        )
+        ListControlsHeader.setSortLabel(controls, label, getString(R.string.playlist_sort_content_description, label))
+    }
+
     private fun bindStreamFilters() {
-        StreamFilterControls.bind(feedBinding.streamFilterChips, selectedStreamFilters, true) { selection ->
+        ListControlsHeader.setSortVisible(feedBinding.listControls, true)
+        feedBinding.listControls.sortButton.setOnClickListener { showFeedSortDialog() }
+        updateFeedSortHeader()
+        StreamFilterControls.bind(feedBinding.listControls.streamFilterChips, selectedStreamFilters, true) { selection ->
             selectedStreamFilters = selection
             PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
                 putString(streamFilterPreferenceKey(groupId), selectedStreamFilters)
             }
             restartFilteredPagination()
         }
-        feedBinding.streamFilterChips.filterAll.setText(R.string.filter_all_visible)
-        feedBinding.streamFilterChips.filterWatchAll.setText(R.string.filter_all_visible)
+        feedBinding.listControls.streamFilterChips.filterAll.setText(R.string.filter_all_visible)
+        feedBinding.listControls.streamFilterChips.filterWatchAll.setText(R.string.filter_all_visible)
         FeedQuickFilterControls.bind(feedBinding, quickFilters) {
             restartFilteredPagination()
         }
@@ -642,36 +696,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             }
             return true
         } else if (item.itemId == R.id.menu_item_feed_sort) {
-            val modes = buildList {
-                add(FeedSortMode.PUBLICATION)
-                add(FeedSortMode.DISCOVERY)
-                add(FeedSortMode.VIEWS_DESC)
-                if (LocalRecommendations.enabled(requireContext())) {
-                    add(FeedSortMode.RELEVANCE)
-                }
-            }
-            val labels = modes.map { mode ->
-                getString(
-                    when (mode) {
-                        FeedSortMode.PUBLICATION -> R.string.feed_sort_publication
-                        FeedSortMode.DISCOVERY -> R.string.feed_sort_discovery
-                        FeedSortMode.RELEVANCE -> R.string.feed_sort_relevance
-                        FeedSortMode.VIEWS_DESC -> R.string.feed_sort_views
-                    }
-                )
-            }.toTypedArray()
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.feed_sort_title)
-                .setSingleChoiceItems(
-                    labels,
-                    modes.indexOf(viewModel.getSortMode()).coerceAtLeast(0)
-                ) { dialog, which ->
-                    viewModel.setSortMode(modes[which])
-                    activity.invalidateOptionsMenu()
-                    dialog.dismiss()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
+            showFeedSortDialog()
             return true
         } else if (item.itemId == R.id.menu_item_feed_help) {
             val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())

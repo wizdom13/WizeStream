@@ -71,6 +71,8 @@ import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.ListControlsHeader;
+import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 import org.schabi.newpipe.util.StreamFilterSelection;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
@@ -128,6 +130,12 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     private long playlistOverallDurationSeconds;
     @State
     protected String selectedStreamFilters = "";
+    @State
+    protected boolean quickFiltersEnabled = true;
+    @State
+    protected boolean quickFiltersCollapsed;
+    @State
+    protected String quickFilterOwner = "";
     @State
     protected PlaylistSortOrder selectedPlaylistSort = PlaylistSortOrder.PLAYLIST_ORDER;
     @State
@@ -191,14 +199,36 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         super.initViews(rootView, savedInstanceState);
         binding = FragmentPlaylistBinding.bind(rootView);
         playlistSaveController = new RemotePlaylistSaveController(this);
-        historyRecordManager = new HistoryRecordManager(requireContext());
-        StreamFilterControls.bind(binding.streamFilterChips, selectedStreamFilters,
+        final String owner = ProfileManager.getActiveProfileId(requireContext());
+        historyRecordManager = new HistoryRecordManager(requireContext(), owner);
+        if (!quickFilterOwner.isEmpty() && !quickFilterOwner.equals(owner)) {
+            selectedStreamFilters = "";
+            quickFiltersEnabled = true;
+        }
+        if (!quickFilterOwner.equals(owner)
+                || !org.schabi.newpipe.local.history.IncognitoMode.isEnabled(requireContext())) {
+            quickFiltersCollapsed = QuickFilterVisibilityPreferences.remoteCollapsed(
+                    requireContext(), owner, serviceId, false);
+        }
+        quickFilterOwner = owner;
+        StreamFilterControls.bind(binding.listControls.streamFilterChips, selectedStreamFilters,
                 true, selection -> {
                     selectedStreamFilters = selection;
                     refreshStreamStates();
                 });
+        final ListControlsHeader controls = ListControlsHeader.of(binding.listControls);
+        controls.bind(quickFiltersEnabled, quickFiltersCollapsed, true, enabled -> {
+            quickFiltersEnabled = enabled;
+            controls.update(enabled, quickFiltersCollapsed, true);
+            refreshStreamStates();
+        }, () -> {
+            quickFiltersCollapsed = !quickFiltersCollapsed;
+            QuickFilterVisibilityPreferences.setRemoteCollapsed(requireContext(),
+                    quickFilterOwner, serviceId, false, quickFiltersCollapsed);
+            controls.update(quickFiltersEnabled, quickFiltersCollapsed, true);
+        });
         updatePlaylistSortButton();
-        binding.playlistSortButton.setOnClickListener(ignored -> showPlaylistSortDialog());
+        binding.listControls.sortButton.setOnClickListener(ignored -> showPlaylistSortDialog());
         org.schabi.newpipe.fragments.detail.ContentTextActions.bindLongPress(
                 this, headerBinding.playlistTitleView);
         org.schabi.newpipe.fragments.detail.ContentTextActions.bindLongPress(
@@ -514,8 +544,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
                 result.getServiceId() == ServiceList.YouTube.getServiceId()
                         && !YoutubeParsingHelper.isYoutubeMixId(result.getId())
                         && !YoutubeParsingHelper.isYoutubeMusicMixId(result.getId());
-        binding.playlistSortButton.setVisibility(
-                isSortableYoutubePlaylist ? View.VISIBLE : View.GONE);
+        ListControlsHeader.setSortVisible(binding.listControls, isSortableYoutubePlaylist);
         updatePlaylistSortButton();
 
         final Description description = Description.EMPTY_DESCRIPTION;
@@ -638,7 +667,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     }
 
     private void refreshStreamStatesAfterPageLoad() {
-        if (!StreamFilterSelection.parse(selectedStreamFilters).isActive()
+        if (!StreamFilterSelection.parse(effectiveStreamFilters()).isActive()
                 && selectedPlaylistSort == PlaylistSortOrder.PLAYLIST_ORDER) {
             if (ContextualSearchHelper.isActive(contextualSearchQuery)) {
                 applyStreamFilter();
@@ -677,8 +706,12 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
                 }, throwable -> Log.w(TAG, "Unable to load playlist stream states", throwable));
     }
 
+    private String effectiveStreamFilters() {
+        return ListControlsHeader.effectiveSelection(selectedStreamFilters, quickFiltersEnabled);
+    }
+
     private boolean filterNeedsStreamStates() {
-        return StreamFilterSelection.parse(selectedStreamFilters).getNeedsStreamStates();
+        return StreamFilterSelection.parse(effectiveStreamFilters()).getNeedsStreamStates();
     }
 
     private void applyStreamFilter() {
@@ -686,7 +719,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
             return;
         }
         final List<StreamInfoItem> sortedItems = PlaylistSortHelper.itemsForDisplay(
-                unfilteredItems, selectedStreamFilters, streamStates, selectedPlaylistSort);
+                unfilteredItems, effectiveStreamFilters(), streamStates, selectedPlaylistSort);
         final List<StreamInfoItem> displayedItems = ContextualSearchHelper.filter(
                 sortedItems, contextualSearchQuery,
                 item -> new String[]{item.getName(), item.getUploaderName()});
@@ -745,8 +778,8 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
             return;
         }
         final String label = getString(selectedPlaylistSort.getLabel());
-        binding.playlistSortButton.setText(label);
-        binding.playlistSortButton.setContentDescription(
+        binding.listControls.sortButtonText.setText(label);
+        binding.listControls.sortButton.setContentDescription(
                 getString(R.string.playlist_sort_content_description, label));
     }
 
@@ -756,12 +789,12 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         }
 
         if (hasMoreItems()) {
-            binding.playlistSortButton.setEnabled(false);
+            binding.listControls.sortButton.setEnabled(false);
             if (!isLoading.get()) {
                 loadMoreItems();
             }
         } else {
-            binding.playlistSortButton.setEnabled(true);
+            binding.listControls.sortButton.setEnabled(true);
         }
     }
 

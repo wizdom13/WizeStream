@@ -26,8 +26,8 @@ class PlaylistQuickFilterControlsTest {
     fun collapseAndBypassPreserveChipSelectionsAndPlaylistActions() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
         val binding = FragmentPlaylistBinding.inflate(LayoutInflater.from(context))
-        val chips = binding.streamFilterChips
-        assertFalse(binding.historyQuickFiltersPanel.isVisible)
+        val chips = binding.listControls.streamFilterChips
+        assertFalse(binding.listControls.historyQuickFiltersPanel.isVisible)
         val saved = "UNWATCHED,DOWNLOADED"
         StreamFilterControls.bind(chips, saved, true, true) { }
         val header = LocalPlaylistHeaderBinding.inflate(LayoutInflater.from(context))
@@ -44,7 +44,7 @@ class PlaylistQuickFilterControlsTest {
             collapsed = !collapsed
             PlaylistQuickFilterControls.update(binding, enabled, collapsed)
         })
-        binding.historyQuickFiltersExpand.performClick()
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertFalse(chips.streamFilterScroll.isVisible)
         assertEquals(View.GONE, chips.watchFilterScroll.visibility)
         assertTrue(header.localPlaylistEditControls.isVisible)
@@ -57,16 +57,16 @@ class PlaylistQuickFilterControlsTest {
         assertTrue(header.collectionSelectMove.isVisible)
         assertEquals(saved, PlaylistQuickFilterControls.effectiveSelection(saved, enabled))
         assertEquals(0, queryChanges)
-        binding.historyQuickFiltersEnabled.isChecked = false
+        binding.listControls.historyQuickFiltersEnabled.isChecked = false
         assertEquals("", PlaylistQuickFilterControls.effectiveSelection(saved, enabled))
         assertEquals(1, queryChanges)
-        binding.historyQuickFiltersExpand.performClick()
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertTrue(chips.streamFilterScroll.isVisible)
         assertTrue(chips.watchFilterScroll.isVisible)
         assertFalse(chips.filterDownloaded.isEnabled)
         assertTrue(chips.filterDownloaded.isChecked)
         assertEquals(checked, chips.watchFilterChipGroup.checkedChipIds)
-        binding.historyQuickFiltersEnabled.isChecked = true
+        binding.listControls.historyQuickFiltersEnabled.isChecked = true
         assertTrue(chips.filterDownloaded.isEnabled)
         assertEquals(saved, PlaylistQuickFilterControls.effectiveSelection(saved, enabled))
         assertEquals(checked, chips.watchFilterChipGroup.checkedChipIds)
