@@ -199,6 +199,8 @@ public class DownloadManagerService extends Service {
 
         if (intent == null) return START_NOT_STICKY;
 
+        if (progressNotifications.handleAction(intent)) return START_NOT_STICKY;
+
         Log.i(TAG, "Got intent: " + intent);
         String action = intent.getAction();
         if (action != null) {
@@ -288,6 +290,11 @@ public class DownloadManagerService extends Service {
             case MESSAGE_PAUSED:
                 updateForegroundState(mManager.getRunningMissionsCount() > 0);
                 break;
+            case MESSAGE_DELETED:
+                handleConnectivityState(false);
+                final boolean started = mManager.runMissions();
+                updateForegroundState(started || mManager.getRunningMissionsCount() > 0);
+                break;
             case MESSAGE_NETWORK_POLICY_PAUSED:
                 // A route replacement can be observed before its old worker finishes pausing.
                 // Recheck after that pause without notifying the user of a failed download.
@@ -337,7 +344,8 @@ public class DownloadManagerService extends Service {
                 mManager.mPrefMaxRetry = 0;
             }
             mManager.updateMaximumAttempts();
-        } else if (org.schabi.newpipe.local.history.IncognitoMode.KEY.equals(key)) {
+        } else if (org.schabi.newpipe.local.history.IncognitoMode.KEY.equals(key)
+                || DownloadProgressNotifications.isPresentationPreference(key)) {
             progressNotifications.refresh();
         } else if (getString(R.string.downloads_cross_network).equals(key)) {
             mManager.mPrefMeteredDownloads = prefs.getBoolean(key, false);
