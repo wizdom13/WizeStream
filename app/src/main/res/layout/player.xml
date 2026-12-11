@@ -598,6 +598,19 @@
                                 tools:ignore="RtlHardcoded" />
 
                             <org.schabi.newpipe.player.ui.PlayerActionImageButton
+                                android:id="@+id/videoScreenshotButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/video_screenshot_title"
+                                android:focusable="true"
+                                android:padding="@dimen/player_main_icon_buttons_padding"
+                                android:src="@drawable/ic_video_screenshot"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
+                            <org.schabi.newpipe.player.ui.PlayerActionImageButton
                                 android:id="@+id/playbackInformationButton"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
