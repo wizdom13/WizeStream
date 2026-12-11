@@ -86,4 +86,44 @@ class IncognitoHistoryTest {
             }
         }
     }
+
+    @Test
+    fun localUnwatchedRequestsCannotCrossPrivateSessionBoundaries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val watchKey = context.getString(R.string.enable_watch_history_key)
+        val previous = listOf(watchKey, IncognitoMode.KEY).associateWith { prefs.all[it] as? Boolean }
+        val database = TestDatabase.createReplacingNewPipeDatabase()
+        try {
+            prefs.edit().putBoolean(watchKey, true).commit()
+            IncognitoMode.setEnabled(context, false)
+            val manager = HistoryRecordManager(context)
+            val item = PlayQueueItem.localMedia("Local video", "content://fixture/video", 120, null, null, null, "video/mp4", 1L, true, null)
+            manager.onViewed(item).blockingGet()
+            manager.saveStreamState(item, 30_000L).blockingAwait()
+            assertEquals(30_000L, manager.loadStreamState(item).blockingGet()!!.progressMillis)
+            val publicRequest = manager.markLocalMediaAsUnwatched(item)
+
+            IncognitoMode.setEnabled(context, true)
+            val privateRequest = manager.markLocalMediaAsUnwatched(item)
+            IncognitoMode.setEnabled(context, false)
+            publicRequest.blockingAwait()
+            privateRequest.blockingAwait()
+
+            assertEquals(30_000L, manager.loadStreamState(item).blockingGet()!!.progressMillis)
+            assertEquals(1, manager.getStreamHistorySortedById().blockingFirst().size)
+
+            manager.markLocalMediaAsUnwatched(item).blockingAwait()
+            assertNull(manager.loadStreamState(item).blockingGet())
+            assertEquals(0, manager.getStreamHistorySortedById().blockingFirst().size)
+        } finally {
+            try {
+                previous.forEach { (key, value) ->
+                    if (value == null) prefs.edit().remove(key).commit() else prefs.edit().putBoolean(key, value).commit()
+                }
+            } finally {
+                TestDatabase.closeReplacingNewPipeDatabase(database)
+            }
+        }
+    }
 }
