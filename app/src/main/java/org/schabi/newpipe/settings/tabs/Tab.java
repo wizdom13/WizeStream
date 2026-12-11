@@ -200,7 +200,8 @@ public abstract class Tab {
         DOWNLOADS(new DownloadsTab()),
         LOCAL_MEDIA(new LocalMediaTab()),
         LEARNING(new LearningTab()),
-        RECOMMENDATIONS(new RecommendationsTab());
+        RECOMMENDATIONS(new RecommendationsTab()),
+        TAGS(new TagsTab());
 
         private final Tab tab;
 
