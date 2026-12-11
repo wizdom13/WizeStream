@@ -1,46 +1,32 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.local.history
 
-import androidx.appcompat.widget.TooltipCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.children
-import androidx.core.view.isVisible
-import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentPlaylistBinding
+import org.schabi.newpipe.util.ListControlsHeader
 
-/** Collapse is presentation only; bypass leaves the saved chips untouched. */
+/** Compatibility adapter for the existing fragment binding; shared rendering lives in ListControlsHeader. */
 internal object HistoryQuickFilterControls {
     fun interface EnabledListener {
         fun changed(enabled: Boolean)
     }
 
+    private fun header(binding: FragmentPlaylistBinding) = ListControlsHeader(
+        binding.historyQuickFiltersPanel,
+        binding.historyQuickFiltersEnabled,
+        binding.historyQuickFiltersExpand,
+        binding.streamFilterChips
+    )
+
     @JvmStatic
-    fun effectiveSelection(saved: String, enabled: Boolean): String = if (enabled) saved else ""
+    fun effectiveSelection(saved: String, enabled: Boolean): String = ListControlsHeader.effectiveSelection(saved, enabled)
 
     @JvmStatic
     fun bind(binding: FragmentPlaylistBinding, enabled: Boolean, collapsed: Boolean, changed: EnabledListener, toggle: Runnable) {
-        binding.historyQuickFiltersEnabled.setOnCheckedChangeListener(null)
-        update(binding, enabled, collapsed)
-        binding.historyQuickFiltersEnabled.setOnCheckedChangeListener { _, value -> changed.changed(value) }
-        binding.historyQuickFiltersExpand.setOnClickListener { toggle.run() }
+        header(binding).bind(enabled, collapsed, true, { changed.changed(it) }, toggle)
     }
 
     @JvmStatic
     fun update(binding: FragmentPlaylistBinding, enabled: Boolean, collapsed: Boolean) {
-        val context = binding.root.context
-        binding.historyQuickFiltersPanel.isVisible = true
-        binding.streamFilterChips.root.isVisible = !collapsed
-        binding.historyQuickFiltersEnabled.isChecked = enabled
-        ViewCompat.setStateDescription(
-            binding.historyQuickFiltersEnabled,
-            context.getString(if (enabled) R.string.feed_quick_filters_on else R.string.feed_quick_filters_off)
-        )
-        val description = context.getString(if (collapsed) R.string.feed_quick_filters_expand else R.string.feed_quick_filters_collapse)
-        binding.historyQuickFiltersExpand.contentDescription = description
-        TooltipCompat.setTooltipText(binding.historyQuickFiltersExpand, description)
-        binding.historyQuickFiltersExpand.rotation = if (collapsed) 0f else 180f
-        val chips = binding.streamFilterChips
-        (chips.streamFilterChipGroup.children + chips.watchFilterChipGroup.children + sequenceOf(chips.filterDownloaded))
-            .forEach { it.isEnabled = enabled }
+        header(binding).update(enabled, collapsed, true)
     }
 }
