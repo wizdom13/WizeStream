@@ -145,6 +145,8 @@ object TagCollector {
             val language = info.languageInfo?.toLanguageTag()?.takeIf { it.isNotBlank() && it != "und" }
             val category = TagText.label(info.category.orEmpty())
             val publication = info.uploadDate?.takeUnless { it.isApproximation }?.offsetDateTime()?.toInstant()?.toEpochMilli()
+            val contentType = TagContentMetadata.type(info.streamType, info.isShortFormContent)?.name
+            val duration = TagContentMetadata.duration(info.streamType, info.duration)
             val rows = tags.map { (key, label) ->
                 TagObservation(
                     scope.profileId,
@@ -162,7 +164,9 @@ object TagCollector {
                     category,
                     publication,
                     now,
-                    now
+                    now,
+                    contentType,
+                    duration
                 )
             }
             val db = TagIndexDatabase.get(context)

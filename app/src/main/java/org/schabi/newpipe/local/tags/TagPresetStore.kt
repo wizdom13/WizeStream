@@ -35,7 +35,10 @@ internal object TagPresetStore {
                 if (item.isNull("from")) null else item.getLong("from"),
                 if (item.isNull("until")) null else item.getLong("until"),
                 item.getBoolean("unknown"),
-                TagSort.valueOf(item.getString("sort"))
+                TagSort.valueOf(item.getString("sort")),
+                if (item.isNull("durationFrom")) null else item.getLong("durationFrom"),
+                if (item.isNull("durationThrough")) null else item.getLong("durationThrough"),
+                item.optBoolean("unknownDuration")
             )
         }
         result
@@ -70,6 +73,9 @@ internal object TagPresetStore {
                     .put("from", spec.publicationFrom ?: JSONObject.NULL)
                     .put("until", spec.publicationUntil ?: JSONObject.NULL)
                     .put("unknown", spec.unknownPublication).put("sort", spec.sort.name)
+                    .put("durationFrom", spec.durationFrom ?: JSONObject.NULL)
+                    .put("durationThrough", spec.durationThrough ?: JSONObject.NULL)
+                    .put("unknownDuration", spec.unknownDuration)
             )
         }
         return prefs(context).edit().putString(key(scope), json.toString()).commit()

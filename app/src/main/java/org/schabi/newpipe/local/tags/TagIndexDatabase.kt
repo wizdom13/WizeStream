@@ -13,6 +13,8 @@ import androidx.room.RawQuery
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
 
 /** Rebuildable observations only. Favorites, follows and user presets must not live here. */
@@ -41,7 +43,9 @@ data class TagObservation(
     val category: String?,
     val publicationMillis: Long?,
     val firstSeen: Long,
-    val lastSeen: Long
+    val lastSeen: Long,
+    val contentType: String? = null,
+    val durationSeconds: Long? = null
 )
 
 data class CollectedTag(
@@ -67,6 +71,8 @@ abstract class TagObservationDao {
           contentCountry = COALESCE(:contentCountry, contentCountry),
           category = COALESCE(:category, category),
           publicationMillis = COALESCE(:publication, publicationMillis),
+          contentType = COALESCE(:contentType, contentType),
+          durationSeconds = COALESCE(:durationSeconds, durationSeconds),
           lastSeen = MAX(lastSeen, :seen)
         WHERE profileId = :profile AND serviceKey = :service AND instanceKey = :instance
           AND tagKey = :tag AND contentKey = :content
@@ -87,7 +93,9 @@ abstract class TagObservationDao {
         contentCountry: String?,
         category: String?,
         publication: Long?,
-        seen: Long
+        seen: Long,
+        contentType: String?,
+        durationSeconds: Long?
     )
 
     @Query(
@@ -166,7 +174,9 @@ abstract class TagObservationDao {
                 row.contentCountry,
                 row.category,
                 row.publicationMillis,
-                row.lastSeen
+                row.lastSeen,
+                row.contentType,
+                row.durationSeconds
             )
         }
         expire(profile, cutoff)
@@ -181,12 +191,18 @@ abstract class TagObservationDao {
 }
 
 /** Separate disposable, local-only Room database. Never import/export with profile backups. */
-@Database(entities = [TagObservation::class], version = 1, exportSchema = false)
+@Database(entities = [TagObservation::class], version = 2, exportSchema = false)
 abstract class TagIndexDatabase : RoomDatabase() {
     abstract fun observations(): TagObservationDao
 
     companion object {
         private const val FILE_NAME = "collected-tags.db"
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tag_observations ADD COLUMN contentType TEXT")
+                db.execSQL("ALTER TABLE tag_observations ADD COLUMN durationSeconds INTEGER")
+            }
+        }
 
         @Volatile private var instance: TagIndexDatabase? = null
 
@@ -198,7 +214,7 @@ abstract class TagIndexDatabase : RoomDatabase() {
                 context.applicationContext,
                 TagIndexDatabase::class.java,
                 path(context).absolutePath
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
 
         /** Called by the existing retryable profile deletion flow on its worker. */
