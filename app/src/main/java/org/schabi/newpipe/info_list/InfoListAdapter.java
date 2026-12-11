@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.lifecycle.Observer;
 import androidx.recyclerview.widget.GridLayoutManager;
 import org.schabi.newpipe.download.DownloadedAvailabilityIndex;
 import androidx.recyclerview.widget.RecyclerView;
@@ -42,6 +41,7 @@ import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.FallbackViewHolder;
 import org.schabi.newpipe.util.MembersOnlyContentHelper;
 import org.schabi.newpipe.util.OnClickGesture;
+import org.schabi.newpipe.util.WindowScopedLiveDataObserver;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -96,7 +96,7 @@ public class InfoListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     private final LayoutInflater layoutInflater;
     private final InfoItemBuilder infoItemBuilder;
-    private Observer<Long> downloadedAvailabilityObserver;
+    private final WindowScopedLiveDataObserver<Long> downloadedAvailabilityObserver;
     private final List<InfoItem> infoItemList;
     private final HistoryRecordManager recordManager;
     private final VideoNoteBadges noteBadges;
@@ -117,6 +117,10 @@ public class InfoListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         layoutInflater = LayoutInflater.from(context);
         recordManager = new HistoryRecordManager(context);
         noteBadges = new VideoNoteBadges(context, this::notifyDataSetChanged);
+        downloadedAvailabilityObserver = new WindowScopedLiveDataObserver<>(
+                DownloadedAvailabilityIndex.INSTANCE.getUpdates(),
+                ignored -> notifyDataSetChanged(),
+                view -> DownloadedAvailabilityIndex.requestRefresh(view.getContext()));
         infoItemBuilder = new InfoItemBuilder(context);
         infoItemList = new ArrayList<>();
         this.contentBlockingTarget = contentBlockingTarget;
@@ -456,22 +460,13 @@ public class InfoListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public void onAttachedToRecyclerView(@NonNull final RecyclerView recyclerView) {
         super.onAttachedToRecyclerView(recyclerView);
         noteBadges.watch(recyclerView);
-        if (downloadedAvailabilityObserver == null) {
-            downloadedAvailabilityObserver = ignored -> notifyDataSetChanged();
-            DownloadedAvailabilityIndex.INSTANCE.getUpdates().observeForever(
-                    downloadedAvailabilityObserver);
-        }
-        DownloadedAvailabilityIndex.requestRefresh(recyclerView.getContext());
+        downloadedAvailabilityObserver.watch(recyclerView);
     }
 
     @Override
     public void onDetachedFromRecyclerView(@NonNull final RecyclerView recyclerView) {
         noteBadges.unwatch(recyclerView);
-        if (downloadedAvailabilityObserver != null) {
-            DownloadedAvailabilityIndex.INSTANCE.getUpdates().removeObserver(
-                    downloadedAvailabilityObserver);
-            downloadedAvailabilityObserver = null;
-        }
+        downloadedAvailabilityObserver.unwatch(recyclerView);
         super.onDetachedFromRecyclerView(recyclerView);
     }
 
