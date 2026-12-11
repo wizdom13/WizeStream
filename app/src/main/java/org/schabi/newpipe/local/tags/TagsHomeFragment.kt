@@ -273,6 +273,7 @@ class TagsHomeFragment : Fragment() {
                 getString(R.string.tags_save_preset),
                 getString(R.string.tags_load_preset),
                 getString(R.string.tags_delete_preset),
+                getString(R.string.tags_saved_topics),
                 getString(R.string.tags_reset_filters)
             )
         MaterialAlertDialogBuilder(context).setTitle(R.string.tags_filters)
@@ -306,6 +307,8 @@ class TagsHomeFragment : Fragment() {
                                 }
                             }.setNegativeButton(R.string.cancel, null).show()
                     }
+
+                    11 -> showSavedTopics()
 
                     else -> applyFilters(TagBrowseSpec())
                 }
@@ -395,6 +398,119 @@ class TagsHomeFragment : Fragment() {
                 val until = if (from != null) now.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() else null
                 applyFilters(spec.copy(publicationFrom = from, publicationUntil = until, unknownPublication = which == 5))
             }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun showTagActions(label: String, key: String) {
+        val scope = owner ?: return
+        if (!isCurrent()) return
+        val expected = generation
+        val entry = TagSavedStore.read(requireContext(), scope).firstOrNull { it.key == key }
+        val actions = listOf(
+            if (entry?.favorite == true) R.string.tags_remove_favorite else R.string.tags_add_favorite,
+            if (entry?.followed == true) R.string.tags_unfollow else R.string.tags_follow,
+            R.string.tags_open_matches
+        ).map { getString(it) }
+        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(label)
+            .setItems(actions.toTypedArray()) { _, index ->
+                if (generation != expected || !isCurrent() || owner != scope) return@setItems
+                if (index == 2) {
+                    browseTagContent(label, LocalTagSelection(setOf(key)), emptyList())
+                } else {
+                    val saved = TagSavedStore.toggle(requireContext(), scope, label, index == 0)
+                    status?.setText(if (saved) R.string.tags_saved_updated else R.string.tags_saved_limit)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun showSavedTopics() {
+        val scope = owner ?: return
+        val expected = generation
+        if (!isCurrent()) return
+        val actions = listOf(R.string.tags_favorites, R.string.tags_followed, R.string.tags_recommended_topics)
+        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_saved_topics)
+            .setItems(actions.map { getString(it) }.toTypedArray()) { _, index ->
+                if (!isCurrent() || generation != expected || owner != scope) return@setItems
+                val entries = TagSavedStore.read(requireContext(), scope)
+                val selected = if (index == 0) entries.filter { it.favorite } else entries.filter { it.followed }
+                if (index == 2) {
+                    if (!org.schabi.newpipe.learning.LearningMode.isEnabled(requireContext())) {
+                        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_recommended_topics)
+                            .setMessage(R.string.tags_learning_required).setPositiveButton(android.R.string.ok, null).show()
+                    } else {
+                        chooseFollowedSeeds(selected)
+                    }
+                } else {
+                    showSavedList(actions[index], selected)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun showSavedList(title: Int, entries: List<TagSavedStore.Saved>) {
+        if (!isCurrent()) return
+        val expected = generation
+        val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(title).setNegativeButton(R.string.cancel, null)
+        if (entries.isEmpty()) {
+            builder.setMessage(R.string.tags_saved_empty)
+        } else {
+            builder.setItems(entries.map { it.label }.toTypedArray()) { _, index ->
+                if (generation == expected && isCurrent()) showTagActions(entries[index].label, entries[index].key)
+            }
+        }
+        contentDialog = builder.show()
+    }
+
+    private fun chooseFollowedSeeds(entries: List<TagSavedStore.Saved>) {
+        if (entries.isEmpty()) {
+            showSavedList(R.string.tags_followed, entries)
+            return
+        }
+        val selected = LinkedHashSet<String>()
+        val expected = generation
+        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_choose_seeds)
+            .setMultiChoiceItems(entries.map { it.label }.toTypedArray(), BooleanArray(entries.size)) { dialog, index, checked ->
+                val key = entries[index].key
+                if (!checked) {
+                    selected.remove(key)
+                } else if (selected.size < 8) {
+                    selected.add(key)
+                } else {
+                    (dialog as androidx.appcompat.app.AlertDialog).listView.setItemChecked(index, false)
+                }
+            }.setNegativeButton(R.string.cancel, null).setPositiveButton(android.R.string.ok) { _, _ ->
+                if (generation == expected && isCurrent() && selected.isNotEmpty()) recommendedTopics(selected.toSet())
+            }.show()
+    }
+
+    private fun recommendedTopics(seeds: Set<String>) {
+        val scope = owner ?: return
+        if (!isCurrent() || !org.schabi.newpipe.learning.LearningMode.isEnabled(requireContext())) return
+        val expected = generation
+        val context = requireContext().applicationContext
+        contentJob?.cancel()
+        contentJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val related = withContext(Dispatchers.IO) {
+                    TagIndexDatabase.get(context).observations().filteredPage(
+                        TagContentQueries.related(scope, TagBrowseSpec(), LocalTagSelection(seeds, requireAll = false))
+                    )
+                }
+                if (generation != expected || !isCurrent() || !org.schabi.newpipe.learning.LearningMode.isEnabled(requireContext())) return@launch
+                val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_recommended_topics)
+                    .setNegativeButton(R.string.cancel, null)
+                if (related.isEmpty()) {
+                    builder.setMessage(R.string.tags_saved_empty)
+                } else {
+                    builder.setItems(related.map { it.label }.toTypedArray()) { _, index ->
+                        if (generation == expected && isCurrent()) openTag(related[index])
+                    }
+                }
+                contentDialog = builder.show()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                if (generation == expected) status?.setText(R.string.tags_load_failed)
+            }
+        }
     }
 
     private var contentJob: Job? = null
@@ -535,6 +651,16 @@ class TagsHomeFragment : Fragment() {
             holder.chip.text = tag?.label ?: getString(R.string.tags_loading)
             holder.chip.isEnabled = tag != null
             holder.chip.setOnClickListener(if (tag == null) null else View.OnClickListener { openTag(tag) })
+            holder.chip.setOnLongClickListener(
+                if (tag == null) {
+                    null
+                } else {
+                    View.OnLongClickListener {
+                        showTagActions(tag.label, tag.tagKey)
+                        true
+                    }
+                }
+            )
             if (tag == null) list?.post { requestVisible() }
         }
     }
