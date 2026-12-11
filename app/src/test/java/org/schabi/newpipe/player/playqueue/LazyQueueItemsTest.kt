@@ -198,6 +198,54 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun diskStateGraphPreservesSharedItemsWithoutHydratingTheLiveQueue() {
+        val items = seeds(10_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        queue.setRecovery(5_000, 1234)
+        queue.shuffle()
+        val view = queue.streams
+        val bytes = ByteArrayOutputStream().also { output ->
+            ObjectOutputStream(output).use {
+                LazyQueueItems.writeForStateCache(it, arrayListOf(queue, view))
+            }
+        }.toByteArray()
+        assertEquals(1, items.materializedCount())
+
+        val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use {
+            it.readObject() as List<*>
+        }
+        val restoredQueue = restored[0] as LocalMediaPlayQueue
+        val restoredView = restored[1] as List<*>
+        assertEquals(10_000, restoredQueue.size())
+        assertSame(restoredQueue.item, restoredView[0])
+        assertEquals(1234L, restoredQueue.item?.recoveryPosition)
+        val dormant = requireNotNull(restoredQueue.getItem(1))
+        assertSame(dormant, restoredView[1])
+        restoredQueue.unshuffle()
+        assertEquals(5_000, restoredQueue.index)
+        assertSame(restoredView[0], restoredQueue.item)
+        assertSame(dormant, restoredQueue.getItem(restoredQueue.indexOf(dormant)))
+        assertEquals((0 until 10_000).map { "https://fixture.example/$it" }, restoredQueue.streams.map { it.url })
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
+    fun failedDiskStateWriteDoesNotLeakSnapshotScope() {
+        val items = seeds(20)
+        val queue = LocalMediaPlayQueue(items, 5)
+        val failure = runCatching {
+            ObjectOutputStream(ByteArrayOutputStream()).use {
+                LazyQueueItems.writeForStateCache(it, arrayListOf(queue, Any()))
+            }
+        }
+        assertTrue(failure.exceptionOrNull() is java.io.NotSerializableException)
+        assertEquals(1, items.materializedCount())
+
+        ObjectOutputStream(ByteArrayOutputStream()).use { it.writeObject(queue) }
+        assertEquals(20, items.materializedCount())
+    }
+
+    @Test
     fun processLocalCopyOfReadOnlyViewDoesNotMaterializeDormantItems() {
         val items = seeds(10_000)
         val queue = LocalMediaPlayQueue(items, 5_000)
