@@ -62,4 +62,7 @@
     <string name="tags_recommended_topics">Recommended from followed topics</string>
     <string name="tags_learning_required">Enable Learning Mode to request local topic recommendations.</string>
     <string name="tags_choose_seeds">Select up to eight followed topics</string>
+    <string name="tags_blocking_unavailable">Tags are unavailable while active content-blocking rules cannot be applied safely to the collected index.</string>
+    <string name="tags_pause_clear">Pause collection and clear collected tags</string>
+    <string name="tags_pause_clear_help">Remove collected tag observations for this profile and pause new collection. Favorite and followed tags, saved filters, downloads, history and other profiles are preserved.</string>
 </resources>

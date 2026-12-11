@@ -44,7 +44,7 @@ internal object TagPresetStore {
     }
 
     fun save(context: Context, scope: TagScope, name: String, spec: TagBrowseSpec): Boolean {
-        if (!scope.isCurrent(context) || org.schabi.newpipe.local.history.IncognitoMode.isEnabled(context)) return false
+        if (!scope.isCurrent(context) || !TagAccessPolicy.permits(context)) return false
         val label = TagText.label(name)?.takeIf { it.length <= 40 } ?: return false
         val values = read(context, scope).toMutableMap()
         if (label !in values && values.size >= 10) return false
@@ -53,7 +53,7 @@ internal object TagPresetStore {
     }
 
     fun delete(context: Context, scope: TagScope, name: String): Boolean {
-        if (!scope.isCurrent(context) || org.schabi.newpipe.local.history.IncognitoMode.isEnabled(context)) return false
+        if (!scope.isCurrent(context) || !TagAccessPolicy.permits(context)) return false
         val values = read(context, scope).toMutableMap()
         values.remove(name)
         return write(context, scope, values)
@@ -79,6 +79,6 @@ internal object TagPresetStore {
         val prefs = prefs(context)
         val edit = prefs.edit()
         prefs.all.keys.filter { it.startsWith("$profile:") }.forEach { edit.remove(it) }
-        edit.commit()
+        check(edit.commit()) { "Unable to clear tag presets for deleted profile" }
     }
 }

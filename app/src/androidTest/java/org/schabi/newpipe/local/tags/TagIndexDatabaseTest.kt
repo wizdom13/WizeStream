@@ -112,6 +112,28 @@ class TagIndexDatabaseTest {
     }
 
     @Test
+    fun largeCatalogRetainsOnlyBoundedHydratedPagesAndUsesStableCursors() {
+        val scope = TagScope("large", 0, "youtube", "main")
+        for (batch in (0 until 50_000).chunked(100)) {
+            dao.insert(batch.map { row("large", "%05d".format(it), "$it", it.toLong()) })
+        }
+        assertEquals(50_000L, dao.observationCount("large"))
+        val window = TagPageWindow()
+        repeat(5) { page ->
+            val rows = dao.filteredPage(TagQueries.page(scope, TagBrowseSpec(), window.after(page)))
+            assertEquals(100, rows.size)
+            org.junit.Assert.assertTrue(window.accept(page, rows))
+        }
+        assertEquals(500, window.size)
+        assertEquals(3, window.retainedPages)
+        val end = CollectedTag("49899", "49899", 1, 0, 0)
+        val last = dao.filteredPage(TagQueries.page(scope, TagBrowseSpec(), end))
+        assertEquals(100, last.size)
+        assertEquals("49999", last.last().tagKey)
+        assertEquals(emptyList<CollectedTag>(), dao.filteredPage(TagQueries.page(scope, TagBrowseSpec(), last.last())))
+    }
+
+    @Test
     fun keysetPagesAndRetentionAreBounded() {
         for (batch in (0 until 205).chunked(100)) {
             dao.observe(batch.map { row("a", "%03d".format(it), "$it", it.toLong()) }, 0, 300)
