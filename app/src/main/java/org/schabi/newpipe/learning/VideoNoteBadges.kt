@@ -15,6 +15,9 @@ import androidx.fragment.app.FragmentManager
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.disposables.Disposable
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.LocalItem
@@ -36,20 +39,32 @@ class VideoNoteBadges @JvmOverloads constructor(
     private var attachments = 0
     private var streamIds = emptyMap<Pair<Int, String>, Long>()
 
+    private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val attachedViews = Collections.newSetFromMap(IdentityHashMap<View, Boolean>())
     private val windowListener = object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(view: View) = attach()
+        override fun onViewAttachedToWindow(view: View) = attachView(view)
 
-        override fun onViewDetachedFromWindow(view: View) = detach()
+        override fun onViewDetachedFromWindow(view: View) = detachView(view)
     }
 
     fun watch(view: View) {
+        if (!watched.add(view)) return
         view.addOnAttachStateChangeListener(windowListener)
-        if (view.isAttachedToWindow) attach()
+        if (view.isAttachedToWindow) attachView(view)
     }
 
     fun unwatch(view: View) {
+        if (!watched.remove(view)) return
         view.removeOnAttachStateChangeListener(windowListener)
-        if (view.isAttachedToWindow) detach()
+        detachView(view)
+    }
+
+    private fun attachView(view: View) {
+        if (view in watched && attachedViews.add(view)) attach()
+    }
+
+    private fun detachView(view: View) {
+        if (attachedViews.remove(view)) detach()
     }
 
     fun attach() {
