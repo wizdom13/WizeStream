@@ -38,4 +38,14 @@
     <string name="tags_delete_preset">Delete preset</string>
     <string name="tags_preset_saved">Filter preset saved on this device</string>
     <string name="tags_reset_filters">Reset filters</string>
+    <string name="tags_search_service">Search service for this tag</string>
+    <string name="tags_no_matching_content">No locally observed matching content. Service search is a separate keyword search.</string>
+    <string name="tags_related_label">Related tag: %1$s</string>
+    <string name="tags_pages">Pages</string>
+    <string name="tags_previous_page">Previous 100 content items</string>
+    <string name="tags_next_page">Next 100 content items</string>
+    <string name="tags_open_related">Open related tag</string>
+    <string name="tags_match_all">Combine: match all selected tags</string>
+    <string name="tags_match_any">Combine: match any selected tag</string>
+    <string name="tags_exclude_related">Exclude this tag</string>
 </resources>
