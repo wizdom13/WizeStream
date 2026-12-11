@@ -30,5 +30,6 @@ adb logcat -b main -b system -b crash -v threadtime -s \
     TestRunner AndroidRuntime HistoryLoadingBenchmark HistoryNavigationBenchmark RealtimeTranslationPerf:I \
     libc:F DEBUG:I crash_dump32:I crash_dump64:I tombstoned:I &
 LOGCAT_PID=$!
-# Leave time for logs and reports before the enclosing 30-minute CI job expires.
-timeout --signal=TERM --kill-after=30s 20m "$ROOT_DIR/scripts/build.sh" connected "$@"
+# Leave time for logs and reports before the enclosing CI job expires.
+# Only the full API 35 suite needs the longer connected-test budget.
+timeout --signal=TERM --kill-after=30s "${CONNECTED_TEST_TIMEOUT:-20m}" "$ROOT_DIR/scripts/build.sh" connected "$@"
