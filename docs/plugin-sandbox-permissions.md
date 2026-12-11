@@ -34,3 +34,14 @@ eight abandoned listing handles are retained; retirement explicitly discards
 the corresponding isolated cursor. A new session cannot reuse old handles.
 The ordinary service registry and main player still need qualified adapters;
 this change does not switch installed plugins to isolated production execution.
+
+## Host stream adapter
+
+The isolated session also separates detached StreamInfo display metadata from
+its session-owned media choices. Ordinary media and image URL fields remain
+empty. Content policy fields must be known; descriptions are plain text.
+Selected combined, audio, video-only, subtitle and live sources can be built
+through the guarded Media3 transport, never the ordinary downloader. The
+caller must retain the host session for the source lifetime. Registration,
+main-player attachment, image routing and production compatibility remain
+unqualified; no runtime switch or automatic fallback is introduced.
