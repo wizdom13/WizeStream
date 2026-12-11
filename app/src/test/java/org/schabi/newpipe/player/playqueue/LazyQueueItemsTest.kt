@@ -183,6 +183,50 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun appendingLazyHistoryToInitiallyEagerQueueKeepsExistingPublicViewLive() {
+        val initial = seeds(3).toList()
+        val destination = LocalMediaPlayQueue(initial, 1)
+        val view = destination.streams
+        val incoming = seeds(67_000)
+        val source = LocalMediaPlayQueue(incoming, 5_000)
+        source.setRecovery(5_000, 1234)
+
+        destination.append(source.streams)
+
+        assertEquals(67_003, destination.size())
+        assertEquals(67_003, view.size)
+        assertSame(initial[1], destination.item)
+        assertSame(initial[0], view[0])
+        assertSame(source.item, view[5_003])
+        assertEquals(1234L, view[5_003].recoveryPosition)
+        assertEquals(5_003, view.indexOf(requireNotNull(source.item)))
+        assertEquals(1, incoming.materializedCount())
+    }
+
+    @Test
+    fun appendingLazyHistoryToShuffledInitiallyEagerQueueKeepsSharedSlots() {
+        val initial = seeds(3).toList()
+        val destination = LocalMediaPlayQueue(initial, 1)
+        val view = destination.streams
+        destination.shuffle()
+        val incoming = seeds(10_000)
+        val source = LocalMediaPlayQueue(incoming, 5_000)
+        source.setRecovery(5_000, 1234)
+
+        destination.append(source.streams)
+        assertEquals(10_003, view.size)
+        assertSame(initial[1], destination.item)
+        assertEquals(1, incoming.materializedCount())
+        destination.unshuffle()
+
+        assertEquals(1, destination.index)
+        assertSame(initial[1], destination.item)
+        assertSame(source.item, destination.getItem(5_003))
+        assertEquals(1234L, destination.getItem(5_003)?.recoveryPosition)
+        assertEquals(1, incoming.materializedCount())
+    }
+
+    @Test
     fun manualLazyAppendReplacesAutoQueuedTailWithoutHydratingIncomingItems() {
         val items = seeds(10_000)
         val source = LocalMediaPlayQueue(items, 5_000)
