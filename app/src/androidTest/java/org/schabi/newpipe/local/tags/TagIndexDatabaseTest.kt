@@ -134,6 +134,29 @@ class TagIndexDatabaseTest {
     }
 
     @Test
+    fun typeDurationAndCustomPublicationRangeCombineWithoutTreatingUnknownAsZero() {
+        val scope = TagScope("a", 0, "youtube", "main")
+        val rows = listOf(
+            row("a", "long", "one").copy(contentType = "VIDEO", durationSeconds = 600, publicationMillis = 100),
+            row("a", "short", "two").copy(contentType = "SHORT", durationSeconds = 30, publicationMillis = 110),
+            row("a", "live", "three").copy(contentType = "LIVE", publicationMillis = 120),
+            row("a", "unknown", "four"),
+            row("b", "other", "one").copy(contentType = "VIDEO", durationSeconds = 600, publicationMillis = 100)
+        )
+        rows.groupBy { it.profileId }.values.forEach { dao.observe(it, 0, 100) }
+        val spec = TagBrowseSpec(
+            facets = mapOf(TagFacet.CONTENT_TYPE to setOf("VIDEO", "SHORT")),
+            publicationFrom = 100,
+            publicationUntil = 111,
+            durationFrom = 60,
+            durationThrough = 900
+        )
+        assertEquals(listOf("long"), dao.filteredPage(TagQueries.page(scope, spec, null)).map { it.tagKey })
+        val unknown = TagBrowseSpec(unknownDuration = true)
+        assertEquals(listOf("live", "unknown"), dao.filteredPage(TagQueries.page(scope, unknown, null)).map { it.tagKey })
+    }
+
+    @Test
     fun keysetPagesAndRetentionAreBounded() {
         for (batch in (0 until 205).chunked(100)) {
             dao.observe(batch.map { row("a", "%03d".format(it), "$it", it.toLong()) }, 0, 300)
