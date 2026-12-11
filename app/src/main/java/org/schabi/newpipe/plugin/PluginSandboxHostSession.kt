@@ -61,6 +61,7 @@ internal class PluginSandboxHostSession private constructor(
     private val extractorIds = AtomicLong()
     private val protocol = AtomicLong()
     val listing = PluginSandboxListingSession(serviceId, ::isCurrent, ::extract)
+    val streams = PluginSandboxStreamSession(serviceId, ::isCurrent, ::extract, ::playback)
     private val ledger = PluginSandboxRequestLedger(identity.generation, policy, SystemClock::elapsedRealtime, maxInFlight = 1)
     private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
     private val installedState = app.getSharedPreferences("plugins", Context.MODE_PRIVATE)
