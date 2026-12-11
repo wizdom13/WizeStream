@@ -68,8 +68,7 @@ public abstract class PlayQueue implements Serializable {
     private transient boolean disposed = false;
 
     PlayQueue(final int index, final List<PlayQueueItem> startWith) {
-        streams = startWith instanceof LazyQueueItems lazy
-                ? lazy.copyForQueue() : new ArrayList<>(startWith);
+        streams = LazyQueueItems.copyQueueItems(startWith);
 
         if (streams.size() > index) {
             history.add(streams.get(index));
