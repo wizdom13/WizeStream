@@ -41,6 +41,48 @@
         app:iconSpaceReserved="false"
         app:singleLineTitle="false" />
 
+    <PreferenceCategory
+        android:title="@string/video_screenshot_title"
+        app:iconSpaceReserved="false">
+        <ListPreference
+            android:defaultValue="secondary"
+            android:entries="@array/video_screenshot_placement_entries"
+            android:entryValues="@array/video_screenshot_placement_values"
+            android:key="video_screenshot_placement"
+            android:title="@string/video_screenshot_placement_title"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="png"
+            android:entries="@array/video_screenshot_format_entries"
+            android:entryValues="@array/video_screenshot_format_values"
+            android:key="video_screenshot_format"
+            android:title="@string/video_screenshot_format_title"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="video_screenshot_captions"
+            android:title="@string/video_screenshot_captions_title"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="pictures"
+            android:entries="@array/video_screenshot_destination_entries"
+            android:entryValues="@array/video_screenshot_destination_values"
+            android:key="video_screenshot_destination"
+            android:title="@string/video_screenshot_destination_title"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="preview"
+            android:entries="@array/video_screenshot_action_entries"
+            android:entryValues="@array/video_screenshot_action_values"
+            android:key="video_screenshot_action"
+            android:title="@string/video_screenshot_action_title"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
     <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="player_overlay_chapter_navigation"

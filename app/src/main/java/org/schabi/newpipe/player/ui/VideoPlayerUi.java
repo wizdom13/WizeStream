@@ -118,6 +118,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     protected PlayerBinding binding;
     private final BottomPlayerControls bottomPlayerControls;
+    private final VideoScreenshotControls screenshotControls;
     private final PlayerUiTheme playerUiTheme;
     private final DanmakuController danmakuController;
     private final DualCaptionController dualCaptionController;
@@ -169,6 +170,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackInformationButton.setOnClickListener(
                 view -> binding.playbackInformationPanel.toggle());
         bottomPlayerControls = new BottomPlayerControls(binding);
+        screenshotControls = new VideoScreenshotControls(this);
         playerUiTheme = new PlayerUiTheme(context, binding.playbackSeekBar);
         danmakuController = new DanmakuController(player, binding);
         dualCaptionController = new DualCaptionController(player, binding.playerVideoContent,
@@ -186,6 +188,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         initViews();
         initListeners();
         SponsorBlockContributionMenu.bind(binding.sponsorBlockContributeButton, player);
+        screenshotControls.bind();
         PlayerTooltips.disable(binding.getRoot());
         PlayerControlHints.install(binding.getRoot());
         org.schabi.newpipe.themes.ThemeIcons.apply(binding.playPreviousButton, "previous");
@@ -463,6 +466,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     @Override
     public void destroyPlayer() {
+        screenshotControls.retire();
         chapterOverlay.clear();
         dismissPopupMenus();
         dualCaptionController.detachPlayer();
@@ -474,6 +478,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     @Override
     public void destroy() {
+        screenshotControls.close();
         chapterOverlay.close();
         dismissPopupMenus();
         binding.abRepeatButton.clear();
@@ -893,6 +898,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onBlocked() {
         super.onBlocked();
+        screenshotControls.retire();
         chapterOverlay.clear();
         binding.playbackSeekBar.setPlaybackActive(false);
 
@@ -916,6 +922,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onMediaItemTransition() {
         super.onMediaItemTransition();
+        screenshotControls.retire();
         videoSurface.onMediaItemTransition();
         seekbarPreviewThumbnailHolder.cancelRequest();
         SeekHistoryUi.update(binding, player);
@@ -1141,6 +1148,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onRenderedFirstFrame() {
         super.onRenderedFirstFrame();
+        screenshotControls.firstFrame();
         restoreVideoAspectRatioFromPlayer();
         //TODO check if this causes black screen when switching to fullscreen
         animate(binding.surfaceForeground, false, DEFAULT_CONTROLS_DURATION);
@@ -1966,6 +1974,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onPlaybackPresentationModeChanged(@NonNull final PlaybackPresentationMode mode) {
         videoSurface.presentationChanged();
+        screenshotControls.refresh();
     }
     //endregion
     // Getters
