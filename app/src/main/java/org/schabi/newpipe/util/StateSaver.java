@@ -31,6 +31,7 @@ import androidx.core.os.BundleCompat;
 
 import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.MainActivity;
+import org.schabi.newpipe.player.playqueue.LazyQueueItems;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -254,7 +255,7 @@ public final class StateSaver {
 
             try (FileOutputStream fileOutputStream = new FileOutputStream(file);
                  ObjectOutputStream outputStream = new ObjectOutputStream(fileOutputStream)) {
-                outputStream.writeObject(savedObjects);
+                LazyQueueItems.writeForStateCache(outputStream, savedObjects);
             }
 
             return new SavedState(prefixFileName, file.getAbsolutePath());
