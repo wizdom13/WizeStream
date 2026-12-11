@@ -62,6 +62,33 @@ class TagIndexDatabaseTest {
     }
 
     @Test
+    fun facetFiltersAndFrequencyCursorUseTheSameScopedObservations() {
+        val scope = TagScope("a", 0, "youtube", "main")
+        dao.observe(
+            listOf(
+                row("a", "physics", "one").copy(contentLanguage = "en", category = "Science", publicationMillis = 100),
+                row("a", "physics", "two").copy(contentLanguage = "en", category = "Science", publicationMillis = 110),
+                row("a", "music", "one").copy(contentLanguage = "fr")
+            ),
+            0,
+            100
+        )
+        dao.observe(
+            listOf(row("b", "hidden", "one").copy(contentLanguage = "en", category = "Science")),
+            0,
+            100
+        )
+        val spec = TagBrowseSpec(facets = mapOf(TagFacet.CONTENT_LANGUAGE to setOf("en")), sort = TagSort.MOST_OBSERVED)
+        val result = dao.filteredPage(TagQueries.page(scope, spec, null)).single()
+        assertEquals("physics", result.tagKey)
+        assertEquals(2L, result.occurrences)
+        assertEquals(emptyList<CollectedTag>(), dao.filteredPage(TagQueries.page(scope, spec, result)))
+        assertEquals(listOf("Science"), dao.facetValues(TagQueries.facet(scope, spec, TagFacet.CATEGORY)).map { it.value })
+        val unknown = TagBrowseSpec(facets = mapOf(TagFacet.CATEGORY to setOf(null)))
+        assertEquals(listOf("music"), dao.filteredPage(TagQueries.page(scope, unknown, null)).map { it.tagKey })
+    }
+
+    @Test
     fun keysetPagesAndRetentionAreBounded() {
         for (batch in (0 until 205).chunked(100)) {
             dao.observe(batch.map { row("a", "%03d".format(it), "$it", it.toLong()) }, 0, 300)
