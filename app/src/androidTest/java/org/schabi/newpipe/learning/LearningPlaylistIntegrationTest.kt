@@ -55,12 +55,14 @@ import org.schabi.newpipe.local.bookmark.BookmarkFragment
 import org.schabi.newpipe.local.playlist.LocalPlaylistFragment
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.settings.tabs.Tab
 import org.schabi.newpipe.settings.tabs.TabsManager
 import org.schabi.newpipe.testUtil.TestDatabase
 import org.schabi.newpipe.util.InfoCache
+import org.schabi.newpipe.util.SerializedCache
 
 class LearningPlaylistIntegrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -250,6 +252,32 @@ class LearningPlaylistIntegrationTest {
         } finally {
             onActivity(scenario) { it.finish() }
             scenario.close()
+        }
+    }
+
+    @Test
+    fun dashboardLauncherKeepsTheSecondLessonAndCourseThroughPlayerHandoff() {
+        manager.setLocalPlaylistMarked(playlistId, "Local course", true).blockingAwait()
+        cacheRemotePlaylist()
+        LearningPlaylistMarker.markRemote(manager, 0, REMOTE_URL).blockingAwait()
+        val selected = database.learningContentDAO().courseStreams(playlistId, profile)
+            .single { it.url == lessons[1].url }
+        val sources = LearningCourseLauncher.sources(context, selected.uid, profile).blockingGet()
+        val local = sources.single { it.localPlaylistId == playlistId }
+        val remote = sources.single { it.url == REMOTE_URL }
+        for (source in listOf(local, remote)) {
+            val queue = LearningCourseLauncher.queue(context, selected, profile, source).blockingGet()
+            assertEquals(1, queue.index)
+            assertEquals(lessons[1].url, queue.item!!.url)
+            assertEquals(lessons[0].url, queue.getItem(0)!!.url)
+            assertEquals(LearningPlaylistContext(source.sourceId, source.title.orEmpty(), profile), queue.learningPlaylistContext)
+            queue.setRecovery(queue.index, 42_000L)
+            val key = checkNotNull(SerializedCache.getInstance().put(queue, PlayQueue::class.java))
+            val handedOff = checkNotNull(SerializedCache.getInstance().take(key, PlayQueue::class.java))
+            assertEquals(1, handedOff.index)
+            assertEquals(lessons[1].url, handedOff.item!!.url)
+            assertEquals(42_000L, handedOff.item!!.recoveryPosition)
+            assertEquals(queue.learningPlaylistContext, handedOff.learningPlaylistContext)
         }
     }
 

@@ -145,6 +145,7 @@ class Player(
         sponsorBlockController,
         eventDispatcher
     )
+    internal val learningQueueStart = LearningQueueStartSelection()
     private val stateController = PlayerStateController(
         this,
         historyController,
@@ -239,7 +240,8 @@ class Player(
         playbackParametersController,
         sponsorBlockController,
         errorController,
-        sleepTimerController
+        sleepTimerController,
+        learningQueueStart
     )
 
     private val playerUis = PlayerUiList(
@@ -355,6 +357,7 @@ class Player(
 
     fun setPlayQueueForLifecycle(queue: PlayQueue) {
         activePlayQueue = queue
+        learningQueueStart.begin(queue)
         historyController.beginQueue(queue)
         // The previous engine has been released, and the new queue has not been prepared yet.
         audioController.beginItem(queue.item)
@@ -372,6 +375,7 @@ class Player(
     }
 
     fun clearExoPlayerForLifecycle() {
+        learningQueueStart.clear()
         metadataController.cancelOfflineSponsorBlock()
         streamController.onPlayerReleasing()
         media3ListenerController.clearVideoSize()

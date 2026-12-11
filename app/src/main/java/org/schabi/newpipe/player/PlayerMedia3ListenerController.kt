@@ -13,6 +13,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
+import org.schabi.newpipe.player.mediaitem.MediaItemTag
+import org.schabi.newpipe.player.mediasource.ManagedMediaSource
 import org.schabi.newpipe.player.ui.PlayerUi
 
 /** Owns Media3 listener events that coordinate multiple player controllers. */
@@ -23,7 +25,8 @@ internal class PlayerMedia3ListenerController(
     private val playbackParametersController: PlaybackParametersController,
     private val sponsorBlockController: SponsorBlockPlaybackController,
     private val errorController: PlayerErrorController,
-    private val sleepTimerController: SleepTimerPlaybackController
+    private val sleepTimerController: SleepTimerPlaybackController,
+    private val learningQueueStart: LearningQueueStartSelection = LearningQueueStartSelection()
 ) {
     private var refreshVideoGeometry = false
     private val videoSizeState = PlaybackVideoSizeState()
@@ -37,6 +40,20 @@ internal class PlayerMedia3ListenerController(
     }
 
     fun onEvents(media3Player: Media3Player) {
+        if (learningQueueStart.isPending) {
+            if (player.getExoPlayer() !== media3Player) return
+            val selectedSource = learningQueueStart.acceptsEngine(
+                player.playQueue,
+                media3Player.currentMediaItemIndex,
+                player.currentItem,
+                media3Player.playbackState == Media3Player.STATE_READY
+            ) { item ->
+                val tag = MediaItemTag.from(media3Player.currentMediaItem).orElse(null)
+                val source = tag?.getMaybeExtras(ManagedMediaSource::class.java)?.orElse(null)
+                source?.isStreamEqual(item) ?: (tag?.serviceId == item.serviceId && tag.streamUrl == item.url)
+            }
+            if (!selectedSource) return
+        }
         if (player.getExoPlayer() === media3Player) {
             videoSizeState.onMediaItemChanged(media3Player.currentMediaItem)
             audioController.onMediaItemTransition(media3Player.currentMediaItem)
@@ -124,8 +141,12 @@ internal class PlayerMedia3ListenerController(
                     "discontinuityReason = [$reason]"
             )
         }
+        val queue = player.playQueue
+        // The initial masking timeline is not a user selection. In particular it can report
+        // the first window before the selected learning lesson has been synchronized.
+        if (queue != null && !learningQueueStart.acceptsIndex(queue, newPosition.mediaItemIndex)) return
         errorController.onPositionDiscontinuity()
-        val queue = player.playQueue ?: return
+        if (queue == null) return
         sponsorBlockController.onPositionDiscontinuity(
             reason == Media3Player.DISCONTINUITY_REASON_SEEK,
             newPosition.positionMs
