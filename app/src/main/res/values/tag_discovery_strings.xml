@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_home_title">Tags</string>
+    <string name="tags_home_service">Active service: %1$s</string>
+    <string name="tags_home_pending">Tag discovery is being prepared for this service.</string>
+</resources>
