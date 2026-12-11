@@ -8,4 +8,20 @@
     <string name="download_progress_bytes">%1$s / %2$s (estimated)</string>
     <string name="download_progress_percent">%d%%</string>
     <string name="download_progress_eta">%s remaining (estimated)</string>
+    <string name="download_progress_notification_settings">Download progress notifications</string>
+    <string name="download_progress_individual_title">Individual download notifications</string>
+    <string name="download_progress_individual_summary">Show up to five active downloads under a grouped summary.</string>
+    <string name="download_progress_lockscreen_title">Download notification lock-screen privacy</string>
+    <string name="download_progress_cancel">Cancel download</string>
+    <string name="download_progress_cancel_confirmation">Cancel this active download and delete its incomplete file?</string>
+    <string-array name="download_progress_lockscreen_entries">
+        <item>Hide download details</item>
+        <item>Show download details</item>
+        <item>Hide notification</item>
+    </string-array>
+    <string-array name="download_progress_lockscreen_values" translatable="false">
+        <item>private</item>
+        <item>public</item>
+        <item>secret</item>
+    </string-array>
 </resources>
