@@ -140,6 +140,9 @@ abstract class TagObservationDao {
     @RawQuery
     internal abstract fun facetValues(query: SupportSQLiteQuery): List<TagFacetValue>
 
+    @RawQuery
+    internal abstract fun contentPage(query: SupportSQLiteQuery): List<TagContentRow>
+
     @Transaction
     open fun observe(rows: List<TagObservation>, cutoff: Long, budget: Int) {
         require(rows.size <= 100 && budget in 1..MAX_OBSERVATIONS)
