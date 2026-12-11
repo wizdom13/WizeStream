@@ -550,6 +550,19 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
         stopDeepSearch();
         unsetSearchListeners();
+        if (searchDisposable != null) {
+            searchDisposable.dispose();
+            searchDisposable = null;
+        }
+        if (suggestionDisposable != null) {
+            suggestionDisposable.dispose();
+            suggestionDisposable = null;
+        }
+        disposables.clear();
+        if (searchBinding != null) {
+            searchBinding.suggestionsList.setAdapter(null);
+        }
+        suggestionListAdapter.setListener(null);
 
         if (searchMusicFilterChipGroup != null) {
             searchMusicFilterChipGroup.setOnCheckedStateChangeListener(null);
