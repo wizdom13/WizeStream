@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -32,6 +33,10 @@ class TagsHomeFragment : Fragment() {
     private var serviceTitle: TextView? = null
     private var status: TextView? = null
     private var control: MaterialButton? = null
+    private var filterControl: MaterialButton? = null
+    private var spec = TagBrowseSpec()
+    private var filterScope: TagScope? = null
+    private var facetJob: Job? = null
     private var list: RecyclerView? = null
     private var adapter: ChipsAdapter? = null
     private var window = TagPageWindow()
@@ -55,6 +60,7 @@ class TagsHomeFragment : Fragment() {
             serviceTitle = TextView(context).also { addView(it) }
             status = TextView(context).also { addView(it) }
             control = MaterialButton(context).also { addView(it) }
+            filterControl = MaterialButton(context).also { addView(it) }
             list = RecyclerView(context).also { recycler ->
                 val grid = GridLayoutManager(context, 4)
                 grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -107,6 +113,7 @@ class TagsHomeFragment : Fragment() {
         serviceTitle = null
         status = null
         control = null
+        filterControl = null
         super.onDestroyView()
     }
 
@@ -115,7 +122,9 @@ class TagsHomeFragment : Fragment() {
         job?.cancel()
         job = null
         owner = null
-        window = TagPageWindow()
+        facetJob?.cancel()
+        facetJob = null
+        window = TagPageWindow(spec.sort)
         adapter?.notifyDataSetChanged()
     }
 
@@ -132,7 +141,10 @@ class TagsHomeFragment : Fragment() {
         val context = context ?: return
         serviceTitle?.text = getString(R.string.tags_home_service, ServiceHelper.getSelectedServiceName(context))
         control?.visibility = View.GONE
+        filterControl?.visibility = View.GONE
         if (!started || IncognitoMode.isEnabled(context) || KidsMode.isEnabled(context)) {
+            spec = TagBrowseSpec()
+            filterScope = null
             status?.setText(R.string.tags_private_unavailable)
             return
         }
@@ -158,7 +170,17 @@ class TagsHomeFragment : Fragment() {
             }
             return
         }
+        if (filterScope != scope) {
+            spec = TagBrowseSpec()
+            filterScope = scope
+            window = TagPageWindow(spec.sort)
+        }
         owner = scope
+        filterControl?.apply {
+            visibility = View.VISIBLE
+            setText(R.string.tags_filters)
+            setOnClickListener { showFilters() }
+        }
         control?.apply {
             visibility = View.VISIBLE
             setText(R.string.tags_refresh)
@@ -188,6 +210,7 @@ class TagsHomeFragment : Fragment() {
         val scope = owner ?: return
         if (!isCurrent() || job != null || page > window.nextPage || window.hasPage(page)) return
         val after = window.after(page)
+        val request = spec
         val expectedGeneration = generation
         val appContext = requireContext().applicationContext
         job = viewLifecycleOwner.lifecycleScope.launch {
@@ -196,14 +219,7 @@ class TagsHomeFragment : Fragment() {
                     if (!scope.isCurrent(appContext) || IncognitoMode.isEnabled(appContext)) {
                         emptyList()
                     } else {
-                        TagIndexDatabase.get(appContext).observations().readPage(
-                            scope.profileId,
-                            scope.serviceKey,
-                            scope.instanceKey,
-                            "",
-                            after,
-                            TagPageWindow.PAGE
-                        )
+                        TagIndexDatabase.get(appContext).observations().filteredPage(TagQueries.page(scope, request, after))
                     }
                 }
                 if (generation != expectedGeneration || !isCurrent()) return@launch
@@ -227,6 +243,154 @@ class TagsHomeFragment : Fragment() {
                 if (generation == expectedGeneration) job = null
             }
         }
+    }
+
+    private fun applyFilters(next: TagBrowseSpec) {
+        if (!isCurrent()) return
+        spec = next
+        reset()
+    }
+
+    private fun showFilters() {
+        val scope = owner ?: return
+        if (!isCurrent()) return
+        val context = requireContext()
+        val facets = TagFacet.entries
+        val facetLabels = listOf(
+            R.string.tags_tag_language,
+            R.string.tags_content_language,
+            R.string.tags_catalog_country,
+            R.string.tags_content_country,
+            R.string.tags_category
+        ).map(::getString)
+        val labels = listOf(getString(R.string.tags_search), getString(R.string.tags_sort)) + facetLabels +
+            listOf(
+                getString(R.string.tags_publication),
+                getString(R.string.tags_save_preset),
+                getString(R.string.tags_load_preset),
+                getString(R.string.tags_delete_preset),
+                getString(R.string.tags_reset_filters)
+            )
+        MaterialAlertDialogBuilder(context).setTitle(R.string.tags_filters)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (!isCurrent() || owner != scope) return@setItems
+                when (which) {
+                    0 -> editText(R.string.tags_search, spec.query, 160) { applyFilters(spec.copy(query = it)) }
+
+                    1 -> showSort()
+
+                    in 2..6 -> showFacet(facets[which - 2], facetLabels[which - 2])
+
+                    7 -> showDates()
+
+                    8 -> editText(R.string.tags_save_preset, "", 40) {
+                        if (isCurrent() && TagPresetStore.save(context, scope, it, spec)) status?.setText(R.string.tags_preset_saved)
+                    }
+
+                    9, 10 -> {
+                        val presets = TagPresetStore.read(context, scope)
+                        if (presets.isEmpty()) return@setItems
+                        val names = presets.keys.toTypedArray()
+                        MaterialAlertDialogBuilder(context).setTitle(labels[which])
+                            .setItems(names) { _, index ->
+                                if (isCurrent() && owner == scope) {
+                                    if (which == 9) {
+                                        applyFilters(checkNotNull(presets[names[index]]))
+                                    } else {
+                                        TagPresetStore.delete(context, scope, names[index])
+                                    }
+                                }
+                            }.setNegativeButton(R.string.cancel, null).show()
+                    }
+
+                    else -> applyFilters(TagBrowseSpec())
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun editText(title: Int, initial: String, maxLength: Int, action: (String) -> Unit) {
+        val edit = EditText(requireContext()).apply {
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(maxLength))
+            setText(initial)
+        }
+        MaterialAlertDialogBuilder(requireContext()).setTitle(title).setView(edit)
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(android.R.string.ok) { _, _ ->
+                if (isCurrent()) action(edit.text.toString().trim().filterNot(Char::isISOControl))
+            }.show()
+    }
+
+    private fun showSort() {
+        val sorts = TagSort.entries
+        val labels = listOf(
+            R.string.tags_sort_az,
+            R.string.tags_sort_za,
+            R.string.tags_sort_frequency,
+            R.string.tags_sort_discovered,
+            R.string.tags_sort_active
+        ).map(::getString)
+        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_sort)
+            .setSingleChoiceItems(labels.toTypedArray(), sorts.indexOf(spec.sort)) { dialog, which ->
+                dialog.dismiss()
+                applyFilters(spec.copy(sort = sorts[which]))
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun showFacet(facet: TagFacet, title: String) {
+        val scope = owner ?: return
+        val expected = generation
+        val context = requireContext().applicationContext
+        val request = spec
+        facetJob?.cancel()
+        facetJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    TagIndexDatabase.get(context).observations().facetValues(TagQueries.facet(scope, request, facet))
+                }
+                if (generation != expected || !isCurrent()) return@launch
+                val selected = request.facets[facet].orEmpty().toMutableSet()
+                val options = (selected + rows.map { it.value }).toList()
+                val labels = options.map { it ?: getString(R.string.tags_unknown) }.toTypedArray()
+                MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+                    .setMultiChoiceItems(labels, BooleanArray(options.size) { options[it] in selected }) { dialog, index, checked ->
+                        if (!checked) {
+                            selected.remove(options[index])
+                        } else if (selected.size < 8) {
+                            selected.add(options[index])
+                        } else {
+                            (dialog as androidx.appcompat.app.AlertDialog).listView.setItemChecked(index, false)
+                        }
+                    }.setNegativeButton(R.string.cancel, null).setNeutralButton(R.string.tags_reset_filters) { _, _ ->
+                        if (generation == expected) applyFilters(spec.copy(facets = spec.facets - facet))
+                    }.setPositiveButton(android.R.string.ok) { _, _ ->
+                        if (generation == expected) applyFilters(spec.copy(facets = spec.facets + (facet to selected.toSet())))
+                    }.show()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                if (generation == expected) status?.setText(R.string.tags_load_failed)
+            }
+        }
+    }
+
+    private fun showDates() {
+        val labels = listOf(
+            R.string.tags_any_date,
+            R.string.tags_today,
+            R.string.tags_past_week,
+            R.string.tags_past_month,
+            R.string.tags_past_year,
+            R.string.tags_unknown
+        ).map(::getString)
+        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_publication)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (!isCurrent()) return@setItems
+                val now = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                val days = listOf(0L, 0L, 6L, 29L, 364L, 0L)
+                val from = if (which in 1..4) now.minusDays(days[which]).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() else null
+                val until = if (from != null) now.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() else null
+                applyFilters(spec.copy(publicationFrom = from, publicationUntil = until, unknownPublication = which == 5))
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun openTag(tag: CollectedTag) {
