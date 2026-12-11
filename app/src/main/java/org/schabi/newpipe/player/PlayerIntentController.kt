@@ -138,13 +138,20 @@ internal class PlayerIntentController(
         openPlayQueueAfterIntent = player.playerType == PlayerType.MAIN &&
             (newQueue as? LocalMediaPlayQueue)?.consumeOpenQueueOnStart() == true
         val currentQueue = player.playQueue
-        val samePlayQueue =
-            currentQueue != null && currentQueue.equalStreamsAndIndex(newQueue)
+        val samePlayQueue = currentQueue != null && currentQueue.equalStreamsAndIndex(newQueue) &&
+            LearningQueueStartSelection.canReuse(
+                newQueue,
+                currentQueue,
+                player.currentItem,
+                player.getExoPlayer()?.currentMediaItemIndex
+            )
 
         if (intent.getBooleanExtra(org.schabi.newpipe.player.recovery.QueueRecovery.RESTORE_EXTRA, false)) {
             initUIsForNewPlayback()
             player.initPlayback(newQueue, playWhenReady)
         } else if (!player.exoPlayerIsNull() &&
+            newQueue.learningPlaylistContext == null &&
+            currentQueue?.learningPlaylistContext == null &&
             newQueue.size() == 1 &&
             newQueue.item != null &&
             currentQueue != null &&

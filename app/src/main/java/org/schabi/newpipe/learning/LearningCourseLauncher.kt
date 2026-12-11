@@ -6,6 +6,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.learning.model.LearningContentSourceEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
@@ -42,13 +43,16 @@ object LearningCourseLauncher {
         }.subscribeOn(Schedulers.io())
     }
 
-    private fun remoteQueue(
+    internal fun remoteQueue(
         serviceId: Int,
         url: String,
         selected: StreamEntity,
         streams: List<StreamInfoItem>,
         nextPage: Page?,
-        visited: MutableSet<String>
+        visited: MutableSet<String>,
+        loadPage: (Page) -> Single<ListExtractor.InfoItemsPage<StreamInfoItem>> = {
+            ExtractorHelper.getMorePlaylistItems(serviceId, url, it)
+        }
     ): Single<PlayQueue> = Single.defer {
         val index = streams.indexOfFirst { it.serviceId == selected.serviceId && it.url == selected.url }
         if (index >= 0) {
@@ -56,8 +60,8 @@ object LearningCourseLauncher {
         } else if (!Page.isValid(nextPage) || !visited.add(listOf(nextPage?.url, nextPage?.id, nextPage?.ids, nextPage?.cookies, nextPage?.body?.contentHashCode()).toString())) {
             Single.error(IllegalStateException("Lesson is no longer in this course"))
         } else {
-            ExtractorHelper.getMorePlaylistItems(serviceId, url, nextPage)
-                .flatMap { page -> remoteQueue(serviceId, url, selected, streams + page.items, page.nextPage, visited) }
+            loadPage(checkNotNull(nextPage))
+                .flatMap { page -> remoteQueue(serviceId, url, selected, streams + page.items, page.nextPage, visited, loadPage) }
         }
     }
 }
