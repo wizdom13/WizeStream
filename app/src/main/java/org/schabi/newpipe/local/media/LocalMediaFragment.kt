@@ -119,7 +119,12 @@ class LocalMediaFragment : Fragment() {
     private var recommendationProfile: String? = null
     private var recommendationGeneration = 0L
     private var recommendationPreferences = emptyList<SharedPreferences>()
+    private var localLikesDialog: androidx.appcompat.app.AlertDialog? = null
     private val recommendationListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == IncognitoMode.KEY || key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY) {
+            localLikesDialog?.dismiss()
+            localLikesDialog = null
+        }
         if (key == null || key == IncognitoMode.KEY || key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
             key == context?.getString(R.string.enable_watch_history_key) ||
             key.endsWith(":enabled") || key.endsWith(":paused") || key.endsWith(":generation")
@@ -351,12 +356,18 @@ class LocalMediaFragment : Fragment() {
     override fun onPrepareOptionsMenu(menu: Menu) {
         super.onPrepareOptionsMenu(menu)
         menu.findItem(R.id.menu_item_search_content)?.isVisible = filter != Filter.BROWSE
+        menu.findItem(R.id.menu_item_local_file_likes)?.isVisible = !IncognitoMode.isEnabled(requireContext())
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.menu_item_search_content -> {
                 toggleSearch()
+                true
+            }
+
+            R.id.menu_item_local_file_likes -> {
+                showLocalFileLikes()
                 true
             }
 
@@ -370,6 +381,8 @@ class LocalMediaFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        localLikesDialog?.dismiss()
+        localLikesDialog = null
         searchField = null
         cancelFacetScan()
         facetReader = null
@@ -1060,7 +1073,9 @@ class LocalMediaFragment : Fragment() {
     private data class ActionSnapshot(
         val download: FinishedMission?,
         val likeSource: LocalLikeSource? = null,
-        val liked: Boolean = false
+        val liked: Boolean = false,
+        val fileLikeAvailable: Boolean = false,
+        val fileLiked: Boolean = false
     )
 
     private fun showActions(item: LocalMediaItem) {
@@ -1071,10 +1086,12 @@ class LocalMediaFragment : Fragment() {
         disposables.add(
             Single.fromCallable {
                 val download = runCatching { DownloadPlayback.find(context, item.contentUri) }.getOrNull()
-                if (download == null || !preferences.getBoolean(context.getString(R.string.show_local_like_controls_key), true) ||
-                    IncognitoSavingPolicy.blocksSaving(preferences)
-                ) {
-                    ActionSnapshot(download)
+                val likeControls = preferences.getBoolean(context.getString(R.string.show_local_like_controls_key), true)
+                val localAvailable = likeControls && LocalFileLikesStore.allowed(context, profile)
+                val fileLiked = localAvailable && LocalFileLikesStore.read(context, profile).any { it.matches(item) }
+                val fallback = ActionSnapshot(download, fileLikeAvailable = localAvailable, fileLiked = fileLiked)
+                if (download == null || !likeControls || IncognitoSavingPolicy.blocksSaving(preferences)) {
+                    fallback
                 } else {
                     runCatching {
                         val source = LocalLikeSource.downloaded(context, item.toPlayQueueItem())
@@ -1082,8 +1099,8 @@ class LocalMediaFragment : Fragment() {
                             LikedVideosStore(NewPipeDatabase.getInstance(context), preferences, profile, context.getString(R.string.local_liked_videos))
                                 .observeLiked(it.stream.serviceId, it.stream.url).blockingFirst()
                         } ?: false
-                        ActionSnapshot(download, source, liked)
-                    }.getOrElse { ActionSnapshot(download) }
+                        fallback.copy(likeSource = source, liked = liked)
+                    }.getOrElse { fallback }
                 }
             }.subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
@@ -1120,6 +1137,9 @@ class LocalMediaFragment : Fragment() {
             actions += R.string.local_media_open_in_downloads
         }
         localMediaLikeAction(snapshot.likeSource != null, snapshot.liked)?.let(actions::add)
+        if (snapshot.fileLikeAvailable && LocalFileLikesStore.allowed(context, profile)) {
+            actions += if (snapshot.fileLiked) R.string.local_file_unlike else R.string.local_file_like
+        }
         if (item.mediaStoreId >= 0 && item.relativePath.isNotBlank()) {
             actions += R.string.local_media_ignore_folder
         }
@@ -1165,6 +1185,26 @@ class LocalMediaFragment : Fragment() {
                                     }
                                 })
                         )
+                    }
+
+                    R.string.local_file_like, R.string.local_file_unlike -> {
+                        val ticket = IncognitoMode.capturePublicSession(context)
+                        val liked = actions[which] == R.string.local_file_like
+                        val app = context.applicationContext
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val saved = withContext(Dispatchers.IO) { LocalFileLikesStore.set(app, profile, item, liked, ticket) }
+                            if (isAdded && ProfileManager.getActiveProfileId(context) == profile) {
+                                val message = if (!saved) {
+                                    R.string.local_file_like_failed
+                                } else if (liked) {
+                                    R.string.local_like_saved
+                                } else {
+                                    R.string.local_like_removed
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                if (saved && sort == Sort.RECOMMENDED) refreshRecommendationOrder()
+                            }
+                        }
                     }
 
                     R.string.local_media_open_in_downloads -> {
@@ -1229,6 +1269,47 @@ class LocalMediaFragment : Fragment() {
         ).show()
     }
 
+    /** Manage retained likes even if the media provider no longer exposes the file. */
+    private fun showLocalFileLikes() {
+        val context = requireContext()
+        val app = context.applicationContext
+        val owner = ProfileManager.getActiveProfileId(app)
+        val ticket = IncognitoMode.capturePublicSession(app)
+        if (ticket < 0) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val rows = withContext(Dispatchers.IO) { LocalFileLikesStore.read(app, owner) }
+            if (!isAdded || view == null || !LocalFileLikesStore.allowed(app, owner) ||
+                !IncognitoMode.isPublicSessionCurrent(app, ticket)
+            ) {
+                return@launch
+            }
+            val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.local_file_likes)
+                .setNegativeButton(R.string.cancel, null)
+            if (rows.isEmpty()) {
+                builder.setMessage(R.string.local_file_likes_empty)
+            } else {
+                builder.setItems(rows.map { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" · ") }.toTypedArray()) { _, index ->
+                    if (!LocalFileLikesStore.allowed(app, owner) || !IncognitoMode.isPublicSessionCurrent(app, ticket)) return@setItems
+                    val row = rows[index]
+                    localLikesDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(row.title)
+                        .setMessage(R.string.local_file_remove_like_prompt)
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.local_file_unlike) { _, _ ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                val removed = withContext(Dispatchers.IO) { LocalFileLikesStore.remove(app, owner, row.uri, ticket) }
+                                if (isAdded && LocalFileLikesStore.allowed(app, owner)) {
+                                    if (removed && sort == Sort.RECOMMENDED) refreshRecommendationOrder()
+                                    showLocalFileLikes()
+                                }
+                            }
+                        }.show()
+                }
+            }
+            localLikesDialog?.dismiss()
+            localLikesDialog = builder.show()
+        }
+    }
+
     private fun clearRecommendationOrder() {
         recommendationGeneration++
         recommendationJob?.cancel()
@@ -1254,7 +1335,10 @@ class LocalMediaFragment : Fragment() {
         recommendationJob = viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    LocalMediaRecommendationOrder(NewPipeDatabase.getInstance(app).streamHistoryDAO().getRecentLocalMediaAffinity(owner))
+                    LocalMediaRecommendationOrder(
+                        NewPipeDatabase.getInstance(app).streamHistoryDAO().getRecentLocalMediaAffinity(owner),
+                        likes = LocalFileLikesStore.read(app, owner)
+                    )
                 }.getOrNull()
             }
             if (generation == recommendationGeneration && sort == Sort.RECOMMENDED && LocalMediaRecommendationOrder.allowed(app, owner)) {
