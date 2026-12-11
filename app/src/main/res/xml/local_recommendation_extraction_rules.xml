@@ -8,6 +8,12 @@
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />
         <exclude domain="sharedpref" path="local_file_likes.xml" />
         <exclude domain="sharedpref" path="local_file_likes.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_collection.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_collection.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_presets.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_presets.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_saved.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_saved.xml.bak" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="local_recommendations.xml" />
@@ -17,5 +23,11 @@
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />
         <exclude domain="sharedpref" path="local_file_likes.xml" />
         <exclude domain="sharedpref" path="local_file_likes.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_collection.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_collection.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_presets.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_presets.xml.bak" />
+        <exclude domain="sharedpref" path="tag_discovery_saved.xml" />
+        <exclude domain="sharedpref" path="tag_discovery_saved.xml.bak" />
     </device-transfer>
 </data-extraction-rules>
