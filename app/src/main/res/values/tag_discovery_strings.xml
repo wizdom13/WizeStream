@@ -48,4 +48,18 @@
     <string name="tags_match_all">Combine: match all selected tags</string>
     <string name="tags_match_any">Combine: match any selected tag</string>
     <string name="tags_exclude_related">Exclude this tag</string>
+    <string name="tags_saved_topics">Favorite and followed topics</string>
+    <string name="tags_favorites">Favorite tags</string>
+    <string name="tags_followed">Followed tags</string>
+    <string name="tags_add_favorite">Add to favorites</string>
+    <string name="tags_remove_favorite">Remove from favorites</string>
+    <string name="tags_follow">Follow tag</string>
+    <string name="tags_unfollow">Unfollow tag</string>
+    <string name="tags_open_matches">Open exact local matches</string>
+    <string name="tags_saved_updated">Saved tags updated</string>
+    <string name="tags_saved_limit">Unable to save tag or saved-topic limit reached.</string>
+    <string name="tags_saved_empty">No matching saved or related tags yet.</string>
+    <string name="tags_recommended_topics">Recommended from followed topics</string>
+    <string name="tags_learning_required">Enable Learning Mode to request local topic recommendations.</string>
+    <string name="tags_choose_seeds">Select up to eight followed topics</string>
 </resources>
