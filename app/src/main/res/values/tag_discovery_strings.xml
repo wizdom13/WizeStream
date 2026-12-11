@@ -65,4 +65,18 @@
     <string name="tags_blocking_unavailable">Tags are unavailable while active content-blocking rules cannot be applied safely to the collected index.</string>
     <string name="tags_pause_clear">Pause collection and clear collected tags</string>
     <string name="tags_pause_clear_help">Remove collected tag observations for this profile and pause new collection. Favorite and followed tags, saved filters, downloads, history and other profiles are preserved.</string>
+    <string name="tags_content_type">Content type</string>
+    <string name="tags_type_video">Videos</string>
+    <string name="tags_type_short">Short-form videos</string>
+    <string name="tags_type_audio">Audio</string>
+    <string name="tags_type_live">Live streams</string>
+    <string name="tags_type_ended_live">Ended live streams</string>
+    <string name="tags_custom_range">Custom range</string>
+    <string name="tags_date_from">From (YYYY-MM-DD, optional)</string>
+    <string name="tags_date_through">Through (YYYY-MM-DD, optional)</string>
+    <string name="tags_duration">Content duration</string>
+    <string name="tags_any_duration">Any duration</string>
+    <string name="tags_duration_from">Minimum minutes (optional)</string>
+    <string name="tags_duration_through">Maximum minutes (optional)</string>
+    <string name="tags_invalid_range">Enter a valid range with the start no later than the end.</string>
 </resources>
