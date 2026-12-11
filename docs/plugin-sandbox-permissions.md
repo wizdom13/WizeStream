@@ -23,3 +23,14 @@ The host session can create Media3 progressive, HLS, DASH and subtitle sources u
 The experimental isolated host session also binds its authorization to the public-session generation. Entering or leaving incognito retires its broker and any guarded media source; the candidate cannot open in private mode until independent ephemeral preferences, credential handling and transport have been qualified. This is a fail-closed restriction on the candidate, not a change to existing plugin execution or a claim of complete incognito privacy.
 
 Consent writes and revocations advance an in-process authorization revision and retire open candidate sessions, even if an identical grant is immediately restored. Retirement cancels owned broker and media calls. The revision is deliberately global to the candidate runtime rather than retaining per-plugin or per-profile state; a grant edit may require another candidate session to reopen. Persistent grants remain scoped to exact packages and profiles. Production registration is still outstanding.
+
+## Host listing adapter
+
+The isolated session now exposes host-owned listing pages for search, channel,
+playlist and kiosk requests. Continuations are single-use local handles bound
+to their originating session and listing operation/value. The host never
+persists or transports a provider Page, cookie, or continuation URL. At most
+eight abandoned listing handles are retained; retirement explicitly discards
+the corresponding isolated cursor. A new session cannot reuse old handles.
+The ordinary service registry and main player still need qualified adapters;
+this change does not switch installed plugins to isolated production execution.

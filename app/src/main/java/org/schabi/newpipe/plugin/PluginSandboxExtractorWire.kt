@@ -24,7 +24,7 @@ internal object PluginSandboxExtractorWire {
     private const val MAX_TITLE = 512
     private const val MAX_DETAIL = 8192
 
-    enum class Operation { SEARCH, CHANNEL, PLAYLIST, KIOSK, STREAM, NEXT }
+    enum class Operation { SEARCH, CHANNEL, PLAYLIST, KIOSK, STREAM, NEXT, DISCARD }
     enum class Kind { STREAM, CHANNEL, PLAYLIST }
     enum class MediaKind { VIDEO, VIDEO_ONLY, AUDIO, SUBTITLE }
 
@@ -108,6 +108,7 @@ internal object PluginSandboxExtractorWire {
     fun writeResult(parcel: Parcel, request: Request, result: Result) {
         require(result.items.size <= MAX_ITEMS)
         require((request.operation == Operation.STREAM) == (result.detail != null))
+        if (request.operation == Operation.DISCARD) require(result.items.isEmpty() && result.continuation == null)
         parcel.writeInt(VERSION)
         parcel.writeLong(request.generation)
         parcel.writeLong(request.id)
@@ -132,6 +133,7 @@ internal object PluginSandboxExtractorWire {
         val detail = if (readFlag(parcel)) readDetail(parcel) else null
         require((request.operation == Operation.STREAM) == (detail != null))
         if (detail != null) require(continuation == null)
+        if (request.operation == Operation.DISCARD) require(items.isEmpty() && continuation == null)
         require(parcel.dataAvail() == 0)
         return Result(items, continuation, detail)
     }
@@ -251,7 +253,7 @@ internal object PluginSandboxExtractorWire {
         require(request.generation > 0 && request.id > 0)
         when (request.operation) {
             Operation.SEARCH, Operation.KIOSK -> require(text(request.value, MAX_TITLE) && request.value.isNotBlank())
-            Operation.NEXT -> token(request.value)
+            Operation.NEXT, Operation.DISCARD -> token(request.value)
             else -> require(url(request.value))
         }
     }

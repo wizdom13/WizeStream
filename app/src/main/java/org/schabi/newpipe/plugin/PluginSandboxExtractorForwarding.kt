@@ -29,6 +29,11 @@ internal class PluginSandboxExtractorForwarding(private val service: StreamingSe
     fun extract(request: PluginSandboxExtractorWire.Request): Result = when (request.operation) {
         Operation.STREAM -> stream(request.value)
 
+        Operation.DISCARD -> {
+            cursors.remove(request.value)
+            Result(emptyList())
+        }
+
         Operation.NEXT -> {
             val cursor = requireNotNull(cursors.remove(request.value)) { "Continuation expired" }
             page(cursor.extractor, cursor.extractor.getPage(cursor.page))
