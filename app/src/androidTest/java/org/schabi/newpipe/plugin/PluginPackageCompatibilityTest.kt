@@ -388,6 +388,18 @@ class PluginPackageCompatibilityTest {
                         } else {
                             assertEquals(HLS_URL, playback.hls)
                         }
+                        var requestId = 4L
+                        val listing = PluginSandboxListingSession(serviceId, { true }) { operation, value ->
+                            val request = PluginSandboxExtractorWire.Request(1, ++requestId, operation, value)
+                            sandboxCall(binder, PluginSandboxExtractorWire.TRANSACT_EXTRACT, {
+                                PluginSandboxExtractorWire.writeRequest(it, request)
+                            }) { PluginSandboxExtractorWire.readResult(it, request) }
+                        }
+                        val hostPage = listing.first(PluginSandboxExtractorWire.Operation.SEARCH, "fixture query")
+                        assertEquals(if (native) 1 else 4, hostPage.items.size)
+                        assertEquals(expected, hostPage.items.first { it is org.schabi.newpipe.extractor.stream.StreamInfoItem }.name)
+                        assertTrue(hostPage.items.all { it.serviceId == serviceId && it.thumbnailUrl == null })
+                        assertNull(hostPage.nextPage)
                         assertTrue(requested.containsAll(listOf("search", "stream")))
                         assertNull(ServiceList.getById(serviceId))
                     }
