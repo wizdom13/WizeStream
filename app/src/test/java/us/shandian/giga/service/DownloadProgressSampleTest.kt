@@ -7,6 +7,18 @@ import org.junit.Test
 
 class DownloadProgressSampleTest {
     @Test
+    fun concurrentNotificationsAndPrivacyAreBounded() {
+        assertEquals(1, DownloadNotificationPresentation.visibleCount(1, false))
+        assertEquals(0, DownloadNotificationPresentation.visibleCount(20, false))
+        assertEquals(5, DownloadNotificationPresentation.visibleCount(20, true))
+        assertEquals(0, DownloadNotificationPresentation.visibleCount(0, true))
+        assertEquals("private", DownloadNotificationPresentation.visibility(null))
+        assertEquals("private", DownloadNotificationPresentation.visibility("invalid"))
+        assertEquals("secret", DownloadNotificationPresentation.visibility("secret"))
+        assertEquals("public", DownloadNotificationPresentation.visibility("public"))
+    }
+
+    @Test
     fun estimatedSizesNeverMarkAnActiveMissionComplete() {
         assertNull(DownloadProgressSample.percent(100, null))
         assertNull(DownloadProgressSample.percent(100, 0))
