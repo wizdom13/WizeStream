@@ -9,7 +9,8 @@ internal enum class TagFacet(val column: String) {
     CONTENT_LANGUAGE("contentLanguage"),
     CATALOG_COUNTRY("catalogCountry"),
     CONTENT_COUNTRY("contentCountry"),
-    CATEGORY("category")
+    CATEGORY("category"),
+    CONTENT_TYPE("contentType")
 }
 
 internal enum class TagSort(val expression: String, val ascending: Boolean) {
@@ -48,12 +49,18 @@ internal data class TagBrowseSpec(
     val publicationFrom: Long? = null,
     val publicationUntil: Long? = null,
     val unknownPublication: Boolean = false,
-    val sort: TagSort = TagSort.ALPHABETICAL
+    val sort: TagSort = TagSort.ALPHABETICAL,
+    val durationFrom: Long? = null,
+    val durationThrough: Long? = null,
+    val unknownDuration: Boolean = false
 ) {
     init {
         require(query.length <= 160 && query.none(Char::isISOControl))
         require(facets.values.all { values -> values.size <= 8 && values.all { it == null || it.isNotBlank() && it.length <= 160 } })
         require(publicationFrom == null || publicationUntil == null || publicationFrom < publicationUntil)
+        require(durationFrom == null || durationFrom >= 0)
+        require(durationThrough == null || durationThrough >= 0)
+        require(durationFrom == null || durationThrough == null || durationFrom <= durationThrough)
     }
 }
 
@@ -97,6 +104,21 @@ internal object TagQueries {
             clauses.add(if (spec.unknownPublication) "($date OR publicationMillis IS NULL)" else date)
         } else if (spec.unknownPublication) {
             clauses.add("publicationMillis IS NULL")
+        }
+        val durations = mutableListOf<String>()
+        spec.durationFrom?.let {
+            durations.add("durationSeconds >= ?")
+            args.add(it)
+        }
+        spec.durationThrough?.let {
+            durations.add("durationSeconds <= ?")
+            args.add(it)
+        }
+        if (durations.isNotEmpty()) {
+            val range = durations.joinToString(" AND ", "(", ")")
+            clauses.add(if (spec.unknownDuration) "($range OR durationSeconds IS NULL)" else range)
+        } else if (spec.unknownDuration) {
+            clauses.add("durationSeconds IS NULL")
         }
         return clauses.joinToString(" AND ")
     }
