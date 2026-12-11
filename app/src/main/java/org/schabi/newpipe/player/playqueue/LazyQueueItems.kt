@@ -166,6 +166,16 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             else -> ArrayList(items)
         }
 
+        /**
+         * Start new queues with stable slot-backed storage even when their initial items are
+         * already materialized. A later lazy append can then retain dormant slots without
+         * replacing the backing list of a previously returned public view.
+         */
+        @JvmStatic
+        fun copyPlaybackQueueItems(items: List<PlayQueueItem>): MutableList<PlayQueueItem> = lazyItems(items)?.copyForQueue() ?: LazyQueueItems(
+            ArrayList<Slot>(items.size).apply { items.forEach { add(Slot(null, it)) } }
+        )
+
         private fun lazyItems(items: List<PlayQueueItem>): LazyQueueItems? = when (items) {
             is ReadOnly -> items.items
             is LazyQueueItems -> items
