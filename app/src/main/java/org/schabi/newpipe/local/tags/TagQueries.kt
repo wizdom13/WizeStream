@@ -60,13 +60,13 @@ internal data class TagBrowseSpec(
 internal data class TagFacetValue(val value: String?)
 
 internal object TagQueries {
-    private fun scope(scope: TagScope, args: MutableList<Any?>): String {
+    internal fun scopeWhere(scope: TagScope, args: MutableList<Any?>): String {
         args.addAll(listOf(scope.profileId, scope.serviceKey, scope.instanceKey))
         return "profileId = ? AND serviceKey = ? AND instanceKey = ?"
     }
 
-    private fun where(scope: TagScope, spec: TagBrowseSpec, args: MutableList<Any?>): String {
-        val clauses = mutableListOf(scope(scope, args))
+    internal fun where(scope: TagScope, spec: TagBrowseSpec, args: MutableList<Any?>): String {
+        val clauses = mutableListOf(scopeWhere(scope, args))
         val query = TagText.key(spec.query).orEmpty()
         if (query.isNotEmpty()) {
             clauses.add("instr(tagKey, ?) > 0")

@@ -124,6 +124,10 @@ class TagsHomeFragment : Fragment() {
         owner = null
         facetJob?.cancel()
         facetJob = null
+        contentJob?.cancel()
+        contentJob = null
+        contentDialog?.dismiss()
+        contentDialog = null
         window = TagPageWindow(spec.sort)
         adapter?.notifyDataSetChanged()
     }
@@ -393,13 +397,125 @@ class TagsHomeFragment : Fragment() {
             }.setNegativeButton(R.string.cancel, null).show()
     }
 
+    private var contentJob: Job? = null
+    private var contentDialog: androidx.appcompat.app.AlertDialog? = null
+
     private fun openTag(tag: CollectedTag) {
         if (!isCurrent()) return
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(tag.label)
-            .setMessage(getString(R.string.tags_local_occurrences, tag.occurrences))
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        browseTagContent(tag.label, LocalTagSelection(setOf(tag.tagKey)), emptyList())
+    }
+
+    private fun browseTagContent(title: String, selection: LocalTagSelection, previous: List<String?>) {
+        val scope = owner ?: return
+        if (!isCurrent()) return
+        val expected = generation
+        val request = spec
+        val context = requireContext().applicationContext
+        contentJob?.cancel()
+        contentDialog?.dismiss()
+        contentJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val (items, related) = withContext(Dispatchers.IO) {
+                    val dao = TagIndexDatabase.get(context).observations()
+                    dao.contentPage(TagContentQueries.content(scope, request, selection, previous.lastOrNull())) to
+                        dao.filteredPage(TagContentQueries.related(scope, request, selection))
+                }
+                if (generation != expected || !isCurrent()) return@launch
+                val relatedLabels = related.map { getString(R.string.tags_related_label, it.label) }
+                val labels = items.map { it.title } + relatedLabels
+                val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.tags_search_service) { _, _ ->
+                        if (isCurrent() && owner == scope) {
+                            org.schabi.newpipe.util.NavigationHelper.openSearchFragment(
+                                requireActivity().supportFragmentManager,
+                                scope.serviceId,
+                                title
+                            )
+                        }
+                    }
+                if (labels.isEmpty()) {
+                    builder.setMessage(R.string.tags_no_matching_content)
+                } else {
+                    builder.setItems(labels.toTypedArray()) { _, index ->
+                        if (!isCurrent() || owner != scope || generation != expected) return@setItems
+                        if (index >= items.size) {
+                            val tag = related[index - items.size]
+                            showTagCombination(title, selection, tag)
+                        } else {
+                            val item = items[index]
+                            if (TagCollector.safePage(item.contentUrl, item.contentKey)) {
+                                org.schabi.newpipe.util.NavigationHelper.openVideoDetailFragment(
+                                    requireContext(),
+                                    requireActivity().supportFragmentManager,
+                                    scope.serviceId,
+                                    item.contentUrl,
+                                    item.title,
+                                    null,
+                                    false
+                                )
+                            }
+                        }
+                    }
+                }
+                if (items.size == 100 || previous.isNotEmpty()) {
+                    builder.setNeutralButton(R.string.tags_pages) { _, _ ->
+                        if (!isCurrent() || owner != scope) return@setNeutralButton
+                        val actions = mutableListOf<String>()
+                        val cursors = mutableListOf<List<String?>>()
+                        if (previous.isNotEmpty()) {
+                            actions.add(getString(R.string.tags_previous_page))
+                            cursors.add(previous.dropLast(1))
+                        }
+                        if (items.size == 100) {
+                            actions.add(getString(R.string.tags_next_page))
+                            cursors.add(previous + items.last().contentKey)
+                        }
+                        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tags_pages)
+                            .setItems(actions.toTypedArray()) { _, index ->
+                                if (generation == expected) browseTagContent(title, selection, cursors[index])
+                            }.setNegativeButton(R.string.cancel, null).show()
+                    }
+                }
+                contentDialog = builder.show()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                if (generation == expected) status?.setText(R.string.tags_load_failed)
+            }
+        }
+    }
+
+    private fun showTagCombination(title: String, selection: LocalTagSelection, related: CollectedTag) {
+        if (!isCurrent()) return
+        val expected = generation
+        val labels = listOf(
+            R.string.tags_open_related,
+            R.string.tags_match_all,
+            R.string.tags_match_any,
+            R.string.tags_exclude_related
+        ).map { getString(it) }
+        contentDialog = MaterialAlertDialogBuilder(requireContext()).setTitle(related.label)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (generation != expected || !isCurrent()) return@setItems
+                val next = when (which) {
+                    0 -> LocalTagSelection(setOf(related.tagKey))
+
+                    1, 2 -> {
+                        if (selection.include.size >= 8) return@setItems
+                        selection.copy(
+                            include = selection.include + related.tagKey,
+                            requireAll = which == 1
+                        )
+                    }
+
+                    else -> {
+                        if (selection.exclude.size >= 8) return@setItems
+                        selection.copy(exclude = selection.exclude + related.tagKey)
+                    }
+                }
+                browseTagContent(if (which == 0) related.label else title, next, emptyList())
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private inner class ChipsAdapter : RecyclerView.Adapter<ChipsAdapter.Holder>() {
