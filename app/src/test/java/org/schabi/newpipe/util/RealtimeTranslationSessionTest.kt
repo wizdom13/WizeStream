@@ -188,6 +188,24 @@ class RealtimeTranslationSessionTest {
     }
 
     @Test
+    fun retainVisibleTextsCancelsOldWorkWithoutClearingSharedCache() {
+        val h = Harness()
+        h.offer("cached")
+        h.finish("translation")
+        h.offer("obsolete")
+        val old = h.reads.last()
+        h.offer("also obsolete")
+        h.offer("visible")
+        h.session.retainPendingTexts(setOf("visible"))
+        assertTrue(old.disposable.isDisposed())
+        assertEquals("visible", h.reads.last().text)
+        assertEquals(0, h.session.pendingCount)
+        old.callback("stale")
+        assertEquals("obsolete", h.session.displayText("obsolete"))
+        assertEquals("translation", h.session.displayText("cached"))
+    }
+
+    @Test
     fun duplicatePendingOffersKeepTheLongestUsefulDeadline() {
         val h = Harness()
         h.offer("active")

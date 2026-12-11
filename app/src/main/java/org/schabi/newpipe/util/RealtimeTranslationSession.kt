@@ -71,6 +71,15 @@ internal class RealtimeTranslationSession(
         startNext()
     }
 
+    /** Keep cached translations, but stop work that is no longer visible on any caption track. */
+    fun retainPendingTexts(texts: Set<String>) {
+        refreshTarget()
+        if (closed) return
+        pending.keys.retainAll(texts)
+        if (active?.text?.let { it !in texts } == true) retireActive()
+        startNext()
+    }
+
     private fun refreshTarget() {
         val current = targetKey()
         if (current != target) {

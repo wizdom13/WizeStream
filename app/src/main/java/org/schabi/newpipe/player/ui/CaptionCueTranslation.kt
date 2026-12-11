@@ -35,6 +35,7 @@ internal class CaptionCueTranslation(
         val active = session ?: return cues
         if (current[track] != cues) {
             current[track] = cues.toList()
+            retainVisibleTexts(active)
             val deadline = now() + RealtimeTranslationSession.MAX_REQUEST_MS
             cues.forEach { cue ->
                 cue.text?.toString()?.let { active.offer(it, deadline) }
@@ -50,6 +51,12 @@ internal class CaptionCueTranslation(
 
     fun clearTrack(track: Track) {
         current.remove(track)
+        session?.let(::retainVisibleTexts)
+    }
+
+    private fun retainVisibleTexts(active: RealtimeTranslationSession) {
+        val texts = current.values.asSequence().flatten().mapNotNull { it.text?.toString() }.toSet()
+        active.retainPendingTexts(texts)
     }
 
     fun reset() {
