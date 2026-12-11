@@ -5,7 +5,7 @@
     android:title="@string/settings_category_debug_title">
 
     <SwitchPreferenceCompat
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="@string/allow_heap_dumping_key"
         android:summary="@string/enable_leak_canary_summary"
         android:title="@string/leakcanary"
