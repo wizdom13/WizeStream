@@ -254,9 +254,17 @@ public final class ExtractorHelper {
                                                    final boolean forceLoad) {
         checkServiceId(serviceId);
         final ExtractionPrivacyScope scope = ExtractionPrivacyScope.capture();
+        final org.schabi.newpipe.local.tags.TagCollector.Admission admission =
+                org.schabi.newpipe.local.tags.TagCollector.capture(App.getInstance(), serviceId);
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.STREAM,
                 Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
-                        .scopedCall(serviceId, () -> getStreamInfoFromNetwork(serviceId, url))))
+                        .scopedCall(serviceId, () -> getStreamInfoFromNetwork(serviceId, url)))
+                        .doOnSuccess(info -> {
+                            if (ExtractionPrivacyScope.current(scope)) {
+                                org.schabi.newpipe.local.tags.TagCollector.remember(
+                                        App.getInstance(), admission, info);
+                            }
+                        }))
                 .doOnSuccess(info -> org.schabi.newpipe.local.feed.FeedDurationCache.remember(
                         info, scope));
     }
