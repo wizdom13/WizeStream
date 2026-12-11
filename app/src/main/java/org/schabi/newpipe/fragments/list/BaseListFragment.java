@@ -69,6 +69,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
 
     private boolean useDefaultStateSaving = true;
     private boolean commentTextSizeUpdatePending = false;
+    private boolean reloadOnResume = false;
     private int updateFlags = 0;
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -137,6 +138,10 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         if (commentTextSizeUpdatePending) {
             applyPendingCommentTextSizeUpdate();
         }
+        if (reloadOnResume) {
+            reloadOnResume = false;
+            reloadContent();
+        }
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -193,13 +198,17 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     }
 
     private void restoreFocus(final Integer position) {
-        if (position == null || position < 0) {
+        final RecyclerView owner = itemsList;
+        if (position == null || position < 0 || owner == null) {
             return;
         }
 
-        itemsList.post(() -> {
+        owner.post(() -> {
+            if (itemsList != owner) {
+                return;
+            }
             final RecyclerView.ViewHolder focusedHolder =
-                    itemsList.findViewHolderForAdapterPosition(position);
+                    owner.findViewHolderForAdapterPosition(position);
 
             if (focusedHolder != null) {
                 focusedHolder.itemView.requestFocus();
@@ -277,9 +286,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         refreshItemViewMode();
 
         final Supplier<View> listHeaderSupplier = getListHeaderSupplier();
-        if (listHeaderSupplier != null) {
-            infoListAdapter.setHeaderSupplier(listHeaderSupplier);
-        }
+        infoListAdapter.setHeaderSupplier(listHeaderSupplier);
 
         itemsList.setAdapter(infoListAdapter);
     }
@@ -474,8 +481,10 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         if (DEBUG) {
             Log.d(TAG, "useNormalItemListScrollListener called");
         }
-        itemsList.clearOnScrollListeners();
-        itemsList.addOnScrollListener(new DefaultItemListOnScrolledDownListener());
+        if (itemsList != null) {
+            itemsList.clearOnScrollListeners();
+            itemsList.addOnScrollListener(new DefaultItemListOnScrolledDownListener());
+        }
     }
 
     /**
@@ -498,6 +507,9 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     protected void useInitialItemListLoadScrollListener() {
         if (DEBUG) {
             Log.d(TAG, "useInitialItemListLoadScrollListener called");
+        }
+        if (itemsList == null) {
+            return;
         }
         itemsList.clearOnScrollListeners();
         itemsList.addOnScrollListener(new DefaultItemListOnScrolledDownListener() {
@@ -660,7 +672,26 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
             streamSelection.destroy();
             streamSelection = null;
         }
+        if (itemsList != null) {
+            itemsList.clearOnScrollListeners();
+            itemsList.setAdapter(null);
+            itemsList = null;
+        }
+        // Retain only the list's model for back-stack restoration, not its old header or rows.
+        if (infoListAdapter != null) {
+            infoListAdapter.setHeaderSupplier(null);
+            infoListAdapter.setStreamRowListener(null, null);
+        }
         super.onDestroyView();
+    }
+
+    @Override
+    public void reloadContent() {
+        if (itemsList == null) {
+            reloadOnResume = true;
+            return;
+        }
+        super.reloadContent();
     }
 
     protected abstract void loadMoreItems();
@@ -674,26 +705,36 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     @Override
     public void showLoading() {
         super.showLoading();
-        animateHideRecyclerViewAllowingScrolling(itemsList);
+        if (itemsList != null) {
+            animateHideRecyclerViewAllowingScrolling(itemsList);
+        }
     }
 
     @Override
     public void hideLoading() {
         super.hideLoading();
-        animate(itemsList, true, 300);
+        if (itemsList != null) {
+            animate(itemsList, true, 300);
+        }
     }
 
     @Override
     public void showEmptyState() {
         super.showEmptyState();
         showListFooter(false);
-        animateHideRecyclerViewAllowingScrolling(itemsList);
+        if (itemsList != null) {
+            animateHideRecyclerViewAllowingScrolling(itemsList);
+        }
     }
 
     @Override
     public void showListFooter(final boolean show) {
-        itemsList.post(() -> {
-            if (infoListAdapter != null && itemsList != null) {
+        final RecyclerView owner = itemsList;
+        if (owner == null) {
+            return;
+        }
+        owner.post(() -> {
+            if (itemsList == owner && infoListAdapter != null) {
                 infoListAdapter.showFooter(show);
             }
         });
@@ -708,7 +749,9 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     public void handleError() {
         super.handleError();
         showListFooter(false);
-        animateHideRecyclerViewAllowingScrolling(itemsList);
+        if (itemsList != null) {
+            animateHideRecyclerViewAllowingScrolling(itemsList);
+        }
     }
 
     @Override
