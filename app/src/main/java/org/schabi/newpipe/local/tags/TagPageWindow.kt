@@ -2,8 +2,8 @@
 package org.schabi.newpipe.local.tags
 
 /** Logical list with bounded hydrated pages. A changed anchor requires a new generation. */
-internal class TagPageWindow {
-    private data class Anchor(val first: String, val last: String, val size: Int)
+internal class TagPageWindow(private val sort: TagSort = TagSort.ALPHABETICAL) {
+    private data class Anchor(val first: CollectedTag, val last: CollectedTag, val size: Int)
     private val anchors = ArrayList<Anchor>()
     private val pages = LinkedHashMap<Int, List<CollectedTag>>(4, 0.75f, true)
     var exhausted = false
@@ -13,14 +13,14 @@ internal class TagPageWindow {
     val nextPage: Int get() = anchors.size
     val retainedPages: Int get() = pages.size
 
-    fun after(page: Int): String? = if (page == 0) null else anchors[page - 1].last
+    fun after(page: Int): CollectedTag? = if (page == 0) null else anchors[page - 1].last
     fun hasPage(page: Int): Boolean = pages.containsKey(page)
     fun item(position: Int): CollectedTag? = pages[position / PAGE]?.getOrNull(position % PAGE)
 
     fun accept(page: Int, rows: List<CollectedTag>): Boolean {
         require(page in 0..anchors.size && rows.size <= PAGE)
-        if (rows.zipWithNext().any { (a, b) -> a.tagKey >= b.tagKey } ||
-            rows.firstOrNull()?.let { first -> after(page)?.let { first.tagKey <= it } } == true
+        if (rows.zipWithNext().any { (a, b) -> sort.compare(a, b) >= 0 } ||
+            rows.firstOrNull()?.let { first -> after(page)?.let { sort.compare(it, first) >= 0 } } == true
         ) {
             return false
         }
@@ -30,10 +30,10 @@ internal class TagPageWindow {
                 exhausted = true
                 return true
             }
-            anchors.add(Anchor(rows.first().tagKey, rows.last().tagKey, rows.size))
+            anchors.add(Anchor(rows.first(), rows.last(), rows.size))
             if (rows.size < PAGE || size >= TagObservationDao.MAX_OBSERVATIONS) exhausted = true
         } else {
-            if (rows.isEmpty() || anchors[page] != Anchor(rows.first().tagKey, rows.last().tagKey, rows.size)) return false
+            if (rows.isEmpty() || anchors[page] != Anchor(rows.first(), rows.last(), rows.size)) return false
         }
         pages[page] = rows.toList()
         while (pages.size > MAX_RETAINED) pages.remove(pages.keys.first())
