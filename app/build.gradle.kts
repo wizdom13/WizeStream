@@ -184,6 +184,10 @@ configure<ApplicationExtension> {
             assets.directories += "$buildDir/generated/plugin-test-assets"
             jniLibs.directories += "$buildDir/generated/native-mp3-probe/jniLibs"
         }
+        if (!pluginCompatibilityTest) {
+            // Keep heap-analysis test code and dependencies out of the minified compatibility APK.
+            getByName("androidTest").java.srcDir("src/leakTest/java")
+        }
         if (pluginCompatibilityTest) {
             // Common Android test sources reference these theme fixtures during compilation.
             getByName("pluginCompatibility").res.srcDir("src/debug/res")
@@ -551,4 +555,7 @@ dependencies {
     androidTestImplementation(libs.androidx.runner)
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.assertj.core)
+    if (!pluginCompatibilityTest) {
+        androidTestImplementation(libs.squareup.leakcanary.instrumentation)
+    }
 }
