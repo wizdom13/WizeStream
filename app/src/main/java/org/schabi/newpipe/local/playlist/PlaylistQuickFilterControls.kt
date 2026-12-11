@@ -10,13 +10,7 @@ internal object PlaylistQuickFilterControls {
         fun changed(enabled: Boolean)
     }
 
-    private fun header(binding: FragmentPlaylistBinding) = ListControlsHeader(
-        binding.historyQuickFiltersPanel,
-        binding.historyQuickFiltersEnabled,
-        binding.historyQuickFiltersExpand,
-        binding.streamFilterChips,
-        collapseRowsOnly = true
-    )
+    private fun header(binding: FragmentPlaylistBinding) = ListControlsHeader.of(binding.listControls, collapseRowsOnly = true)
 
     @JvmStatic
     fun effectiveSelection(saved: String, enabled: Boolean): String = ListControlsHeader.effectiveSelection(saved, enabled)

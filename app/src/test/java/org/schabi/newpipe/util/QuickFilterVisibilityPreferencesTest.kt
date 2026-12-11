@@ -60,4 +60,22 @@ class QuickFilterVisibilityPreferencesTest {
         QuickFilterVisibilityPreferences.setHistoryCollapsed(context, profile, false)
         assertFalse(QuickFilterVisibilityPreferences.historyCollapsed(context, profile))
     }
+
+    @Test
+    fun remotePresentationIsScopedByProfileServiceAndSurfaceAndPrivateChangesAreTransient() {
+        val profile = ProfileManager.getActiveProfileId(context)
+        QuickFilterVisibilityPreferences.setRemoteCollapsed(context, profile, 0, false, true)
+        assertTrue(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, false))
+        assertFalse(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, true))
+        assertFalse(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 1, false))
+        IncognitoMode.setEnabled(context, true)
+        try {
+            QuickFilterVisibilityPreferences.setRemoteCollapsed(context, profile, 0, false, false)
+            assertTrue(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, false))
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+        }
+        QuickFilterVisibilityPreferences.clearProfile(context, profile)
+        assertFalse(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, false))
+    }
 }

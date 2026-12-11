@@ -82,6 +82,7 @@ import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.PlayButtonHelper;
+import org.schabi.newpipe.util.ListControlsHeader;
 import org.schabi.newpipe.util.QuickFilterVisibilityPreferences;
 import org.schabi.newpipe.util.StreamFilterControls;
 import org.schabi.newpipe.util.StreamFilterSelection;
@@ -233,7 +234,11 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         fastScroller = org.schabi.newpipe.local.history.ListFastScroller.attach(itemsList);
         setTitle(name);
         quickFilterBinding = FragmentPlaylistBinding.bind(rootView);
-        streamFilterBinding = quickFilterBinding.streamFilterChips;
+        streamFilterBinding = quickFilterBinding.listControls.streamFilterChips;
+        ListControlsHeader.setSortVisible(quickFilterBinding.listControls, true);
+        quickFilterBinding.listControls.sortButton
+                .setOnClickListener(v -> showPlaylistSortDialog());
+        updatePlaylistSortHeader();
         bindStreamFilterControls();
     }
 
@@ -868,7 +873,18 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         return LocalPlaylistFiltering.isActive(contextualSearchQuery, effectiveStreamFilters());
     }
 
+    private void updatePlaylistSortHeader() {
+        if (quickFilterBinding == null) {
+            return;
+        }
+        final String label = getResources().getStringArray(R.array.local_playlist_sort_entries)
+                [LocalPlaylistSortMode.fromName(playlistSortName).ordinal()];
+        ListControlsHeader.setSortLabel(quickFilterBinding.listControls, label,
+                getString(R.string.playlist_sort_content_description, label));
+    }
+
     private void applyPlaylistSearch() {
+        updatePlaylistSortHeader();
         if (itemListAdapter == null) {
             return;
         }
@@ -1263,6 +1279,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                     playlistSortName = LocalPlaylistEditOrder.afterMove(requireContext(),
                             playlistProfileId, playlistId, unfilteredItems,
                             itemListAdapter.getItemsList(), playlistSortName, move);
+                    updatePlaylistSortHeader();
                     debounceSaver.setHasChangesToSave();
                 }
                 return isSwapped;

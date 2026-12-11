@@ -30,6 +30,16 @@ object QuickFilterVisibilityPreferences {
         setCollapsed(context, profileId, playlistKey(profileId, playlistId), collapsed)
     }
 
+    private fun remoteKey(profileId: String, serviceId: Int, channel: Boolean) = "$profileId:remote:$serviceId:${if (channel) "channel" else "playlist"}"
+
+    @JvmStatic
+    fun remoteCollapsed(context: Context, profileId: String, serviceId: Int, channel: Boolean): Boolean = preferences(context).getBoolean(remoteKey(profileId, serviceId, channel), false)
+
+    @JvmStatic
+    fun setRemoteCollapsed(context: Context, profileId: String, serviceId: Int, channel: Boolean, collapsed: Boolean) {
+        setCollapsed(context, profileId, remoteKey(profileId, serviceId, channel), collapsed)
+    }
+
     private fun setCollapsed(context: Context, profileId: String, key: String, collapsed: Boolean) {
         if (IncognitoMode.isEnabled(context) || ProfileManager.getActiveProfileId(context) != profileId) {
             return

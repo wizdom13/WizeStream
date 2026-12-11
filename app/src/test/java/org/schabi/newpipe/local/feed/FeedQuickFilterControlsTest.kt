@@ -46,31 +46,31 @@ class FeedQuickFilterControlsTest {
         val state = FeedQuickFilterState(preferences, profile, -1)
         val applied = mutableListOf<String>()
         var selectionChanges = 0
-        StreamFilterControls.bind(binding.streamFilterChips, selection, true) { selectionChanges++ }
+        StreamFilterControls.bind(binding.listControls.streamFilterChips, selection, true) { selectionChanges++ }
         FeedQuickFilterControls.bind(binding, state) { applied += state.selection(selection).encode() }
 
-        binding.feedQuickFiltersExpand.performClick()
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertTrue(state.collapsed)
-        assertEquals(View.GONE, binding.streamFilterChips.root.visibility)
-        assertTrue(binding.feedQuickFiltersPanel.isVisible)
+        assertEquals(View.GONE, binding.listControls.streamFilterChips.root.visibility)
+        assertTrue(binding.listControls.root.isVisible)
         assertEquals(selection, state.selection(selection).encode())
         assertTrue(applied.isEmpty())
-        assertEquals(context.getString(R.string.feed_quick_filters_expand), binding.feedQuickFiltersExpand.contentDescription)
+        assertEquals(context.getString(R.string.feed_quick_filters_expand), binding.listControls.historyQuickFiltersExpand.contentDescription)
 
-        binding.feedQuickFiltersEnabled.performClick()
+        binding.listControls.historyQuickFiltersEnabled.performClick()
         assertFalse(state.enabled)
         assertEquals(listOf(""), applied)
-        assertEquals(View.GONE, binding.streamFilterChips.root.visibility)
-        binding.feedQuickFiltersExpand.performClick()
+        assertEquals(View.GONE, binding.listControls.streamFilterChips.root.visibility)
+        binding.listControls.historyQuickFiltersExpand.performClick()
         assertFalse(state.collapsed)
-        assertTrue(binding.streamFilterChips.root.isVisible)
-        val selectedChips = listOf(binding.streamFilterChips.filterVideos, binding.streamFilterChips.filterWatched, binding.streamFilterChips.filterDownloaded)
+        assertTrue(binding.listControls.streamFilterChips.root.isVisible)
+        val selectedChips = listOf(binding.listControls.streamFilterChips.filterVideos, binding.listControls.streamFilterChips.filterWatched, binding.listControls.streamFilterChips.filterDownloaded)
         selectedChips.forEach {
             assertTrue(it.isChecked)
             assertFalse(it.isEnabled)
         }
 
-        binding.feedQuickFiltersEnabled.performClick()
+        binding.listControls.historyQuickFiltersEnabled.performClick()
         assertTrue(state.enabled)
         assertEquals(listOf("", selection), applied)
         selectedChips.forEach {
@@ -89,22 +89,22 @@ class FeedQuickFilterControlsTest {
             if (collapsed) state.toggleCollapsed()
             state.enabled = false
             var filterChanges = 0
-            StreamFilterControls.bind(binding.streamFilterChips, selection, true) { }
+            StreamFilterControls.bind(binding.listControls.streamFilterChips, selection, true) { }
             FeedQuickFilterControls.bind(binding, state) { filterChanges++ }
 
             binding.refreshProgressContainer.isVisible = true
             FeedQuickFilterControls.update(binding, state)
-            assertFalse(binding.feedQuickFiltersPanel.isVisible)
-            assertFalse(binding.streamFilterChips.root.isVisible)
+            assertFalse(binding.listControls.root.isVisible)
+            assertFalse(binding.listControls.streamFilterChips.root.isVisible)
             binding.refreshProgressContainer.isVisible = false
             FeedQuickFilterControls.update(binding, state)
 
-            assertTrue(binding.feedQuickFiltersPanel.isVisible)
-            assertEquals(!collapsed, binding.streamFilterChips.root.isVisible)
+            assertTrue(binding.listControls.root.isVisible)
+            assertEquals(!collapsed, binding.listControls.streamFilterChips.root.isVisible)
             assertEquals(collapsed, state.collapsed)
-            assertFalse(binding.feedQuickFiltersEnabled.isChecked)
-            assertTrue(binding.streamFilterChips.filterDownloaded.isChecked)
-            assertFalse(binding.streamFilterChips.filterDownloaded.isEnabled)
+            assertFalse(binding.listControls.historyQuickFiltersEnabled.isChecked)
+            assertTrue(binding.listControls.streamFilterChips.filterDownloaded.isChecked)
+            assertFalse(binding.listControls.streamFilterChips.filterDownloaded.isEnabled)
             assertEquals(0, filterChanges)
         }
     }
@@ -117,13 +117,13 @@ class FeedQuickFilterControlsTest {
         val saved = Bundle().also(state::save)
         val restored = FeedQuickFilterState(preferences, profile, -1, saved)
         val binding = binding()
-        StreamFilterControls.bind(binding.streamFilterChips, selection, true) { }
+        StreamFilterControls.bind(binding.listControls.streamFilterChips, selection, true) { }
         FeedQuickFilterControls.bind(binding, restored) { }
         assertTrue(restored.collapsed)
         assertFalse(restored.enabled)
-        assertFalse(binding.streamFilterChips.root.isVisible)
-        assertFalse(binding.feedQuickFiltersEnabled.isChecked)
-        assertTrue(binding.streamFilterChips.filterDownloaded.isChecked)
+        assertFalse(binding.listControls.streamFilterChips.root.isVisible)
+        assertFalse(binding.listControls.historyQuickFiltersEnabled.isChecked)
+        assertTrue(binding.listControls.streamFilterChips.filterDownloaded.isChecked)
 
         val freshSession = FeedQuickFilterState(preferences, profile, -1)
         assertTrue(freshSession.enabled)
@@ -132,7 +132,7 @@ class FeedQuickFilterControlsTest {
             assertTrue(other.enabled)
             assertFalse(other.collapsed)
         }
-        binding.feedQuickFiltersEnabled.performClick()
+        binding.listControls.historyQuickFiltersEnabled.performClick()
         assertEquals(selection, restored.selection(selection).encode())
         assertEquals(selection, preferences.getString(FeedFragment.streamFilterPreferenceKey(-1), null))
     }
