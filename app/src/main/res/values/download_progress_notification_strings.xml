@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="download_progress_active_count">
+        <item quantity="one">%d active download</item>
+        <item quantity="other">%d active downloads</item>
+    </plurals>
+    <string name="download_progress_preparing">Preparing download</string>
+    <string name="download_progress_bytes">%1$s / %2$s (estimated)</string>
+    <string name="download_progress_percent">%d%%</string>
+    <string name="download_progress_eta">%s remaining (estimated)</string>
+</resources>
