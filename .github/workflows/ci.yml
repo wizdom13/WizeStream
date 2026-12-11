@@ -184,7 +184,8 @@ jobs:
   test-android:
     needs: build-and-test-jvm
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # API 35 runs the full suite; retain a bounded extra budget for setup and reports.
+    timeout-minutes: ${{ matrix.api-level == 35 && 40 || 30 }}
     strategy:
       # Keep platform failures from cancelling coverage on the other Android versions.
       fail-fast: false
@@ -308,6 +309,8 @@ jobs:
 
       - name: Run Android tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CONNECTED_TEST_TIMEOUT: ${{ matrix.api-level == 35 && '30m' || '20m' }}
         with:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target }}
