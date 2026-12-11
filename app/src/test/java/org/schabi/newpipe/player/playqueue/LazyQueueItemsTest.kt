@@ -113,6 +113,57 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun restoredDiskQueueKeepsLaterHistoryAppendsLazy() {
+        for (shuffled in listOf(false, true)) {
+            val queue = LocalMediaPlayQueue(seeds(3), 1)
+            queue.setRecovery(1, 4321)
+            if (shuffled) queue.shuffle()
+            val bytes = ByteArrayOutputStream().also { output ->
+                ObjectOutputStream(output).use { LazyQueueItems.writeForStateCache(it, queue) }
+            }.toByteArray()
+            val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use {
+                it.readObject() as LocalMediaPlayQueue
+            }
+            val selected = requireNotNull(restored.item)
+            val view = restored.streams
+            val incoming = seeds(10_000)
+            val source = LocalMediaPlayQueue(incoming, 5_000)
+            source.setRecovery(5_000, 1234)
+
+            restored.append(source.streams)
+
+            assertEquals(10_003, view.size)
+            assertSame(selected, restored.item)
+            assertEquals(4321L, selected.recoveryPosition)
+            assertEquals(1, incoming.materializedCount())
+            if (shuffled) restored.unshuffle()
+            assertEquals(1, restored.index)
+            assertSame(selected, restored.item)
+            assertSame(source.item, restored.getItem(5_003))
+            assertEquals(1234L, restored.getItem(5_003)?.recoveryPosition)
+            assertEquals(1, incoming.materializedCount())
+        }
+    }
+
+    @Test
+    fun compactQueueRestoreKeepsSharedDormantSlotsAcrossShuffleOrders() {
+        val queue = LocalMediaPlayQueue(seeds(10_000), 5_000)
+        queue.shuffle()
+        val bytes = ByteArrayOutputStream().also { output ->
+            ObjectOutputStream(output).use { LazyQueueItems.writeForMemoryCache(it, queue) }
+        }.toByteArray()
+        val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use {
+            it.readObject() as LocalMediaPlayQueue
+        }
+        val selected = requireNotNull(restored.item)
+        val another = requireNotNull(restored.getItem(1))
+        restored.unshuffle()
+        assertSame(selected, restored.item)
+        assertEquals(5_000, restored.index)
+        assertSame(another, restored.getItem(restored.indexOf(another)))
+    }
+
+    @Test
     fun publicQueueViewAndLocalMediaCheckDoNotHydrateDormantItems() {
         val items = seeds(10_000)
         val queue = LocalMediaPlayQueue(items, 5_000)
