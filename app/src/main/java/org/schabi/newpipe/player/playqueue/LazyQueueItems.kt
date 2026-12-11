@@ -4,6 +4,7 @@ package org.schabi.newpipe.player.playqueue
 import java.io.ObjectOutputStream
 import java.io.Serializable
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.RandomAccess
 
 /**
@@ -27,6 +28,14 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             item = value
             seed = null
             return value
+        }
+
+        /** Preserve graph identity without permanently hydrating a dormant slot. */
+        @Synchronized
+        fun snapshot(snapshots: IdentityHashMap<Slot, PlayQueueItem>): PlayQueueItem {
+            snapshots[this]?.let { return it }
+            item?.let { return it }
+            return checkNotNull(seed).materialize().also { snapshots[this] = it }
         }
 
         @Synchronized
@@ -105,7 +114,7 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         override fun lastIndexOf(element: PlayQueueItem): Int = items.lastIndexOf(element)
 
         @Suppress("unused")
-        private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else Collections.unmodifiableList(ArrayList(items))
+        private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else Collections.unmodifiableList(items.persistentItems())
     }
 
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
@@ -120,9 +129,14 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
     internal fun materializedCount(): Int = slots.count { it.isMaterialized() }
 
+    private fun persistentItems(): ArrayList<PlayQueueItem> {
+        val snapshots = stateCacheSnapshots.get() ?: return ArrayList(this)
+        return ArrayList<PlayQueueItem>(size).apply { slots.forEach { add(it.snapshot(snapshots)) } }
+    }
+
     /** Persistent serialization retains the existing ArrayList wire format. */
     @Suppress("unused")
-    private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else ArrayList(this)
+    private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else persistentItems()
 
     /** Accumulates bounded pages directly into the final slots, without a second full seed list. */
     internal class SeedBuilder(expectedSize: Int) {
@@ -142,6 +156,7 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
 
     companion object {
         private val compactCacheCopy = ThreadLocal<Boolean>()
+        private val stateCacheSnapshots = ThreadLocal<IdentityHashMap<Slot, PlayQueueItem>>()
 
         /** Copy queue ordering without materializing an existing lazy public view. */
         @JvmStatic
@@ -191,6 +206,21 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             is ReadOnly -> items.items.slots.any { it.isLocalMedia() }
             is LazyQueueItems -> items.slots.any { it.isLocalMedia() }
             else -> items.any { it.isLocalMedia }
+        }
+
+        /**
+         * Write one complete disk-state graph using the legacy list format. Detached
+         * items are shared across shuffled, original and public views for this write only.
+         */
+        @JvmStatic
+        fun writeForStateCache(output: ObjectOutputStream, value: Serializable) {
+            val previous = stateCacheSnapshots.get()
+            stateCacheSnapshots.set(IdentityHashMap())
+            try {
+                output.writeObject(value)
+            } finally {
+                if (previous == null) stateCacheSnapshots.remove() else stateCacheSnapshots.set(previous)
+            }
         }
 
         /** Only SerializedCache's process-local deep copy may keep unmaterialized seeds. */
