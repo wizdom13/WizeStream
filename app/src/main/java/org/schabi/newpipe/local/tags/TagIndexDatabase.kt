@@ -2,7 +2,6 @@
 package org.schabi.newpipe.local.tags
 
 import android.content.Context
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -10,9 +9,11 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
 
 /** Rebuildable observations only. Favorites, follows and user presets must not live here. */
 @Entity(
@@ -132,6 +133,12 @@ abstract class TagObservationDao {
         after: String?,
         limit: Int
     ): List<CollectedTag>
+
+    @RawQuery
+    internal abstract fun filteredPage(query: SupportSQLiteQuery): List<CollectedTag>
+
+    @RawQuery
+    internal abstract fun facetValues(query: SupportSQLiteQuery): List<TagFacetValue>
 
     @Transaction
     open fun observe(rows: List<TagObservation>, cutoff: Long, budget: Int) {
