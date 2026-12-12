@@ -32,4 +32,9 @@ adb logcat -b main -b system -b crash -v threadtime -s \
 LOGCAT_PID=$!
 # Leave time for logs and reports before the enclosing CI job expires.
 # Only the full API 35 suite needs the longer connected-test budget.
-timeout --signal=TERM --kill-after=30s "${CONNECTED_TEST_TIMEOUT:-20m}" "$ROOT_DIR/scripts/build.sh" connected "$@"
+# Match the JVM and plugin qualification jobs: package the growing APK with a
+# bounded worker pool and a 4 GiB Gradle heap, not the local 2 GiB default.
+timeout --signal=TERM --kill-after=30s "${CONNECTED_TEST_TIMEOUT:-20m}" \
+    "$ROOT_DIR/scripts/build.sh" connected --max-workers=2 \
+    '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED' \
+    "$@"
