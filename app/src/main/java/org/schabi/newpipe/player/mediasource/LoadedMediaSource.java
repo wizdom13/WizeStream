@@ -1,8 +1,10 @@
 package org.schabi.newpipe.player.mediasource;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.WrappingMediaSource;
 
@@ -36,6 +38,7 @@ public class LoadedMediaSource extends WrappingMediaSource implements ManagedMed
         this.stream = stream;
         this.expireTimestamp = expireTimestamp;
 
+        // Keep the public logical item contract used by live refresh and downloaded-copy policy.
         this.mediaItem = tag.withExtras(this).asMediaItem();
     }
 
@@ -55,6 +58,25 @@ public class LoadedMediaSource extends WrappingMediaSource implements ManagedMed
     @Override
     public MediaItem getMediaItem() {
         return mediaItem;
+    }
+
+    @Nullable
+    @Override
+    public Timeline getInitialTimeline() {
+        final Timeline initialTimeline = super.getInitialTimeline();
+        return initialTimeline == null || !stream.isLocalMedia() ? initialTimeline
+                : new ManagedSourceTimeline(initialTimeline, mediaItem);
+    }
+
+    @Override
+    protected void onChildSourceInfoRefreshed(@NonNull final Timeline newTimeline) {
+        // The observed learning failure uses direct local media. Keep remote, live, and
+        // downloaded-copy timelines unchanged until their ownership contracts are qualified.
+        if (stream.isLocalMedia()) {
+            refreshSourceInfo(new ManagedSourceTimeline(newTimeline, mediaItem));
+        } else {
+            super.onChildSourceInfoRefreshed(newTimeline);
+        }
     }
 
     @Override
