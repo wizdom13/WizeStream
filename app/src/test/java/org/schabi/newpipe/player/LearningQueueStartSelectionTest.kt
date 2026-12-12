@@ -28,6 +28,7 @@ class LearningQueueStartSelectionTest {
         assertTrue(start.acceptsEngine(queue, 1, selected, false) { it === selected })
         assertFalse(start.acceptsIndex(queue, 0))
         assertTrue(start.acceptsEngine(queue, 1, selected, true) { it === selected })
+        assertEquals("selected engine ready", start.lastRetirement)
         assertSame(selected, queue.item)
         assertEquals(42_000L, selected.recoveryPosition)
         assertTrue(start.acceptsIndex(queue, 0))
@@ -47,10 +48,54 @@ class LearningQueueStartSelectionTest {
         start.begin(queue)
         val replacement = course(0)
         assertTrue(start.acceptsEngine(replacement, 0, replacement.item, true) { error("No pending selection") })
+        assertEquals("queue replaced", start.lastRetirement)
         assertTrue(start.acceptsIndex(queue, 1))
         start.begin(queue)
+        assertEquals(null, start.lastRetirement)
+        start.clear("explicit stop")
         start.clear()
+        assertEquals("explicit stop", start.lastRetirement)
         assertTrue(start.acceptsIndex(queue, 0))
+    }
+
+    @Test
+    fun idlePreparationRequiresTheExactPendingLessonAndCanBeTakenOnlyOnce() {
+        val start = LearningQueueStartSelection()
+        val queue = course(1)
+        val selected = queue.item!!
+        val replacement = course(1)
+        start.begin(queue)
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+        start.armIdlePreparation(queue)
+
+        assertFalse(start.takeIdlePreparation(replacement, 1, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 0, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, queue.getItem(0), true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, false) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { false })
+        assertTrue(start.takeIdlePreparation(queue, 1, selected, true) { it === selected })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+    }
+
+    @Test
+    fun readinessErrorOrExplicitStopRetiresTheIdlePreparation() {
+        val start = LearningQueueStartSelection()
+        val queue = course(1)
+        val selected = queue.item!!
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        start.cancelIdlePreparation()
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        start.clear()
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        assertTrue(start.acceptsEngine(queue, 1, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
     }
 
     @Test

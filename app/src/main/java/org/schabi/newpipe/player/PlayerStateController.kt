@@ -85,7 +85,9 @@ internal class PlayerStateController(
         if (currentState == Player.STATE_BLOCKED) {
             changeState(Player.STATE_BUFFERING)
         }
-        prepareQueueMediaSource(player.exoPlayer, mediaSource, player.playQueue)
+        val queue = player.playQueue
+        prepareQueueMediaSource(player.exoPlayer, mediaSource, queue)
+        player.learningQueueStart.armIdlePreparation(queue)
     }
 
     fun changeState(state: Int) {

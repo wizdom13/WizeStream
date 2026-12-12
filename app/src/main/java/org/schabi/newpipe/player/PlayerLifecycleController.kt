@@ -205,6 +205,7 @@ internal class PlayerLifecycleController(
     }
 
     fun smoothStopForImmediateReusing() {
+        player.cancelLearningQueueStart()
         player.exoPlayer.stop()
         setRecovery()
         player.UIs().call(PlayerUi::smoothStopForImmediateReusing)

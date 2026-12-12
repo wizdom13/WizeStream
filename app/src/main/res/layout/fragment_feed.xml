@@ -11,7 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
-        app:elevation="0dp">
+        app:elevation="0dp"
+        app:layout_behavior="org.schabi.newpipe.local.feed.FeedHeaderBehavior">
 
         <!-- Keep the update status, refresh progress and filters in one collapsible header. -->
         <LinearLayout
