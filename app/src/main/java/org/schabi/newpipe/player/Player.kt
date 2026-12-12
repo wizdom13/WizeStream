@@ -375,7 +375,7 @@ class Player(
     }
 
     fun clearExoPlayerForLifecycle() {
-        learningQueueStart.clear()
+        learningQueueStart.clear("engine released")
         metadataController.cancelOfflineSponsorBlock()
         streamController.onPlayerReleasing()
         media3ListenerController.clearVideoSize()
@@ -678,6 +678,7 @@ class Player(
     override fun onCues(cueGroup: CueGroup) = media3ListenerController.onCues(cueGroup)
 
     override fun onPlayerError(error: PlaybackException) {
+        learningQueueStart.cancelIdlePreparation()
         radioNowPlayingController.clearTrack()
         errorController.onPlayerError(error)
     }
@@ -784,6 +785,10 @@ class Player(
             seekToDefault()
         } else {
             saveStreamProgressState()
+        }
+        if (queue.index != index && queue.learningPlaylistContext != null) {
+            learningQueueStart.begin(queue)
+            learningQueueStart.armIdlePreparation(queue)
         }
         queue.index = index
         sleepTimerController.onQueueItemSelected(item)
@@ -986,6 +991,33 @@ class Player(
     fun setCurrentItemForPlaybackSynchronization(item: PlayQueueItem) {
         activeItem = item
         audioController.beginItem(item)
+    }
+
+    /** Called only after source/queue synchronization, never to restart a stopped service. */
+    internal fun recoverIdleLearningSelection() {
+        val engine = media3Player ?: return
+        if (isPlaybackBlockedByVpn()) return
+        if (learningQueueStart.takeIdlePreparation(
+                activePlayQueue,
+                engine.currentMediaItemIndex,
+                activeItem,
+                engine.playbackState == Media3Player.STATE_IDLE && engine.playerError == null
+            ) { item -> activeManagedSource()?.isStreamEqual(item) == true }
+        ) {
+            engine.prepare()
+        }
+    }
+
+    /** Explicit stop requests retire the pending startup before stopping the engine. */
+    fun cancelLearningQueueStart() {
+        if (org.schabi.newpipe.BuildConfig.DEBUG && learningQueueStart.isPending) {
+            val callers = Throwable().stackTrace.take(8).joinToString(" <- ") {
+                "${it.className}.${it.methodName}:${it.lineNumber}"
+            }
+            learningQueueStart.clear("explicit stop: $callers")
+        } else {
+            learningQueueStart.clear("explicit stop")
+        }
     }
 
     fun clearCurrentPlaybackForBlock() {
