@@ -43,6 +43,19 @@ public class YoutubeLockupUploadDateTest {
         assertNull(extractor.getUploadDate());
     }
 
+    @Test
+    public void missingOptionalUploaderMetadataDoesNotFailTheWholePlaylist() throws Exception {
+        final String json = "{\"contentId\":\"missing-uploader\","
+                + "\"contentImage\":{\"thumbnailViewModel\":{}},"
+                + "\"metadata\":{\"lockupMetadataViewModel\":{\"metadata\":{"
+                + "\"contentMetadataViewModel\":{\"metadataRows\":[]}}}}}";
+        final var extractor = new YoutubeLockupStreamInfoItemExtractor(
+                JsonParser.object().from(json), null);
+
+        assertEquals("", extractor.getUploaderName());
+        assertEquals("", extractor.getUploaderUrl());
+    }
+
     private YoutubeLockupStreamInfoItemExtractor extractor(final String text,
                                                            final String label) throws Exception {
         // Shape returned by the channel's richItemRenderer/lockupViewModel for RlHdsh4HtCQ.

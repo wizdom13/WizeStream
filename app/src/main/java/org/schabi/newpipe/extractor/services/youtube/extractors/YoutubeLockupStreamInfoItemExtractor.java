@@ -261,7 +261,7 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
             }
         }
 
-        throw new ParsingException("Could not get uploader name");
+        return "";
     }
 
     @Override
@@ -274,7 +274,7 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
             }
         }
 
-        throw new ParsingException("Could not get uploader url");
+        return "";
     }
 
     @Nullable

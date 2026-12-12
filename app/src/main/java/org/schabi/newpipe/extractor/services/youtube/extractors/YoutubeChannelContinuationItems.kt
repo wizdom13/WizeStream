@@ -44,8 +44,13 @@ object YoutubeChannelContinuationItems {
         }
         val candidates = matchingCommands.filter { !it.header && it.items.any(::hasListItem) }.ifEmpty {
             // A nonempty message/header update can legitimately finish a list. Preserve that
-            // empty result only after checking both command types for actual content.
+            // result only after checking both command types for actual content.
             matchingCommands.filter { it.items.isNotEmpty() }
+        }.ifEmpty {
+            // YouTube also returns an explicit empty continuation command when the selected
+            // list has reached its terminal page. Keep that terminal result instead of turning
+            // a successful refresh into a subscription failure.
+            matchingCommands.filter { !it.header }
         }
         if (candidates.mapNotNull { it.targetId }.distinct().size > 1) {
             throw ParsingException("YouTube channel continuation contains multiple list targets")
