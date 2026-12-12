@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.65.2 (`1065002`)
+
+- Add the candidate cached chronological feed for mixed subscription groups with bounded playlist refreshes and deduplication before pagination.
+
 ## WizeStream 1.65.1 (`1065001`)
 
 - Add the profile-scoped database foundation for bookmarked playlist membership in subscription groups; the management interface and combined feed are not yet enabled.

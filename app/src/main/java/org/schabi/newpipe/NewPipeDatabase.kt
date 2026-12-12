@@ -40,6 +40,7 @@ import org.schabi.newpipe.database.Migrations.MIGRATION_34_35
 import org.schabi.newpipe.database.Migrations.MIGRATION_35_36
 import org.schabi.newpipe.database.Migrations.MIGRATION_36_37
 import org.schabi.newpipe.database.Migrations.MIGRATION_37_38
+import org.schabi.newpipe.database.Migrations.MIGRATION_38_39
 import org.schabi.newpipe.database.Migrations.MIGRATION_3_4
 import org.schabi.newpipe.database.Migrations.MIGRATION_4_5
 import org.schabi.newpipe.database.Migrations.MIGRATION_5_6
@@ -95,7 +96,8 @@ object NewPipeDatabase {
             MIGRATION_34_35,
             MIGRATION_35_36,
             MIGRATION_36_37,
-            MIGRATION_37_38
+            MIGRATION_37_38,
+            MIGRATION_38_39
         ).build()
     }
 
