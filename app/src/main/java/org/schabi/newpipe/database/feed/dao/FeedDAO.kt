@@ -86,17 +86,9 @@ abstract class FeedDAO {
      */
     @Query(
         """
-        SELECT s.*, sst.progress_time
-        FROM streams s
-
-        LEFT JOIN stream_state sst
-        ON s.uid = sst.stream_id AND sst.profile_id = :profileId
-        
-        LEFT JOIN stream_history sh
-        ON s.uid = sh.stream_id AND sh.profile_id = :profileId
-        
-        INNER JOIN feed f
-        ON s.uid = f.stream_id
+        WITH memberships AS (
+        SELECT f.stream_id, f.first_discovered_at
+        FROM feed f
 
         INNER JOIN subscriptions sub
         ON sub.uid = f.subscription_id
@@ -132,6 +124,22 @@ abstract class FeedDAO {
             :serviceId <> ${SubscriptionEntity.YOUTUBE_SERVICE_ID}
             OR (f.youtube_mode_mask & :youtubeModeMask) <> 0
         )
+        UNION ALL
+        SELECT pfs.stream_id, pfs.first_discovered_at
+        FROM feed_remote_playlist_stream pfs
+        JOIN remote_playlists p ON p.uid = pfs.playlist_id
+        JOIN feed_group_remote_playlist_join pg ON pg.playlist_id = p.uid
+        JOIN feed_group g ON g.uid = pg.group_id
+        WHERE :groupId > 0 AND g.uid = :groupId
+        AND g.profile_id = :profileId AND p.profile_id = :profileId
+        AND (:serviceId = -1 OR p.service_id = :serviceId)
+        )
+        SELECT s.*, sst.progress_time
+        FROM streams s
+        JOIN memberships f ON f.stream_id = s.uid
+        LEFT JOIN stream_state sst ON s.uid = sst.stream_id AND sst.profile_id = :profileId
+        LEFT JOIN stream_history sh ON s.uid = sh.stream_id AND sh.profile_id = :profileId
+        WHERE 1 = 1
         AND (
             :includePlayed
             -- A synchronized completion can exist without a synthetic History visit.
@@ -203,24 +211,37 @@ abstract class FeedDAO {
 
     /**
      * Capture only distinct, cached video identities, independently of the visible feed page.
-     * A real group and every subscription must belong to the requested profile. Unknown
+     * A real group and every channel or playlist membership must belong to the requested profile. Unknown
      * durations remain candidates for later resolution, but live and upcoming items do not.
      */
     @Query(
         """
-        SELECT DISTINCT s.uid AS streamId, s.duration AS durationSeconds
-        FROM streams s
-        INNER JOIN feed f ON s.uid = f.stream_id
+        WITH memberships AS (
+        SELECT f.stream_id
+        FROM feed f
         INNER JOIN subscriptions sub ON sub.uid = f.subscription_id
         INNER JOIN feed_group_subscription_join membership ON membership.subscription_id = sub.uid
         INNER JOIN feed_group g ON g.uid = membership.group_id
-        LEFT JOIN stream_state state ON state.stream_id = s.uid AND state.profile_id = :profileId
         WHERE g.uid = :groupId AND g.profile_id = :profileId AND sub.profile_id = :profileId
         AND f.first_discovered_at <= :cutoffMillis
         AND (:serviceId = -1 OR sub.service_id = :serviceId)
         AND (:serviceId <> 0 OR (sub.youtube_mode_mask & :youtubeModeMask) <> 0)
         AND (:serviceId <> 0 OR (f.youtube_mode_mask & :youtubeModeMask) <> 0)
-        AND s.source_type = 'REMOTE' AND s.service_id >= 0
+        UNION ALL
+        SELECT pfs.stream_id
+        FROM feed_remote_playlist_stream pfs
+        JOIN remote_playlists p ON p.uid = pfs.playlist_id
+        JOIN feed_group_remote_playlist_join pg ON pg.playlist_id = p.uid
+        JOIN feed_group g ON g.uid = pg.group_id
+        WHERE g.uid = :groupId AND g.profile_id = :profileId AND p.profile_id = :profileId
+        AND pfs.first_discovered_at <= :cutoffMillis
+        AND (:serviceId = -1 OR p.service_id = :serviceId)
+        )
+        SELECT DISTINCT s.uid AS streamId, s.duration AS durationSeconds
+        FROM streams s
+        INNER JOIN memberships m ON s.uid = m.stream_id
+        LEFT JOIN stream_state state ON state.stream_id = s.uid AND state.profile_id = :profileId
+        WHERE s.source_type = 'REMOTE' AND s.service_id >= 0
         AND s.stream_type IN ('VIDEO_STREAM', 'POST_LIVE_STREAM')
         AND (s.upcoming_status = 0 OR (s.upcoming_status IS NULL
             AND (s.upload_date IS NULL OR s.upload_date <= :cutoffMillis)))

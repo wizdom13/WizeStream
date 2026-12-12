@@ -210,14 +210,28 @@ class FeedLoadManager @JvmOverloads constructor(
             }
             // Manual UI refreshes consume progress events and database updates, not this result
             // list. Workers requesting specific subscriptions still need the returned streams.
-            .let { storeResults(it, retainResults = onlySubscriptions != null || scope == null) }
+            .let {
+                val playlists = if (scope != null && groupId > 0 && onlySubscriptions == null) {
+                    RemotePlaylistGroupRefresh(context, feedDatabaseManager.database(), profileId).refresh(
+                        groupId,
+                        scope,
+                        outdatedThreshold,
+                        cancelSignal::get,
+                        feedResultsHolder::addError
+                    )
+                } else {
+                    Completable.complete()
+                }
+                storeResults(it, retainResults = onlySubscriptions != null || scope == null, additionalRefresh = playlists)
+            }
     }
 
     /** Serialized persistence shared by manual and scheduled refreshes. */
     internal fun storeResults(
         results: Flowable<Notification<FeedUpdateInfo>>,
         retainResults: Boolean = true,
-        manualRequest: ChannelFeedRefreshRequest? = null
+        manualRequest: ChannelFeedRefreshRequest? = null,
+        additionalRefresh: Completable = Completable.complete()
     ): Single<List<Notification<FeedUpdateInfo>>> {
         val persistedResults = results
             .filter { !cancelSignal.get() }
@@ -237,7 +251,7 @@ class FeedLoadManager @JvmOverloads constructor(
         }
 
         return completion
-            .flatMap { results -> postProcessFeed(cleanUp = manualRequest == null).toSingleDefault(results) }
+            .flatMap { results -> additionalRefresh.andThen(postProcessFeed(cleanUp = manualRequest == null)).toSingleDefault(results) }
             .doOnError { cancel() }
             .doOnDispose(::cancel)
     }

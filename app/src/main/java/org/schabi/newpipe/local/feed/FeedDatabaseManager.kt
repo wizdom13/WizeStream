@@ -289,6 +289,8 @@ class FeedDatabaseManager @JvmOverloads constructor(
     fun clear() {
         feedTable.deleteAllForProfile(activeProfileId)
         feedTable.deleteAllLastUpdatedForProfile(activeProfileId)
+        database.remotePlaylistFeedDAO().clearItems(activeProfileId)
+        database.remotePlaylistFeedDAO().clearUpdates(activeProfileId)
         val deletedOrphans = streamTable.deleteOrphans()
         if (DEBUG) {
             Log.d(
@@ -412,7 +414,7 @@ class FeedDatabaseManager @JvmOverloads constructor(
         groupId: Long,
         scope: FeedScope
     ): Flowable<List<OffsetDateTime?>> {
-        return when (groupId) {
+        val channels = when (groupId) {
             FeedGroupEntity.GROUP_ALL_ID ->
                 feedTable.oldestSubscriptionUpdateFromAll(
                     activeProfileId,
@@ -427,6 +429,13 @@ class FeedDatabaseManager @JvmOverloads constructor(
                     scope.serviceId,
                     scope.youtubeModeMask
                 )
+        }
+        if (groupId <= 0) return channels
+        return Flowable.combineLatest(
+            channels,
+            database.remotePlaylistFeedDAO().oldestUpdate(activeProfileId, groupId, scope.serviceId)
+        ) { channelDates, playlistDates ->
+            listOf((channelDates + playlistDates).filterNotNull().minOrNull())
         }
     }
 
