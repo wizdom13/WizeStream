@@ -28,8 +28,15 @@ public class PeertubeStreamInfoItemExtractor implements StreamInfoItemExtractor 
     }
 
     @Override
-    public String getThumbnailUrl() throws ParsingException {
-        return baseUrl + JsonUtils.getString(item, "thumbnailPath");
+    public String getThumbnailUrl() {
+        final String thumbnailPath = item.getString("thumbnailPath");
+        if (thumbnailPath == null || thumbnailPath.isBlank()) {
+            return "";
+        }
+        if (thumbnailPath.startsWith("https://") || thumbnailPath.startsWith("http://")) {
+            return thumbnailPath;
+        }
+        return baseUrl + thumbnailPath;
     }
 
     @Override
