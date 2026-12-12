@@ -90,7 +90,9 @@ class LearningQueueColdStartTest {
                             .putExtra(Player.RESUME_PLAYBACK, false)
                         ContextCompat.startForegroundService(context, intent)
                     }
-                    waitFor("selected second lesson") {
+                    waitFor("selected second lesson", {
+                        playbackDiagnostic(service?.player, 1, files[1].toURI().toString(), resume)
+                    }) {
                         val player = service?.player ?: return@waitFor false
                         val engine = player.getExoPlayer() ?: return@waitFor false
                         player.playQueue?.index == 1 && player.currentItem?.url == files[1].toURI().toString() &&
@@ -106,7 +108,9 @@ class LearningQueueColdStartTest {
                         assertFalse(player.exoPlayer.playWhenReady)
                         player.selectQueueItem(checkNotNull(queue.getItem(2)))
                     }
-                    waitFor("next lesson") {
+                    waitFor("next lesson", {
+                        playbackDiagnostic(service?.player, 2, files[2].toURI().toString(), PlayQueueItem.RECOVERY_UNSET)
+                    }) {
                         val player = service?.player ?: return@waitFor false
                         val engine = player.getExoPlayer() ?: return@waitFor false
                         player.playQueue?.index == 2 && player.currentItem?.url == files[2].toURI().toString() &&
@@ -124,13 +128,25 @@ class LearningQueueColdStartTest {
         }
     }
 
-    private fun waitFor(label: String, condition: () -> Boolean) {
+    private fun playbackDiagnostic(player: Player?, expectedIndex: Int, expectedUrl: String, resume: Long): String {
+        val engine = player?.getExoPlayer()
+        return "expectedIndex=$expectedIndex, expectedRecovery=$resume, playerPresent=${player != null}, " +
+            "queueIndex=${player?.playQueue?.index}, itemMatches=${player?.currentItem?.url == expectedUrl}, " +
+            "metadataMatches=${player?.currentMetadata?.streamUrl == expectedUrl}, " +
+            "engineIndex=${engine?.currentMediaItemIndex}, engineState=${engine?.playbackState}, " +
+            "position=${engine?.currentPosition}, mediaItemCount=${engine?.mediaItemCount}, " +
+            "playWhenReady=${engine?.playWhenReady}, errorCode=${engine?.playerError?.errorCode}"
+    }
+
+    private fun waitFor(label: String, diagnostic: () -> String, condition: () -> Boolean) {
         repeat(300) {
             var reached = false
             instrumentation.runOnMainSync { reached = condition() }
             if (reached) return
             Thread.sleep(50)
         }
-        throw AssertionError("Learning playback did not reach $label")
+        var finalState = ""
+        instrumentation.runOnMainSync { finalState = diagnostic() }
+        throw AssertionError("Learning playback did not reach $label: $finalState")
     }
 }
