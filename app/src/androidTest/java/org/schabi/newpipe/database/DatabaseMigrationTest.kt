@@ -1666,6 +1666,54 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrateDatabaseFrom37to38PreservesGroupsAndRemoteBookmarks() {
+        val profile = "00000000-0000-0000-0000-000000000000"
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_37).use { database ->
+            database.execSQL(
+                "INSERT INTO feed_group (uid, name, icon_id, sort_order, profile_id) " +
+                    "VALUES (41, 'Podcasts', 0, 0, ?)",
+                arrayOf(profile)
+            )
+            database.execSQL(
+                "INSERT INTO remote_playlists (uid, service_id, name, url, display_index, profile_id) " +
+                    "VALUES (42, 0, 'Podcast', 'https://example.com/playlist', 0, ?)",
+                arrayOf(profile)
+            )
+        }
+        testHelper.runMigrationsAndValidate(
+            MIGRATION_DATABASE_NAME,
+            Migrations.DB_VER_38,
+            true,
+            Migrations.MIGRATION_37_38
+        ).use { migrated ->
+            migrated.query("SELECT name, profile_id FROM feed_group WHERE uid = 41").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Podcasts", it.getString(0))
+                assertEquals(profile, it.getString(1))
+            }
+            migrated.query("SELECT name, profile_id FROM remote_playlists WHERE uid = 42").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Podcast", it.getString(0))
+                assertEquals(profile, it.getString(1))
+            }
+            migrated.query("SELECT COUNT(*) FROM feed_group_remote_playlist_join").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+        }
+        val database = getMigratedDatabase()
+        val groups = database.feedGroupDAO()
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(profile, 41, listOf(42, 42)))
+        assertEquals(listOf(42L), groups.getRemotePlaylistIdsForGroupForProfile(profile, 41))
+        assertFalse(groups.updateRemotePlaylistsForGroupForProfile("other", 41, emptyList()))
+        assertFalse(groups.updateRemotePlaylistsForGroupForProfile(profile, 41, listOf(999)))
+        assertEquals(listOf(42L), groups.getRemotePlaylistIdsForGroupForProfile(profile, 41))
+        assertTrue(groups.getRemotePlaylistIdsForGroupForProfile("other", 41).isEmpty())
+        assertEquals(1, database.playlistRemoteDAO().deletePlaylistForProfile(profile, 42))
+        assertTrue(groups.getRemotePlaylistIdsForGroupForProfile(profile, 41).isEmpty())
+    }
+
     private fun getMigratedDatabase(): AppDatabase {
         val database: AppDatabase = Room.databaseBuilder(
             ApplicationProvider.getApplicationContext(),
@@ -1696,7 +1744,8 @@ class DatabaseMigrationTest {
                 Migrations.MIGRATION_33_34,
                 Migrations.MIGRATION_34_35,
                 Migrations.MIGRATION_35_36,
-                Migrations.MIGRATION_36_37
+                Migrations.MIGRATION_36_37,
+                Migrations.MIGRATION_37_38
             )
             .build()
         testHelper.closeWhenFinished(database)
