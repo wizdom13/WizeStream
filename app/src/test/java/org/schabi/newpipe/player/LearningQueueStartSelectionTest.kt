@@ -54,6 +54,46 @@ class LearningQueueStartSelectionTest {
     }
 
     @Test
+    fun idlePreparationRequiresTheExactPendingLessonAndCanBeTakenOnlyOnce() {
+        val start = LearningQueueStartSelection()
+        val queue = course(1)
+        val selected = queue.item!!
+        val replacement = course(1)
+        start.begin(queue)
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+        start.armIdlePreparation(queue)
+
+        assertFalse(start.takeIdlePreparation(replacement, 1, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 0, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, queue.getItem(0), true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, false) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { false })
+        assertTrue(start.takeIdlePreparation(queue, 1, selected, true) { it === selected })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+    }
+
+    @Test
+    fun readinessErrorOrExplicitStopRetiresTheIdlePreparation() {
+        val start = LearningQueueStartSelection()
+        val queue = course(1)
+        val selected = queue.item!!
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        start.cancelIdlePreparation()
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        start.clear()
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+
+        start.begin(queue)
+        start.armIdlePreparation(queue)
+        assertTrue(start.acceptsEngine(queue, 1, selected, true) { true })
+        assertFalse(start.takeIdlePreparation(queue, 1, selected, true) { true })
+    }
+
+    @Test
     fun normalQueuesRetainExistingBehaviorAndCourseReuseRequiresAnAlignedEngine() {
         val start = LearningQueueStartSelection()
         val queue = course(1)

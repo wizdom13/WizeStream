@@ -166,6 +166,12 @@ public class MediaSessionPlayerUi extends PlayerUi
             }
 
             @Override
+            public void stop() {
+                player.cancelLearningQueueStart();
+                super.stop();
+            }
+
+            @Override
             public void seekToNextMediaItem() {
                 player.playNext();
             }

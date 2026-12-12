@@ -80,6 +80,7 @@ internal class PlayerQueueSynchronizer(
                 }
             }
         }
+        player.recoverIdleLearningSelection()
         player.updateLiveResume()
     }
 }

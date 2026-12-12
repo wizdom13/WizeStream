@@ -678,6 +678,7 @@ class Player(
     override fun onCues(cueGroup: CueGroup) = media3ListenerController.onCues(cueGroup)
 
     override fun onPlayerError(error: PlaybackException) {
+        learningQueueStart.cancelIdlePreparation()
         radioNowPlayingController.clearTrack()
         errorController.onPlayerError(error)
     }
@@ -784,6 +785,10 @@ class Player(
             seekToDefault()
         } else {
             saveStreamProgressState()
+        }
+        if (queue.index != index && queue.learningPlaylistContext != null) {
+            learningQueueStart.begin(queue)
+            learningQueueStart.armIdlePreparation(queue)
         }
         queue.index = index
         sleepTimerController.onQueueItemSelected(item)
@@ -987,6 +992,24 @@ class Player(
         activeItem = item
         audioController.beginItem(item)
     }
+
+    /** Called only after source/queue synchronization, never to restart a stopped service. */
+    internal fun recoverIdleLearningSelection() {
+        val engine = media3Player ?: return
+        if (isPlaybackBlockedByVpn()) return
+        if (learningQueueStart.takeIdlePreparation(
+                activePlayQueue,
+                engine.currentMediaItemIndex,
+                activeItem,
+                engine.playbackState == Media3Player.STATE_IDLE && engine.playerError == null
+            ) { item -> activeManagedSource()?.isStreamEqual(item) == true }
+        ) {
+            engine.prepare()
+        }
+    }
+
+    /** Explicit stop requests retire the pending startup before stopping the engine. */
+    fun cancelLearningQueueStart() = learningQueueStart.clear()
 
     fun clearCurrentPlaybackForBlock() {
         activeItem = null

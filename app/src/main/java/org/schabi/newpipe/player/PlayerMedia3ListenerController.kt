@@ -53,6 +53,7 @@ internal class PlayerMedia3ListenerController(
                 source?.isStreamEqual(item) ?: (tag?.serviceId == item.serviceId && tag.streamUrl == item.url)
             }
             if (!selectedSource) return
+            player.recoverIdleLearningSelection()
         }
         if (player.getExoPlayer() === media3Player) {
             videoSizeState.onMediaItemChanged(media3Player.currentMediaItem)
