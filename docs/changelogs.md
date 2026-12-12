@@ -4,6 +4,10 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.65.1 (`1065001`)
+
+- Add the profile-scoped database foundation for bookmarked playlist membership in subscription groups; the management interface and combined feed are not yet enabled.
+
 ## WizeStream 1.65.0 (`1065000`)
 
 ### Interface, playlists and navigation

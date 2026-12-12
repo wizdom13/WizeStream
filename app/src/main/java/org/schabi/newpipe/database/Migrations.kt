@@ -57,7 +57,8 @@ object Migrations {
     const val DB_VER_35 = 35
     const val DB_VER_36 = 36
     const val DB_VER_37 = 37
-    const val DB_VER_CURRENT = DB_VER_37
+    const val DB_VER_38 = 38
+    const val DB_VER_CURRENT = DB_VER_38
 
     private val TAG = Migrations::class.java.getName()
     private val isDebug = MainActivity.DEBUG
@@ -1130,5 +1131,20 @@ object Migrations {
         db.execSQL("CREATE INDEX IF NOT EXISTS index_live_resume_states_stream_id ON live_resume_states (stream_id)")
         // Old live offsets have no window/broadcast anchor. They cannot become valid checkpoints.
         db.execSQL("DELETE FROM stream_state WHERE stream_id IN (SELECT uid FROM streams WHERE stream_type IN ('LIVE_STREAM', 'AUDIO_LIVE_STREAM'))")
+    }
+    val MIGRATION_37_38 = Migration(DB_VER_37, DB_VER_38) { db ->
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_group_remote_playlist_join (" +
+                "group_id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, " +
+                "PRIMARY KEY(group_id, playlist_id), " +
+                "FOREIGN KEY(group_id) REFERENCES feed_group(uid) " +
+                "ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED, " +
+                "FOREIGN KEY(playlist_id) REFERENCES remote_playlists(uid) " +
+                "ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_feed_group_remote_playlist_join_playlist_id " +
+                "ON feed_group_remote_playlist_join (playlist_id)"
+        )
     }
 }
