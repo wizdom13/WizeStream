@@ -15,6 +15,8 @@ import com.google.android.material.navigationrail.NavigationRailView
 import kotlin.math.min
 import kotlin.math.roundToInt
 import org.schabi.newpipe.R
+import org.schabi.newpipe.themes.LiquidAppearance
+import org.schabi.newpipe.themes.SurfaceStyle
 import org.schabi.newpipe.util.DeviceUtils
 
 /** Keeps the optional floating surface inside system insets without changing navigation semantics. */
@@ -36,7 +38,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
     private var extraBottom = 0
     private var reportedHeight = -1
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == styleKey || key == spacingKey) refreshAppearance()
+        if (key == null || key == styleKey || key == spacingKey || key == LiquidAppearance.STYLE_KEY) refreshAppearance()
     }
     private val floatingOutline = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
@@ -85,7 +87,10 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
     }
 
     private fun refreshAppearance() {
-        floating = !DeviceUtils.isTv(context) && preferences.getString(styleKey, "classic") == "floating"
+        floating = !DeviceUtils.isTv(context) && (
+            preferences.getString(styleKey, "classic") == "floating" ||
+                LiquidAppearance.read(context).surface == SurfaceStyle.GLASS
+            )
         extraBottom = if (floating) dp(preferences.getInt(spacingKey, DEFAULT_SPACING_DP).coerceIn(0, MAX_SPACING_DP)) else 0
         outlineProvider = if (floating) floatingOutline else classicOutline
         clipToOutline = floating || classicClipping
