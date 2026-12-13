@@ -239,6 +239,9 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
         AND NOT EXISTS (SELECT 1 FROM feed f
         WHERE f.stream_id = streams.uid)
 
+        AND NOT EXISTS (SELECT 1 FROM feed_remote_playlist_stream rps
+        WHERE rps.stream_id = streams.uid)
+
         AND NOT EXISTS (SELECT 1 FROM saved_search_feed_stream ssf
         WHERE ssf.stream_id = streams.uid)
 

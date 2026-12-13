@@ -11,12 +11,15 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import org.schabi.newpipe.database.feed.dao.FeedDAO
 import org.schabi.newpipe.database.feed.dao.FeedGroupDAO
+import org.schabi.newpipe.database.feed.dao.RemotePlaylistFeedDAO
 import org.schabi.newpipe.database.feed.dao.SavedSearchFeedDAO
 import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupRemotePlaylistEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupSubscriptionEntity
 import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
+import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedEntity
+import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity
 import org.schabi.newpipe.database.feed.model.SavedSearchFeedEntity
 import org.schabi.newpipe.database.feed.model.SavedSearchFeedStreamEntity
 import org.schabi.newpipe.database.history.dao.SearchHistoryDAO
@@ -88,6 +91,8 @@ import org.schabi.newpipe.database.sync.SubscriptionSyncRecordEntity
         FeedGroupEntity::class,
         FeedGroupSubscriptionEntity::class,
         FeedGroupRemotePlaylistEntity::class,
+        RemotePlaylistFeedEntity::class,
+        RemotePlaylistFeedUpdatedEntity::class,
         FeedLastUpdatedEntity::class,
         SavedSearchFeedEntity::class,
         SavedSearchFeedStreamEntity::class,
@@ -121,6 +126,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun feedDAO(): FeedDAO
     abstract fun channelActivityDAO(): org.schabi.newpipe.database.feed.dao.ChannelActivityDAO
     abstract fun feedGroupDAO(): FeedGroupDAO
+    abstract fun remotePlaylistFeedDAO(): RemotePlaylistFeedDAO
     abstract fun savedSearchFeedDAO(): SavedSearchFeedDAO
     abstract fun playlistDAO(): PlaylistDAO
     abstract fun playlistRemoteDAO(): PlaylistRemoteDAO

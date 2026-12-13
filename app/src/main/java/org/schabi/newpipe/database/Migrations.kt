@@ -58,7 +58,8 @@ object Migrations {
     const val DB_VER_36 = 36
     const val DB_VER_37 = 37
     const val DB_VER_38 = 38
-    const val DB_VER_CURRENT = DB_VER_38
+    const val DB_VER_39 = 39
+    const val DB_VER_CURRENT = DB_VER_39
 
     private val TAG = Migrations::class.java.getName()
     private val isDebug = MainActivity.DEBUG
@@ -1145,6 +1146,21 @@ object Migrations {
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS index_feed_group_remote_playlist_join_playlist_id " +
                 "ON feed_group_remote_playlist_join (playlist_id)"
+        )
+    }
+    val MIGRATION_38_39 = Migration(DB_VER_38, DB_VER_39) { db ->
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_remote_playlist_stream (" +
+                "playlist_id INTEGER NOT NULL, stream_id INTEGER NOT NULL, " +
+                "first_discovered_at INTEGER NOT NULL, PRIMARY KEY(playlist_id, stream_id), " +
+                "FOREIGN KEY(playlist_id) REFERENCES remote_playlists(uid) ON UPDATE CASCADE ON DELETE CASCADE, " +
+                "FOREIGN KEY(stream_id) REFERENCES streams(uid) ON UPDATE CASCADE ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_feed_remote_playlist_stream_stream_id ON feed_remote_playlist_stream (stream_id)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_remote_playlist_updated (" +
+                "playlist_id INTEGER NOT NULL PRIMARY KEY, last_updated INTEGER NOT NULL, " +
+                "FOREIGN KEY(playlist_id) REFERENCES remote_playlists(uid) ON UPDATE CASCADE ON DELETE CASCADE)"
         )
     }
 }
