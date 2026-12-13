@@ -20,6 +20,16 @@ class BilibiliCommentPicturesTest {
     }
 
     @Test
+    fun viewerUrlPreservesExtractedPicturePathAndQueryForBrowser() {
+        val content = JsonParser.`object`().from(
+            """{"pictures":[{"img_src":"//i0.hdslb.com/bfs/new_dyn/a.png?size=original"}]}"""
+        )
+        val url = CommentPictures.displayable(BilibiliCommentPictures.parse(content)).single().url
+        assertEquals("https://i0.hdslb.com/bfs/new_dyn/a.png?size=original", url)
+        assertEquals(url, CommentPictures.normalizeUrl(url))
+    }
+
+    @Test
     fun malformedEntriesAndDuplicatesDoNotHideValidPictures() {
         val content = JsonParser.`object`().from(
             """{"pictures":[null,5,{},{"img_src":"file:///private"},{"img_src":"https://i0.hdslb.com/p.png"},{"img_src":"http://i0.hdslb.com/p.png"}]}"""

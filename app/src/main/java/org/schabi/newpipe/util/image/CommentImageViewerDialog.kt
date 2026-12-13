@@ -18,8 +18,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.comments.CommentPictures
+import org.schabi.newpipe.util.external_communication.ShareUtils
 
-/** In-app, swipe-free picture viewer; no external browser or tracking is needed. */
+/** In-app viewer with an explicit, user-initiated external browser action. */
 class CommentImageViewerDialog : DialogFragment() {
     private var currentIndex = 0
     private var imageView: ImageView? = null
@@ -97,6 +98,11 @@ class CommentImageViewerDialog : DialogFragment() {
         refresh()
         return MaterialAlertDialogBuilder(requireContext())
             .setView(layout)
+            .setNeutralButton(R.string.open_in_browser) { _, _ ->
+                CommentPictures.normalizeUrl(urls.getOrNull(currentIndex))?.let { url ->
+                    ShareUtils.openUrlInBrowser(requireContext(), url)
+                }
+            }
             .setPositiveButton(R.string.ok, null)
             .create()
     }
