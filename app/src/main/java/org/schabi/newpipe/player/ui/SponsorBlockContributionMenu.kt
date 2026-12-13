@@ -5,10 +5,13 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.RangeSlider
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -28,6 +31,11 @@ object SponsorBlockContributionMenu {
     fun bind(button: View, player: Player) {
         val info = player.currentStreamInfo.orElse(null)
         val available = SponsorBlockContributions.eligible(button.context, info)
+        inlineHost(button)?.let { host ->
+            (host.tag as? InlineSession)?.let {
+                if (!available || !it.current()) it.close()
+            }
+        }
         button.visibility = if (available) View.VISIBLE else View.GONE
         button.setOnClickListener(if (available) View.OnClickListener { show(button, player) } else null)
     }
@@ -43,12 +51,35 @@ object SponsorBlockContributionMenu {
         AnchoredPlaybackDialog.show(anchor, dialog)
     }
 
+    private class InlineSession(val current: () -> Boolean, val close: () -> Unit)
+
+    private fun inlineHost(anchor: View): LinearLayout? {
+        var parent: View? = anchor
+        while (parent != null) {
+            if (parent.id == R.id.video_item_detail) {
+                return parent.findViewById(R.id.sponsorblock_inline_editor)
+            }
+            parent = parent.parent as? View
+        }
+        return null
+    }
+
     private fun create(anchor: View, player: Player, info: StreamInfo) {
+        val owner = player.currentItem ?: return
+        val duration = info.duration.toDouble()
+        fun current(): Boolean {
+            val playing = player.currentStreamInfo.orElse(null) ?: return false
+            return anchor.isAttachedToWindow && player.currentItem === owner &&
+                player.playQueue?.item === owner && playing.serviceId == info.serviceId &&
+                playing.url == info.url && SponsorBlockContributions.eligible(anchor.context, playing)
+        }
+        if (!current()) return
+        val host = inlineHost(anchor)?.takeIf { (it.parent as? View)?.isShown == true }
         val builder = MaterialAlertDialogBuilder(PlayerPopupMenu.dialogContext(anchor))
-        val context = builder.context
+        val context = host?.context ?: builder.context
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val padding = (20 * resources.displayMetrics.density).toInt()
+            val padding = (16 * resources.displayMetrics.density).toInt()
             setPadding(padding, padding, padding, padding)
         }
         fun field(label: Int): TextInputEditText {
@@ -58,18 +89,75 @@ object SponsorBlockContributionMenu {
             content.addView(layout)
             return edit
         }
+        fun position(): Double? {
+            if (!current() || player.exoPlayerIsNull()) return null
+            return player.exoPlayer.currentPosition.coerceAtLeast(0) / 1000.0
+        }
+        fun changedMedia() = Toast.makeText(context, R.string.sb_contribute_media_changed, Toast.LENGTH_SHORT).show()
+        fun write(edit: TextInputEditText, value: Double) {
+            edit.setText(String.format(Locale.ROOT, "%.3f", value))
+        }
         val start = field(R.string.sb_contribute_start)
         val end = field(R.string.sb_contribute_end)
-        fun position(): Double = if (player.exoPlayerIsNull() || player.currentStreamInfo.orElse(null)?.url != info.url) 0.0 else player.exoPlayer.currentPosition.coerceAtLeast(0) / 1000.0
-        start.setText(String.format(Locale.ROOT, "%.3f", position()))
-        listOf(R.string.sb_contribute_start_here to start, R.string.sb_contribute_end_here to end).forEach { (label, edit) ->
+        val initial = SponsorBlockSegmentRange.initial(position() ?: 0.0, duration)
+        write(start, initial.first)
+        write(end, initial.second)
+        val range = RangeSlider(context).apply {
+            valueFrom = 0f
+            valueTo = duration.toFloat()
+            setValues(initial.first.toFloat(), initial.second.toFloat())
+            contentDescription = context.getString(R.string.sb_contribute_range)
+        }
+        content.addView(range)
+        var syncing = false
+        range.addOnChangeListener { slider, _, fromUser ->
+            if (fromUser && !syncing) {
+                syncing = true
+                write(start, slider.values.first().toDouble().coerceIn(0.0, duration))
+                write(end, slider.values.last().toDouble().coerceIn(0.0, duration))
+                syncing = false
+            }
+        }
+        fun syncRange() {
+            if (syncing) return
+            val first = parseTimestamp(start.text.toString()) ?: return
+            val last = parseTimestamp(end.text.toString()) ?: return
+            if (!SponsorBlockSegmentRange.validBounds(first, last, duration)) return
+            syncing = true
+            range.setValues(first.toFloat(), last.toFloat())
+            syncing = false
+        }
+        start.doAfterTextChanged { syncRange() }
+        end.doAfterTextChanged { syncRange() }
+        fun action(label: Int, onClick: () -> Unit) {
             content.addView(
                 MaterialButton(context, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
                     setText(label)
-                    setOnClickListener { edit.setText(String.format(Locale.ROOT, "%.3f", position())) }
+                    setOnClickListener { onClick() }
                 }
             )
         }
+        listOf(R.string.sb_contribute_start_here to start, R.string.sb_contribute_end_here to end).forEach { (label, edit) ->
+            action(label) {
+                val now = position()
+                if (now == null) changedMedia() else write(edit, now.coerceIn(0.0, duration))
+            }
+        }
+        fun preview(edit: TextInputEditText) {
+            if (!current() || !player.canSeekCurrentWindow()) {
+                changedMedia()
+                return
+            }
+            val target = SponsorBlockSegmentRange.previewMillis(parseTimestamp(edit.text.toString()), duration)
+            if (target == null) {
+                edit.error = context.getString(R.string.sb_contribute_invalid_times)
+                return
+            }
+            player.seekTo(target)
+            player.triggerProgressUpdate()
+        }
+        action(R.string.sb_contribute_preview_start) { preview(start) }
+        action(R.string.sb_contribute_preview_end) { preview(end) }
         val labels = context.resources.getStringArray(R.array.sb_contribution_categories)
         val category = MaterialAutoCompleteTextView(context).apply {
             inputType = InputType.TYPE_NULL
@@ -83,38 +171,82 @@ object SponsorBlockContributionMenu {
             }
         )
         var pending: Disposable? = null
-        val dialog = builder.setTitle(R.string.sb_contribute_create).setView(ScrollView(context).apply { addView(content) })
-            .setMessage(R.string.sb_contribute_review)
-            .setPositiveButton(R.string.sb_contribute_submit, null).setNegativeButton(android.R.string.cancel, null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (pending?.isDisposed == false || !SponsorBlockContributions.eligible(context, info)) return@setOnClickListener
-                val chosen = labels.indexOf(category.text.toString())
-                val startTime = parseTimestamp(start.text.toString())
-                val endTime = if (chosen == 8) startTime else parseTimestamp(end.text.toString())
-                val draft = if (chosen >= 0 && startTime != null && endTime != null) ContributionDraft(SponsorBlockContributions.CATEGORIES[chosen], startTime, endTime, info.duration.toDouble()) else null
-                try {
-                    requireNotNull(draft).validate()
-                } catch (_: IllegalArgumentException) {
-                    start.error = context.getString(R.string.sb_contribute_invalid_times)
-                    return@setOnClickListener
-                }
-                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                button.isEnabled = false
-                pending = SponsorBlockContributions.submit(SponsorBlockContributions.videoId(info), SponsorBlockContributions.identity(context), draft)
-                    .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(
-                        {
-                            Toast.makeText(context, R.string.sb_contribute_submitted, Toast.LENGTH_LONG).show()
-                            dialog.dismiss()
-                        },
-                        {
-                            button.isEnabled = true
-                            Toast.makeText(context, R.string.sb_contribute_unconfirmed, Toast.LENGTH_LONG).show()
-                        }
-                    )
+        var closeEditor: () -> Unit = {}
+        fun submit(button: View) {
+            if (pending?.isDisposed == false) return
+            if (!current()) {
+                changedMedia()
+                return
             }
+            val chosen = labels.indexOf(category.text.toString())
+            val startTime = parseTimestamp(start.text.toString())
+            val endTime = if (chosen == 8) startTime else parseTimestamp(end.text.toString())
+            val draft = if (chosen in SponsorBlockContributions.CATEGORIES.indices &&
+                startTime != null && endTime != null
+            ) {
+                ContributionDraft(SponsorBlockContributions.CATEGORIES[chosen], startTime, endTime, duration)
+            } else {
+                null
+            }
+            try {
+                requireNotNull(draft).validate()
+            } catch (_: IllegalArgumentException) {
+                start.error = context.getString(R.string.sb_contribute_invalid_times)
+                return
+            }
+            button.isEnabled = false
+            pending = SponsorBlockContributions.submit(SponsorBlockContributions.videoId(info), SponsorBlockContributions.identity(context), draft)
+                .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(
+                    {
+                        Toast.makeText(context, R.string.sb_contribute_submitted, Toast.LENGTH_LONG).show()
+                        closeEditor()
+                    },
+                    {
+                        button.isEnabled = true
+                        Toast.makeText(context, R.string.sb_contribute_unconfirmed, Toast.LENGTH_LONG).show()
+                    }
+                )
         }
-        AnchoredPlaybackDialog.show(anchor, dialog) { pending?.dispose() }
+        if (host != null) {
+            (host.tag as? InlineSession)?.close()
+            val listener = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) = closeEditor()
+            }
+            closeEditor = {
+                pending?.dispose()
+                anchor.removeOnAttachStateChangeListener(listener)
+                host.removeOnAttachStateChangeListener(listener)
+                host.removeAllViews()
+                host.tag = null
+                host.visibility = View.GONE
+            }
+            content.addView(TextView(context).apply { setText(R.string.sb_contribute_review) })
+            val submitButton = MaterialButton(context).apply {
+                setText(R.string.sb_contribute_submit)
+                setOnClickListener { submit(this) }
+            }
+            content.addView(submitButton)
+            action(android.R.string.cancel) { closeEditor() }
+            host.tag = InlineSession(::current, closeEditor)
+            host.addView(content)
+            anchor.addOnAttachStateChangeListener(listener)
+            host.addOnAttachStateChangeListener(listener)
+            host.visibility = View.VISIBLE
+            host.requestFocus()
+        } else {
+            val dialog = builder.setTitle(R.string.sb_contribute_create)
+                .setView(ScrollView(context).apply { addView(content) })
+                .setMessage(R.string.sb_contribute_review)
+                .setPositiveButton(R.string.sb_contribute_submit, null)
+                .setNegativeButton(android.R.string.cancel, null).create()
+            closeEditor = dialog::dismiss
+            dialog.setOnShowListener {
+                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                button.setOnClickListener { submit(button) }
+            }
+            AnchoredPlaybackDialog.show(anchor, dialog) { pending?.dispose() }
+        }
     }
 
     private fun chooseVote(anchor: View, info: StreamInfo) {

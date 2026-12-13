@@ -171,9 +171,17 @@
                 android:layout_height="wrap_content"
                 app:layout_scrollFlags="scroll">
 
+                <LinearLayout
+                    android:id="@+id/sponsorblock_inline_editor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
                 <!-- TITLE -->
                 <RelativeLayout
                     android:id="@+id/detail_title_root_layout"
+                    android:layout_below="@id/sponsorblock_inline_editor"
                     android:foreground="@drawable/tv_focus_ring"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
