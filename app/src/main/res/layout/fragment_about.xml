@@ -42,6 +42,21 @@
             tools:text="0.9.9" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/about_current_release_link"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="@string/changelog_current_title" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/about_auto_release_notes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="@string/changelog_auto_show" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/about_changelog_link"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"

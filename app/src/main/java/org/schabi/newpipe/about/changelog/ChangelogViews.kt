@@ -25,6 +25,7 @@ internal fun changelogTextView(context: Context, html: String, dialog: Boolean):
         setPadding((24 * density).toInt(), (8 * density).toInt(), (24 * density).toInt(), (16 * density).toInt())
         setText(HtmlCompat.fromHtml(document.body().html(), HtmlCompat.FROM_HTML_MODE_LEGACY))
         movementMethod = LinkMovementMethod.getInstance()
+        setTextIsSelectable(true)
     }
     return NestedScrollView(context).apply {
         layoutParams = ViewGroup.LayoutParams(

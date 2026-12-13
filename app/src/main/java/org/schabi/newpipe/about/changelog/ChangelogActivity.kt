@@ -1,5 +1,7 @@
 package org.schabi.newpipe.about.changelog
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Color.YELLOW
 import android.net.Uri
@@ -21,6 +23,7 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.schedulers.Schedulers
+import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.getLicenseStylesheet
 import org.schabi.newpipe.databinding.ActivityChangelogBinding
@@ -48,15 +51,31 @@ class ChangelogActivity : AppCompatActivity() {
         EdgeToEdgeHelper.applySystemBarPadding(binding.root)
         setSupportActionBar(binding.changelogToolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        title = getString(R.string.changelog_title)
+        val currentOnly = intent.getBooleanExtra(CURRENT_ONLY, false)
+        title = getString(if (currentOnly) R.string.changelog_current_title else R.string.changelog_title)
         val scroll = savedInstanceState?.getInt(SCROLL) ?: 0
         searchQuery = savedInstanceState?.getString(SEARCH_QUERY).orEmpty()
         val context = applicationContext
-        load = Single.fromCallable { context.assets.open("changelog.html").bufferedReader().use { it.readText() } }
+        load = Single.fromCallable {
+            val html = context.assets.open("changelog.html").bufferedReader().use { it.readText() }
+            if (currentOnly) {
+                ChangelogCatalog.parse(html).notice(BuildConfig.VERSION_NAME, 0)?.html
+                    ?.let { "<html><head></head><body>$it</body></html>" }.orEmpty()
+            } else {
+                html
+            }
+        }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe(
-                { showContent(it, scroll) },
+                { html ->
+                    if (html.isBlank()) {
+                        Toast.makeText(this, R.string.changelog_current_unavailable, Toast.LENGTH_LONG).show()
+                        finish()
+                    } else {
+                        showContent(html, scroll)
+                    }
+                },
                 {
                     Toast.makeText(this, R.string.changelog_load_failed, Toast.LENGTH_LONG).show()
                     finish()
@@ -228,5 +247,9 @@ class ChangelogActivity : AppCompatActivity() {
         private const val BASE_URL = "https://appassets.androidplatform.net/assets/changelog.html"
         private const val SCROLL = "changelog-scroll"
         private const val SEARCH_QUERY = "changelog-search-query"
+        private const val CURRENT_ONLY = "changelog-current-only"
+
+        fun currentReleaseIntent(context: Context): Intent = Intent(context, ChangelogActivity::class.java)
+            .putExtra(CURRENT_ONLY, true)
     }
 }
