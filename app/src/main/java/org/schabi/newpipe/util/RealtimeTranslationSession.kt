@@ -22,9 +22,11 @@ internal class RealtimeTranslationSession(
     private val targetKey: () -> String,
     private val onChanged: Runnable
 ) : AutoCloseable {
-    private class Work(val text: String, var deadline: Long) {
+    private class Work(val text: String, var deadline: Long, val hardDeadline: Long) {
         var request: Disposable? = null
         var timeout: Disposable? = null
+        var timeoutVersion = 0L
+        val cutoff: Long get() = minOf(deadline, hardDeadline)
     }
 
     private data class CacheEntry(val translation: String?, val failedAt: Long)
@@ -57,14 +59,15 @@ internal class RealtimeTranslationSession(
             if (cached.translation != null || currentTime - cached.failedAt < FAILURE_CACHE_MS) return
             cache.remove(text)
         }
+        // Retire expired work even if its timer has not run yet.
+        active?.takeIf { it.cutoff <= currentTime }?.let { retireActive() }
         val running = active
         if (running?.text == text) {
+            val previousCutoff = running.cutoff
             running.deadline = maxOf(running.deadline, deadline)
+            if (running.cutoff > previousCutoff) scheduleWorkTimeout(running, currentTime)
             return
         }
-        // An expired result cannot update the surface. Do not make a new visible
-        // cue wait for its obsolete predecessor's full request timeout.
-        if (running != null && running.deadline <= currentTime) retireActive()
         val previousDeadline = pending.remove(text)
         pending[text] = maxOf(previousDeadline ?: deadline, deadline)
         while (pending.size > MAX_PENDING) pending.remove(pending.keys.first())
@@ -95,10 +98,11 @@ internal class RealtimeTranslationSession(
             val text = entry.key
             val deadline = entry.value
             pending.remove(text)
-            if (deadline <= now()) continue
-            val work = Work(text, deadline)
+            val currentTime = now()
+            if (deadline <= currentTime) continue
+            val work = Work(text, deadline, currentTime + MAX_REQUEST_MS)
             active = work
-            work.timeout = scheduleTimeout(MAX_REQUEST_MS, Runnable { complete(work, null) })
+            scheduleWorkTimeout(work, currentTime)
             val submitted = try {
                 request(text) { translated -> complete(work, translated) }
             } catch (_: RuntimeException) {
@@ -111,6 +115,18 @@ internal class RealtimeTranslationSession(
         }
     }
 
+    /** Release the slot when a cue expires, without extending the backend's fixed time budget. */
+    private fun scheduleWorkTimeout(work: Work, currentTime: Long) {
+        val version = ++work.timeoutVersion
+        work.timeout?.dispose()
+        work.timeout = scheduleTimeout(
+            (work.cutoff - currentTime).coerceAtLeast(0L),
+            Runnable {
+                if (work.timeoutVersion == version) complete(work, null)
+            }
+        )
+    }
+
     private fun complete(work: Work, translation: String?) {
         if (closed || active !== work) return
         retireActive()
@@ -120,7 +136,9 @@ internal class RealtimeTranslationSession(
         }
         val completedAt = now()
         if (completedAt < work.deadline) {
-            val translated = translation?.takeIf { it.isNotBlank() && it.length <= MAX_OUTPUT && it != work.text }
+            val translated = translation?.takeIf {
+                completedAt < work.hardDeadline && it.isNotBlank() && it.length <= MAX_OUTPUT && it != work.text
+            }
             cache[work.text] = CacheEntry(translated, completedAt)
             while (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
             if (translated != null) onChanged.run()

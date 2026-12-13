@@ -10,7 +10,7 @@ import org.junit.Test
 class RealtimeTranslationSessionTest {
     private class Harness {
         data class Read(val text: String, val callback: (String?) -> Unit, val disposable: Disposable)
-        data class Timeout(val task: Runnable, val disposable: Disposable)
+        data class Timeout(val delay: Long, val task: Runnable, val disposable: Disposable)
 
         var time = 0L
         var target = "en"
@@ -22,7 +22,7 @@ class RealtimeTranslationSessionTest {
                 Disposable.empty().also { reads += Read(text, callback, it) }
             },
             { time },
-            { _, task -> Disposable.empty().also { timeouts += Timeout(task, it) } },
+            { delay, task -> Disposable.empty().also { timeouts += Timeout(delay, task, it) } },
             { target },
             { changes++ }
         )
@@ -203,6 +203,47 @@ class RealtimeTranslationSessionTest {
         old.callback("stale")
         assertEquals("obsolete", h.session.displayText("obsolete"))
         assertEquals("translation", h.session.displayText("cached"))
+    }
+
+    @Test
+    fun expiredCueReleasesTheSlotForAlreadyPendingWork() {
+        val h = Harness()
+        h.offer("short cue", 100)
+        val old = h.reads.single()
+        h.offer("next cue", 500)
+        assertEquals(100L, h.timeouts.single().delay)
+        h.time = 100
+        h.timeouts.single().task.run()
+        assertTrue(old.disposable.isDisposed())
+        assertEquals("next cue", h.reads.last().text)
+        assertEquals(400L, h.timeouts.last().delay)
+        old.callback("obsolete")
+        assertEquals("short cue", h.session.displayText("short cue"))
+        h.finish("next translation")
+        assertEquals("next translation", h.session.displayText("next cue"))
+    }
+
+    @Test
+    fun duplicateActiveOfferExtendsUsefulDeadlineButNotBackendBudget() {
+        val h = Harness()
+        h.offer("shared", 100)
+        val originalTimeout = h.timeouts.single()
+        h.time = 50
+        h.offer("shared", 300)
+        assertTrue(originalTimeout.disposable.isDisposed())
+        assertEquals(250L, h.timeouts.last().delay)
+        originalTimeout.task.run()
+        assertTrue(h.session.hasActiveRequest)
+        assertEquals(1, h.reads.size)
+
+        h.time = 60
+        h.offer("shared", 10_000)
+        assertEquals(RealtimeTranslationSession.MAX_REQUEST_MS - 60L, h.timeouts.last().delay)
+        h.time = RealtimeTranslationSession.MAX_REQUEST_MS
+        h.finish("too late")
+        assertEquals("shared", h.session.displayText("shared"))
+        assertEquals(0, h.changes)
+        assertFalse(h.session.hasActiveRequest)
     }
 
     @Test
