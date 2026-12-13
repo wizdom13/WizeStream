@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.evernote.android.state.State
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.livefront.bridge.Bridge
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.OnItemClickListener
@@ -38,6 +39,7 @@ import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog.ScreenState.
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog.ScreenState.IconPickerScreen
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog.ScreenState.InitialScreen
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog.ScreenState.SubscriptionsPickerScreen
+import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialogViewModel.DialogEvent.FailureEvent
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialogViewModel.DialogEvent.ProcessingEvent
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialogViewModel.DialogEvent.SuccessEvent
 import org.schabi.newpipe.local.subscription.item.ImportSubscriptionsHintPlaceholderItem
@@ -88,6 +90,16 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
     @State
     @JvmField
     var wasSubscriptionSelectionChanged: Boolean = false
+
+    @State
+    @JvmField
+    var selectedPlaylists: HashSet<Long> = HashSet()
+
+    @State
+    @JvmField
+    var wasPlaylistSelectionChanged: Boolean = false
+
+    private var playlistSelectionLoaded = false
 
     @State
     @JvmField
@@ -195,10 +207,29 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         viewModel.subscriptionsLiveData.observe(viewLifecycleOwner) {
             setupSubscriptionPicker(it.first, it.second)
         }
+        viewModel.playlistSelection.observe(viewLifecycleOwner) { state ->
+            playlistSelectionLoaded = true
+            if (!wasPlaylistSelectionChanged) {
+                selectedPlaylists.clear()
+                selectedPlaylists.addAll(state.selected)
+            }
+            updatePlaylistSelection()
+        }
         viewModel.dialogEventLiveData.observe(viewLifecycleOwner) {
             when (it) {
                 ProcessingEvent -> disableInput()
+
                 SuccessEvent -> dismiss()
+
+                FailureEvent -> {
+                    isCancelable = true
+                    feedGroupCreateBinding.groupColorButton.isEnabled = true
+                    feedGroupCreateBinding.deleteButton.isEnabled = true
+                    feedGroupCreateBinding.cancelButton.isEnabled = true
+                    feedGroupCreateBinding.selectChannelButton.isEnabled = true
+                    updatePlaylistSelection()
+                    Toast.makeText(requireContext(), R.string.feed_group_save_failed, Toast.LENGTH_LONG).show()
+                }
             }
         }
 
@@ -295,6 +326,9 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
             showScreen(SubscriptionsPickerScreen)
         }
 
+        feedGroupCreateBinding.selectPlaylistButton.setOnClickListener { showPlaylistPicker() }
+        updatePlaylistSelection()
+
         val headerToolbar = feedGroupCreateBinding.subscriptionsHeaderToolbar
         headerToolbar.setNavigationIcon(R.drawable.ic_arrow_back)
         headerToolbar.setNavigationContentDescription(R.string.back)
@@ -362,14 +396,14 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
             feedGroupCreateBinding.groupNameInputContainer.error = null
         }
 
-        if (selectedSubscriptions.isEmpty()) {
+        if (selectedSubscriptions.isEmpty() && selectedPlaylists.isEmpty()) {
             Toast.makeText(requireContext(), getString(R.string.feed_group_dialog_empty_selection), Toast.LENGTH_SHORT).show()
             return
         }
 
         when (groupId) {
-            NO_GROUP_SELECTED -> viewModel.createGroup(name, icon, selectedSubscriptions, colorDraft.takeIf { it != 0 })
-            else -> viewModel.updateGroup(name, icon, selectedSubscriptions, groupSortOrder, colorEdited, colorDraft.takeIf { it != 0 })
+            NO_GROUP_SELECTED -> viewModel.createGroup(name, icon, selectedSubscriptions, colorDraft.takeIf { it != 0 }, selectedPlaylists)
+            else -> viewModel.updateGroup(name, icon, selectedSubscriptions, groupSortOrder, colorEdited, colorDraft.takeIf { it != 0 }, selectedPlaylists.takeIf { wasPlaylistSelectionChanged })
         }
     }
 
@@ -462,6 +496,42 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         feedGroupCreateBinding.selectedSubscriptionCountView.text = selectedCountText
         feedGroupCreateBinding.subscriptionsHeaderInfo.text = selectedCountText
         updateConfirmButtonState()
+    }
+
+    private fun updatePlaylistSelection() {
+        val binding = _feedGroupCreateBinding ?: return
+        binding.selectPlaylistButton.isEnabled = playlistSelectionLoaded
+        binding.selectPlaylistButton.text = getString(R.string.feed_group_select_playlists_count, selectedPlaylists.size)
+        updateConfirmButtonState()
+    }
+
+    private fun showPlaylistPicker() {
+        val available = viewModel.playlistSelection.value?.available ?: return
+        if (available.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.feed_group_no_bookmarked_playlists, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val draft = selectedPlaylists.toMutableSet()
+        val labels = available.map { playlist ->
+            playlist.orderingName?.takeIf { it.isNotBlank() } ?: playlist.url.orEmpty()
+        }.toTypedArray()
+        val checked = BooleanArray(available.size) { available[it].uid in draft }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.feed_group_select_playlists)
+            .setMultiChoiceItems(labels, checked) { _, index, selected ->
+                val id = available[index].uid
+                if (selected) draft.add(id) else draft.remove(id)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.done) { _, _ ->
+                if (_feedGroupCreateBinding != null) {
+                    selectedPlaylists.clear()
+                    selectedPlaylists.addAll(draft)
+                    wasPlaylistSelectionChanged = true
+                    updatePlaylistSelection()
+                }
+            }
+            .show()
     }
 
     private fun setupIconPicker() {
@@ -561,9 +631,9 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
         if (_feedGroupCreateBinding == null) return
 
         val hasName = feedGroupCreateBinding.groupNameInput.text?.isNotBlank() == true
-        val hasSubscriptions = selectedSubscriptions.isNotEmpty()
+        val hasMembers = selectedSubscriptions.isNotEmpty() || selectedPlaylists.isNotEmpty()
         feedGroupCreateBinding.confirmButton.isEnabled =
-            currentScreen != InitialScreen || hasName && hasSubscriptions
+            currentScreen != InitialScreen || hasName && hasMembers && playlistSelectionLoaded
     }
 
     private fun View.onlyVisibleIn(vararg screens: ScreenState) {
@@ -637,6 +707,8 @@ class FeedGroupDialog : DialogFragment(), BackPressable {
 
     private fun disableInput() {
         _feedGroupCreateBinding?.groupColorButton?.isEnabled = false
+        _feedGroupCreateBinding?.selectPlaylistButton?.isEnabled = false
+        _feedGroupCreateBinding?.selectChannelButton?.isEnabled = false
         _feedGroupCreateBinding?.deleteButton?.isEnabled = false
         _feedGroupCreateBinding?.confirmButton?.isEnabled = false
         _feedGroupCreateBinding?.cancelButton?.isEnabled = false
