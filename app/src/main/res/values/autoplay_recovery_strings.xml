@@ -2,4 +2,5 @@
 <resources>
     <string name="autoplay_failed_skipped">Skipped an unavailable autoplay item</string>
     <string name="autoplay_failed_stopped">Autoplay stopped because playback could not continue</string>
+    <string name="regular_playback_stalled">Playback stopped after buffering without progress. You can retry manually.</string>
 </resources>
