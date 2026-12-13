@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="incognito_error_report_suppressed">An error occurred. No error report notification was saved for this private session.</string>
+</resources>

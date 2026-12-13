@@ -17,6 +17,7 @@ import com.google.android.material.snackbar.Snackbar
 import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 
 /**
  * This class contains all of the methods that should be used to let the user know that an error has
@@ -126,36 +127,65 @@ class ErrorUtil {
                 return
             }
 
-            val notificationBuilder: NotificationCompat.Builder =
-                NotificationCompat.Builder(
-                    context,
-                    context.getString(R.string.error_report_channel_id)
+            val appContext = context.applicationContext
+            val ticket = IncognitoMode.capturePublicSession(appContext)
+            val executor = ContextCompat.getMainExecutor(appContext)
+            if (ticket < 0L) {
+                // Do not construct a report PendingIntent or retain its payload for a private request.
+                executor.execute { showErrorToast(appContext, privateToastMessage(toastMessageRes)) }
+                return
+            }
+
+            executor.execute {
+                // Privacy may have changed between admission on a worker and main-thread publication.
+                if (!IncognitoMode.isPublicSessionCurrent(appContext, ticket)) {
+                    showErrorToast(appContext, privateToastMessage(toastMessageRes))
+                    return@execute
+                }
+
+                val notificationBuilder = NotificationCompat.Builder(
+                    appContext,
+                    appContext.getString(R.string.error_report_channel_id)
                 )
                     .setSmallIcon(R.drawable.ic_bug_report)
-                    .setContentTitle(context.getString(R.string.error_report_notification_title))
-                    .setContentText(errorInfo.getMessage(context))
+                    .setContentTitle(appContext.getString(R.string.error_report_notification_title))
+                    .setContentText(errorInfo.getMessage(appContext))
                     .setAutoCancel(true)
                     .setContentIntent(
                         PendingIntentCompat.getActivity(
-                            context,
+                            appContext,
                             0,
-                            getErrorActivityIntent(context, errorInfo),
+                            getErrorActivityIntent(appContext, errorInfo),
                             PendingIntent.FLAG_UPDATE_CURRENT,
                             false
                         )
                     )
 
-            val notificationManager = NotificationManagerCompat.from(context)
-            if (notificationManager.areNotificationsEnabled()) {
-                notificationManager
-                    .notify(ERROR_REPORT_NOTIFICATION_ID, notificationBuilder.build())
+                val notificationManager = NotificationManagerCompat.from(appContext)
+                if (notificationManager.areNotificationsEnabled()) {
+                    notificationManager.notify(ERROR_REPORT_NOTIFICATION_ID, notificationBuilder.build())
+                }
+                showErrorToast(appContext, toastMessageRes)
             }
+        }
 
-            ContextCompat.getMainExecutor(context).execute {
-                // since the notification is silent, also show a toast, otherwise the user is confused
-                val duration = if (toastMessageRes == R.string.error_report_notification_toast) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
-                Toast.makeText(context, toastMessageRes, duration).show()
+        @StringRes
+        private fun privateToastMessage(@StringRes message: Int): Int = if (message == R.string.error_report_notification_toast) {
+            R.string.incognito_error_report_suppressed
+        } else {
+            message
+        }
+
+        private fun showErrorToast(context: Context, @StringRes message: Int) {
+            // Keep specific playback feedback; the ordinary notification toast is short.
+            val duration = if (message == R.string.error_report_notification_toast ||
+                message == R.string.incognito_error_report_suppressed
+            ) {
+                Toast.LENGTH_SHORT
+            } else {
+                Toast.LENGTH_LONG
             }
+            Toast.makeText(context, message, duration).show()
         }
 
         private fun getErrorActivityIntent(context: Context, errorInfo: ErrorInfo): Intent {
