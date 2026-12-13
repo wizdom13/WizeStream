@@ -2145,5 +2145,9 @@ Use the button below to add For you to Home. Long-press a recommendation to excl
     <string name="kiosk_filter_retry">Retry</string>
     <string name="kiosk_filter_remember">Remember these filters</string>
     <string name="kiosk_filter_remember_help">Save only the selected filters on this device for this profile and discovery tab. Uncheck and apply or reset and apply to forget them.</string>
+    <string name="feed_group_select_playlists">Select bookmarked playlists</string>
+    <string name="feed_group_select_playlists_count">Select bookmarked playlists (%1$d)</string>
+    <string name="feed_group_no_bookmarked_playlists">No bookmarked playlists in this profile.</string>
+    <string name="feed_group_save_failed">Could not save the group. Check its membership and try again.</string>
 </resources>
 
