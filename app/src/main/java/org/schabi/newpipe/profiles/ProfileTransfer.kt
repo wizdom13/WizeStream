@@ -58,7 +58,7 @@ object ProfileTransfer {
                 }
                 val subscriptions = copyRows(db, "subscriptions", source, destination, listOf("service_id", "url"))
                 val playlists = copyRows(db, "playlists", source, destination, listOf("name"))
-                copyRows(db, "remote_playlists", source, destination, listOf("service_id", "url"))
+                val remotePlaylists = copyRows(db, "remote_playlists", source, destination, listOf("service_id", "url"))
                 val groups = copyRows(db, "feed_group", source, destination, listOf("name"))
                 val searches = copyRows(
                     db,
@@ -70,6 +70,13 @@ object ProfileTransfer {
                 copyLinks(db, "feed", "subscription_id", subscriptions)
                 copyLinks(db, "feed_last_updated", "subscription_id", subscriptions)
                 copyLinks(db, "feed_group_subscription_join", "group_id", groups, "subscription_id", subscriptions)
+                val groupDao = database.feedGroupDAO()
+                groups.forEach { (oldGroup, newGroup) ->
+                    val importedIds = groupDao.getRemotePlaylistIdsForGroupForProfile(source, oldGroup)
+                        .map { remotePlaylists.getValue(it) }
+                    val existingIds = groupDao.getRemotePlaylistIdsForGroupForProfile(destination, newGroup)
+                    check(groupDao.updateRemotePlaylistsForGroupForProfile(destination, newGroup, existingIds + importedIds))
+                }
                 copyPlaylistItems(db, playlists)
                 copyLearningSources(db, playlists)
                 copyLinks(db, "saved_search_feed_stream", "feed_id", searches)

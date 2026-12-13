@@ -14,11 +14,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.stream.model.LiveResumeEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager
+import org.schabi.newpipe.local.subscription.FeedGroupIcon
 import org.schabi.newpipe.testUtil.TestDatabase
 
 @RunWith(AndroidJUnit4::class)
@@ -66,6 +69,61 @@ class ProfileTransferTest {
         assertTrue(database.subscriptionDAO().getAllDirectForProfile(source).single().feedMuted)
         assertEquals(1L, playlistItemCount(target))
         assertEquals(1L, playlistItemCount(source))
+    }
+
+    @Test
+    fun remotePlaylistGroupMembershipsRemapOnMergeAndReplace() {
+        val groups = database.feedGroupDAO()
+        val remote = database.playlistRemoteDAO()
+        val sourceGroup = groups.insert(FeedGroupEntity(0, "Shared", FeedGroupIcon.MUSIC, profileId = source))
+        val targetGroup = groups.insert(FeedGroupEntity(0, "Shared", FeedGroupIcon.MUSIC, profileId = target))
+        fun bookmark(profile: String, name: String, service: Int = 0): Long = remote.insert(
+            PlaylistRemoteEntity(
+                serviceId = service,
+                orderingName = name,
+                url = "https://example.com/$name",
+                thumbnailUrl = null,
+                uploader = null,
+                streamCount = 1,
+                profileId = profile
+            )
+        )
+        val sourceShared = bookmark(source, "shared")
+        val sourceOnly = bookmark(source, "source-only")
+        val sourceOtherService = bookmark(source, "shared", 1)
+        val targetShared = bookmark(target, "shared")
+        val targetOnly = bookmark(target, "target-only")
+        val sourceIds = listOf(sourceShared, sourceOnly, sourceOtherService)
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(source, sourceGroup, sourceIds))
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(target, targetGroup, listOf(targetShared, targetOnly)))
+        assertFalse(groups.updateRemotePlaylistsForGroupForProfile(source, sourceGroup, sourceIds + targetOnly))
+
+        fun verifyMembership(profile: String, group: Long, expected: Set<Pair<Int, String?>>) {
+            val byId = remote.getAllDirectForProfile(profile).associateBy { it.uid }
+            val ids = groups.getRemotePlaylistIdsForGroupForProfile(profile, group)
+            assertEquals(expected, ids.map { byId.getValue(it).let { item -> item.serviceId to item.url } }.toSet())
+            assertEquals(expected.size, ids.size)
+        }
+
+        val sourceKeys = setOf(
+            0 to "https://example.com/shared",
+            0 to "https://example.com/source-only",
+            1 to "https://example.com/shared"
+        )
+        repeat(2) {
+            assertTrue(ProfileTransfer.copy(context, source, target, false).blockingGet())
+            verifyMembership(target, targetGroup, sourceKeys + (0 to "https://example.com/target-only"))
+            assertTrue(targetShared in groups.getRemotePlaylistIdsForGroupForProfile(target, targetGroup))
+            assertEquals(sourceIds.toSet(), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup).toSet())
+        }
+
+        assertTrue(ProfileTransfer.copy(context, source, target, true).blockingGet())
+        val replacedGroup = groups.getAllDirectForProfile(target).single().uid
+        verifyMembership(target, replacedGroup, sourceKeys)
+        verifyMembership(source, sourceGroup, sourceKeys)
+        assertEquals(sourceIds.toSet(), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup).toSet())
+        assertEquals(3, remote.getAllDirectForProfile(target).size)
+        assertFalse(groups.getRemotePlaylistIdsForGroupForProfile(target, replacedGroup).any { it in sourceIds })
     }
 
     @Test
