@@ -22,12 +22,11 @@ import androidx.preference.PreferenceManager
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
 
 class DeviceSyncListenerService : Service() {
-    private val startScheduled = AtomicBoolean(false)
+    private val startGate = DeviceSyncListenerStartGate()
 
     override fun onCreate() {
         super.onCreate()
@@ -85,6 +84,7 @@ class DeviceSyncListenerService : Service() {
     }
 
     override fun onDestroy() {
+        startGate.destroy()
         listenerExecutor.execute {
             runCatching {
                 DeviceSyncManager.get(applicationContext).stopListening()
@@ -98,23 +98,31 @@ class DeviceSyncListenerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startListener() {
-        if (!startScheduled.compareAndSet(false, true)) {
-            return
-        }
+        val ticket = startGate.schedule() ?: return
         listenerExecutor.execute {
             try {
-                DeviceSyncManager.get(applicationContext).startListening()
-                Log.i(TAG, "Paired-device synchronization listener is active")
+                if (!startGate.isCurrent(ticket)) return@execute
+                val manager = DeviceSyncManager.get(applicationContext)
+                if (!startGate.isCurrent(ticket)) return@execute
+                manager.startListening()
+                if (startGate.isCurrent(ticket)) {
+                    Log.i(TAG, "Paired-device synchronization listener is active")
+                }
             } catch (error: Throwable) {
-                Log.e(TAG, "Could not start paired-device synchronization listener", error)
-                stopSelf()
+                if (startGate.isCurrent(ticket)) {
+                    Log.e(TAG, "Could not start paired-device synchronization listener", error)
+                    ContextCompat.getMainExecutor(applicationContext).execute {
+                        if (startGate.isCurrent(ticket)) stopListenerAndSelf()
+                    }
+                }
             } finally {
-                startScheduled.set(false)
+                startGate.complete(ticket)
             }
         }
     }
 
     private fun stopListenerAndSelf() {
+        startGate.cancelPending()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
