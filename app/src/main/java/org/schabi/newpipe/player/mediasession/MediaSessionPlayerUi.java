@@ -167,6 +167,7 @@ public class MediaSessionPlayerUi extends PlayerUi
 
             @Override
             public void stop() {
+                MediaSessionStopDiagnostics.record(mediaSession);
                 player.cancelLearningQueueStart();
                 super.stop();
             }
