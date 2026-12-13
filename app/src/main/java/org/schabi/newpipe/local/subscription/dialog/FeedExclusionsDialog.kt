@@ -38,6 +38,8 @@ class FeedExclusionsDialog : DialogFragment() {
     private val subscriptions = CompositeDisposable()
     private var binding: DialogFeedExclusionsBinding? = null
     private var loaded = false
+    private var applying = false
+    private val mutedMode get() = requireArguments().getBoolean(MUTED_MODE)
     private lateinit var selection: FeedExclusionSelection
     private lateinit var actions: FeedExclusionActions
     private lateinit var preferences: SharedPreferences
@@ -59,6 +61,10 @@ class FeedExclusionsDialog : DialogFragment() {
         val builder = MaterialAlertDialogBuilder(requireContext())
         val views = DialogFeedExclusionsBinding.inflate(LayoutInflater.from(builder.context))
         binding = views
+        if (mutedMode) {
+            views.excludedChannelsSummary.setText(R.string.muted_feed_channels_summary)
+            views.excludedChannelsSearchLayout.hint = getString(R.string.muted_feed_channels_search)
+        }
         views.excludedChannelsList.layoutManager = LinearLayoutManager(context)
         views.excludedChannelsList.adapter = rows
         views.excludedChannelsQuery.setText(selection.query)
@@ -66,8 +72,8 @@ class FeedExclusionsDialog : DialogFragment() {
             selection.query = it?.toString().orEmpty()
             render()
         }
-        return builder.setTitle(R.string.feed_exclusions_title).setView(views.root)
-            .setPositiveButton(R.string.feed_exclusions_restore, null)
+        return builder.setTitle(if (mutedMode) R.string.muted_feed_channels_title else R.string.feed_exclusions_title).setView(views.root)
+            .setPositiveButton(if (mutedMode) R.string.feed_unmute_selected else R.string.feed_exclusions_restore, null)
             .setNeutralButton(R.string.subscription_select_all, null)
             .setNegativeButton(R.string.close, null).create()
     }
@@ -86,17 +92,19 @@ class FeedExclusionsDialog : DialogFragment() {
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { restoreSelection() }
         render()
+        val channels = SubscriptionManager(requireContext(), profileId).getSubscriptionsForScope(FeedScope(FeedScope.ALL_SERVICES, 0))
+        val updates = if (mutedMode) {
+            channels.map { it to emptySet<String>() }
+        } else {
+            Flowable.combineLatest(channels, FeedAllExclusions.changes(requireContext(), profileId)) { rows, excluded -> rows to excluded }
+        }
         subscriptions.add(
-            Flowable.combineLatest(
-                SubscriptionManager(requireContext(), profileId).getSubscriptionsForScope(FeedScope(FeedScope.ALL_SERVICES, 0)),
-                FeedAllExclusions.changes(requireContext(), profileId)
-            ) { channels, excluded -> channels to excluded }
-                .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
-                .subscribe({ (channels, excluded) ->
+            updates.subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
+                .subscribe({ (rows, excluded) ->
                     if (!actions.canEdit()) {
                         dismissAllowingStateLoss()
                     } else {
-                        selection.update(channels, excluded)
+                        if (mutedMode) selection.updateMuted(rows) else selection.update(rows, excluded)
                         loaded = true
                         render()
                     }
@@ -114,17 +122,17 @@ class FeedExclusionsDialog : DialogFragment() {
         views.excludedChannelsEmpty.isVisible = !loaded || visible.isEmpty()
         views.excludedChannelsEmpty.setText(
             when {
-                !loaded -> R.string.feed_exclusions_loading
-                selection.channels.isEmpty() -> R.string.feed_exclusions_empty
-                else -> R.string.feed_exclusions_no_matches
+                !loaded -> if (mutedMode) R.string.muted_feed_channels_loading else R.string.feed_exclusions_loading
+                selection.channels.isEmpty() -> if (mutedMode) R.string.muted_feed_channels_empty else R.string.feed_exclusions_empty
+                else -> if (mutedMode) R.string.muted_feed_channels_no_matches else R.string.feed_exclusions_no_matches
             }
         )
         val count = selection.selectedKeys.size
         views.excludedChannelsSelection.text = resources.getQuantityString(R.plurals.feed_exclusions_selected, count, count)
         val dialog = dialog as? AlertDialog ?: return
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = loaded && count > 0
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = loaded && count > 0 && !applying
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
-            isEnabled = loaded && visible.isNotEmpty()
+            isEnabled = loaded && visible.isNotEmpty() && !applying
             setText(
                 when {
                     selection.allVisibleSelected() && selection.query.isNotBlank() -> R.string.feed_exclusions_clear_matching
@@ -137,6 +145,10 @@ class FeedExclusionsDialog : DialogFragment() {
     }
 
     private fun restoreSelection() {
+        if (mutedMode) {
+            unmuteSelection()
+            return
+        }
         val removed = actions.reinclude(selection.selectedKeys)
         if (removed.isEmpty()) return
         val host = activity?.findViewById<View>(android.R.id.content)
@@ -144,6 +156,32 @@ class FeedExclusionsDialog : DialogFragment() {
         val message = resources.getQuantityString(R.plurals.feed_exclusions_restored, removed.size, removed.size)
         dismiss()
         if (host != null) Snackbar.make(host, message, Snackbar.LENGTH_LONG).setAction(R.string.undo) { undo.undo(removed) }.show()
+    }
+
+    private fun unmuteSelection() {
+        if (applying || !actions.canEdit()) return
+        val ids = selection.channels.filter(selection::isSelected).map { it.uid }
+        if (ids.isEmpty()) return
+        applying = true
+        render()
+        subscriptions.add(
+            SubscriptionManager(requireContext(), profileId).setFeedMuted(ids, false)
+                .subscribe({
+                    applying = false
+                    if (isAdded && actions.canEdit()) {
+                        dismiss()
+                    }
+                }, {
+                    applying = false
+                    if (isAdded && actions.canEdit()) {
+                        render()
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setMessage(R.string.muted_feed_channels_failed)
+                            .setPositiveButton(R.string.ok, null)
+                            .show()
+                    }
+                })
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -197,7 +235,12 @@ class FeedExclusionsDialog : DialogFragment() {
         private const val PROFILE = "profileId"
         private const val SELECTED = "selected"
         private const val QUERY = "query"
+        private const val MUTED_MODE = "mutedMode"
 
         fun newInstance(profileId: String) = FeedExclusionsDialog().apply { arguments = bundleOf(PROFILE to profileId) }
+
+        fun newMutedInstance(profileId: String) = FeedExclusionsDialog().apply {
+            arguments = bundleOf(PROFILE to profileId, MUTED_MODE to true)
+        }
     }
 }
