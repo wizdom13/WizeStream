@@ -69,6 +69,7 @@ public final class PlayerUiTheme implements AutoCloseable {
             ThemeHelper.applyThemeColorOverlay(themed);
         }
         org.schabi.newpipe.util.AppFonts.prepareContext(themed);
+        org.schabi.newpipe.themes.LiquidThemeOverlay.apply(themed);
         return themed;
     }
 

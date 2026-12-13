@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay_wizestream_LiquidGlass" parent="">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_LiquidGlassDialog</item>
+        <item name="popupMenuStyle">@style/Widget.wizestream.LiquidPopupMenu</item>
+    </style>
+    <style name="ThemeOverlay_wizestream_LiquidGlassDialog" parent="ThemeOverlay_wizestream_MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.wizestream.LiquidGlass</item>
+    </style>
+    <style name="MaterialAlertDialog.wizestream.LiquidGlass" parent="MaterialAlertDialog.wizestream">
+        <item name="shapeAppearance">@style/ShapeAppearance.wizestream.LiquidGlass</item>
+    </style>
+    <style name="ShapeAppearance.wizestream.LiquidGlass" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">32dp</item>
+    </style>
+    <style name="Widget.wizestream.LiquidPopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/liquid_popup_surface</item>
+    </style>
+    <style name="ThemeOverlay_wizestream_MinimalAppearance" parent="">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MinimalDialog</item>
+    </style>
+    <style name="ThemeOverlay_wizestream_MinimalDialog" parent="ThemeOverlay_wizestream_MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.wizestream.Minimal</item>
+    </style>
+    <style name="MaterialAlertDialog.wizestream.Minimal" parent="MaterialAlertDialog.wizestream">
+        <item name="shapeAppearance">@style/ShapeAppearance.wizestream.Minimal</item>
+    </style>
+    <style name="ShapeAppearance.wizestream.Minimal" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">10dp</item>
+    </style>
+</resources>

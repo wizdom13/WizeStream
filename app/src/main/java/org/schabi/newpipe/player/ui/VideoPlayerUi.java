@@ -120,6 +120,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     private final BottomPlayerControls bottomPlayerControls;
     private final VideoScreenshotControls screenshotControls;
     private final PlayerUiTheme playerUiTheme;
+    private final org.schabi.newpipe.themes.LiquidUiBindings.PlayerStyle liquidPlayerStyle;
     private final DanmakuController danmakuController;
     private final DualCaptionController dualCaptionController;
     private final ReplayHeatmapController replayHeatmapController;
@@ -172,6 +173,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         bottomPlayerControls = new BottomPlayerControls(binding);
         screenshotControls = new VideoScreenshotControls(this);
         playerUiTheme = new PlayerUiTheme(context, binding.playbackSeekBar);
+        liquidPlayerStyle = org.schabi.newpipe.themes.LiquidUiBindings.player(binding);
         danmakuController = new DanmakuController(player, binding);
         dualCaptionController = new DualCaptionController(player, binding.playerVideoContent,
                 binding.subtitleView);
@@ -485,6 +487,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackInformationPanel.clear();
         binding.playbackInformationButton.setOnClickListener(null);
         playerUiTheme.close();
+        liquidPlayerStyle.close();
         replayHeatmapController.close();
         playbackTimeDisplay.close();
         danmakuController.destroy();

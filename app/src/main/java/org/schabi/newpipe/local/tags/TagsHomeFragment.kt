@@ -68,10 +68,13 @@ class TagsHomeFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             val padding = (12 * resources.displayMetrics.density).toInt()
             setPadding(padding, padding, padding, padding)
+            org.schabi.newpipe.themes.LiquidUiBindings.surface(this, 20f)
             serviceTitle = TextView(context).also { addView(it) }
             status = TextView(context).also { addView(it) }
             control = MaterialButton(context).also { addView(it) }
             filterControl = MaterialButton(context).also { addView(it) }
+            control?.let(org.schabi.newpipe.themes.LiquidMotion::bindPress)
+            filterControl?.let(org.schabi.newpipe.themes.LiquidMotion::bindPress)
             list = RecyclerView(context).also { recycler ->
                 val grid = GridLayoutManager(context, 4)
                 grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {

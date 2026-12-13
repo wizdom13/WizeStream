@@ -60,10 +60,15 @@ class ListControlsHeader @JvmOverloads constructor(
             binding.historyQuickFiltersExpand,
             binding.streamFilterChips,
             collapseRowsOnly
-        )
+        ).also {
+            org.schabi.newpipe.themes.LiquidUiBindings.surface(binding.root, 16f)
+            org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.historyQuickFiltersExpand)
+            org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.sortButton)
+        }
 
         @JvmStatic
         fun setSortVisible(binding: ListControlsHeaderBinding, visible: Boolean) {
+            org.schabi.newpipe.themes.LiquidUiBindings.surface(binding.root, 16f)
             binding.sortButton.isVisible = visible
             updateActions(binding)
         }

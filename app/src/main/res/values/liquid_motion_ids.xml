@@ -4,4 +4,5 @@
     <item name="liquid_selected_view" type="id" />
     <item name="liquid_motion_pulse" type="id" />
     <item name="liquid_press_ripple" type="id" />
+    <item name="liquid_surface_state" type="id" />
 </resources>
