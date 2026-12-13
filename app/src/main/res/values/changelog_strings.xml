@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="changelog_new_version_title">What’s new in WizeStream %1$s</string>
+    <string name="changelog_current_title">What’s new</string>
+    <string name="changelog_auto_show">Show release notes after updates</string>
+    <string name="changelog_current_unavailable">No published notes for this version</string>
 </resources>
