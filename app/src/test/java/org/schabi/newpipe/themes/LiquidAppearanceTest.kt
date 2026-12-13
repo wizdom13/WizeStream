@@ -35,6 +35,24 @@ class LiquidAppearanceTest {
     }
 
     @Test
+    fun glassDefaultsToBubblesButExplicitMotionAndThemePackRemainIndependent() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().clear().commit()
+        val pack = ThemePack("Existing palette", "Creator", lightAccent = "blue", darkAccent = "purple")
+        ThemePacks.apply(context, pack)
+        prefs.edit().putString(LiquidAppearance.STYLE_KEY, "glass").commit()
+        assertEquals(MotionStyle.BUBBLE, LiquidAppearance.read(context).motion)
+        prefs.edit().putString(LiquidAppearance.MOTION_KEY, "none").putBoolean(LiquidAppearance.BLUR_KEY, false).commit()
+        assertEquals(MotionStyle.NONE, LiquidAppearance.read(context).motion)
+        assertTrue(!LiquidAppearance.read(context).blur)
+        prefs.edit().putString(LiquidAppearance.STYLE_KEY, "classic").commit()
+        assertEquals(pack, ThemePacks.active(context))
+        assertEquals(MotionStyle.NONE, LiquidAppearance.read(context).motion)
+        prefs.edit().clear().commit()
+    }
+
+    @Test
     fun tintKeepsOrdinaryDarkAndLightTextReadableOverExtremeBackdrops() {
         for ((surface, ink) in listOf(Color.WHITE to Color.BLACK, Color.BLACK to Color.WHITE, 0xff222222.toInt() to Color.WHITE)) {
             val alpha = LiquidSurfaces.safeOpacity(surface, ink, 70)

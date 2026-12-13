@@ -19,7 +19,7 @@ object NavigationAppearanceSettings {
         val supported = !DeviceUtils.isTv(context)
         listOf(style, spacing, reset).forEach { it.isVisible = supported }
         fun updateEnabled(value: String?) {
-            val enabled = value == "floating"
+            val enabled = value == "floating" || org.schabi.newpipe.themes.LiquidAppearance.read(context).surface == org.schabi.newpipe.themes.SurfaceStyle.GLASS
             spacing.isEnabled = enabled
             reset.isEnabled = enabled
         }
