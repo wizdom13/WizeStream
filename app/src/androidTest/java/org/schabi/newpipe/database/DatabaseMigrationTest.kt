@@ -1714,6 +1714,60 @@ class DatabaseMigrationTest {
         assertTrue(groups.getRemotePlaylistIdsForGroupForProfile(profile, 41).isEmpty())
     }
 
+    @Test
+    fun migrateDatabaseFrom38to39PreservesMembershipAndCascadesPlaylistCache() {
+        val profile = "00000000-0000-0000-0000-000000000000"
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_38).use { database ->
+            database.execSQL(
+                "INSERT INTO feed_group (uid, name, icon_id, sort_order, profile_id) " +
+                    "VALUES (41, 'Podcasts', 0, 0, ?)",
+                arrayOf(profile)
+            )
+            database.execSQL(
+                "INSERT INTO remote_playlists (uid, service_id, name, url, display_index, profile_id) " +
+                    "VALUES (42, 0, 'Podcast', 'https://example.com/playlist', 0, ?)",
+                arrayOf(profile)
+            )
+            database.execSQL("INSERT INTO feed_group_remote_playlist_join VALUES (41, 42)")
+            database.execSQL(
+                "INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES " +
+                    "(43, 0, 'https://example.com/one', 'One', 'VIDEO_STREAM', 600, 'Channel'), " +
+                    "(44, 0, 'https://example.com/two', 'Two', 'VIDEO_STREAM', 600, 'Channel')"
+            )
+        }
+        testHelper.runMigrationsAndValidate(
+            MIGRATION_DATABASE_NAME,
+            Migrations.DB_VER_39,
+            true,
+            Migrations.MIGRATION_38_39
+        ).close()
+
+        val database = getMigratedDatabase()
+        val sqlite = database.openHelper.writableDatabase
+        fun count(table: String): Int = sqlite.query("SELECT COUNT(*) FROM $table").use {
+            assertTrue(it.moveToFirst())
+            it.getInt(0)
+        }
+
+        assertEquals(listOf(42L), database.feedGroupDAO().getRemotePlaylistIdsForGroupForProfile(profile, 41))
+        assertEquals(2, count("streams"))
+        assertEquals(0, count("feed_remote_playlist_stream"))
+        assertEquals(0, count("feed_remote_playlist_updated"))
+
+        sqlite.execSQL("INSERT INTO feed_remote_playlist_stream VALUES (42, 43, 1000), (42, 44, 2000)")
+        sqlite.execSQL("INSERT INTO feed_remote_playlist_updated VALUES (42, 3000)")
+        sqlite.execSQL("DELETE FROM streams WHERE uid = 43")
+        assertEquals(1, count("feed_remote_playlist_stream"))
+        assertEquals(1, count("feed_remote_playlist_updated"))
+
+        assertEquals(1, database.playlistRemoteDAO().deletePlaylistForProfile(profile, 42))
+        assertEquals(0, count("feed_remote_playlist_stream"))
+        assertEquals(0, count("feed_remote_playlist_updated"))
+        assertEquals(0, count("feed_group_remote_playlist_join"))
+        assertEquals(1, count("feed_group"))
+        assertEquals(1, count("streams"))
+    }
+
     private fun getMigratedDatabase(): AppDatabase {
         val database: AppDatabase = Room.databaseBuilder(
             ApplicationProvider.getApplicationContext(),
@@ -1745,7 +1799,8 @@ class DatabaseMigrationTest {
                 Migrations.MIGRATION_34_35,
                 Migrations.MIGRATION_35_36,
                 Migrations.MIGRATION_36_37,
-                Migrations.MIGRATION_37_38
+                Migrations.MIGRATION_37_38,
+                Migrations.MIGRATION_38_39
             )
             .build()
         testHelper.closeWhenFinished(database)
