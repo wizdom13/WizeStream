@@ -26,4 +26,9 @@
     <string name="radio_station_hint">Tap to listen. Touch and hold to save or remove a station.</string>
     <string name="radio_playback_failed">Couldn’t play this station. Its stream may be offline or unavailable in your region.</string>
     <string name="device_sync_category_radio_filters">Live Radio filters</string>
+    <plurals name="radio_station_count">
+        <item quantity="one">%d station</item>
+        <item quantity="other">%d stations</item>
+    </plurals>
+    <string name="radio_count_message">%1$s · %2$s</string>
 </resources>
