@@ -4,6 +4,7 @@ package org.schabi.newpipe.local.feed.service
 import android.content.Context
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.schedulers.Schedulers
+import java.io.IOException
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.CancellationException
@@ -13,6 +14,7 @@ import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.PageContinuationIdentity
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.local.feed.FeedScope
@@ -114,6 +116,7 @@ internal class RemotePlaylistGroupRefresh(
             current = current,
             identity = { item -> item.url.takeIf { it.isNotBlank() }?.let { item.serviceId to it } },
             valid = { Page.isValid(it) },
+            continuationIdentity = PageContinuationIdentity::from,
             fetchNext = { next ->
                 val page = ExtractorHelper.getMorePlaylistItems(playlist.serviceId, url, next).blockingGet()
                 RemotePlaylistRefreshPage(page.items, page.nextPage, page.errors)
@@ -149,6 +152,7 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     current: () -> Boolean,
     identity: (T) -> K?,
     valid: (C) -> Boolean,
+    continuationIdentity: (C) -> Any = { it },
     fetchNext: (C) -> RemotePlaylistRefreshPage<T, C>
 ): RemotePlaylistFetchResult<T> {
     val items = LinkedHashMap<K, T>()
@@ -163,9 +167,14 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     val errors = initial.errors.toMutableList()
     var next = initial.next
     var pages = 1
+    val visited = mutableSetOf<Any>()
     while (current() && pages < maxPages && items.size < maxItems) {
         val continuation = next ?: break
         if (!valid(continuation)) break
+        if (!visited.add(continuationIdentity(continuation))) {
+            errors.add(IOException("Playlist continuation repeated"))
+            break
+        }
         val page = try {
             fetchNext(continuation)
         } catch (e: Exception) {
