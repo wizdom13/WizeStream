@@ -21,4 +21,12 @@
     <string name="subscription_order_manual">Manual</string>
     <string name="subscription_order_ascending">Name A–Z</string>
     <string name="subscription_order_descending">Name Z–A</string>
+    <string name="subscription_editor_muted_bottom">Move muted channels to the bottom</string>
+    <string name="muted_feed_channels_title">Channels with muted feeds</string>
+    <string name="muted_feed_channels_summary">Select muted channels to resume feed updates and their saved notification preferences.</string>
+    <string name="muted_feed_channels_search">Search muted channels</string>
+    <string name="muted_feed_channels_loading">Loading muted channels…</string>
+    <string name="muted_feed_channels_empty">No subscribed channels have muted feeds.</string>
+    <string name="muted_feed_channels_no_matches">No muted channels match your search.</string>
+    <string name="muted_feed_channels_failed">Could not unmute the selected channels. Try again.</string>
 </resources>

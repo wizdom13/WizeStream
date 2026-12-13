@@ -7,12 +7,14 @@
     android:paddingHorizontal="24dp">
 
     <TextView
+        android:id="@+id/excluded_channels_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/feed_exclusions_summary"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
     <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/excluded_channels_search_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"

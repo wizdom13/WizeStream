@@ -9,6 +9,22 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 
 class FeedExclusionSelectionTest {
     @Test
+    fun mutedSelectionIgnoresOtherProfilesAndDropsChannelsAfterUnmute() {
+        val owner = "profile-a"
+        val muted = SubscriptionEntity(uid = 1, profileId = owner, serviceId = 0, url = "https://example.org/a", name = "A", feedMuted = true)
+        val unmuted = SubscriptionEntity(uid = 2, profileId = owner, serviceId = 0, url = "https://example.org/b", name = "B")
+        val other = SubscriptionEntity(uid = 3, profileId = "profile-b", serviceId = 0, url = "https://example.org/c", name = "C", feedMuted = true)
+        val selection = FeedExclusionSelection(owner)
+        selection.updateMuted(listOf(muted, unmuted, other))
+        assertEquals(listOf(muted), selection.visible)
+        selection.toggleVisible()
+        assertEquals(setOf(FeedExclusionSelection.key(muted)), selection.selectedKeys)
+        selection.updateMuted(listOf(muted.apply { feedMuted = false }, unmuted, other))
+        assertEquals(emptyList<SubscriptionEntity>(), selection.visible)
+        assertEquals(emptySet<String>(), selection.selectedKeys)
+    }
+
+    @Test
     fun matchingSelectionSurvivesSearchAndLiveUpdatesWithoutSelectingOtherProfiles() {
         val music = channel("Music")
         val news = channel("News")
