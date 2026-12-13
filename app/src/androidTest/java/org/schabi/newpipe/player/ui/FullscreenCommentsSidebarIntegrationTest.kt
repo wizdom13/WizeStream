@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ActivityScenario
@@ -268,6 +269,7 @@ class FullscreenCommentsSidebarIntegrationTest {
         }
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun tapPlayback(scenario: ActivityScenario<AboutActivity>, binding: PlayerBinding, clicks: AtomicInteger) {
         val target = AtomicReference<Rect>()
         val before = clicks.get()
@@ -277,9 +279,53 @@ class FullscreenCommentsSidebarIntegrationTest {
             assertFalse("Playback target must remain outside the panel", panel.contains(bounds.centerX(), bounds.centerY()))
             target.set(bounds)
         }
-        pointerGesture(target.get().exactCenterX(), target.get().exactCenterY())
-        waitFor(scenario, "playback touch at ${target.get()}, expected click count ${before + 1}") {
-            clicks.get() == before + 1
+        val delivered = AtomicInteger()
+        val activityDelivered = AtomicInteger()
+        val panelDelivered = AtomicInteger()
+        lateinit var activityWindow: Window
+        lateinit var panelWindow: Window
+        lateinit var activityCallback: Window.Callback
+        lateinit var panelCallback: Window.Callback
+        onActivity(scenario) { activity ->
+            activityWindow = activity.window
+            panelWindow = sidebar(activity)!!.requireDialog().window!!
+            activityCallback = activityWindow.callback
+            panelCallback = panelWindow.callback
+            activityWindow.callback = countingCallback(activityCallback, activityDelivered)
+            panelWindow.callback = countingCallback(panelCallback, panelDelivered)
+            binding.playPauseButton.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) delivered.incrementAndGet()
+                false
+            }
+        }
+        try {
+            pointerGesture(target.get().exactCenterX(), target.get().exactCenterY())
+            waitFor(scenario, "playback touch at ${target.get()}, expected click count ${before + 1}") {
+                clicks.get() == before + 1
+            }
+        } catch (failure: AssertionError) {
+            throw AssertionError(
+                "${failure.message}; activityDown=${activityDelivered.get()}, " +
+                    "panelDown=${panelDelivered.get()}, buttonDown=${delivered.get()}, " +
+                    "clickDelta=${clicks.get() - before}",
+                failure
+            )
+        } finally {
+            onActivity(scenario) {
+                binding.playPauseButton.setOnTouchListener(null)
+                activityWindow.callback = activityCallback
+                panelWindow.callback = panelCallback
+            }
+        }
+    }
+
+    private fun countingCallback(
+        delegate: Window.Callback,
+        downs: AtomicInteger
+    ): Window.Callback = object : Window.Callback by delegate {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) downs.incrementAndGet()
+            return delegate.dispatchTouchEvent(event)
         }
     }
 
