@@ -167,6 +167,7 @@ class Player(
         thumbnailController
     )
     private val localMetadataController = PlayerLocalMetadataController(this)
+    internal val autoplaySession = org.schabi.newpipe.player.autoplay.AutoplaySession(this)
     private val metadataController = PlayerMetadataController(
         this,
         appContext,
@@ -233,7 +234,7 @@ class Player(
     private val vpnObserver = org.schabi.newpipe.network.VpnNetworkPolicy.observe {
         pauseForMissingVpn()
     }
-    private val errorController = PlayerErrorController(this, eventDispatcher, videoResolver, networkDiagnostics)
+    private val errorController = PlayerErrorController(this, eventDispatcher, videoResolver, networkDiagnostics, autoplaySession)
     private val media3ListenerController = PlayerMedia3ListenerController(
         this,
         audioController,
@@ -358,6 +359,7 @@ class Player(
 
     fun setPlayQueueForLifecycle(queue: PlayQueue) {
         activePlayQueue = queue
+        autoplaySession.bind(queue)
         learningQueueStart.begin(queue)
         historyController.beginQueue(queue)
         // The previous engine has been released, and the new queue has not been prepared yet.
