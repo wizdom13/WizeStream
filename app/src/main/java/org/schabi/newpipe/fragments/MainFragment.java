@@ -68,6 +68,7 @@ import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.HomeStartupTab;
 import org.schabi.newpipe.settings.tabs.HomeTabGroupIconSync;
 import org.schabi.newpipe.settings.tabs.HomeTabAccentBinder;
+import org.schabi.newpipe.themes.LiquidMotion;
 import org.schabi.newpipe.settings.tabs.HomeTabPresentation;
 import org.schabi.newpipe.settings.tabs.PodcastHome;
 import org.schabi.newpipe.settings.tabs.Tab;
@@ -203,6 +204,7 @@ public class MainFragment extends BaseFragment
 
         binding.mainTabLayout.setupWithViewPager(binding.pager);
         binding.mainTabLayout.addOnTabSelectedListener(this);
+        LiquidMotion.bindPageTransitions(binding.pager);
         binding.pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
             @Override
             public void onPageSelected(final int position) {
@@ -705,6 +707,7 @@ public class MainFragment extends BaseFragment
         if (navigation == null) {
             return;
         }
+        LiquidMotion.clearNavigation(navigation);
         navigation.setOnItemSelectedListener(null);
         navigation.setOnItemReselectedListener(null);
         navigation.getMenu().clear();
@@ -1039,6 +1042,7 @@ public class MainFragment extends BaseFragment
         if (bottomNavigation.getSelectedItemId() != itemId) {
             bottomNavigation.setSelectedItemId(itemId);
         }
+        LiquidMotion.selectNavigation(bottomNavigation, itemId);
         scheduleBottomNavigationRemeasure();
     }
 
@@ -1298,6 +1302,9 @@ public class MainFragment extends BaseFragment
             Log.d(TAG, "onTabSelected() called with: selectedTab = [" + selectedTab + "]");
         }
         updateTitleForTab(selectedTab.getPosition());
+        if (binding != null && ownsMainNavigation()) {
+            LiquidMotion.selectTab(binding.mainTabLayout, selectedTab);
+        }
     }
 
     @Override
