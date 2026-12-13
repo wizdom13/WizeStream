@@ -42,6 +42,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     private var sourceId: String? = null
     private var directoriesOnly = false
     private var favoritesOnly = false
+    private val availability = org.schabi.newpipe.local.stations.StationAvailabilityPanel(this, ::render)
     private var work: Job? = null
     private var channels: TvChannelAdapter? = null
     private var status: TextView? = null
@@ -87,6 +88,14 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         progress = view.findViewById(R.id.tv_progress)
         channels = TvChannelAdapter({ play(it) }, ::channelActions)
         view.findViewById<RecyclerView>(R.id.tv_stations).adapter = channels
+        view.findViewById<View>(R.id.tv_station_status).setOnClickListener {
+            if (ownsLibrary(profile) && work?.isActive != true) {
+                availability.show(
+                    channels?.currentList.orEmpty().map { org.schabi.newpipe.local.stations.StationCheckEntry(it.url, it.name, it.urls) },
+                    profile
+                )
+            }
+        }
         val input = view.findViewById<NewPipeEditText>(R.id.tv_search_input)
         val search = view.findViewById<View>(R.id.tv_search)
         input.setText(query)
@@ -176,6 +185,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
                 favoritesOnly = false
             }
             dialogs.toList().forEach { it.dismiss() }
+            availability.retire()
             profile = active
             stateProfile = active
             libraryReady = false
@@ -205,8 +215,14 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         state.putBoolean("favorites", favoritesOnly)
     }
 
+    override fun onStop() {
+        availability.cancel()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
         ready = false
+        availability.retire()
         view?.findViewById<RecyclerView>(R.id.tv_stations)?.adapter = null
         channels = null
         status = null
@@ -244,7 +260,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
     }
 
     private fun setActionsEnabled(enabled: Boolean) {
-        listOf(R.id.tv_browse, R.id.tv_add, R.id.tv_import_file, R.id.tv_playlists, R.id.tv_manage_playlists, R.id.tv_groups, R.id.tv_favorites, R.id.tv_clear_filters).forEach {
+        listOf(R.id.tv_browse, R.id.tv_add, R.id.tv_import_file, R.id.tv_playlists, R.id.tv_manage_playlists, R.id.tv_groups, R.id.tv_favorites, R.id.tv_clear_filters, R.id.tv_station_status).forEach {
             view?.findViewById<View>(it)?.isEnabled = enabled
         }
     }
@@ -257,13 +273,16 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
             sourceId = null
             group = ""
         }
-        val visible = combineTvChannels(selectedPlaylists().flatMap { it.channelsWithOrigins() }).filter {
+        val candidates = combineTvChannels(selectedPlaylists().flatMap { it.channelsWithOrigins() }).filter {
             (group.isEmpty() || group in it.group.split(';').map(String::trim)) && (!favoritesOnly || it.urls.any(library.favorites::contains)) &&
                 org.schabi.newpipe.local.search.ContextualSearchHelper.matches(query, it.name, it.group)
         }
+        val visible = availability.filtered(candidates) { it.url }
+        channels?.updateAvailability(availability.snapshot())
         channels?.submitList(visible)
         status?.text = when {
             library.playlists.isEmpty() -> getString(R.string.tv_empty)
+            availability.isFiltered() -> getString(R.string.station_status_count, visible.size, candidates.size)
             visible.isEmpty() -> getString(R.string.tv_no_matches)
             else -> getString(R.string.tv_channels_hint, visible.size)
         }

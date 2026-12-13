@@ -56,6 +56,12 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     private var profileId = ""
     private var directoryResults: List<RadioStation>? = null
     private var findTarget: RadioStationFinder.Target? = null
+    private var statusRows = emptyList<RadioStation>()
+    private var statusMessage = R.string.radio_loading
+    private var statusArtwork = emptyMap<String, File>()
+    private val availability = org.schabi.newpipe.local.stations.StationAvailabilityPanel(this) {
+        if (view != null) showStations(statusRows, statusMessage, false, statusArtwork)
+    }
     private val savedListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == profileId && savedOnly && view != null) loadSaved(resetScroll = false)
     }
@@ -111,6 +117,12 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
             setOnClickListener { toggleSaved() }
         }
         view.findViewById<View>(R.id.radio_add).setOnClickListener { showAddStation() }
+        view.findViewById<View>(R.id.radio_station_status).setOnClickListener {
+            availability.show(
+                stations.currentList.map { org.schabi.newpipe.local.stations.StationCheckEntry(it.url, it.name, listOf(it.url)) },
+                profileId
+            )
+        }
         status = view.findViewById(R.id.radio_status)
         progress = view.findViewById(R.id.radio_progress)
         stations = RadioStationAdapter(::play, ::showStationActions)
@@ -136,6 +148,9 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         val active = ProfileManager.getActiveProfileId(requireContext())
         if (active != profileId) {
             findTarget = null
+            availability.retire()
+            statusRows = emptyList()
+            statusArtwork = emptyMap()
             profileId = active
             stations.updateArtwork(emptyMap())
             filters = filterPreferences.read(active)
@@ -156,9 +171,17 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         }
     }
 
+    override fun onStop() {
+        availability.cancel()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
         playlistTransfer.onDestroyView()
         libraryManagement.onDestroyView()
+        availability.retire()
+        statusRows = emptyList()
+        statusArtwork = emptyMap()
         preferences.unregisterOnSharedPreferenceChangeListener(savedListener)
         searchJob?.cancel()
         stationList.adapter = null
@@ -334,8 +357,16 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         resetScroll: Boolean = true,
         artwork: Map<String, File> = emptyMap()
     ) {
+        statusRows = items
+        statusMessage = message
+        statusArtwork = artwork
+        val visible = availability.filtered(items) { it.url }
         stations.updateArtwork(artwork)
+        stations.updateAvailability(availability.snapshot())
         status.setText(message)
+        if (availability.isFiltered() && message != R.string.radio_loading && message != R.string.radio_directory_failed) {
+            status.text = getString(R.string.station_status_count, visible.size, items.size)
+        }
         val canRetry = message == R.string.radio_directory_failed
         status.setOnClickListener(
             if (canRetry) {
@@ -348,7 +379,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         )
         status.isClickable = canRetry
         val reveal = findTarget
-        stations.submitList(items) {
+        stations.submitList(visible) {
             if (view != null && findTarget === reveal &&
                 ProfileManager.getActiveProfileId(requireContext()) == profileId
             ) {
