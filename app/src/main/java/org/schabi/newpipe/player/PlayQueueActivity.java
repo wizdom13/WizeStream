@@ -88,6 +88,7 @@ public final class PlayQueueActivity extends AppCompatActivity
     private ActivityPlayerQueueControlBinding queueControlBinding;
 
     private ItemTouchHelper itemTouchHelper;
+    private io.reactivex.rxjava3.disposables.Disposable stationQueuePositionUpdates;
 
     private Menu menu;
 
@@ -298,6 +299,7 @@ public final class PlayQueueActivity extends AppCompatActivity
     protected void onDestroy() {
         super.onDestroy();
         unbind();
+        clearStationQueuePositionUpdates();
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -340,6 +342,7 @@ public final class PlayQueueActivity extends AppCompatActivity
             @Override
             public void onServiceDisconnected(final ComponentName name) {
                 Log.d(TAG, "Player service is disconnected");
+                onQueueUpdate(null);
             }
 
             @Override
@@ -642,6 +645,16 @@ public final class PlayQueueActivity extends AppCompatActivity
 
     @Override
     public void onQueueUpdate(@Nullable final PlayQueue queue) {
+        clearStationQueuePositionUpdates();
+        if (queueControlBinding.playQueue.getAdapter() instanceof PlayQueueAdapter) {
+            ((PlayQueueAdapter) queueControlBinding.playQueue.getAdapter()).dispose();
+        }
+        updateStationQueuePosition(queue);
+        if (queue != null && queue.getBroadcastReceiver() != null) {
+            stationQueuePositionUpdates = queue.getBroadcastReceiver().subscribe(
+                    event -> updateStationQueuePosition(queue),
+                    error -> Log.w(TAG, "Queue position update failed", error));
+        }
         if (queue == null) {
             queueControlBinding.playQueue.setAdapter(null);
         } else {
@@ -650,6 +663,20 @@ public final class PlayQueueActivity extends AppCompatActivity
             queueControlBinding.playQueue.setAdapter(adapter);
         }
         invalidateOptionsMenu();
+    }
+
+    private void clearStationQueuePositionUpdates() {
+        if (stationQueuePositionUpdates != null) {
+            stationQueuePositionUpdates.dispose();
+            stationQueuePositionUpdates = null;
+        }
+    }
+
+    private void updateStationQueuePosition(@Nullable final PlayQueue queue) {
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setSubtitle(
+                    org.schabi.newpipe.player.playqueue.StationQueuePosition.label(this, queue));
+        }
     }
 
     @Override
