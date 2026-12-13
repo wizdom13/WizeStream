@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="liquid_appearance_category">Interface style</string>
+    <string name="liquid_appearance_style">Appearance style</string>
+    <string name="liquid_transparency">Glass transparency</string>
+    <string name="liquid_transparency_summary">Adjust glass intensity. Contrast and device safeguards may reduce the actual transparency.</string>
+    <string name="liquid_blur">Background blur</string>
+    <string name="liquid_blur_summary">Use bounded backdrop blur where content overlaps the Home bars. Video, private sessions and constrained devices use a safe surface instead.</string>
+    <string name="liquid_blur_fallback">This device or power mode uses a lightweight surface without backdrop blur.</string>
+    <string name="liquid_motion">Animation style</string>
+    <string name="liquid_preview">Preview appearance</string>
+    <string name="liquid_preview_summary">%1$s · %2$s</string>
+    <string name="liquid_preview_example_title">Now playing</string>
+    <string name="liquid_preview_example_subtitle">Example media card</string>
+    <string name="liquid_preview_home">Home</string>
+    <string name="liquid_preview_library">Library</string>
+    <string name="liquid_preview_player">Player</string>
+    <string name="liquid_preview_explanation">Tap a sample button to preview the selected motion. Backdrop blur depends on overlapping content and is not simulated here.</string>
+    <string-array name="liquid_style_entries">
+        <item>Material 3 / current theme pack</item>
+        <item>Liquid Glass</item>
+        <item>Minimal</item>
+    </string-array>
+    <string-array name="liquid_style_values" translatable="false">
+        <item>classic</item>
+        <item>glass</item>
+        <item>minimal</item>
+    </string-array>
+    <string-array name="liquid_motion_entries">
+        <item>Standard (native)</item>
+        <item>Bubble animations</item>
+        <item>Smooth transitions</item>
+        <item>No additional effects</item>
+    </string-array>
+    <string-array name="liquid_motion_values" translatable="false">
+        <item>standard</item>
+        <item>bubble</item>
+        <item>smooth</item>
+        <item>none</item>
+    </string-array>
+</resources>
