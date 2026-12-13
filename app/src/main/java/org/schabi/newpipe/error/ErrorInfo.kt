@@ -204,6 +204,11 @@ class ErrorInfo private constructor(
                 }
                 return ErrorMessage(message, getServiceName(serviceId))
             }
+            // Only a causal restriction is authoritative. Suppressed diagnostics can contain
+            // failures from other attempts and must not turn a parser error into an access block.
+            findAntiBotBlockMessage(throwable)?.let { message ->
+                return ErrorMessage(message, getServiceName(serviceId))
+            }
             return when {
                 // player exceptions
                 // some may be IOException, so do these checks before isNetworkRelated!
@@ -223,7 +228,7 @@ class ErrorInfo private constructor(
                         }
 
                         cause is Loader.UnexpectedLoaderException && cause.cause is ExtractionException ->
-                            getMessage(throwable, action, serviceId)
+                            getMessage(cause.cause, action, serviceId)
 
                         throwable.type == ExoPlaybackException.TYPE_SOURCE ->
                             ErrorMessage(R.string.player_stream_failure)
@@ -276,22 +281,9 @@ class ErrorInfo private constructor(
                 throwable is YoutubeMusicPremiumContentException ->
                     ErrorMessage(R.string.youtube_music_premium_content)
 
-                throwable is ServiceTemporaryBlockedException ->
-                    ErrorMessage(
-                        R.string.service_temporary_block,
-                        getServiceName(serviceId)
-                    )
-
                 // A solvable challenge is also an anti-bot block, but has a dedicated action.
                 throwable is ReCaptchaException ->
                     ErrorMessage(R.string.recaptcha_request_toast)
-
-                throwable is AntiBotException || isSignInBotCheckException(throwable) ->
-                    ErrorMessage(
-                        R.string.sign_in_confirm_not_bot_error,
-                        getServiceName(serviceId),
-                        YOUTUBE_IP_BAN_FAQ_URL
-                    )
 
                 throwable is ContentNotAvailableException ->
                     ErrorMessage(R.string.content_not_available)
@@ -339,6 +331,7 @@ class ErrorInfo private constructor(
         fun isReportable(throwable: Throwable?): Boolean {
             if (findVpnFailure(throwable) != null) return false
             if (findInvidiousApiFailure(throwable) != null) return false
+            if (findAntiBotBlockMessage(throwable) != null) return false
             if (ServiceRestrictionMessages.kind(throwable) ==
                 ServiceRestrictionMessages.Kind.RATE_LIMIT
             ) {
@@ -356,8 +349,8 @@ class ErrorInfo private constructor(
                 // we know the content is not supported, no need to let the user report it
                 is ContentNotSupportedException -> false
 
-                // Anti-bot blocks are service/network conditions, not app defects.
-                is AntiBotException -> false
+                // Solvable challenges keep their dedicated action instead of a report button.
+                is ReCaptchaException -> false
 
                 is WebViewUnavailableException -> false
 
@@ -375,6 +368,7 @@ class ErrorInfo private constructor(
             findInvidiousApiFailure(throwable)?.let { error ->
                 return error.status == 408 || error.status == 429 || error.status in 500..599
             }
+            if (findAntiBotBlockMessage(throwable) != null) return true
             return when (throwable) {
                 // if we know the content is surely not available, retrying won't help
                 is ContentNotAvailableException -> !isContentSurelyNotAvailable(throwable)
@@ -427,6 +421,23 @@ class ErrorInfo private constructor(
             var current = throwable
             while (current != null && visited.add(current)) {
                 if (current is org.schabi.newpipe.network.VpnRequiredException) return current
+                current = current.cause
+            }
+            return null
+        }
+
+        private fun findAntiBotBlockMessage(throwable: Throwable?): Int? {
+            val visited = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+            var current = throwable
+            while (current != null && visited.add(current)) {
+                // Keep an explicit solvable challenge on its existing dedicated path.
+                if (current is ReCaptchaException) return null
+                if (current is ServiceTemporaryBlockedException) {
+                    return R.string.service_temporary_block
+                }
+                if (current is AntiBotException || isSignInBotCheckException(current)) {
+                    return R.string.service_authentication_required_advice
+                }
                 current = current.cause
             }
             return null
