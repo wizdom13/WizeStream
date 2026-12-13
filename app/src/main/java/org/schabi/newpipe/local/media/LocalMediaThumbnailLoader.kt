@@ -19,6 +19,7 @@ import android.widget.ImageView
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import coil3.util.CoilUtils
+import java.lang.ref.WeakReference
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Future
 import java.util.concurrent.ThreadPoolExecutor
@@ -55,8 +56,8 @@ object LocalMediaThumbnailLoader {
     private val cacheLock = Any()
     private val cacheGeneration = AtomicLong()
     private val cacheStorage = lazy {
-        object : LruCache<String, Bitmap>(DevicePerformance.localThumbnailCacheBytes(App.instance)) {
-            override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+        object : LruCache<LocalMediaThumbnailKey, Bitmap>(DevicePerformance.localThumbnailCacheBytes(App.instance)) {
+            override fun sizeOf(key: LocalMediaThumbnailKey, value: Bitmap): Int = value.allocationByteCount
         }
     }
     private val cache by cacheStorage
@@ -67,11 +68,11 @@ object LocalMediaThumbnailLoader {
         org.schabi.newpipe.util.image.VideoFrameThumbnails.clearCache()
     }
 
-    private fun cached(key: String, generation: Long): Bitmap? = synchronized(cacheLock) {
+    private fun cached(key: LocalMediaThumbnailKey, generation: Long): Bitmap? = synchronized(cacheLock) {
         if (generation == cacheGeneration.get()) cache[key] else null
     }
 
-    private fun cache(key: String, bitmap: Bitmap, generation: Long) {
+    private fun cache(key: LocalMediaThumbnailKey, bitmap: Bitmap, generation: Long) {
         synchronized(cacheLock) {
             if (generation == cacheGeneration.get()) cache.put(key, bitmap)
         }
@@ -133,11 +134,13 @@ object LocalMediaThumbnailLoader {
             if (ImageStrategy.shouldLoadImages()) {
                 loadBitmap(
                     context.applicationContext,
-                    item.url,
-                    item.localMediaId,
-                    item.streamType == StreamType.VIDEO_STREAM,
-                    item.mimeType,
-                    item.localThumbnailUrl,
+                    LocalMediaThumbnailKey(
+                        item.url,
+                        item.localMediaId,
+                        item.streamType == StreamType.VIDEO_STREAM,
+                        item.mimeType,
+                        item.localThumbnailUrl
+                    ),
                     generation
                 )
             } else {
@@ -199,30 +202,30 @@ object LocalMediaThumbnailLoader {
                 R.drawable.placeholder_thumbnail_audio
             }
         )
-        val requestKey = "$isVideo:$contentUri"
+        val request = LocalMediaThumbnailRequest(
+            LocalMediaThumbnailKey(contentUri, mediaStoreId, isVideo, mimeType, thumbnailUri)
+        )
         val generation = cacheGeneration.get()
         if (!ImageStrategy.shouldLoadImages()) return
-        target.tag = requestKey
+        target.tag = request
 
-        cached(requestKey, generation)?.let {
+        cached(request.key, generation)?.let {
             target.setImageBitmap(it)
             return
         }
 
         val context = target.context.applicationContext
+        val targetRef = WeakReference(target)
         thumbnailExecutor.execute {
             if (!ImageStrategy.shouldLoadImages()) return@execute
-            val bitmap = loadBitmap(
-                context,
-                contentUri,
-                mediaStoreId,
-                isVideo,
-                mimeType,
-                thumbnailUri,
-                generation
-            )
+            val bitmap = loadBitmap(context, request.key, generation)
             mainHandler.post {
-                if (generation == cacheGeneration.get() && target.tag == requestKey && bitmap != null && ImageStrategy.shouldLoadImages()) target.setImageBitmap(bitmap)
+                val view = targetRef.get() ?: return@post
+                if (generation == cacheGeneration.get() && request.owns(view.tag) &&
+                    bitmap != null && ImageStrategy.shouldLoadImages()
+                ) {
+                    view.setImageBitmap(bitmap)
+                }
             }
         }
     }
@@ -241,27 +244,22 @@ object LocalMediaThumbnailLoader {
     @WorkerThread
     private fun loadBitmap(
         context: Context,
-        contentUri: String,
-        mediaStoreId: Long,
-        isVideo: Boolean,
-        mimeType: String?,
-        thumbnailUri: String?,
+        key: LocalMediaThumbnailKey,
         generation: Long
     ): Bitmap? {
         if (generation != cacheGeneration.get()) return null
-        val requestKey = "$isVideo:$contentUri"
-        cached(requestKey, generation)?.let { return it }
-        val artwork = thumbnailUri
+        cached(key, generation)?.let { return it }
+        val artwork = key.thumbnailUri
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             ?.let { CoilHelper.loadCachedThumbnailBlocking(context, it, ARTWORK_MAX_DIMENSION) }
         val resolver = context.contentResolver
-        val bitmap = artwork ?: if (isVideo) {
-            loadVideoThumbnail(resolver, contentUri, mediaStoreId)
+        val bitmap = artwork ?: if (key.isVideo) {
+            loadVideoThumbnail(resolver, key.contentUri, key.mediaStoreId)
         } else {
-            loadEmbeddedArtwork(resolver, contentUri, mimeType)
-                ?: loadArtworkUri(resolver, thumbnailUri)
+            loadEmbeddedArtwork(resolver, key.contentUri, key.mimeType)
+                ?: loadArtworkUri(resolver, key.thumbnailUri)
         }
-        if (bitmap != null) cache(requestKey, bitmap, generation)
+        if (bitmap != null) cache(key, bitmap, generation)
         return bitmap
     }
 
