@@ -57,6 +57,7 @@ class LearningQueueColdStartTest {
             override fun onServiceDisconnected(name: ComponentName) = Unit
         }
         try {
+            MediaSessionStopDiagnostics.clear()
             val bytes = Base64.decode(
                 instrumentation.context.assets.open("native-pip/portrait.mp4.base64").use { it.readBytes() },
                 Base64.DEFAULT
@@ -78,7 +79,7 @@ class LearningQueueColdStartTest {
                 for (resume in listOf(1_250L, PlayQueueItem.RECOVERY_UNSET)) {
                     scenario.onActivity {
                         assertNull(service!!.player)
-                        MediaSessionStopDiagnostics.clear()
+                        MediaSessionStopDiagnostics.clearStop()
                         val queue = LocalMediaPlayQueue(
                             files.mapIndexed { index, file ->
                                 PlayQueueItem.localMedia("Lesson ${index + 1}", file.toURI().toString(), 8, null, null, null, "video/mp4", -1, true, null)
