@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -23,16 +24,24 @@ import org.schabi.newpipe.R
 /** Drag-and-drop editor that saves only stable action keys, not fragile view positions. */
 object PortraitPlayerActionsDialog {
     @JvmStatic
-    fun show(context: Context) {
+    fun show(context: Context) = showEditor(context, false)
+
+    @JvmStatic
+    fun showUnified(context: Context) = showEditor(context, true)
+
+    private fun showEditor(context: Context, unified: Boolean) {
         val builder = MaterialAlertDialogBuilder(context)
         val themed = builder.context
         val order = PortraitPlayerActions.keys(context).toMutableList()
-        val preview = PortraitActionPreview(themed, order)
-        val adapter = ActionAdapter(themed, order, preview::update)
+        val hidden = if (unified) UnifiedPlayerActions.hidden(context).toMutableSet() else null
+        fun visible(keys: List<String>) = keys.filterNot { it in hidden.orEmpty() }
+        val preview = PortraitActionPreview(themed, visible(order))
+        val adapter = ActionAdapter(themed, order) { preview.update(visible(it)) }
+        adapter.hidden = hidden
         val scale = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * scale + 0.5f).toInt()
         val hint = TextView(themed).apply {
-            setText(R.string.portrait_player_actions_drag_hint)
+            setText(if (unified) R.string.unified_player_actions_hint else R.string.portrait_player_actions_drag_hint)
             setPadding(dp(16), dp(12), dp(16), dp(8))
         }
         val list = RecyclerView(themed).apply {
@@ -68,13 +77,21 @@ object PortraitPlayerActionsDialog {
             addView(list)
         }
         builder
-            .setTitle(R.string.portrait_player_actions_title)
+            .setTitle(if (unified) R.string.unified_player_actions_title else R.string.portrait_player_actions_title)
             .setView(content)
             .setPositiveButton(R.string.portrait_player_actions_save) { _, _ ->
-                PortraitPlayerActions.save(context, order)
+                if (hidden != null) {
+                    UnifiedPlayerActions.save(context, order, hidden)
+                } else {
+                    PortraitPlayerActions.save(context, order)
+                }
             }
             .setNeutralButton(R.string.portrait_player_actions_reset) { _, _ ->
-                PortraitPlayerActions.reset(context)
+                if (unified) {
+                    UnifiedPlayerActions.save(context, PortraitPlayerActions.normalize(null), UnifiedPlayerActions.chapterKeys)
+                } else {
+                    PortraitPlayerActions.reset(context)
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -86,6 +103,7 @@ object PortraitPlayerActionsDialog {
         private val onMoved: (List<String>) -> Unit
     ) : RecyclerView.Adapter<ActionAdapter.Holder>() {
         var startDrag: (RecyclerView.ViewHolder) -> Unit = {}
+        var hidden: MutableSet<String>? = null
 
         @SuppressLint("ClickableViewAccessibility") // Each row also exposes accessible move actions.
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -124,6 +142,17 @@ object PortraitPlayerActionsDialog {
             holder.label.text = label
             holder.icon.setImageResource(PlayerActionIcons.drawableId(key))
             holder.itemView.contentDescription = label
+            holder.toggle.setOnCheckedChangeListener(null)
+            val draft = hidden
+            holder.toggle.visibility = if (draft != null && UnifiedPlayerActions.canHide(key)) View.VISIBLE else View.GONE
+            holder.toggle.contentDescription = label
+            holder.toggle.isChecked = key !in draft.orEmpty()
+            holder.toggle.setOnCheckedChangeListener { _, checked ->
+                if (draft != null && UnifiedPlayerActions.canHide(key)) {
+                    if (checked) draft.remove(key) else draft.add(key)
+                    onMoved(keys)
+                }
+            }
         }
 
         override fun getItemCount(): Int = keys.size
@@ -140,6 +169,7 @@ object PortraitPlayerActionsDialog {
             val icon: ImageView = row.findViewById(R.id.player_action_icon)
             val label: TextView = row.findViewById(R.id.player_action_label)
             val handle: View = row.findViewById(R.id.player_action_drag_handle)
+            val toggle: CheckBox = row.findViewById(R.id.player_action_visibility_toggle)
         }
     }
 }

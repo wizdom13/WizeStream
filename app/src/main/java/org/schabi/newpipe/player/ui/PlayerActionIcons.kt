@@ -37,6 +37,9 @@ internal object PlayerActionIcons {
         "adjust" to R.drawable.ic_video_adjustments,
         "lock" to R.drawable.ic_touch_lock,
         "listen" to R.drawable.ic_waveform,
+        "previous_chapter" to R.drawable.ic_previous,
+        "next_chapter" to R.drawable.ic_next,
+        "reverse_landscape" to R.drawable.ic_reverse_landscape,
         "mute" to R.drawable.ic_volume_off,
         "fullscreen" to R.drawable.ic_fullscreen
     )
