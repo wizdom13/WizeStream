@@ -186,7 +186,8 @@ public class StatisticsPlaylistFragment
     public void onResume() {
         super.onResume();
         if (activity != null) {
-            setTitle(activity.getString(R.string.title_activity_history));
+            setTitle(activity.getString(radioHistoryOnly()
+                    ? R.string.radio_history_title : R.string.title_activity_history));
         }
         if (itemListAdapter != null && useIndexedHistory()
                 && !recordManager.getProfileId().equals(ProfileManager.getActiveProfileId(
@@ -207,6 +208,7 @@ public class StatisticsPlaylistFragment
                                     @NonNull final MenuInflater inflater) {
         super.onCreateOptionsMenu(menu, inflater);
         inflater.inflate(R.menu.menu_history, menu);
+        menu.findItem(R.id.action_history_clear).setVisible(!radioHistoryOnly());
         menu.findItem(R.id.action_history_clear_date_range).setVisible(
                 historyDateFrom != Long.MIN_VALUE || historyDateTo != Long.MAX_VALUE);
     }
@@ -234,8 +236,21 @@ public class StatisticsPlaylistFragment
         ListControlsHeader.setSortVisible(contentBinding.listControls, true);
         updateSortHeader();
         if (!useAsFrontPage) {
-            setTitle(getString(R.string.title_last_played));
+            setTitle(getString(radioHistoryOnly()
+                    ? R.string.radio_history_title : R.string.title_last_played));
         }
+    }
+
+    public static StatisticsPlaylistFragment forRadioHistory() {
+        final StatisticsPlaylistFragment fragment = new StatisticsPlaylistFragment();
+        final Bundle arguments = new Bundle();
+        arguments.putBoolean("radio_history_only", true);
+        fragment.setArguments(arguments);
+        return fragment;
+    }
+
+    private boolean radioHistoryOnly() {
+        return getArguments() != null && getArguments().getBoolean("radio_history_only");
     }
 
     private void reconcileHistoryFilterOwner() {
@@ -376,6 +391,9 @@ public class StatisticsPlaylistFragment
             requireActivity().invalidateOptionsMenu();
             onHistoryViewChanged();
         } else if (item.getItemId() == R.id.action_history_clear) {
+            if (radioHistoryOnly()) {
+                return false;
+            }
             HistorySettingsFragment
                     .openDeleteWatchHistoryDialog(requireContext(), recordManager, disposables);
         } else {
@@ -427,7 +445,8 @@ public class StatisticsPlaylistFragment
             return;
         }
         historyDisplay.select(new HistorySelectionCriteria(effectiveStreamFilters(),
-                contextualSearchQuery, historyDateFrom, historyDateTo), sortMode.name());
+                contextualSearchQuery, historyDateFrom, historyDateTo, radioHistoryOnly()),
+                sortMode.name());
     }
 
     private boolean isCurrentIndexedProfile() {
@@ -640,7 +659,7 @@ public class StatisticsPlaylistFragment
     }
 
     private boolean canShowHistoryPreview() {
-        return itemsListState == null && effectiveStreamFilters().isEmpty()
+        return !radioHistoryOnly() && itemsListState == null && effectiveStreamFilters().isEmpty()
                 && contextualSearchQuery.isEmpty() && sortMode == StatisticSortMode.LAST_PLAYED
                 && historyDateFrom == Long.MIN_VALUE && historyDateTo == Long.MAX_VALUE;
     }
@@ -678,7 +697,11 @@ public class StatisticsPlaylistFragment
             showLoading();
         }
 
-        final List<StreamStatisticsEntry> entries = historySnapshot.getEntries();
+        final List<StreamStatisticsEntry> entries = radioHistoryOnly()
+                ? historySnapshot.getEntries().stream().filter(entry ->
+                        entry.getStreamEntity().getServiceId() == PlayQueueItem.RADIO_SERVICE_ID)
+                        .collect(java.util.stream.Collectors.toList())
+                : historySnapshot.getEntries();
         final String filterSnapshot = effectiveStreamFilters();
         final String querySnapshot = contextualSearchQuery;
         final StatisticSortMode sortModeSnapshot = sortMode;

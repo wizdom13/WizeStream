@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.util.NavigationHelper
 
 /** Dialogs own a captured profile; durable library writes never run on the main thread. */
 internal class RadioLibraryManagement(
@@ -83,6 +84,11 @@ internal class RadioLibraryManagement(
                 }
 
                 override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                    if (menuItem.itemId == R.id.radio_history) {
+                        val manager = fragment.requireActivity().supportFragmentManager
+                        if (!manager.isStateSaved) NavigationHelper.openRadioHistoryFragment(manager)
+                        return true
+                    }
                     if (menuItem.itemId != R.id.radio_saved_order || !isSavedView()) return false
                     showSortOrder()
                     return true
