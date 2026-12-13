@@ -76,6 +76,7 @@ internal class PlayerBroadcastController(private val player: Player) {
 
     private fun handle(intent: Intent?) {
         val action = intent?.action ?: return
+        if (!player.notificationPublication.accepts(intent)) return
         if (Player.DEBUG) {
             Log.d(Player.TAG, "onBroadcastReceived() called with: intent = [$intent]")
         }
