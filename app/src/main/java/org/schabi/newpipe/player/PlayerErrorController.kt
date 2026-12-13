@@ -74,6 +74,7 @@ internal class PlayerErrorController(
     private val liveUrlRecoveryHealth = LiveUrlRecoveryHealth()
     private val liveManifestRefresher = LiveManifestRefresher(player, videoResolver::isDvrRequiredForLiveStream)
     private val recoveryHandler = Handler(Looper.getMainLooper())
+    private val bufferingWatchdog = org.schabi.newpipe.player.autoplay.NonLiveBufferingWatchdog(player, autoplaySession)
     private var pendingMediaUrlRecovery: Runnable? = null
     private var pendingLiveStallRecovery: Runnable? = null
     private var pendingLiveSegmentRecovery: Runnable? = null
@@ -100,6 +101,7 @@ internal class PlayerErrorController(
     )
 
     fun onPlayerError(error: PlaybackException) {
+        bufferingWatchdog.cancel()
         networkFailure = if (PlaybackNetworkDiagnostics.isRelevant(error)) {
             networkDiagnostics?.snapshot(player.playbackPresentationMode, player.playWhenReady)?.let { snapshot ->
                 Log.i(Player.TAG, "Playback network context: ${snapshot.describe()}")
@@ -227,6 +229,7 @@ internal class PlayerErrorController(
 
     fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
         livePreparationRecovery.onPlayWhenReadyChanged(playWhenReady)
+        if (!playWhenReady) bufferingWatchdog.cancel()
         if (!playWhenReady) autoplaySession?.cancelReadyCheck()
         if (!playWhenReady) {
             cancelPendingBackground403()
@@ -245,6 +248,7 @@ internal class PlayerErrorController(
         if (playbackState != Media3Player.STATE_READY) liveUrlRecoveryHealth.reset()
         livePreparationRecovery.onPlaybackStateChanged(playbackState)
         autoplaySession?.onPlaybackStateChanged(playbackState)
+        bufferingWatchdog.onState(playbackState)
         val item = player.playQueue?.item
         val key = item?.let { "${it.serviceId}:${it.url}" }
         when (playbackState) {
@@ -363,11 +367,13 @@ internal class PlayerErrorController(
     }
 
     fun onPositionDiscontinuity() {
+        bufferingWatchdog.positionChanged()
         liveUrlRecoveryHealth.reset()
     }
 
     fun resetRecovery() {
         autoplaySession?.cancelReadyCheck()
+        bufferingWatchdog.reset()
         networkFailure = null
         liveUrlRecoveryHealth.reset()
         livePreparationRecovery.reset()
