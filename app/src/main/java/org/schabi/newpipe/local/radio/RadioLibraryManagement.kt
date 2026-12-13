@@ -63,6 +63,12 @@ internal class RadioLibraryManagement(
 
     fun favorite(station: RadioStation, favorite: Boolean, target: String) = change(target) { it.setFavorite(station, favorite) }
 
+    fun favoriteMany(stations: List<RadioStation>, favorite: Boolean, target: String) {
+        if (!ownsProfile(target)) return
+        if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(fragment.requireContext())) return
+        change(target) { it.setFavorites(stations, favorite) }
+    }
+
     fun onViewCreated() {
         (fragment.requireActivity() as MenuHost).addMenuProvider(
             object : MenuProvider {

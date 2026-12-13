@@ -24,3 +24,12 @@ internal fun TvLibrary.removePlaylist(id: String): TvLibrary {
     val urls = remaining.flatMap { it.channels }.flatMap { it.urls }.toSet()
     return copy(playlists = remaining, favorites = favorites.intersect(urls))
 }
+
+/** Revalidate selected stream membership against the latest library before changing favorites. */
+internal fun TvLibrary.withFavoriteChannels(channels: List<TvChannel>, favorite: Boolean): TvLibrary {
+    val available = playlists.asSequence().flatMap { it.channels.asSequence() }
+        .flatMap { it.urls.asSequence() }.toHashSet()
+    val selected = channels.asSequence().flatMap { it.urls.asSequence() }
+        .filter { it in available }.toSet()
+    return copy(favorites = if (favorite) favorites + selected else favorites - selected)
+}
