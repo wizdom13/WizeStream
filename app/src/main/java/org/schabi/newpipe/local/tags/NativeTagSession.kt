@@ -7,7 +7,10 @@ import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
 import org.schabi.newpipe.extractor.plugin.TagContentPage
 import org.schabi.newpipe.extractor.plugin.TagContentRequest
 import org.schabi.newpipe.extractor.plugin.TagFilterGroup
+import org.schabi.newpipe.extractor.plugin.TagOptionsPage
+import org.schabi.newpipe.extractor.plugin.TagOptionsRequest
 import org.schabi.newpipe.extractor.plugin.TagPage
+import org.schabi.newpipe.extractor.plugin.TagQueryContext
 
 /** Worker-owned candidate session; only qualified host transports may construct it. */
 internal class NativeTagSession(
@@ -18,8 +21,10 @@ internal class NativeTagSession(
     @Volatile private var retired = false
     private var catalogRequest: TagBrowseRequest? = null
     private var contentRequest: TagContentRequest? = null
+    private var optionsRequest: TagOptionsRequest? = null
     private val catalogCursors = CursorChain()
     private val contentCursors = CursorChain()
+    private val optionsCursors = CursorChain()
 
     fun retire() {
         retired = true
@@ -29,7 +34,7 @@ internal class NativeTagSession(
         check(!retired && !Thread.currentThread().isInterrupted && currentOwner()) { "Tag session retired" }
     }
 
-    fun capabilities(context: org.schabi.newpipe.extractor.plugin.TagQueryContext): TagCapabilities {
+    fun capabilities(context: TagQueryContext): TagCapabilities {
         requireCurrent()
         val result = provider.getTagCapabilities(context)
         requireCurrent()
@@ -38,6 +43,7 @@ internal class NativeTagSession(
 
     @Synchronized
     fun catalog(request: TagBrowseRequest, cursor: String?): TagPage {
+        requireCurrent()
         if (cursor == null) catalogRequest = request
         check(catalogRequest === request) { "Catalog continuation request changed" }
         catalogCursors.begin(cursor)
@@ -53,19 +59,53 @@ internal class NativeTagSession(
 
     @Synchronized
     fun content(request: TagContentRequest, cursor: String?): TagContentPage {
+        requireCurrent()
         if (cursor == null) contentRequest = request
         check(contentRequest === request) { "Content continuation request changed" }
         contentCursors.begin(cursor)
         val capabilities = capabilities(request.context)
-        require(capabilities.supportsTagContent && request.combination in capabilities.combinations)
-        require(request.excludedTagIds.isEmpty() || capabilities.supportsExclusions)
-        validate(request.selections, capabilities.contentFilters)
+        validateContent(request, capabilities)
         val page = provider.getTagContent(request, cursor)
         requireCurrent()
         check(page.items.size <= request.pageSize && page.items.all { it.serviceId == serviceId })
-        contentCursors.finish(page.nextCursor)
         check(capabilities.supportsRelatedTags || page.relatedTags.isEmpty())
+        contentCursors.finish(page.nextCursor)
         return page
+    }
+
+    /** Search only a declared, searchable facet; its cursor never belongs to a result page. */
+    @Synchronized
+    fun options(request: TagOptionsRequest, cursor: String?): TagOptionsPage {
+        requireCurrent()
+        if (cursor == null) optionsRequest = request
+        check(optionsRequest === request) { "Tag option continuation request changed" }
+        optionsCursors.begin(cursor)
+
+        val browse = request.browseRequest
+        val groups = if (browse != null) {
+            val capabilities = capabilities(browse.context)
+            require(capabilities.supportsCatalog)
+            validate(browse.selections, capabilities.catalogFilters)
+            capabilities.catalogFilters
+        } else {
+            val content = requireNotNull(request.contentRequest)
+            val capabilities = capabilities(content.context)
+            validateContent(content, capabilities)
+            capabilities.contentFilters
+        }
+        require(groups.any { it.id == request.groupId && it.searchable })
+        requireCurrent()
+        val page = provider.searchTagOptions(request, cursor)
+        requireCurrent()
+        check(page.options.size <= request.pageSize)
+        optionsCursors.finish(page.nextCursor)
+        return page
+    }
+
+    private fun validateContent(request: TagContentRequest, capabilities: TagCapabilities) {
+        require(capabilities.supportsTagContent && request.combination in capabilities.combinations)
+        require(request.excludedTagIds.isEmpty() || capabilities.supportsExclusions)
+        validate(request.selections, capabilities.contentFilters)
     }
 
     internal class CursorChain {
