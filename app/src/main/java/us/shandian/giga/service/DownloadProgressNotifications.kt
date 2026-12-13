@@ -26,7 +26,7 @@ class DownloadProgressNotifications(
     private val context: Context,
     private val manager: DownloadManager,
     private val openDownloads: PendingIntent,
-    private val icon: Bitmap,
+    private val icon: Bitmap?,
     private val notificationId: Int
 ) {
     private data class Entry(val token: String = UUID.randomUUID().toString(), var sample: DownloadProgressSample? = null)
@@ -101,7 +101,7 @@ class DownloadProgressNotifications(
         context.getString(R.string.notification_channel_id)
     ).setContentIntent(openDownloads)
         .setSmallIcon(android.R.drawable.stat_sys_download)
-        .setLargeIcon(icon)
+        .apply { icon?.let { setLargeIcon(it) } }
         .setOnlyAlertOnce(true)
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_PROGRESS)
