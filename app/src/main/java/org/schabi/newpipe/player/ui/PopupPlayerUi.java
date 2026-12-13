@@ -37,6 +37,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
 import org.schabi.newpipe.databinding.PlayerPopupCloseOverlayBinding;
 import org.schabi.newpipe.player.Player;
+import org.schabi.newpipe.player.PlaybackPresentationMode;
 import org.schabi.newpipe.player.gesture.BasePlayerGestureListener;
 import org.schabi.newpipe.player.gesture.PopupPlayerGestureListener;
 import org.schabi.newpipe.util.DeviceUtils;
@@ -82,6 +83,7 @@ public final class PopupPlayerUi extends VideoPlayerUi {
 
     private WindowManager.LayoutParams popupLayoutParams; // null if player is not popup
     private final WindowManager windowManager;
+    private PopupPlaybackControls popupPlaybackControls;
 
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -93,6 +95,27 @@ public final class PopupPlayerUi extends VideoPlayerUi {
                          @NonNull final PlayerBinding playerBinding) {
         super(player, playerBinding);
         windowManager = ContextCompat.getSystemService(context, WindowManager.class);
+    }
+
+    private PopupPlaybackControls popupControls() {
+        if (popupPlaybackControls == null) {
+            popupPlaybackControls = new PopupPlaybackControls(binding, player);
+        }
+        return popupPlaybackControls;
+    }
+
+    @Override
+    protected void initListeners() {
+        super.initListeners();
+        popupControls().bind();
+    }
+
+    @Override
+    protected void deinitListeners() {
+        if (popupPlaybackControls != null) {
+            popupPlaybackControls.close();
+        }
+        super.deinitListeners();
     }
 
     @Override
@@ -160,7 +183,8 @@ public final class PopupPlayerUi extends VideoPlayerUi {
         super.initPlayback();
         // Make sure video and text tracks are enabled if the screen is turned on (which should
         // always be the case), in the case user switched from background player to popup player
-        player.useVideoAndSubtitles(player.isScreenOn());
+        player.useVideoAndSubtitles(player.isScreenOn()
+                && player.getPlaybackPresentationMode().rendersVideo());
     }
 
     @Override
@@ -195,6 +219,22 @@ public final class PopupPlayerUi extends VideoPlayerUi {
         // Workaround that UI elements are pushed off screen
         binding.audioTrackTextView.setMaxWidth(DeviceUtils.dpToPx(48, context));
         super.setupElementsVisibility();
+        popupControls().refresh();
+    }
+
+    @Override
+    public void onVolumeBoostChanged(final int gainMb, final boolean operational) {
+        popupControls().updateVolumeBoost(gainMb, operational);
+    }
+
+    @Override
+    public void onPlaybackPresentationModeChanged(@NonNull final PlaybackPresentationMode mode) {
+        super.onPlaybackPresentationModeChanged(mode);
+        popupControls().updatePresentation(mode);
+        updateStreamRelatedViews();
+        if (mode.rendersVideo()) {
+            setupVideoSurfaceIfNeeded();
+        }
     }
 
     @Override
@@ -210,6 +250,7 @@ public final class PopupPlayerUi extends VideoPlayerUi {
 
     @Override
     public void removeViewFromParent() {
+        popupControls().dismissDialog();
         // view was added by windowManager for popup player
         binding.videoSurfaceContainer.prepareForReparent();
         windowManager.removeViewImmediate(binding.getRoot());
@@ -394,6 +435,7 @@ public final class PopupPlayerUi extends VideoPlayerUi {
             return;
         }
         isPopupClosing = true;
+        popupControls().dismissDialog();
 
         player.saveStreamProgressState();
         binding.videoSurfaceContainer.prepareForReparent();
@@ -500,7 +542,7 @@ public final class PopupPlayerUi extends VideoPlayerUi {
 
     @Override
     protected void onPlaybackSpeedClicked() {
-        showPopupMenu(playbackSpeedPopupMenu, binding.playbackSpeed);
+        popupControls().showSpeedDialog();
     }
     //endregion
 
