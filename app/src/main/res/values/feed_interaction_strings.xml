@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feed_pull_to_refresh_key" translatable="false">feed_pull_to_refresh</string>
-    <string name="feed_pull_to_refresh_title">Pull to refresh What’s New</string>
-    <string name="feed_pull_to_refresh_summary">Refresh the feed by pulling down. Turn off to avoid accidental refreshes. The floating Refresh button disables this gesture while it is enabled.</string>
+    <string name="feed_pull_to_refresh_title">Pull to refresh feeds and service tabs</string>
+    <string name="feed_pull_to_refresh_summary">Refresh What’s New and service tabs by pulling down. Turn off to avoid accidental refreshes. In What’s New, the floating Refresh button disables this gesture while it is enabled.</string>
 </resources>

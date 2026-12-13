@@ -55,6 +55,8 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
         setupAppLanguagePreferences();
         setupImageQualityPref();
         setupInvidiousPreferences();
+        BackgroundFeedIntervalSettings.bind((ListPreference) requirePreference(
+                R.string.background_feed_interval_key));
         requirePreference(R.string.comment_archive_clear_key)
                 .setOnPreferenceClickListener(preference -> {
                     new MaterialAlertDialogBuilder(requireContext())

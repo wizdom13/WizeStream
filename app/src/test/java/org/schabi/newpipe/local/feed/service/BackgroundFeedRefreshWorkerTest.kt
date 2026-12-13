@@ -60,5 +60,10 @@ class BackgroundFeedRefreshWorkerTest {
         assertEquals(NetworkType.CONNECTED, changed.constraints.requiredNetworkType)
         assertEquals(60L, BackgroundFeedRefreshWorker.intervalMinutes("bad backup value"))
         assertEquals(60L, BackgroundFeedRefreshWorker.intervalMinutes("1"))
+        assertEquals(47L, BackgroundFeedRefreshWorker.intervalMinutes("47"))
+        assertEquals(10_080L, BackgroundFeedRefreshWorker.intervalMinutes("10080"))
+        assertEquals(60L, BackgroundFeedRefreshWorker.intervalMinutes("10081"))
+        preferences.edit().putString(context.getString(R.string.background_feed_interval_key), "47").commit()
+        assertEquals(TimeUnit.MINUTES.toMillis(47), BackgroundFeedRefreshWorker.request(context).workSpec.intervalDuration)
     }
 }
