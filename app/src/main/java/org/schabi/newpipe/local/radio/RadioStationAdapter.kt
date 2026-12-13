@@ -26,12 +26,22 @@ internal class RadioStationAdapter(
     private val showActions: (RadioStation) -> Unit
 ) : ListAdapter<RadioStation, RadioStationAdapter.Holder>(StationDiff) {
     private var artwork: Map<String, File> = emptyMap()
+    private var savedUrls: Set<String> = emptySet()
     private var availability: Map<String, StationCheckResult> = emptyMap()
 
     fun updateAvailability(results: Map<String, StationCheckResult>) {
         if (availability == results) return
         availability = results
         if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+    }
+
+    fun updateSavedUrls(urls: Set<String>) {
+        if (urls == savedUrls) return
+        val changed = (savedUrls - urls) + (urls - savedUrls)
+        savedUrls = urls.toSet()
+        currentList.forEachIndexed { index, station ->
+            if (station.url in changed) notifyItemChanged(index)
+        }
     }
 
     fun updateArtwork(files: Map<String, File>) {
@@ -51,6 +61,7 @@ internal class RadioStationAdapter(
         holder.details.text = listOfNotNull(details, availability[station.url]?.label(holder.itemView.context))
             .filter { it.isNotBlank() }.joinToString(" · ")
         holder.details.isVisible = true
+        holder.saved.isVisible = station.url in savedUrls
         val local = artwork[station.url]
         if (local == null) {
             CoilHelper.loadRadioLogo(holder.logo, station.logoUrl)
@@ -80,6 +91,7 @@ internal class RadioStationAdapter(
         val logo: ImageView = view.findViewById(R.id.radio_station_logo)
         val title: TextView = view.findViewById(R.id.radio_station_title)
         val details: TextView = view.findViewById(R.id.radio_station_details)
+        val saved: TextView = view.findViewById(R.id.radio_station_saved_status)
         val actions: View = view.findViewById(R.id.radio_station_actions)
     }
 

@@ -49,6 +49,29 @@ class RadioLibraryManagementTest {
     }
 
     @Test
+    fun directoryRowsRebindSavedIndicatorWithoutReplacingTheStationList() {
+        val station = RadioStation("Directory station", "https://radio.example/station")
+        val host = Robolectric.buildActivity(Host::class.java).setup().visible()
+        try {
+            val adapter = RadioStationAdapter({}, {})
+            adapter.submitList(listOf(station))
+            val holder = adapter.onCreateViewHolder(FrameLayout(host.get()), 0)
+            adapter.onBindViewHolder(holder, 0)
+            assertEquals(View.GONE, holder.saved.visibility)
+            adapter.updateSavedUrls(setOf(station.url))
+            adapter.onBindViewHolder(holder, 0)
+            assertEquals(View.VISIBLE, holder.saved.visibility)
+            assertEquals(listOf(station), adapter.currentList)
+            adapter.updateSavedUrls(emptySet())
+            adapter.onBindViewHolder(holder, 0)
+            assertEquals(View.GONE, holder.saved.visibility)
+            assertEquals(listOf(station), adapter.currentList)
+        } finally {
+            host.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun editorValidatesLogoAndClearsItWithoutOverwritingAnUneditedConcurrentName() {
         val original = RadioStation("Original", "https://radio.example/first", logoUrl = "https://radio.example/logo.png")
         val other = RadioStation("Other", "https://radio.example/other")
