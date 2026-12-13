@@ -51,6 +51,9 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         @Synchronized
         fun isLocalMedia(): Boolean = item?.isLocalMedia ?: checkNotNull(seed).isLocalMedia()
 
+        @Synchronized
+        fun durationSeconds(): Long = item?.duration ?: checkNotNull(seed).durationSeconds()
+
         // Database seeds construct ordinary, never automatically queued items.
         @Synchronized
         fun isAutoQueued(): Boolean = item?.isAutoQueued ?: false
@@ -218,6 +221,21 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             else -> items.any { it.isLocalMedia }
         }
 
+        /** Read durations directly from slots; opening a queue header must not hydrate History. */
+        @JvmStatic
+        fun durationTotals(items: List<PlayQueueItem>, currentIndex: Int): QueueDurationTotals? {
+            if (currentIndex !in items.indices) return null
+            val slots = lazyItems(items)?.slots
+            var before = 0L
+            var total = 0L
+            for (index in items.indices) {
+                val duration = slots?.get(index)?.durationSeconds() ?: items[index].duration
+                if (index < currentIndex) before += duration
+                total += duration
+            }
+            return QueueDurationTotals(before, total)
+        }
+
         /**
          * Write one complete disk-state graph using the legacy list format. Detached
          * items are shared across shuffled, original and public views for this write only.
@@ -250,3 +268,6 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         )
     }
 }
+
+/** Seconds, preserving existing signed duration semantics for unknown lengths. */
+data class QueueDurationTotals(val beforeSeconds: Long, val totalSeconds: Long)
