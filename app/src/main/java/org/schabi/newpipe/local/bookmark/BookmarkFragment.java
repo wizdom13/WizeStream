@@ -179,6 +179,10 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 android.view.Menu.NONE, R.string.smart_playlists_title);
         menu.add(android.view.Menu.NONE, R.id.text_playlist_import,
                 android.view.Menu.NONE, R.string.text_playlist_title);
+        menu.add(R.string.bookmark_bulk_remove).setOnMenuItemClickListener(item -> {
+            showBulkBookmarkRemoval(null);
+            return true;
+        });
     }
 
     @Override
@@ -835,6 +839,44 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         }
     }
 
+    private void showBulkBookmarkRemoval(@Nullable final Long initialId) {
+        if (itemListAdapter == null || remotePlaylistManager == null || disposables == null
+                || !categoryProfileId.equals(ProfileManager.getActiveProfileId(requireContext()))) {
+            return;
+        }
+        // Do not overlap a pending reorder write that could recreate a removed bookmark.
+        if (debounceSaver != null && debounceSaver.getIsModified()) {
+            saveImmediate();
+            Toast.makeText(requireContext(), R.string.bookmark_bulk_finish_edit,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<PlaylistRemoteEntity> visibleBookmarks = itemListAdapter.getItemsList().stream()
+                .filter(PlaylistRemoteEntity.class::isInstance)
+                .map(PlaylistRemoteEntity.class::cast)
+                .collect(java.util.stream.Collectors.toList());
+        BookmarkBulkRemoval.show(this, visibleBookmarks, categoryProfileId, initialId, ids -> {
+            if (getView() == null || remotePlaylistManager == null || disposables == null
+                    || !categoryProfileId.equals(
+                            ProfileManager.getActiveProfileId(requireContext()))
+                    || (debounceSaver != null && debounceSaver.getIsModified())) {
+                return;
+            }
+            disposables.add(remotePlaylistManager.deleteBookmarks(ids)
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(count -> {
+                        if (getView() != null && itemListAdapter != null) {
+                            completePlaylists = completePlaylists.stream()
+                                    .filter(playlist -> !(playlist instanceof PlaylistRemoteEntity)
+                                            || !ids.contains(playlist.getUid()))
+                                    .collect(java.util.stream.Collectors.toList());
+                            showFilteredPlaylists();
+                        }
+                    }, throwable -> showError(new ErrorInfo(throwable,
+                            UserAction.REQUESTED_BOOKMARK, "Removing playlist bookmarks"))));
+        });
+    }
+
     private void showRemoteDeleteDialog(final PlaylistRemoteEntity item) {
         final String moveToCategory = getString(R.string.playlist_move_to_category);
         final String delete = getString(R.string.delete);
@@ -843,6 +885,8 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         final List<String> actions = playlistActions();
         actions.add(moveToCategory);
         actions.add(delete);
+        final String bulkRemove = getString(R.string.bookmark_bulk_remove);
+        actions.add(bulkRemove);
         if (LearningMode.isEnabled(requireContext())) {
             actions.add(learning);
         }
@@ -864,6 +908,8 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                         chooseCategory(item);
                     } else if (selected.equals(delete)) {
                         showDeleteDialog(item.getOrderingName(), item);
+                    } else if (selected.equals(bulkRemove)) {
+                        showBulkBookmarkRemoval(item.getUid());
                     } else if (selected.equals(learning)) {
                         toggleLearningPlaylist(item);
                     }

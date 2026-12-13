@@ -45,6 +45,18 @@ class RemotePlaylistManager @JvmOverloads constructor(
             .subscribeOn(Schedulers.io())
     }
 
+    /** Remove bookmarks only; never delete a local playlist or another profile's row. */
+    fun deleteBookmarks(ids: Collection<Long>): Single<Int> {
+        val selected = ids.distinct()
+        return Single.fromCallable {
+            database.runInTransaction(
+                java.util.concurrent.Callable {
+                    selected.sumOf { playlistRemoteTable.deletePlaylistForProfile(profileId, it) }
+                }
+            )
+        }.subscribeOn(Schedulers.io())
+    }
+
     fun updatePlaylists(
         updateItems: List<PlaylistRemoteEntity>,
         deletedItems: List<Long>
