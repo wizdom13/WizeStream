@@ -9,6 +9,15 @@ class SubscriptionHeaderLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
+    override fun onFinishInflate() {
+        super.onFinishInflate()
+        org.schabi.newpipe.themes.LiquidUiBindings.surface(this, 18f)
+        val actions = getChildAt(1) as? android.view.ViewGroup ?: return
+        for (index in 0 until actions.childCount) {
+            org.schabi.newpipe.themes.LiquidMotion.bindPress(actions.getChildAt(index))
+        }
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (childCount == 2) {
             val labels = getChildAt(0)
