@@ -24,6 +24,8 @@ internal class QueueItemSeed private constructor(
 ) : java.io.Serializable {
     fun isLocalMedia(): Boolean = sourceType == StreamEntity.SOURCE_TYPE_LOCAL
 
+    fun durationSeconds(): Long = duration
+
     /** Match the effective identity produced by StreamEntity.toPlayQueueItem, not raw database IDs. */
     fun identity(): QueueStreamIdentity = when (sourceType) {
         StreamEntity.SOURCE_TYPE_LOCAL -> QueueStreamIdentity(PlayQueueItem.SourceType.LOCAL, PlayQueueItem.LOCAL_SERVICE_ID, url)

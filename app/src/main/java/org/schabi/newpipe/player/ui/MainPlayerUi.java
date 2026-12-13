@@ -91,7 +91,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
@@ -1248,23 +1247,18 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             return;
         }
 
-        final int currentStream = playQueue.getIndex();
-        final List<PlayQueueItem> streams = playQueue.getStreams();
-        if (currentStream < 0 || currentStream >= streams.size()) {
+        final org.schabi.newpipe.player.playqueue.QueueDurationTotals durations =
+                org.schabi.newpipe.player.playqueue.LazyQueueItems.durationTotals(
+                        playQueue.getStreams(), playQueue.getIndex());
+        if (durations == null) {
             binding.itemsListHeaderDuration.setText("");
             return;
         }
 
-        final long before = streams.subList(0, currentStream).stream()
-                .collect(Collectors.summingLong(PlayQueueItem::getDuration)) * 1000;
-
-        final long after = streams.subList(currentStream, streams.size()).stream()
-                .collect(Collectors.summingLong(PlayQueueItem::getDuration)) * 1000;
-
         binding.itemsListHeaderDuration.setText(
                 String.format("%s/%s",
-                        getTimeString(currentTime + before),
-                        getTimeString(before + after)
+                        getTimeString(currentTime + durations.getBeforeSeconds() * 1000L),
+                        getTimeString(durations.getTotalSeconds() * 1000L)
                 ));
     }
 
