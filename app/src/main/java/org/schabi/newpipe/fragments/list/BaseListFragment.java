@@ -757,15 +757,19 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     @Override
     public void onSharedPreferenceChanged(final SharedPreferences sharedPreferences,
                                           final String key) {
-        if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(requireContext(), key)) {
+        final Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(context, key)) {
             updateFlags |= LIST_MODE_UPDATE_FLAG;
-        } else if (getString(R.string.comment_text_size_key).equals(key)) {
+        } else if (context.getString(R.string.comment_text_size_key).equals(key)) {
             commentTextSizeUpdatePending = true;
             if (isResumed()) {
                 applyPendingCommentTextSizeUpdate();
             }
         } else if (ContentBlockingHelper.shouldReloadForPreference(
-                requireContext(), key, getContentBlockingTarget())) {
+                context, key, getContentBlockingTarget())) {
             reloadContent();
         }
     }
