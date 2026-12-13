@@ -14,7 +14,11 @@ internal class ChapterOverlayControls(private val binding: PlayerBinding, privat
     private val preferences = PreferenceManager.getDefaultSharedPreferences(binding.root.context)
     private var starts = LongArray(0)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == KEY) update()
+        if (key == null || key == UnifiedPlayerActions.LEGACY_CHAPTER_KEY ||
+            key == UnifiedPlayerActions.CHAPTER_HIDDEN_KEY
+        ) {
+            update()
+        }
     }
 
     init {
@@ -31,7 +35,7 @@ internal class ChapterOverlayControls(private val binding: PlayerBinding, privat
     }
 
     private fun currentTargets(): ChapterOverlayTargets? {
-        if (starts.isEmpty() || !preferences.getBoolean(KEY, false) || !player.canSeekCurrentWindow()) return null
+        if (starts.isEmpty() || !player.canSeekCurrentWindow()) return null
         val engine = player.getExoPlayer() ?: return null
         val item = player.currentItem ?: return null
         if (engine.isCurrentMediaItemLive || item !== player.playQueue?.item) return null
@@ -40,18 +44,21 @@ internal class ChapterOverlayControls(private val binding: PlayerBinding, privat
 
     fun update() {
         val targets = currentTargets()
-        fun bind(view: View, position: Long?) {
-            val visible = targets != null
+        val hidden = UnifiedPlayerActions.chapterHidden(binding.root.context)
+        fun bind(view: View, position: Long?, key: String) {
+            val visible = targets != null && key !in hidden
             if (!visible && view.hasFocus()) binding.playPauseButton.requestFocus()
             view.visibility = if (visible) View.VISIBLE else View.GONE
             view.isEnabled = position != null
             view.alpha = if (view.isEnabled) 1f else 0.35f
         }
-        bind(binding.previousChapterButton, targets?.previous)
-        bind(binding.nextChapterButton, targets?.next)
+        bind(binding.previousChapterButton, targets?.previous, "previous_chapter")
+        bind(binding.nextChapterButton, targets?.next, "next_chapter")
     }
 
     private fun seek(previous: Boolean) {
+        val key = if (previous) "previous_chapter" else "next_chapter"
+        if (key in UnifiedPlayerActions.chapterHidden(binding.root.context)) return
         val targets = currentTargets() ?: return
         val target = (if (previous) targets.previous else targets.next) ?: return
         player.seekTo(target)
@@ -69,10 +76,6 @@ internal class ChapterOverlayControls(private val binding: PlayerBinding, privat
         binding.previousChapterButton.setOnClickListener(null)
         binding.nextChapterButton.setOnClickListener(null)
         clear()
-    }
-
-    companion object {
-        private const val KEY = "player_overlay_chapter_navigation"
     }
 }
 

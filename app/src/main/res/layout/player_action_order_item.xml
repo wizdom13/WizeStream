@@ -31,6 +31,12 @@
         android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
         android:textColor="?attr/colorOnSurface" />
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/player_action_visibility_toggle"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:visibility="gone" />
+
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/player_action_drag_handle"
         android:layout_width="48dp"
