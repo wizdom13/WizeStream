@@ -92,6 +92,28 @@ class LivePlaybackParameterDialogTest {
     }
 
     @Test
+    fun standaloneDialogUsesModernControlsWithoutAnAttachedFragment() {
+        var speed = 1.2f
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val dialog = PlaybackParameterDialog.createForPopup(activity, 1.2, 1.0, false, true) { tempo, _, _ ->
+                    speed = tempo
+                }
+                dialog.show()
+                assertEquals(View.GONE, dialog.findViewById<View>(R.id.channelSkipButton)!!.visibility)
+                dialog.findViewById<Chip>(R.id.stepSizeTwentyFivePercent)!!.performClick()
+                dialog.findViewById<View>(R.id.tempoStepUp)!!.performClick()
+                assertEquals(1.45f, speed, 0.001f)
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity {
+                assertEquals(1.2f, speed, 0.001f)
+            }
+        }
+    }
+
+    @Test
     fun livePlaybackExplainsWhySkippingIsUnavailable() {
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
