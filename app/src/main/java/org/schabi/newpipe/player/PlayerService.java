@@ -49,6 +49,7 @@ import org.schabi.newpipe.player.mediabrowser.MediaBrowserImpl;
 import org.schabi.newpipe.player.mediabrowser.MediaBrowserPlaybackPreparer;
 import org.schabi.newpipe.player.mediasession.MediaSessionActionProvider;
 import org.schabi.newpipe.player.mediasession.MediaSessionPlayerUi;
+import org.schabi.newpipe.player.mediasession.MediaSessionStopDiagnostics;
 import org.schabi.newpipe.player.notification.NotificationPlayerUi;
 import org.schabi.newpipe.player.notification.NotificationUtil;
 import org.schabi.newpipe.util.ThemeHelper;
@@ -455,6 +456,7 @@ public final class PlayerService extends MediaLibraryService {
             public boolean onMediaButtonEvent(@NonNull final MediaSession session,
                                               @NonNull final MediaSession.ControllerInfo controller,
                                               @NonNull final Intent intent) {
+                MediaSessionStopDiagnostics.recordMediaButton(intent, session, controller);
                 return shouldIgnoreHardwareMediaButtons;
             }
 
