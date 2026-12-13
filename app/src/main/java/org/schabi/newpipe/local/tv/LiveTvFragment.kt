@@ -514,10 +514,16 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         if (channel.alternatives.isNotEmpty()) options.add(getString(R.string.tv_choose_stream))
         val shortcutIndex = options.size
         options.add(getString(R.string.launcher_shortcut_add))
+        val bulkSaveIndex = options.size
+        options.add(getString(R.string.station_bulk_save))
+        val bulkUnsaveIndex = options.size
+        options.add(getString(R.string.station_bulk_unsave))
         MaterialAlertDialogBuilder(requireContext()).setTitle(channel.name)
             .setItems(options.toTypedArray()) { _, which ->
                 if (ProfileManager.getActiveProfileId(requireContext()) != target) return@setItems
-                if (which == shortcutIndex) {
+                if (which == bulkSaveIndex || which == bulkUnsaveIndex) {
+                    showBulkChannels(channel, which == bulkSaveIndex, target)
+                } else if (which == shortcutIndex) {
                     org.schabi.newpipe.shortcuts.LauncherShortcuts.request(
                         this,
                         org.schabi.newpipe.shortcuts.LauncherShortcutTarget.tv(channel),
@@ -533,6 +539,26 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
                     }
                 }
             }.setNegativeButton(R.string.cancel, null).showTracked()
+    }
+
+    private fun showBulkChannels(first: TvChannel, save: Boolean, target: String) {
+        if (!ownsLibrary(target) || work?.isActive == true) return
+        val visible = channels?.currentList?.distinctBy { it.url }.orEmpty()
+        if (visible.isEmpty()) return
+        val dialog = org.schabi.newpipe.local.stations.StationBulkSelectionDialog.create(
+            requireContext(),
+            visible.map { it.name }.toTypedArray(),
+            visible.indexOfFirst { it.url == first.url },
+            save
+        ) { selection ->
+            if (!ownsLibrary(target) || work?.isActive == true) return@create
+            if (!org.schabi.newpipe.local.history.IncognitoSavingPolicy.allowUserSave(requireContext())) return@create
+            val currentUrls = channels?.currentList.orEmpty().mapTo(hashSetOf()) { it.url }
+            val chosen = visible.filterIndexed { index, item -> selection[index] && item.url in currentUrls }
+            if (chosen.isNotEmpty()) runWork { persist(target) { current -> current.withFavoriteChannels(chosen, save) } }
+        }
+        dialog.show()
+        trackDialog(dialog)
     }
 
     private fun chooseStream(channel: TvChannel) {

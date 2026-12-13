@@ -39,6 +39,32 @@ internal class RadioStationStore(context: Context, private val profileId: String
         saved
     }
 
+    /** A single profile-owned write; existing saved names, artwork and manual order are retained. */
+    fun setFavorites(stations: List<RadioStation>, favorite: Boolean): Boolean = synchronized(lock) {
+        if (!ownsActiveProfile()) return false
+        val current = read()
+        val urls = stations.mapTo(hashSetOf()) { it.url }
+        val next = if (favorite) {
+            val existing = current.mapTo(hashSetOf()) { it.url }
+            val added = stations.map { station ->
+                val url = secureRadioUrl(station.url) ?: throw IOException("Unsupported station URL")
+                if (station.name.isBlank()) throw IOException("Missing station name")
+                station.copy(url = url)
+            }.filter { existing.add(it.url) }
+            if (current.size + added.size > RadioPlaylistFiles.MAX_STATIONS) throw TvPlaylistLimitException()
+            current + added
+        } else {
+            current.filterNot { it.url in urls }
+        }
+        if (next == current) return true
+        val saved = writeOwned(next)
+        if (saved && !favorite) {
+            val artwork = RadioArtworkFiles(app, profileId)
+            current.filter { it.url in urls }.forEach { runCatching { artwork.remove(it.url) } }
+        }
+        saved
+    }
+
     /** Apply only edited fields to the latest record, keeping its identity and current position. Run off the UI thread. */
     fun editMetadata(url: String, change: RadioStationMetadataChange): Boolean = synchronized(lock) {
         if (!ownsActiveProfile()) return false

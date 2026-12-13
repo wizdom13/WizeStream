@@ -56,6 +56,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     private var profileId = ""
     private var directoryResults: List<RadioStation>? = null
     private var findTarget: RadioStationFinder.Target? = null
+    private var bulkDialog: androidx.appcompat.app.AlertDialog? = null
     private var statusRows = emptyList<RadioStation>()
     private var statusMessage = R.string.radio_loading
     private var statusArtwork = emptyMap<String, File>()
@@ -148,6 +149,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         val active = ProfileManager.getActiveProfileId(requireContext())
         if (active != profileId) {
             findTarget = null
+            bulkDialog?.dismiss()
             availability.retire()
             statusRows = emptyList()
             statusArtwork = emptyMap()
@@ -179,6 +181,8 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
     override fun onDestroyView() {
         playlistTransfer.onDestroyView()
         libraryManagement.onDestroyView()
+        bulkDialog?.dismiss()
+        bulkDialog = null
         availability.retire()
         statusRows = emptyList()
         statusArtwork = emptyMap()
@@ -416,6 +420,8 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
                 libraryManagement.favorite(station, !exists, target)
             }
         )
+        actions += R.string.station_bulk_save to { showBulkStations(station, true, target) }
+        actions += R.string.station_bulk_unsave to { showBulkStations(station, false, target) }
         if (exists && latest.canEditSavedMetadata) {
             actions += R.string.radio_edit_station to { libraryManagement.showEdit(latest, target) }
             actions += R.string.radio_choose_local_artwork to { libraryManagement.chooseArtwork(latest, target) }
@@ -455,6 +461,27 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun showBulkStations(first: RadioStation, save: Boolean, target: String) {
+        if (!canBrowseGenres(target)) return
+        val visible = stations.currentList.distinctBy { it.url }
+        if (visible.isEmpty()) return
+        bulkDialog?.dismiss()
+        val dialog = org.schabi.newpipe.local.stations.StationBulkSelectionDialog.create(
+            requireContext(),
+            visible.map { it.name }.toTypedArray(),
+            visible.indexOfFirst { it.url == first.url },
+            save
+        ) { selection ->
+            if (!canBrowseGenres(target)) return@create
+            val current = stations.currentList.mapTo(hashSetOf()) { it.url }
+            val chosen = visible.filterIndexed { index, item -> selection[index] && item.url in current }
+            if (chosen.isNotEmpty()) libraryManagement.favoriteMany(chosen, save, target)
+        }
+        bulkDialog = dialog
+        dialog.setOnDismissListener { if (bulkDialog === dialog) bulkDialog = null }
+        dialog.show()
     }
 
     private fun canBrowseGenres(target: String): Boolean = isAdded && view != null && profileId == target &&
