@@ -15,6 +15,13 @@ on:
       - fix-**
       - isolated-plugin-**
       - radio-tv-details
+      # Qualify each dependent autoplay stage against its parent branch.
+      - bounded-autoplay-recovery
+      - regular-buffering-watchdog
+      - contextual-autoplay-ranking
+      - personalized-autoplay-ranking
+      - music-autoplay-relevance
+      - advanced-autoplay-settings
       # Qualify the dependent appearance PRs before retargeting them to pipe.
       - liquid-glass-foundation
       - liquid-bubble-motion
