@@ -132,6 +132,7 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
 
     private static final class CardPreferenceGroupAdapter extends PreferenceGroupAdapter {
         private final NewSettingsTracker newSettings;
+        private final Context appearanceContext;
         private final int cardColor;
         private final int rippleColor;
         private final int horizontalMargin;
@@ -142,6 +143,7 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
         CardPreferenceGroupAdapter(@NonNull final PreferenceScreen preferenceScreen) {
             super(preferenceScreen);
             final Context context = preferenceScreen.getContext();
+            appearanceContext = context;
             newSettings = new NewSettingsTracker(context);
             cardColor = resolveThemeColor(context, R.attr.card_item_background_color);
             rippleColor = resolveThemeColor(context,
@@ -202,6 +204,11 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat {
         }
 
         private RippleDrawable createCardBackground(final float[] radii) {
+            final RippleDrawable liquid = org.schabi.newpipe.themes.LiquidSurfaces.card(
+                    appearanceContext, radii, rippleColor);
+            if (liquid != null) {
+                return liquid;
+            }
             final GradientDrawable content = new GradientDrawable();
             content.setColor(cardColor);
             content.setCornerRadii(radii);

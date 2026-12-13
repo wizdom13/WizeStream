@@ -46,6 +46,7 @@ public final class ThemeHelper {
         AppFonts.prepareContext(context);
         if (isEyeComfortSelected(context)) {
             context.getTheme().applyStyle(R.style.EyeComfortTheme, true);
+            org.schabi.newpipe.themes.LiquidThemeOverlay.apply(context);
             return;
         }
         final Integer customColor = getCustomThemeColor(context);
@@ -57,6 +58,7 @@ public final class ThemeHelper {
         } else {
             applyThemeColorOverlay(context);
         }
+        org.schabi.newpipe.themes.LiquidThemeOverlay.apply(context);
     }
 
     public static String getThemeColorPreference(final Context context) {

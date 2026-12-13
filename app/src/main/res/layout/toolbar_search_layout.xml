@@ -8,6 +8,7 @@
     tools:background="?attr/colorSurface">
 
     <View
+        android:id="@+id/toolbar_search_field_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_marginTop="4dp"
