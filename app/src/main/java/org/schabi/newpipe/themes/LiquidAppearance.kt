@@ -41,11 +41,13 @@ object LiquidAppearance {
     internal fun read(preferences: SharedPreferences): LiquidAppearanceSettings {
         val style = runCatching { preferences.getString(STYLE_KEY, null) }.getOrNull()
         val motion = runCatching { preferences.getString(MOTION_KEY, null) }.getOrNull()
+        val surface = SurfaceStyle.entries.firstOrNull { it.value == style } ?: SurfaceStyle.CLASSIC
         return LiquidAppearanceSettings(
-            surface = SurfaceStyle.entries.firstOrNull { it.value == style } ?: SurfaceStyle.CLASSIC,
+            surface = surface,
             transparency = runCatching { preferences.getInt(TRANSPARENCY_KEY, 65) }.getOrDefault(65).coerceIn(0, 100),
             blur = runCatching { preferences.getBoolean(BLUR_KEY, true) }.getOrDefault(true),
-            motion = MotionStyle.entries.firstOrNull { it.value == motion } ?: MotionStyle.STANDARD
+            motion = MotionStyle.entries.firstOrNull { it.value == motion }
+                ?: if (surface == SurfaceStyle.GLASS) MotionStyle.BUBBLE else MotionStyle.STANDARD
         )
     }
 

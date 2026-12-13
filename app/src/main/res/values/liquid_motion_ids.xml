@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="liquid_selected_item" type="id" />
+    <item name="liquid_selected_view" type="id" />
+    <item name="liquid_motion_pulse" type="id" />
+    <item name="liquid_press_ripple" type="id" />
+</resources>
