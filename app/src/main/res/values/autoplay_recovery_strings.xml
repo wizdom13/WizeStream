@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoplay_failed_skipped">Skipped an unavailable autoplay item</string>
+    <string name="autoplay_failed_stopped">Autoplay stopped because playback could not continue</string>
+</resources>
