@@ -1016,6 +1016,14 @@ class PluginSourceActionsTest {
             val screen = PluginSettingsFragment()
             mount(screen, "settings")
             drain()
+            val refresh = (0 until screen.preferenceScreen.preferenceCount)
+                .map { screen.preferenceScreen.getPreference(it) }
+                .filterIsInstance<PreferenceGroup>()
+                .flatMap { group -> (0 until group.preferenceCount).map { group.getPreference(it) } }
+                .single { it.title.toString() == context.getString(R.string.plugins_refresh) }
+            assertTrue(refresh.isEnabled)
+            assertTrue(refresh.onPreferenceClickListener!!.onPreferenceClick(refresh))
+            drain()
             val available = (0 until screen.preferenceScreen.preferenceCount)
                 .map { screen.preferenceScreen.getPreference(it) }
                 .filterIsInstance<PreferenceGroup>()
