@@ -6,6 +6,9 @@
     <string name="background_feed_enabled_title">Refresh feeds in the background</string>
     <string name="background_feed_enabled_summary">Keep subscriptions in all profiles up to date without opening the app. Works independently of new-video notifications. Android may delay refreshes to save battery.</string>
     <string name="background_feed_interval_title">Background refresh interval</string>
+    <string name="background_feed_interval_custom">Custom interval</string>
+    <string name="background_feed_interval_minutes">%1$d minutes</string>
+    <string name="background_feed_interval_range">Enter a whole number of minutes from 15 to 10,080 (7 days). Android may delay scheduled refreshes.</string>
     <string name="background_feed_wifi_only_title">Use unmetered networks only</string>
     <string-array name="background_feed_interval_entries">
         <item>15 minutes</item>

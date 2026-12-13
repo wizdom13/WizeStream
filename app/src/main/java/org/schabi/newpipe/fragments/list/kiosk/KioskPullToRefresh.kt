@@ -2,6 +2,7 @@
 package org.schabi.newpipe.fragments.list.kiosk
 
 import android.view.View
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.color.MaterialColors
@@ -16,10 +17,13 @@ object KioskPullToRefresh {
         swipe.setColorSchemeColors(
             MaterialColors.getColor(swipe, com.google.android.material.R.attr.colorPrimary, 0)
         )
+        val preferences = PreferenceManager.getDefaultSharedPreferences(root.context)
+        val key = root.context.getString(R.string.feed_pull_to_refresh_key)
+        val permitted = BooleanSupplier { preferences.getBoolean(key, true) && eligible.asBoolean }
         swipe.setOnChildScrollUpCallback { _, _ ->
-            !eligible.asBoolean || list.canScrollVertically(-1)
+            !permitted.asBoolean || list.canScrollVertically(-1)
         }
-        swipe.setOnRefreshListener { request(swipe, eligible, refresh) }
+        swipe.setOnRefreshListener { request(swipe, permitted, refresh) }
     }
 
     internal fun request(swipe: SwipeRefreshLayout, eligible: BooleanSupplier, refresh: Runnable) {

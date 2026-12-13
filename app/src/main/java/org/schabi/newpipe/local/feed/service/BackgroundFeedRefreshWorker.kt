@@ -82,8 +82,10 @@ class BackgroundFeedRefreshWorker(context: Context, parameters: WorkerParameters
                 (!alertsActive || it.notificationMode !in setOf(NotificationMode.ENABLED, NotificationMode.KEYWORDS_ONLY))
         }.mapTo(mutableSetOf()) { it.uid }
 
-        internal fun intervalMinutes(value: String?): Long = value?.toLongOrNull()
-            ?.takeIf { it in setOf(15L, 30L, 60L, 180L, 360L, 720L) } ?: 60L
+        internal fun validatedInterval(value: String?): Long? = value?.trim()?.toLongOrNull()
+            ?.takeIf { it in 15L..10_080L }
+
+        internal fun intervalMinutes(value: String?): Long = validatedInterval(value) ?: 60L
 
         internal fun request(context: Context): androidx.work.PeriodicWorkRequest {
             val preferences = PreferenceManager.getDefaultSharedPreferences(context)
