@@ -81,6 +81,8 @@ internal class AutoplaySession(private val player: Player) {
         return handleFailure(queue, item, itemFailure(error))
     }
 
+    fun handleStalledItem(queue: PlayQueue, item: PlayQueueItem): Boolean = handleFailure(queue, item, true)
+
     private fun itemFailure(error: Throwable): Boolean {
         if (ServiceRestrictionMessages.kind(error) != null || !ErrorInfo.isReportable(error)) return false
         if (StreamUnavailableErrorClassifier.isKnownUnavailable(error)) return true
