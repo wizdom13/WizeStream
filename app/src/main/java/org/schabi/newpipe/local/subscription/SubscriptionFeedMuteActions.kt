@@ -1,7 +1,7 @@
 package org.schabi.newpipe.local.subscription
 
-import android.widget.Toast
 import androidx.fragment.app.Fragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.disposables.CompositeDisposable
@@ -41,7 +41,12 @@ internal class SubscriptionFeedMuteActions(
                 .subscribe({
                     busy = false
                     if (fragment.view != null && ProfileManager.getActiveProfileId(context) == profileId) {
-                        Toast.makeText(context, if (muted) R.string.feed_mute_done else R.string.feed_unmute_done, Toast.LENGTH_SHORT).show()
+                        if (fragment.isResumed) {
+                            MaterialAlertDialogBuilder(fragment.requireContext())
+                                .setMessage(if (muted) R.string.feed_mute_done else R.string.feed_unmute_done)
+                                .setPositiveButton(R.string.ok, null)
+                                .show()
+                        }
                     }
                 }, { error ->
                     busy = false
