@@ -14,6 +14,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.math.MathUtils;
 import androidx.fragment.app.DialogFragment;
 import androidx.preference.PreferenceManager;
@@ -156,8 +157,34 @@ public class PlaybackParameterDialog extends DialogFragment {
     public Dialog onCreateDialog(@Nullable final Bundle savedInstanceState) {
         Bridge.restoreInstanceState(this, savedInstanceState);
 
+        return createDialog(requireActivity());
+    }
+
+    /**
+     * Reuse the same controls in a popup window that has no FragmentActivity.
+     *
+     * @param context the popup's themed context
+     * @param tempo the initial playback speed
+     * @param pitch the initial playback pitch
+     * @param skipSilence whether silence skipping is enabled
+     * @param skipSilenceAvailable whether silence skipping is supported
+     * @param callback the callback for playback parameter changes
+     * @return the configured playback parameter dialog
+     */
+    public static AlertDialog createForPopup(
+            @NonNull final Context context,
+            final double tempo,
+            final double pitch,
+            final boolean skipSilence,
+            final boolean skipSilenceAvailable,
+            @NonNull final Callback callback) {
+        return newInstance(tempo, pitch, skipSilence, skipSilenceAvailable, callback)
+                .createDialog(context);
+    }
+
+    private AlertDialog createDialog(@NonNull final Context context) {
         final MaterialAlertDialogBuilder dialogBuilder =
-                new MaterialAlertDialogBuilder(requireActivity());
+                new MaterialAlertDialogBuilder(context);
         binding = DialogPlaybackParameterBinding.inflate(
                 android.view.LayoutInflater.from(dialogBuilder.getContext()));
         initUI();
@@ -353,9 +380,10 @@ public class PlaybackParameterDialog extends DialogFragment {
             final TextView textView
     ) {
         textView.setOnClickListener(view -> {
-            PreferenceManager.getDefaultSharedPreferences(requireContext())
+            PreferenceManager.getDefaultSharedPreferences(binding.getRoot().getContext())
                     .edit()
-                    .putBoolean(getString(R.string.playback_adjust_by_semitones_key), semitones)
+                    .putBoolean(binding.getRoot().getContext().getString(
+                            R.string.playback_adjust_by_semitones_key), semitones)
                     .apply();
 
             changePitchControlMode(semitones);
@@ -401,9 +429,10 @@ public class PlaybackParameterDialog extends DialogFragment {
     }
 
     private boolean isCurrentPitchControlModeSemitone() {
-        return PreferenceManager.getDefaultSharedPreferences(requireContext())
+        return PreferenceManager.getDefaultSharedPreferences(binding.getRoot().getContext())
                 .getBoolean(
-                        getString(R.string.playback_adjust_by_semitones_key),
+                        binding.getRoot().getContext().getString(
+                                R.string.playback_adjust_by_semitones_key),
                         PITCH_CTRL_MODE_PERCENT);
     }
 
@@ -415,9 +444,10 @@ public class PlaybackParameterDialog extends DialogFragment {
     ) {
         setText(textView, PlaybackParameterDialog::getPercentString, stepSizeValue);
         textView.setOnClickListener(view -> {
-            PreferenceManager.getDefaultSharedPreferences(requireContext())
+            PreferenceManager.getDefaultSharedPreferences(binding.getRoot().getContext())
                     .edit()
-                    .putFloat(getString(R.string.adjustment_step_key), stepSizeValue)
+                    .putFloat(binding.getRoot().getContext().getString(
+                            R.string.adjustment_step_key), stepSizeValue)
                     .apply();
 
             setStepSizeToUI(stepSizeValue);
@@ -450,7 +480,7 @@ public class PlaybackParameterDialog extends DialogFragment {
     }
 
     private float getCurrentStepSize() {
-        return PlaybackParameterPreferences.getAdjustmentStep(requireContext());
+        return PlaybackParameterPreferences.getAdjustmentStep(binding.getRoot().getContext());
     }
 
     // -- Additional options --
@@ -468,8 +498,8 @@ public class PlaybackParameterDialog extends DialogFragment {
             @NonNull final Consumer<Boolean> onInitialValueOrValueChange
     ) {
         final boolean prefValue = PreferenceManager
-                .getDefaultSharedPreferences(requireContext())
-                .getBoolean(getString(resId), defaultValue);
+                .getDefaultSharedPreferences(binding.getRoot().getContext())
+                .getBoolean(binding.getRoot().getContext().getString(resId), defaultValue);
 
         checkBox.setChecked(prefValue);
 
@@ -477,9 +507,9 @@ public class PlaybackParameterDialog extends DialogFragment {
 
         checkBox.setOnCheckedChangeListener((compoundButton, isChecked) -> {
             // save whether pitch and tempo are unhooked or not
-            PreferenceManager.getDefaultSharedPreferences(requireContext())
+            PreferenceManager.getDefaultSharedPreferences(binding.getRoot().getContext())
                     .edit()
-                    .putBoolean(getString(resId), isChecked)
+                    .putBoolean(binding.getRoot().getContext().getString(resId), isChecked)
                     .apply();
 
             onInitialValueOrValueChange.accept(isChecked);
