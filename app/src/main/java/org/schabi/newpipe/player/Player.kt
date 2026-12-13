@@ -176,6 +176,7 @@ class Player(
         thumbnailController,
         localMetadataController
     )
+    val notificationPublication = org.schabi.newpipe.player.notification.PlaybackNotificationPublication()
     private val broadcastController = PlayerBroadcastController(this)
 
     private var activeTrackSelector: DefaultTrackSelector? = null

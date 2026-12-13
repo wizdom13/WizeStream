@@ -27,6 +27,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.PlayerIntentType;
 import org.schabi.newpipe.player.PlayerService;
+import org.schabi.newpipe.player.mediasession.MediaSessionStopDiagnostics;
 import org.schabi.newpipe.util.NavigationHelper;
 
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ import java.util.Optional;
 public final class NotificationUtil {
     private static final String TAG = NotificationUtil.class.getSimpleName();
     private static final boolean DEBUG = Player.DEBUG;
-    private static final int NOTIFICATION_ID = 123789;
+    private static final int DUMMY_NOTIFICATION_ID = 123789;
 
     @NotificationConstants.Action
     private final int[] notificationSlots = NotificationConstants.SLOT_DEFAULTS.clone();
@@ -50,9 +51,15 @@ public final class NotificationUtil {
     private NotificationCompat.Builder notificationBuilder;
 
     private final Player player;
+    private final PlaybackNotificationPublication publication;
 
     public NotificationUtil(final Player player) {
         this.player = player;
+        this.publication = player.getNotificationPublication();
+    }
+
+    private boolean ownsPlayer() {
+        return player.getService().getPlayer() == player;
     }
 
 
@@ -67,17 +74,22 @@ public final class NotificationUtil {
      *                      exists
      */
     public synchronized void createNotificationIfNeededAndUpdate(final boolean forceRecreate) {
+        if (!ownsPlayer()) {
+            return;
+        }
         if (forceRecreate || notificationBuilder == null) {
+            MediaSessionStopDiagnostics.recordNotification(
+                    "notification-rebuild id=" + publication.ensure().getId(), player);
             notificationBuilder = createNotification();
         }
         updateNotification();
         if (notificationManager.areNotificationsEnabled()) {
-            notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
+            notificationManager.notify(publication.ensure().getId(), notificationBuilder.build());
         }
     }
 
     public synchronized void updateThumbnail() {
-        if (notificationBuilder != null) {
+        if (ownsPlayer() && notificationBuilder != null && publication.getCurrent() != null) {
             if (DEBUG) {
                 Log.d(TAG, "updateThumbnail() called with thumbnail = [" + Integer.toHexString(
                         Optional.ofNullable(player.getThumbnail()).map(Objects::hashCode).orElse(0))
@@ -86,7 +98,8 @@ public final class NotificationUtil {
 
             setLargeIcon(notificationBuilder);
             if (notificationManager.areNotificationsEnabled()) {
-                notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build());
+                notificationManager.notify(publication.getCurrent().getId(),
+                        notificationBuilder.build());
             }
         }
     }
@@ -96,6 +109,7 @@ public final class NotificationUtil {
             Log.d(TAG, "createNotification()");
         }
         notificationManager = NotificationManagerCompat.from(player.getContext());
+        final PlaybackNotificationPublication.Publication current = publication.ensure();
 
         // setup media style (compact notification slots and media session)
         final MediaStyle mediaStyle = new MediaStyle(
@@ -108,6 +122,9 @@ public final class NotificationUtil {
         }
         // setup notification builder
         final var builder = setupNotificationBuilder(player.getContext(), mediaStyle)
+                .setDeleteIntent(PendingIntentCompat.getBroadcast(player.getContext(),
+                        current.getId(), current.actionIntent(player.getContext().getPackageName(),
+                                ACTION_CLOSE), FLAG_UPDATE_CURRENT, false))
                 .setColorized(player.getPrefs().getBoolean(
                         player.getContext().getString(R.string.notification_colorize_key), true));
 
@@ -127,7 +144,8 @@ public final class NotificationUtil {
 
         // also update content intent, in case the user switched players
         notificationBuilder.setContentIntent(PendingIntentCompat.getActivity(player.getContext(),
-                NOTIFICATION_ID, getIntentForNotification(), FLAG_UPDATE_CURRENT, false));
+                publication.ensure().getId(), getIntentForNotification(),
+                FLAG_UPDATE_CURRENT, false));
         notificationBuilder.setContentTitle(player.getVideoTitle());
         notificationBuilder.setContentText(player.getUploaderName());
         notificationBuilder.setTicker(player.getVideoTitle());
@@ -161,22 +179,33 @@ public final class NotificationUtil {
     public static void startForegroundWithDummyNotification(final PlayerService service) {
         final var builder = setupNotificationBuilder(service,
                 new MediaStyle(service.getMediaSession()));
-        startForeground(service, builder.build());
+        startForeground(service, DUMMY_NOTIFICATION_ID, builder.build());
     }
 
-    public void createNotificationAndStartForeground() {
+    public synchronized void createNotificationAndStartForeground() {
+        if (!ownsPlayer()) {
+            return;
+        }
+        final int notificationId = publication.ensure().getId();
+        MediaSessionStopDiagnostics.recordNotification(
+                "foreground-start id=" + notificationId, player);
         if (notificationBuilder == null) {
             notificationBuilder = createNotification();
         }
         updateNotification();
-        startForeground(player.getService(), notificationBuilder.build());
+        startForeground(player.getService(), notificationId, notificationBuilder.build());
     }
 
-    public void cancelNotificationAndStopForeground() {
-        ServiceCompat.stopForeground(player.getService(), ServiceCompat.STOP_FOREGROUND_REMOVE);
-
-        if (notificationManager != null) {
-            notificationManager.cancel(NOTIFICATION_ID);
+    public synchronized void cancelNotificationAndStopForeground() {
+        // Retire first so a delayed delete/action intent cannot affect a replacement.
+        final PlaybackNotificationPublication.Publication retired = publication.retire();
+        MediaSessionStopDiagnostics.recordNotification(
+                "foreground-remove id=" + (retired == null ? "none" : retired.getId()), player);
+        if (ownsPlayer()) {
+            ServiceCompat.stopForeground(player.getService(), ServiceCompat.STOP_FOREGROUND_REMOVE);
+        }
+        if (notificationManager != null && retired != null) {
+            notificationManager.cancel(retired.getId());
         }
         notificationManager = null;
         notificationBuilder = null;
@@ -197,17 +226,16 @@ public final class NotificationUtil {
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setShowWhen(false)
                 .setSmallIcon(R.drawable.ic_wizestream_triangle_white)
-                .setColor(ContextCompat.getColor(context, R.color.dark_background_color))
-                .setDeleteIntent(PendingIntentCompat.getBroadcast(context,
-                        NOTIFICATION_ID, new Intent(ACTION_CLOSE), FLAG_UPDATE_CURRENT, false));
+                .setColor(ContextCompat.getColor(context, R.color.dark_background_color));
     }
 
     private static void startForeground(final PlayerService service,
+                                        final int notificationId,
                                         final Notification notification) {
         // ServiceInfo constants are not used below Android Q, so 0 is set here
         final int serviceType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0;
-        ServiceCompat.startForeground(service, NOTIFICATION_ID, notification, serviceType);
+        ServiceCompat.startForeground(service, notificationId, notification, serviceType);
     }
 
 
@@ -262,8 +290,10 @@ public final class NotificationUtil {
             return;
         }
 
+        final PlaybackNotificationPublication.Publication current = publication.ensure();
         final PendingIntent intent = PendingIntentCompat.getBroadcast(player.getContext(),
-                NOTIFICATION_ID, new Intent(data.action()), FLAG_UPDATE_CURRENT, false);
+                current.getId(), current.actionIntent(player.getContext().getPackageName(),
+                        data.action()), FLAG_UPDATE_CURRENT, false);
         builder.addAction(new NotificationCompat.Action(data.icon(), data.name(), intent));
     }
 
