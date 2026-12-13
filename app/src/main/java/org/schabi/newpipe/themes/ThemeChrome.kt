@@ -17,23 +17,42 @@ import org.schabi.newpipe.util.ThemeHelper
 
 /** Bounded native backdrop sampling. Never captures the player surface or blurs text/controls. */
 object ThemeChrome {
+    /** A local appearance override never changes the stored theme-pack recipe. */
+    internal fun backdropPack(context: Context): ThemePack? {
+        val settings = LiquidAppearance.read(context)
+        if (settings.surface == SurfaceStyle.CLASSIC) return ThemePacks.active(context)
+        if (!LiquidAppearance.canBlur(context, settings)) return null
+        return ThemePack(
+            "Liquid Glass",
+            "WizeStream",
+            version = 2,
+            glass = ThemeGlass(blur = 6, tint = LiquidSurfaces.chromeOpacity(context, settings), radius = 22, scrollUnderBars = true)
+        )
+    }
+
     fun requiresSoftwareImages(context: Context): Boolean {
-        val pack = ThemePacks.active(context) ?: return false
-        return pack.glass != null && pack.skin == null &&
-            !(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
+        val pack = backdropPack(context) ?: return false
+        return pack.glass != null && pack.skin == null && !LiquidAppearance.lowRam(context)
     }
 
     @JvmStatic
     fun apply(binding: ActivityMainBinding) {
-        val pack = ThemePacks.active(binding.root.context) ?: return
-        if (pack.glass == null && pack.skin == null) return
+        val settings = LiquidAppearance.read(binding.root.context)
+        val pack = backdropPack(binding.root.context)
+        val classic = settings.surface == SurfaceStyle.CLASSIC
+        if (classic && pack?.glass == null && pack?.skin == null) return
         val source = binding.fragmentHolder
         fun install(target: View, samplesOverlap: Boolean = false) {
-            target.background = GlassBackdrop(target, source, pack, binding.fragmentPlayerHolder, samplesOverlap)
+            val fallback = if (classic) null else LiquidSurfaces.create(target.context, settings, 22f)
+            target.background = if (pack != null && (classic || samplesOverlap)) {
+                GlassBackdrop(target, source, pack, binding.fragmentPlayerHolder, samplesOverlap, fallback)
+            } else {
+                fallback
+            }
         }
-        install(binding.toolbarLayout.root, pack.glass?.scrollUnderBars == true)
+        install(binding.toolbarLayout.root, pack?.glass?.scrollUnderBars == true)
         binding.toolbarLayout.toolbar.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        install(binding.mainBottomNavigation, pack.glass?.scrollUnderBars == true)
+        install(binding.mainBottomNavigation, pack?.glass?.scrollUnderBars == true)
         install(binding.mainNavigationRail)
         install(binding.drawerLayout.navigation)
     }
@@ -44,7 +63,8 @@ internal class GlassBackdrop(
     private val source: View,
     private val pack: ThemePack,
     private val player: View? = null,
-    private val samplesOverlap: Boolean = false
+    private val samplesOverlap: Boolean = false,
+    private val fallback: Drawable? = null
 ) : Drawable(), View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val surface = ThemeHelper.resolveColorFromAttr(target.context, com.google.android.material.R.attr.colorSurface)
@@ -68,21 +88,47 @@ internal class GlassBackdrop(
     override fun onViewDetachedFromWindow(v: View) {
         observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(this)
         observer = null
+        clearBitmap()
+    }
+
+    private fun clearBitmap() {
+        // A recorded hardware draw can still reference the last frame. Release it to GC.
         bitmap = null
+    }
+
+    private fun clearSample() {
+        if (bitmap != null) {
+            clearBitmap()
+            invalidateSelf()
+        }
     }
 
     override fun onPreDraw(): Boolean {
         val now = android.os.SystemClock.uptimeMillis()
-        if (lowRam || !target.isShown || target.width <= 0 || target.height <= 0 || now - lastCapture < 125) return true
+        if (fallback != null &&
+            (!LiquidAppearance.canBlur(target.context) || org.schabi.newpipe.local.history.IncognitoMode.isEnabled(target.context))
+        ) {
+            clearSample()
+            return true
+        }
+        val minimumInterval = if (fallback != null) 250L else 125L
+        if (lowRam || !target.isShown || target.width <= 0 || target.height <= 0 || now - lastCapture < minimumInterval) return true
         lastCapture = now
         // Keep opaque while a video/player overlay occupies the foreground. SurfaceView is not
         // part of software view snapshots; showing stale page content behind it would be misleading.
         if (player?.isShown == true && player.getGlobalVisibleRect(android.graphics.Rect())) {
-            if (bitmap != null) {
-                bitmap = null
-                invalidateSelf()
-            }
+            clearSample()
             return true
+        }
+        if (fallback != null) {
+            val sourceRect = android.graphics.Rect()
+            val targetRect = android.graphics.Rect()
+            if (!source.getGlobalVisibleRect(sourceRect) || !target.getGlobalVisibleRect(targetRect) ||
+                !android.graphics.Rect.intersects(sourceRect, targetRect)
+            ) {
+                clearSample()
+                return true
+            }
         }
         val scale = 96f / maxOf(target.width, target.height)
         val width = maxOf(1, (target.width * scale).toInt())
@@ -109,18 +155,23 @@ internal class GlassBackdrop(
                 // A restored/in-flight image or another native view may still require a
                 // hardware canvas. Never crash the page or retain a stale partial snapshot.
                 frame.recycle()
-                bitmap = null
-                invalidateSelf()
+                clearSample()
                 return true
             }
         }
         blur(frame, pack.glass?.blur ?: 0)
+        clearBitmap()
         bitmap = frame
         invalidateSelf()
         return true
     }
 
     override fun draw(canvas: Canvas) {
+        if (bitmap == null && fallback != null) {
+            fallback.bounds = bounds
+            fallback.draw(canvas)
+            return
+        }
         rect.set(bounds)
         val radius = (pack.glass?.radius ?: 0) * target.resources.displayMetrics.density
         val save = canvas.save()
