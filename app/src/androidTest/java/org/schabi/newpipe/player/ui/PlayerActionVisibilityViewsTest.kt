@@ -210,11 +210,9 @@ class PlayerActionVisibilityViewsTest {
                 PlayerActionVisibility.save(context, setOf("cast", "share"))
                 PortraitPlayerActions.apply(binding.secondaryControls)
                 val row = binding.secondaryControls.getChildAt(0) as LinearLayout
-                if (orientation == Configuration.ORIENTATION_PORTRAIT) {
-                    assertEquals(R.id.castToPairedDevice, row.getChildAt(0).id)
-                } else {
-                    assertEquals(R.id.resizeTextView, row.getChildAt(0).id)
-                }
+                // A single saved order now applies to both orientations, even when tools are hidden.
+                assertEquals(R.id.castToPairedDevice, row.getChildAt(0).id)
+                assertEquals(R.id.share, row.getChildAt(1).id)
                 val bottom = BottomPlayerControls(binding)
                 preferences.edit().putBoolean(bottomKey, true).commit()
                 repeat(2) {

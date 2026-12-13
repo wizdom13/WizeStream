@@ -793,6 +793,34 @@
                                 app:tint="@color/white" />
 
                             <androidx.appcompat.widget.AppCompatImageButton
+                                android:id="@+id/previousChapterButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:contentDescription="@string/previous_chapter"
+                                android:focusable="true"
+                                android:scaleType="fitCenter"
+                                android:padding="12dp"
+                                android:src="@drawable/ic_previous"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
+                            <androidx.appcompat.widget.AppCompatImageButton
+                                android:id="@+id/nextChapterButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:contentDescription="@string/next_chapter"
+                                android:focusable="true"
+                                android:scaleType="fitCenter"
+                                android:padding="12dp"
+                                android:src="@drawable/ic_next"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
+                            <androidx.appcompat.widget.AppCompatImageButton
                                 android:id="@+id/fullScreenButton"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
@@ -1054,20 +1082,7 @@
                     app:tint="@color/white" />
 
 
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/previousChapterButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/previous_chapter"
-                    android:focusable="true"
-                    android:scaleType="fitCenter"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_previous"
-                    android:visibility="gone"
-                    app:tint="@color/white" />
+
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/playPauseButton"
@@ -1082,20 +1097,7 @@
                     android:src="@drawable/ic_pause"
                     app:tint="@color/white" />
 
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/nextChapterButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/next_chapter"
-                    android:focusable="true"
-                    android:scaleType="fitCenter"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_next"
-                    android:visibility="gone"
-                    app:tint="@color/white" />
+
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/playNextButton"
