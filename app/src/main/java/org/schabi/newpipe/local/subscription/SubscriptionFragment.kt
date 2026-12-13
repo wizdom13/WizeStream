@@ -48,7 +48,6 @@ import org.schabi.newpipe.local.subscription.SubscriptionViewModel.SubscriptionS
 import org.schabi.newpipe.local.subscription.dialog.FeedExclusionsDialog
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupDialog
 import org.schabi.newpipe.local.subscription.dialog.FeedGroupReorderDialog
-import org.schabi.newpipe.local.subscription.dialog.SubscriptionLayoutDialog
 import org.schabi.newpipe.local.subscription.item.ChannelItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupAddNewGridItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupAddNewItem
@@ -120,6 +119,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                     bulkActions.close()
                     groupMembershipActions.close()
                     updateServiceFilterHeader()
+                    activity.invalidateOptionsMenu()
                 }
             }
         }
@@ -246,12 +246,19 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         activity.supportActionBar?.setDisplayShowTitleEnabled(true)
         activity.supportActionBar?.setTitle(R.string.tab_subscriptions)
 
+        // Browsing overflow keeps only presentation settings. Editing owns management actions.
+        if (!sortingEnabled) {
+            bulkUnsubscribeMenuItem = null
+            addToGroupsMenuItem = null
+            removeFromGroupsMenuItem = null
+            muteFeedsMenuItem = null
+            unmuteFeedsMenuItem = null
+            buildGridColumnsMenu(menu)
+            return
+        }
+
         bulkUnsubscribeMenuItem = setClickListenerToMenuItem(menu.add(R.string.subscription_bulk_unsubscribe)) {
-            if (sortingEnabled) {
-                bulkActions.confirm(sortController?.selectedChannels().orEmpty(), selectedServiceId)
-            } else {
-                bulkActions.show(contextualSearchQuery, selectedServiceId)
-            }
+            bulkActions.confirm(sortController?.selectedChannels().orEmpty(), selectedServiceId)
         }
         addToGroupsMenuItem = setClickListenerToMenuItem(menu.add(R.string.subscription_groups_add)) {
             groupMembershipActions.showBulk(sortController?.selectedChannels().orEmpty(), add = true)
@@ -267,45 +274,41 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         }
         updateUnsubscribeAction()
 
-        setClickListenerToMenuItem(menu.add(R.string.podcast_add)) {
-            PodcastUrlDialog.showDialog(parentFragmentManager, activeProfileId)
-        }.setIcon(R.drawable.ic_podcasts)
+        if (SubscriptionServiceFilter.scope(requireContext(), selectedServiceId).serviceId == org.schabi.newpipe.extractor.ServiceList.Podcasts.serviceId) {
+            setClickListenerToMenuItem(menu.add(R.string.podcast_add)) {
+                PodcastUrlDialog.showDialog(parentFragmentManager, activeProfileId)
+            }.setIcon(R.drawable.ic_podcasts)
+        }
         setClickListenerToMenuItem(menu.add(R.string.saved_search_feeds)) {
             showSavedSearchFeedsDialog()
         }.setIcon(R.drawable.ic_search)
-        setClickListenerToMenuItem(menu.add(R.string.subscription_arrange)) {
-            SubscriptionLayoutDialog.newInstance(activeProfileId).show(parentFragmentManager, "subscription_layout")
-        }
         setClickListenerToMenuItem(menu.add(R.string.feed_exclusions_title)) {
             FeedExclusionsDialog.newInstance(activeProfileId).show(parentFragmentManager, "feed_exclusions")
         }
-        if (!sortingEnabled) {
-            val order = SubscriptionOrderPreferences(requireContext(), activeProfileId)
-            val submenu = menu.addSubMenu(R.string.subscription_display_order)
-            SubscriptionOrderPreferences.Mode.entries.forEach { mode ->
-                submenu.add(mode.label).apply {
-                    isCheckable = true
-                    isChecked = order.get() == mode
-                    setOnMenuItemClickListener {
-                        order.set(mode)
-                        activity.invalidateOptionsMenu()
-                        true
-                    }
-                }
-            }
+        setClickListenerToMenuItem(menu.add(R.string.muted_feed_channels_title)) {
+            FeedExclusionsDialog.newMutedInstance(activeProfileId).show(parentFragmentManager, "muted_feed_channels")
         }
-        menu.add(R.string.subscription_sort_enable).apply {
-            isCheckable = true
-            isChecked = sortingEnabled
-            setOnMenuItemClickListener {
-                toggleSorting()
-                true
+        val order = SubscriptionOrderPreferences(requireContext(), activeProfileId)
+        val submenu = menu.addSubMenu(R.string.subscription_display_order)
+        SubscriptionOrderPreferences.Mode.entries.forEach { mode ->
+            submenu.add(mode.label).apply {
+                isCheckable = true
+                isChecked = order.get() == mode
+                setOnMenuItemClickListener {
+                    order.set(mode)
+                    // Alphabetical order is a browsing projection; retain the manual layout.
+                    if (mode != SubscriptionOrderPreferences.Mode.MANUAL) toggleSorting()
+                    activity.invalidateOptionsMenu()
+                    true
+                }
             }
         }
         setClickListenerToMenuItem(menu.add(R.string.subscription_separator_add)) {
             sortController?.editSeparator()
-        }.isVisible = sortingEnabled
-        if (!sortingEnabled) buildGridColumnsMenu(menu)
+        }
+        setClickListenerToMenuItem(menu.add(R.string.subscription_editor_muted_bottom)) {
+            sortController?.moveMutedChannelsToBottom()
+        }
         buildImportExportMenu(menu)
     }
 
@@ -509,7 +512,6 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     private fun toggleSorting() {
         val anchor = if (sortingEnabled) sortController?.scrollAnchor() else browseScrollAnchor()
         sortingEnabled = !sortingEnabled
-        if (sortingEnabled) SubscriptionOrderPreferences(requireContext(), activeProfileId).set(SubscriptionOrderPreferences.Mode.MANUAL)
         sortController?.setEnabled(sortingEnabled)
         updateSortingVisibility()
         if (sortingEnabled) sortController?.scrollTo(anchor) else restoreBrowseScroll(anchor)
@@ -735,6 +737,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         updateServiceFilterHeader()
         viewModel.setServiceFilter(serviceId)
         sortController?.setServiceFilter(serviceId)
+        activity.invalidateOptionsMenu()
     }
 
     private fun updateServiceFilterHeader() {

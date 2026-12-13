@@ -259,7 +259,20 @@ internal class SubscriptionSortController(
     }
 
     private fun persist() {
-        if (loaded) store.save(model.entries)
+        if (loaded) {
+            store.save(model.entries)
+            SubscriptionOrderPreferences(context, profileId).set(SubscriptionOrderPreferences.Mode.MANUAL)
+        }
+    }
+
+    fun moveMutedChannelsToBottom() {
+        if (!loaded || dragging) return
+        val mutedKeys = channels.filterValues { it.feedMuted }.keys
+        val arranged = SubscriptionLayout.moveMutedChannelsToBottom(model.entries, mutedKeys)
+        if (model.replace(arranged, channels.keys.toList())) {
+            refresh()
+            persist()
+        }
     }
 
     private fun showMoveDialog() {
