@@ -29,6 +29,15 @@ class ChangelogCatalogTest {
     }
 
     @Test
+    fun manuallyOpenedNotesIgnoreSeenStateAndSelectOnlyInstalledRelease() {
+        assertNull(catalog.notice("1.3.0", 1003000))
+        val manual = catalog.notice("1.3.0", 0)!!
+        assertTrue(manual.html.contains("Third release"))
+        assertFalse(manual.html.contains("Second release"))
+        assertFalse(manual.html.contains("Fourth release"))
+    }
+
+    @Test
     fun skippedReleasesAppearNewestFirstWithoutRepeatingSeenNotes() {
         val html = catalog.notice("1.3.0", 1001000)!!.html
         assertTrue(html.indexOf("Third release") < html.indexOf("Second release"))

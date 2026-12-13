@@ -16,6 +16,7 @@ import com.google.android.material.tabs.TabLayoutMediator
 import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.R
 import org.schabi.newpipe.about.changelog.ChangelogActivity
+import org.schabi.newpipe.about.changelog.ChangelogPreferences
 import org.schabi.newpipe.databinding.ActivityAboutBinding
 import org.schabi.newpipe.databinding.FragmentAboutBinding
 import org.schabi.newpipe.support.CommunityReviews
@@ -82,6 +83,14 @@ class AboutActivity : AppCompatActivity() {
                 )
                 aboutChangelogLink.setOnClickListener {
                     startActivity(Intent(requireContext(), ChangelogActivity::class.java))
+                }
+                aboutCurrentReleaseLink.setOnClickListener {
+                    startActivity(ChangelogActivity.currentReleaseIntent(requireContext()))
+                }
+                val releasePreferences = ChangelogPreferences(requireContext())
+                aboutAutoReleaseNotes.isChecked = releasePreferences.autoShow
+                aboutAutoReleaseNotes.setOnCheckedChangeListener { _, checked ->
+                    releasePreferences.autoShow = checked
                 }
                 aboutGithubLink.openLink(R.string.github_url)
                 aboutStarGithubLink.setOnClickListener {
