@@ -143,6 +143,20 @@ class PluginUpdateDialogTest {
     }
 
     @Test
+    fun existingPluginOfferCanBeReviewedAndAcceptedWithoutAnotherCheck() {
+        val dialog = showReview(pluginId = offers.first().installed.pluginId)
+        assertEquals(1, checkboxes(dialog).size)
+        assertTrue(checkboxes(dialog).single().isChecked)
+        assertNull(store.read().manualCheckId)
+        Mockito.verifyNoInteractions(workManager)
+
+        click(dialog, AlertDialog.BUTTON_POSITIVE)
+        assertEquals(listOf(offers.first().id), requireNotNull(store.read().batch).items.map { it.offer.id })
+        assertNull(store.read().manualCheckId)
+        assertEquals(1, Mockito.mockingDetails(workManager).invocations.count { it.method.name == "enqueueUniqueWork" })
+    }
+
+    @Test
     fun refreshedOffersAreSelectedWithoutOverridingAnUnchangedDeselection() {
         store.write(store.read().copy(offers = listOf(offers.first())))
         val dialog = showReview()
@@ -313,8 +327,8 @@ class PluginUpdateDialogTest {
         Mockito.verifyNoInteractions(workManager)
     }
 
-    private fun showReview(automatic: Boolean = false): AlertDialog {
-        PluginUpdateDialogFragment.show(activity.supportFragmentManager, automatic = automatic)
+    private fun showReview(automatic: Boolean = false, pluginId: String? = null): AlertDialog {
+        PluginUpdateDialogFragment.show(activity.supportFragmentManager, automatic = automatic, pluginId = pluginId)
         activity.supportFragmentManager.executePendingTransactions()
         shadowOf(Looper.getMainLooper()).idle()
         val fragment = activity.supportFragmentManager.findFragmentByTag(PluginUpdateDialogFragment.TAG) as PluginUpdateDialogFragment
