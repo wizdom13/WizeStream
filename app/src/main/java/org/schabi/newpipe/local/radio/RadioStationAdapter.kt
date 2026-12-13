@@ -17,6 +17,8 @@ import coil3.request.placeholder
 import coil3.request.target
 import java.io.File
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.stations.StationCheckResult
+import org.schabi.newpipe.local.stations.label
 import org.schabi.newpipe.util.image.CoilHelper
 
 internal class RadioStationAdapter(
@@ -24,6 +26,13 @@ internal class RadioStationAdapter(
     private val showActions: (RadioStation) -> Unit
 ) : ListAdapter<RadioStation, RadioStationAdapter.Holder>(StationDiff) {
     private var artwork: Map<String, File> = emptyMap()
+    private var availability: Map<String, StationCheckResult> = emptyMap()
+
+    fun updateAvailability(results: Map<String, StationCheckResult>) {
+        if (availability == results) return
+        availability = results
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+    }
 
     fun updateArtwork(files: Map<String, File>) {
         artwork = files
@@ -38,7 +47,9 @@ internal class RadioStationAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val station = getItem(position)
         holder.title.text = station.name
-        holder.details.text = RadioStationDetails.label(station, holder.itemView.context::getString)
+        val details = RadioStationDetails.label(station, holder.itemView.context::getString)
+        holder.details.text = listOfNotNull(details, availability[station.url]?.label(holder.itemView.context))
+            .filter { it.isNotBlank() }.joinToString(" · ")
         holder.details.isVisible = true
         val local = artwork[station.url]
         if (local == null) {

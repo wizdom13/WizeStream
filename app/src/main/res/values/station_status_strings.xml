@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_status_title">Station status</string>
+    <string name="station_status_test">Test stations</string>
+    <string name="station_status_filter">Filter by status</string>
+    <string name="station_status_all">All stations</string>
+    <string name="station_status_available">Likely available</string>
+    <string name="station_status_unavailable">Unavailable</string>
+    <string name="station_status_unknown">Unknown or untested</string>
+    <string name="station_status_empty">No visible stations to test.</string>
+    <string name="station_status_pick">Select up to %d stations. Checks are limited and cannot guarantee playback.</string>
+    <string name="station_status_progress">Checked %1$d of %2$d stations. You can cancel at any time.</string>
+    <string name="station_status_checked">%1$s · checked %2$s</string>
+    <string name="station_status_count">%1$d of %2$d stations match the status filter</string>
+</resources>
