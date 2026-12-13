@@ -9,7 +9,9 @@ import androidx.room.Update
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.core.Maybe
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.feed.model.FeedGroupRemotePlaylistEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupSubscriptionEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 
 @Dao
 abstract class FeedGroupDAO {
@@ -322,6 +324,73 @@ abstract class FeedGroupDAO {
             }
         }
         return changed
+    }
+
+    @Query(
+        """
+        SELECT p.* FROM remote_playlists p
+        INNER JOIN feed_group_remote_playlist_join m ON m.playlist_id = p.uid
+        INNER JOIN feed_group g ON g.uid = m.group_id
+        WHERE g.uid = :groupId AND g.profile_id = :profileId
+        AND p.profile_id = :profileId
+        ORDER BY p.display_index, p.uid
+        """
+    )
+    abstract fun getRemotePlaylistsForGroupForProfile(
+        profileId: String,
+        groupId: Long
+    ): Flowable<List<PlaylistRemoteEntity>>
+
+    @Query(
+        """
+        SELECT m.playlist_id FROM feed_group_remote_playlist_join m
+        INNER JOIN feed_group g ON g.uid = m.group_id
+        INNER JOIN remote_playlists p ON p.uid = m.playlist_id
+        WHERE g.uid = :groupId AND g.profile_id = :profileId
+        AND p.profile_id = :profileId
+        ORDER BY m.playlist_id
+        """
+    )
+    abstract fun getRemotePlaylistIdsForGroupForProfile(
+        profileId: String,
+        groupId: Long
+    ): List<Long>
+
+    @Query(
+        """
+        SELECT uid FROM remote_playlists
+        WHERE profile_id = :profileId AND uid IN (:playlistIds)
+        """
+    )
+    protected abstract fun validRemotePlaylistIds(
+        profileId: String,
+        playlistIds: List<Long>
+    ): List<Long>
+
+    @Query("DELETE FROM feed_group_remote_playlist_join WHERE group_id = :groupId")
+    protected abstract fun deleteRemotePlaylistsFromGroup(groupId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract fun insertRemotePlaylistsToGroup(
+        entities: List<FeedGroupRemotePlaylistEntity>
+    ): List<Long>
+
+    /** Only writes memberships when all selected playlists and the group belong to the profile. */
+    @Transaction
+    open fun updateRemotePlaylistsForGroupForProfile(
+        profileId: String,
+        groupId: Long,
+        playlistIds: List<Long>
+    ): Boolean {
+        if (!groupBelongsToProfile(profileId, groupId)) return false
+        val requested = playlistIds.distinct()
+        val valid = requested.chunked(400).flatMap { validRemotePlaylistIds(profileId, it) }
+        if (valid.size != requested.size) return false
+        deleteRemotePlaylistsFromGroup(groupId)
+        valid.chunked(400).forEach { ids ->
+            insertRemotePlaylistsToGroup(ids.map { FeedGroupRemotePlaylistEntity(groupId, it) })
+        }
+        return true
     }
 
     @Transaction

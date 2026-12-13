@@ -14,6 +14,7 @@ import org.schabi.newpipe.database.feed.dao.FeedGroupDAO
 import org.schabi.newpipe.database.feed.dao.SavedSearchFeedDAO
 import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.feed.model.FeedGroupRemotePlaylistEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupSubscriptionEntity
 import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
 import org.schabi.newpipe.database.feed.model.SavedSearchFeedEntity
@@ -86,6 +87,7 @@ import org.schabi.newpipe.database.sync.SubscriptionSyncRecordEntity
         FeedEntity::class,
         FeedGroupEntity::class,
         FeedGroupSubscriptionEntity::class,
+        FeedGroupRemotePlaylistEntity::class,
         FeedLastUpdatedEntity::class,
         SavedSearchFeedEntity::class,
         SavedSearchFeedStreamEntity::class,
