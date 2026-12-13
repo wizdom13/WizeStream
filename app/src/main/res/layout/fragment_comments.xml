@@ -10,99 +10,89 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
-        <HorizontalScrollView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fillViewport="true"
-            android:scrollbars="horizontal">
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/comment_sort"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
-        app:singleSelection="true"
-        app:singleLine="true"
-        app:selectionRequired="true">
-        <com.google.android.material.chip.Chip
-            android:id="@+id/comments_top"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/comments_sort_top" />
-        <com.google.android.material.chip.Chip
-            android:id="@+id/comments_newest"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/comments_sort_newest" />
-    </com.google.android.material.chip.ChipGroup>
-
-            <androidx.appcompat.widget.AppCompatImageButton
-                android:id="@+id/comments_show_cached"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/comment_archive_view"
-                android:visibility="gone"
-                app:srcCompat="@drawable/ic_file_download"
-                app:tint="?attr/colorOnSurface" />
-            <androidx.appcompat.widget.AppCompatImageButton
-                android:id="@+id/comments_search_toggle"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/comments_search"
-                app:srcCompat="@drawable/ic_search"
-                app:tint="?attr/colorOnSurface" />
-            <androidx.appcompat.widget.AppCompatImageButton
-                android:id="@+id/comments_minimize_player"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/comments_minimize_player"
-                android:visibility="gone"
-                app:srcCompat="@drawable/ic_expand_more"
-                app:tint="?attr/colorOnSurface" />
-        </LinearLayout>
-        </HorizontalScrollView>
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fillViewport="true"
-            android:scrollbars="horizontal">
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingHorizontal="16dp">
+            android:orientation="horizontal">
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/comments_pinned_only"
+            <HorizontalScrollView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fillViewport="false"
+                android:scrollbars="horizontal">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="4dp">
+                <com.google.android.material.chip.ChipGroup
+                android:id="@+id/comment_sort"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="4dp"
+                app:singleSelection="true"
+                app:singleLine="true"
+                app:selectionRequired="true">
+                <com.google.android.material.chip.Chip
+                android:id="@+id/comments_top"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="true"
-                android:text="@string/comments_pinned_only" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/comments_date_toggle"
-                style="@style/Widget.Material3.Button.TextButton"
+                android:text="@string/comments_sort_top" />
+                <com.google.android.material.chip.Chip
+                android:id="@+id/comments_newest"
+                style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/comments_date_relative" />
+                android:text="@string/comments_sort_newest" />
+                </com.google.android.material.chip.ChipGroup>
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/comments_pinned_only"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checkable="true"
+                        android:text="@string/comments_pinned_only" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/comments_date_toggle"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/comments_date_relative" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/comments_show_cached"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/comment_archive_view"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/ic_file_download"
+                        app:tint="?attr/colorOnSurface" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/comments_search_toggle"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/comments_search"
+                        app:srcCompat="@drawable/ic_search"
+                        app:tint="?attr/colorOnSurface" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/comments_minimize_player"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/comments_minimize_player"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/ic_expand_more"
+                        app:tint="?attr/colorOnSurface" />
         </LinearLayout>
-        </HorizontalScrollView>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/comments_search_field"
