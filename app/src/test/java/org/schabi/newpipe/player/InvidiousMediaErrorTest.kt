@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOrigins
+import org.schabi.newpipe.player.autoplay.AutoplaySession
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.InvidiousDashManifestParser
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -83,7 +84,15 @@ class InvidiousMediaErrorTest {
         `when`(player.playQueue).thenReturn(queue)
         `when`(player.videoAdjustments).thenReturn(mock(VideoAdjustmentController::class.java))
         val error = PlaybackException("Source error", response, code)
-        PlayerErrorController(player, dispatcher, mock(VideoPlaybackResolver::class.java)).onPlayerError(error)
+        val autoplay = mock(AutoplaySession::class.java)
+        `when`(autoplay.handlePlaybackFailure(error)).thenReturn(true)
+        PlayerErrorController(
+            player,
+            dispatcher,
+            mock(VideoPlaybackResolver::class.java),
+            autoplaySession = autoplay
+        ).onPlayerError(error)
+        verify(autoplay, never()).handlePlaybackFailure(error)
         shadowOf(Looper.getMainLooper()).idle()
 
         verify(engine).pause()

@@ -60,6 +60,9 @@ internal class PlayerMetadataController(
             val previousAudioTrack = currentMetadata?.maybeAudioTrack?.orElse(null)
             currentMetadata = tag
 
+            if (tag is org.schabi.newpipe.player.mediaitem.ExceptionTag) {
+                player.autoplaySession.onFailedTag(tag)
+            }
             if (tag.errors.isNotEmpty()) {
                 ErrorUtil.createNotification(
                     context,
@@ -260,10 +263,10 @@ internal class PlayerMetadataController(
             ) ?: return
             val queue = org.schabi.newpipe.player.playqueue.SinglePlayQueue(candidate)
             queue.item?.isAutoQueued = true
-            playQueue.append(queue.streams)
+            player.autoplaySession.offer(playQueue, queue.streams)
             return
         }
         PlayerHelper.autoQueueOf(info, playQueue.streams, preferShortFormContent)
-            ?.let { playQueue.append(it.streams) }
+            ?.let { player.autoplaySession.offer(playQueue, it.streams) }
     }
 }
