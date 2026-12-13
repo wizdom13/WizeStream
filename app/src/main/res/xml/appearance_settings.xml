@@ -25,6 +25,57 @@
         app:singleLineTitle="false"
         app:iconSpaceReserved="false" />
 
+    <PreferenceCategory
+        android:title="@string/liquid_appearance_category"
+        app:iconSpaceReserved="false">
+
+        <ListPreference
+            android:key="liquid_appearance_style"
+            android:title="@string/liquid_appearance_style"
+            android:entries="@array/liquid_style_entries"
+            android:entryValues="@array/liquid_style_values"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <androidx.preference.SeekBarPreference
+            android:key="liquid_appearance_transparency"
+            android:title="@string/liquid_transparency"
+            android:summary="@string/liquid_transparency_summary"
+            android:max="100"
+            android:persistent="false"
+            app:min="0"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="liquid_appearance_blur"
+            android:title="@string/liquid_blur"
+            android:summary="@string/liquid_blur_summary"
+            android:persistent="false"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="liquid_appearance_motion"
+            android:title="@string/liquid_motion"
+            android:entries="@array/liquid_motion_entries"
+            android:entryValues="@array/liquid_motion_values"
+            android:persistent="false"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="liquid_appearance_preview"
+            android:title="@string/liquid_preview"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
     <ListPreference
         android:defaultValue="@string/default_theme_value"
         android:entries="@array/theme_description_list"
