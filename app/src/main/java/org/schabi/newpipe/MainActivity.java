@@ -211,6 +211,7 @@ public class MainActivity extends AppCompatActivity {
     private int lastMainTabPosition;
     private int pendingMainTabPosition = -1;
     private MainNavigationChrome navigationChrome;
+    private org.schabi.newpipe.themes.LiquidUiBindings liquidUiBindings;
     /*//////////////////////////////////////////////////////////////////////////
     // Activity's LifeCycle
     //////////////////////////////////////////////////////////////////////////*/
@@ -298,6 +299,8 @@ public class MainActivity extends AppCompatActivity {
                 toolbarLayoutBinding, mainBinding.fragmentHolder);
         applyLargeScreenChrome();
         org.schabi.newpipe.themes.ThemeChrome.apply(mainBinding);
+        liquidUiBindings = org.schabi.newpipe.themes.LiquidUiBindings.install(
+                getSupportFragmentManager(), mainBinding.getRoot());
         mainBinding.mainBottomNavigation.setOnOccupiedHeightChanged(
                 this::onMainNavigationGeometryChanged);
         EdgeToEdgeHelper.applyMainActivitySystemBarInsets(
@@ -930,6 +933,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (liquidUiBindings != null) {
+            liquidUiBindings.close();
+            liquidUiBindings = null;
+        }
         super.onDestroy();
         if (!isChangingConfigurations()) {
             StateSaver.clearStateFiles();
