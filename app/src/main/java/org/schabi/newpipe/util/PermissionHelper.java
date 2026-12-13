@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -12,6 +13,7 @@ import android.provider.Settings;
 import android.text.Html;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -144,30 +146,29 @@ public final class PermissionHelper {
             // from Android R the ACTION_MANAGE_OVERLAY_PERMISSION will only point to the menu,
             // so let’s add a dialog that points the user to the right setting.
             } else {
-                final String appName = context.getApplicationInfo()
-                        .loadLabel(context.getPackageManager()).toString();
-                final String title = context.getString(R.string.permission_display_over_apps);
+                final Activity activity = findActivity(context);
+                if (activity == null) {
+                    openSystemAlertWindowSettings(context);
+                    return false;
+                }
+
+                final String appName = activity.getApplicationInfo()
+                        .loadLabel(activity.getPackageManager()).toString();
+                final String title = activity.getString(R.string.permission_display_over_apps);
                 final String permissionName =
-                        context.getString(R.string.permission_display_over_apps_permission_name);
+                        activity.getString(R.string.permission_display_over_apps_permission_name);
                 final String appNameItalic = "<i>" + appName + "</i>";
                 final String permissionNameItalic = "<i>" + permissionName + "</i>";
                 final String message =
-                        context.getString(R.string.permission_display_over_apps_message,
+                        activity.getString(R.string.permission_display_over_apps_message,
                                 appNameItalic,
                                 permissionNameItalic
                         );
-                new MaterialAlertDialogBuilder(context)
+                new MaterialAlertDialogBuilder(activity)
                         .setTitle(title)
                         .setMessage(Html.fromHtml(message, Html.FROM_HTML_MODE_COMPACT))
-                        .setPositiveButton("OK", (dialog, which) -> {
-                            // we don’t need the package name here, since it won’t do anything on >R
-                            final Intent intent =
-                                    new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
-                            try {
-                                context.startActivity(intent);
-                            } catch (final ActivityNotFoundException ignored) {
-                            }
-                        })
+                        .setPositiveButton("OK", (dialog, which) ->
+                                openSystemAlertWindowSettings(activity))
                         .setCancelable(true)
                         .show();
                 return false;
@@ -175,6 +176,33 @@ public final class PermissionHelper {
 
         } else {
             return true;
+        }
+    }
+
+    @Nullable
+    static Activity findActivity(final Context context) {
+        Context current = context;
+        while (current instanceof ContextWrapper) {
+            if (current instanceof Activity) {
+                return (Activity) current;
+            }
+            final Context base = ((ContextWrapper) current).getBaseContext();
+            if (base == null || base == current) {
+                return null;
+            }
+            current = base;
+        }
+        return null;
+    }
+
+    private static void openSystemAlertWindowSettings(final Context context) {
+        final Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+        if (!(context instanceof Activity)) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        try {
+            context.startActivity(intent);
+        } catch (final ActivityNotFoundException ignored) {
         }
     }
 
