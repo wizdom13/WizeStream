@@ -111,7 +111,7 @@ internal class GlassFeedLayout private constructor(
 
     companion object {
         fun attach(binding: FragmentFeedBinding, activity: MainActivity, setListBottomInset: (Int) -> Unit): GlassFeedLayout? {
-            val pack = ThemePacks.active(activity) ?: return null
+            val pack = ThemeChrome.backdropPack(activity) ?: return null
             if (pack.glass?.scrollUnderBars != true || pack.skin != null ||
                 DeviceUtils.isTablet(activity) || DeviceUtils.isTv(activity) ||
                 (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
