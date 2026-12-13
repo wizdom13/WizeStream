@@ -54,9 +54,6 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         onChanged = {
             rebuild()
             refreshRepositories()
-            if (PluginManager.isEnabled(requireContext()) && PluginManager.canManage(requireContext())) {
-                PluginUpdateCoordinator.checkNow(requireContext())
-            }
         },
         onBusyChanged = { rebuild() },
         installRemote = ::install,
@@ -100,7 +97,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         }
         childFragmentManager.setFragmentResultListener(PluginNsfwConsentDialog.TAG, this) { _, _ -> rebuild() }
         rebuild()
-        refreshRepositories()
+        refreshRepositories(localOnly = true)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -132,7 +129,6 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         updates = PluginUpdateCoordinator.state(requireContext())
         rebuild()
         if (PluginManager.isRestartRequired(requireContext())) showRestartHint()
-        if (repositories.isEmpty() && !refreshing) refreshRepositories()
         val intent = requireActivity().intent
         if (intent.getBooleanExtra(PluginUpdateNotifications.EXTRA_REVIEW, false) &&
             PluginManager.isEnabled(requireContext()) && PluginManager.canManage(requireContext())
@@ -238,9 +234,8 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                     PluginManager.compatibilityError(entry) == null &&
                     (availableUpdate == null || entry.versionCode >= availableUpdate.entry.versionCode)
             }
-            val updatable = availableUpdate != null || available != null &&
-                available.second.versionCode > plugin.versionCode &&
-                PluginManager.compatibilityError(available.second) == null
+            // Remote upgrades require a current offer from an approved update source.
+            val updatable = availableUpdate != null || localUpdate != null
             installedCategory.addPreference(
                 Preference(context).apply {
                     isIconSpaceReserved = false
@@ -256,7 +251,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                         else -> getString(R.string.plugin_status_pending, plugin.versionName)
                     } + if (updatable) {
                         " · " + getString(R.string.plugin_update) + " " +
-                            (localUpdate?.second?.versionName ?: availableUpdate?.entry?.versionName ?: available!!.second.versionName)
+                            (localUpdate?.second?.versionName ?: availableUpdate!!.entry.versionName)
                     } else {
                         ""
                     }
@@ -309,7 +304,14 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             availableCategory.addPreference(
                 info(
                     getString(
-                        if (refreshing) R.string.plugins_loading else R.string.plugins_none_available
+                        when {
+                            refreshing -> R.string.plugins_loading
+
+                            PluginManager.getRepositories(context).any { it !in repositories } ->
+                                R.string.plugins_catalog_refresh_required
+
+                            else -> R.string.plugins_none_available
+                        }
                     )
                 )
             )
@@ -508,12 +510,14 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         isSingleLineTitle = false
     }
 
-    private fun refreshRepositories() {
+    private fun refreshRepositories(localOnly: Boolean = false) {
         val context = requireContext().applicationContext
         if (!PluginManager.isEnabled(context) || !PluginManager.canManage(context)) {
             return
         }
         val urls = PluginManager.getRepositories(context)
+            .filter { !localOnly || PluginManager.isLocalRepository(it) }
+        if (localOnly && urls.isEmpty()) return
         repositoryFetch?.dispose()
         refreshing = true
         rebuild()
@@ -525,7 +529,8 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             .subscribe({ result ->
                 if (!isAdded) return@subscribe
                 refreshing = false
-                repositories = result.filterKeys { it in PluginManager.getRepositories(requireContext()) }
+                repositories = (if (localOnly) repositories + result else result)
+                    .filterKeys { it in PluginManager.getRepositories(requireContext()) }
                 rebuild()
             }, {
                 refreshing = false
@@ -623,7 +628,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
                 if (localUpdate != null) {
                     install(localUpdate.first, localUpdate.second)
                 } else {
-                    PluginUpdateDialogFragment.show(parentFragmentManager, checkNow = true, pluginId = plugin.pluginId)
+                    PluginUpdateDialogFragment.show(parentFragmentManager, pluginId = plugin.pluginId)
                 }
             }
         }
