@@ -9,6 +9,7 @@ import io.reactivex.rxjava3.core.Single
 import java.io.IOException
 import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage
 import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.PageContinuationIdentity
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo.PlaylistType
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
@@ -27,11 +28,11 @@ internal object RemotePlaylistCollector {
                 return@defer Single.just<List<StreamInfoItem>>(ArrayList(snapshot))
             }
             val collected = ArrayList(snapshot)
-            val visited = mutableSetOf<PageIdentity>()
+            val visited = mutableSetOf<PageContinuationIdentity>()
             var pending = nextPage
             Completable.defer {
                 val page = requireNotNull(pending)
-                if (!visited.add(PageIdentity.from(page))) {
+                if (!visited.add(PageContinuationIdentity.from(page))) {
                     return@defer Completable.error(IOException("Playlist continuation repeated"))
                 }
                 fetchPage(page).doOnSuccess { result ->
@@ -42,25 +43,6 @@ internal object RemotePlaylistCollector {
                 }.ignoreElement()
             }.repeatUntil { !Page.isValid(pending) }
                 .andThen(Single.fromCallable<List<StreamInfoItem>> { ArrayList(collected) })
-        }
-    }
-
-    /** YouTube keeps the endpoint URL and sends the changing continuation token in the body. */
-    private data class PageIdentity(
-        val url: String?,
-        val id: String?,
-        val ids: List<String>?,
-        val cookies: Map<String, String>?,
-        val body: List<Byte>?
-    ) {
-        companion object {
-            fun from(page: Page) = PageIdentity(
-                page.url,
-                page.id,
-                page.ids?.toList(),
-                page.cookies?.toMap(),
-                page.body?.toList()
-            )
         }
     }
 }
