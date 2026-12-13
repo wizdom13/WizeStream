@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sb_contribute_range">Segment start and end</string>
+    <string name="sb_contribute_preview_start">Preview start</string>
+    <string name="sb_contribute_preview_end">Preview end</string>
+    <string name="sb_contribute_media_changed">This video is no longer available for editing or seeking.</string>
+</resources>
