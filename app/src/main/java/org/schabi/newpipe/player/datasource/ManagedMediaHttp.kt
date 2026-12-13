@@ -22,6 +22,11 @@ object ManagedMediaHttp {
     @JvmStatic
     fun factory(): OkHttpDataSource.Factory = factory(calls)
 
+    /** Short user-requested media checks share the credential-free playback route. */
+    internal fun stationAvailabilityCall(request: okhttp3.Request): Call = calls.newCall(request).apply {
+        timeout().timeout(8, TimeUnit.SECONDS)
+    }
+
     internal fun factory(calls: Call.Factory): OkHttpDataSource.Factory = OkHttpDataSource.Factory(calls).setUserAgent(DownloaderImpl.USER_AGENT)
 
     @Synchronized
