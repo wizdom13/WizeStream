@@ -731,7 +731,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.getRoot().configure(false, 60_000);
         super.onCompleted();
         if (isFullscreen) {
-            toggleFullscreen();
+            // Replay is still a fullscreen playback state, not an explicit exit request.
+            updateFullscreenOverlayInsets();
         }
     }
     //endregion
