@@ -3,6 +3,7 @@ package org.schabi.newpipe.fragments.list.kiosk
 
 import android.app.Application
 import android.view.View
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.junit.Assert.assertEquals
@@ -35,6 +36,13 @@ class KioskPullToRefreshTest {
         scrolled = false
         eligible = false
         assertTrue(swipe.canChildScrollUp())
+        eligible = true
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val key = context.getString(R.string.feed_pull_to_refresh_key)
+        prefs.edit().putBoolean(key, false).commit()
+        assertTrue(swipe.canChildScrollUp())
+        prefs.edit().putBoolean(key, true).commit()
+        assertFalse(swipe.canChildScrollUp())
         KioskPullToRefresh.unbind(swipe)
     }
 
