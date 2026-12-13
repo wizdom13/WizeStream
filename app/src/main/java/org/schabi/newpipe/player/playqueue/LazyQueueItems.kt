@@ -185,6 +185,33 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             else -> null
         }
 
+        /** Inspect compact identities without materializing dormant history queue items. */
+        @JvmStatic
+        fun matchingRemoteUrls(items: List<PlayQueueItem>, serviceId: Int, urls: Set<String>): Set<String> {
+            if (urls.isEmpty()) return emptySet()
+            val result = HashSet<String>()
+            fun include(identity: QueueStreamIdentity) {
+                if (identity.source == PlayQueueItem.SourceType.REMOTE &&
+                    (serviceId < 0 || identity.serviceId == serviceId) && identity.url in urls
+                ) {
+                    result.add(identity.url)
+                }
+            }
+            val lazy = lazyItems(items)
+            if (lazy != null) {
+                for (slot in lazy.slots) {
+                    include(slot.identity())
+                    if (result.size == urls.size) break
+                }
+            } else {
+                for (item in items) {
+                    include(QueueStreamIdentity.from(item))
+                    if (result.size == urls.size) break
+                }
+            }
+            return result
+        }
+
         @JvmStatic
         fun containsManualItems(items: List<PlayQueueItem>): Boolean {
             return lazyItems(items)?.slots?.any { !it.isAutoQueued() } ?: items.any { !it.isAutoQueued }
