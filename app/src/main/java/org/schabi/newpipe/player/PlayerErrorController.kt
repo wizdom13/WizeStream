@@ -39,6 +39,7 @@ import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOrigins
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.autoplay.AutoplaySession
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.PlayerDataSource
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -52,7 +53,8 @@ internal class PlayerErrorController(
     private val player: Player,
     private val eventDispatcher: PlayerEventDispatcher,
     private val videoResolver: VideoPlaybackResolver,
-    private val networkDiagnostics: PlaybackNetworkDiagnostics? = null
+    private val networkDiagnostics: PlaybackNetworkDiagnostics? = null,
+    private val autoplaySession: AutoplaySession? = null
 ) {
     private var networkFailure: Pair<PlaybackException, PlaybackNetworkDiagnostics.Snapshot>? = null
     private val recoveryGuard = PlayerHttpErrorRecovery.RecoveryGuard()
@@ -158,6 +160,16 @@ internal class PlayerErrorController(
             return
         }
 
+        val invidiousMediaFailure = error.errorCode == ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE &&
+            generateSequence(error as Throwable) { it.cause }.any { it is InvidiousMediaResponse.InvalidResponseException }
+        if (error.errorCode != ERROR_CODE_BEHIND_LIVE_WINDOW && !invidiousMediaFailure &&
+            autoplaySession?.handlePlaybackFailure(error) == true
+        ) {
+            createErrorNotification(error, "autoplay=failed-item")
+            eventDispatcher.notifyPlayerError(error, true)
+            return
+        }
+
         var isCatchableException = false
         when (error.errorCode) {
             ERROR_CODE_BEHIND_LIVE_WINDOW -> {
@@ -169,7 +181,7 @@ internal class PlayerErrorController(
             }
 
             ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> {
-                if (generateSequence(error as Throwable) { it.cause }.any { it is InvidiousMediaResponse.InvalidResponseException }) {
+                if (invidiousMediaFailure) {
                     isCatchableException = true
                     if (!player.exoPlayerIsNull()) {
                         player.exoPlayer.pause()
@@ -215,6 +227,7 @@ internal class PlayerErrorController(
 
     fun onPlayWhenReadyChanged(playWhenReady: Boolean) {
         livePreparationRecovery.onPlayWhenReadyChanged(playWhenReady)
+        if (!playWhenReady) autoplaySession?.cancelReadyCheck()
         if (!playWhenReady) {
             cancelPendingBackground403()
             liveUrlRecoveryHealth.reset()
@@ -231,6 +244,7 @@ internal class PlayerErrorController(
     fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState != Media3Player.STATE_READY) liveUrlRecoveryHealth.reset()
         livePreparationRecovery.onPlaybackStateChanged(playbackState)
+        autoplaySession?.onPlaybackStateChanged(playbackState)
         val item = player.playQueue?.item
         val key = item?.let { "${it.serviceId}:${it.url}" }
         when (playbackState) {
@@ -353,6 +367,7 @@ internal class PlayerErrorController(
     }
 
     fun resetRecovery() {
+        autoplaySession?.cancelReadyCheck()
         networkFailure = null
         liveUrlRecoveryHealth.reset()
         livePreparationRecovery.reset()
@@ -733,10 +748,10 @@ internal class PlayerErrorController(
             ) {
                 return true
             }
-            if (!player.exoPlayerIsNull()) {
-                player.exoPlayer.pause()
+            if (autoplaySession?.handlePlaybackFailure(error) != true) {
+                if (!player.exoPlayerIsNull()) player.exoPlayer.pause()
+                player.changeState(Player.STATE_PAUSED)
             }
-            player.changeState(Player.STATE_PAUSED)
             createErrorNotification(
                 error,
                 "recovery=exhausted, attempts=" +
