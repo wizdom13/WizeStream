@@ -66,6 +66,19 @@ class RadioStationManagementTest {
     }
 
     @Test
+    fun bulkFavoritesPreserveLatestMetadataAndRemoveOnlySelectedStations() {
+        val first = station("first")
+        val second = station("second")
+        val third = station("third")
+        assertTrue(store.setFavorites(listOf(first, second), true))
+        assertTrue(store.editMetadata(first.url, RadioStationMetadataChange(name = "Edited")))
+        assertTrue(store.setFavorites(listOf(first, third, third), true))
+        assertEquals(listOf(first.copy(name = "Edited"), second, third), store.read())
+        assertTrue(store.setFavorites(listOf(first, third), false))
+        assertEquals(listOf(second), store.read())
+    }
+
+    @Test
     fun concurrentEditsMovesAndImportsKeepEveryLatestRecord() {
         val owner = profile
         val first = station("first")
