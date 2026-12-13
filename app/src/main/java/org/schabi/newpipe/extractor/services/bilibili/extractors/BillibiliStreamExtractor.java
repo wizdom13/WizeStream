@@ -182,11 +182,11 @@ public class BillibiliStreamExtractor extends StreamExtractor {
         ArrayList<AudioStream> audioStreamsForDownloader = new ArrayList<>();
         for (int i = 0; i < audioObjects.size(); i++) {
             JsonObject audioObject = audioObjects.getObject(i);
-            JsonObject segmentBase = audioObject.getObject("SegmentBase");
-            int[] initialization = parseRange(segmentBase.getString("Initialization"));
-            int[] indexRange = parseRange(segmentBase.getString("indexRange"));
+            JsonObject segmentBase = BilibiliDashFields.segmentBase(audioObject);
+            int[] initialization = parseRange(BilibiliDashFields.initialization(segmentBase));
+            int[] indexRange = parseRange(BilibiliDashFields.indexRange(segmentBase));
             audioStreamsForDownloader.add(new AudioStream.Builder().setId("bilibili-" + bvid + "-audio")
-                    .setContent(audioObject.getString("base_url"), true).setCodec(audioObject.getString("codecs").split("\\.")[0])
+                    .setContent(BilibiliDashFields.mediaUrl(audioObject), true).setCodec(audioObject.getString("codecs").split("\\.")[0])
                     .setBitrate(audioObject.getInt("bandwidth"))
                     .setAverageBitrate(audioObject.getInt("bandwidth"))
                     .setInitStart(initialization[0]).setInitEnd(initialization[1])
@@ -208,7 +208,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
                 final List<VideoStream> videoStreams = new ArrayList<>();
                 for (int j = 0; j < dataArray.size(); j++) {
                     String resolution = BilibiliService.getResolution(dataArray.getObject(j).getInt("id"));
-                    videoStreams.add(new VideoStream.Builder().setContent(dataArray.getObject(j).getString("base_url"), true)
+                    videoStreams.add(new VideoStream.Builder().setContent(BilibiliDashFields.mediaUrl(dataArray.getObject(j)), true)
                             .setId("bilibili-" + watch.getLong("cid"))
                             .setIsVideoOnly(false).setResolution(resolution)
                             .setDeliveryMethod(DeliveryMethod.PROGRESSIVE_HTTP).build());
@@ -246,12 +246,12 @@ public class BillibiliStreamExtractor extends StreamExtractor {
             return;
         }
         JsonObject audioObject = dataObject.getArray("audio").getObject(0);
-        JsonObject segmentBase = audioObject.getObject("SegmentBase");
-        int[] initialization = parseRange(segmentBase.getString("Initialization"));
-        int[] indexRange = parseRange(segmentBase.getString("indexRange"));
-        JsonArray backupUrls = audioObject.getArray("backupUrl");
+        JsonObject segmentBase = BilibiliDashFields.segmentBase(audioObject);
+        int[] initialization = parseRange(BilibiliDashFields.initialization(segmentBase));
+        int[] indexRange = parseRange(BilibiliDashFields.indexRange(segmentBase));
+        JsonArray backupUrls = BilibiliDashFields.backupUrls(audioObject);
         audioStreams.add(new AudioStream.Builder().setId("bilibili-" + bvid + "-audio")
-                .setContent(audioObject.getString("baseUrl"), true)
+                .setContent(BilibiliDashFields.mediaUrl(audioObject), true)
                 .setCodec(audioObject.getString("codecs").split("\\.")[0])
                 .setBitrate(audioObject.getInt("bandwidth"))
                 .setInitStart(initialization[0]).setInitEnd(initialization[1])
@@ -277,16 +277,16 @@ public class BillibiliStreamExtractor extends StreamExtractor {
             JsonObject object = videoArray.getObject(i);
             int code = object.getInt("id");
             String resolution = BilibiliService.getResolution(code);
-            JsonObject segmentBase = object.getObject("SegmentBase");
-            int[] initialization = parseRange(segmentBase.getString("Initialization"));
-            int[] indexRange = parseRange(segmentBase.getString("indexRange"));
-            videoOnlyStreams.add(new VideoStream.Builder().setContent(object.getString("baseUrl"), true)
+            JsonObject segmentBase = BilibiliDashFields.segmentBase(object);
+            int[] initialization = parseRange(BilibiliDashFields.initialization(segmentBase));
+            int[] indexRange = parseRange(BilibiliDashFields.indexRange(segmentBase));
+            videoOnlyStreams.add(new VideoStream.Builder().setContent(BilibiliDashFields.mediaUrl(object), true)
                     .setMediaFormat(MediaFormat.MPEG_4).setId("bilibili-" + bvid + "-video").setCodec(object.getString("codecs"))
                     .setBitrate(object.getInt("bandwidth"))
                     .setInitStart(initialization[0]).setInitEnd(initialization[1])
                     .setIndexStart(indexRange[0]).setIndexEnd(indexRange[1])
                     .setWidth(object.getInt("width")).setHeight(object.getInt("height"))
-                    .setFps(parseFps(object.getString("frameRate")))
+                    .setFps(parseFps(BilibiliDashFields.frameRate(object)))
                     .setIsVideoOnly(true).setResolution(resolution).build());
         }
     }
