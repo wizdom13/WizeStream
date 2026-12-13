@@ -14,6 +14,7 @@ import com.xwray.groupie.GroupAdapter
 import com.xwray.groupie.Item
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -29,6 +30,7 @@ import org.schabi.newpipe.local.subscription.item.FeedGroupCardGridItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupCardItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupImportGridItem
 import org.schabi.newpipe.local.subscription.item.FeedGroupImportItem
+import org.schabi.newpipe.local.subscription.item.SubscriptionChannelsHeader
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.testUtil.TestDatabase
 
@@ -67,7 +69,7 @@ class SubscriptionImportShortcutTest {
     }
 
     @Test
-    fun liveTogglePreservesGroupsInListAndGridAndImportRemainsInTheMenu() {
+    fun liveTogglePreservesGroupsInListAndGridAndImportRemainsInEditorMenu() {
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.supportFragmentManager.beginTransaction()
@@ -88,10 +90,7 @@ class SubscriptionImportShortcutTest {
                 scenario.onActivity { activity ->
                     val menu = PopupMenu(activity, View(activity)).menu
                     fragment(activity).onCreateOptionsMenu(menu, activity.menuInflater)
-                    val import = (0 until menu.size()).map(menu::getItem)
-                        .single { it.title == activity.getString(R.string.import_from) }
-                    assertTrue(import.hasSubMenu())
-                    assertEquals(activity.getString(R.string.previous_export), import.subMenu!!.getItem(0).title)
+                    assertFalse((0 until menu.size()).map(menu::getItem).any { it.title == activity.getString(R.string.import_from) })
                 }
 
                 scenario.onActivity { preferences.edit().putBoolean(shortcutKey, true).commit() }
@@ -106,7 +105,43 @@ class SubscriptionImportShortcutTest {
             awaitRows(scenario, listMode = false, showImport = false)
             scenario.onActivity { preferences.edit().remove(shortcutKey).commit() }
             awaitRows(scenario, listMode = false, showImport = true)
+
+            scenario.onActivity { preferences.edit().putBoolean(shortcutKey, false).commit() }
+            awaitRows(scenario, listMode = false, showImport = false)
+            openChannelEditor(scenario)
+            scenario.onActivity { activity ->
+                val menu = PopupMenu(activity, View(activity)).menu
+                fragment(activity).onCreateOptionsMenu(menu, activity.menuInflater)
+                val import = (0 until menu.size()).map(menu::getItem)
+                    .single { it.title == activity.getString(R.string.import_from) }
+                assertTrue(import.hasSubMenu())
+                assertEquals(activity.getString(R.string.previous_export), import.subMenu!!.getItem(0).title)
+            }
         }
+    }
+
+    private fun openChannelEditor(scenario: ActivityScenario<AboutActivity>) {
+        var position = -1
+        scenario.onActivity { activity ->
+            val list = fragment(activity).requireView().findViewById<RecyclerView>(R.id.items_list)
+            val adapter = list.adapter as GroupAdapter<*>
+            position = (0 until adapter.itemCount).first { adapter.getItem(it) is SubscriptionChannelsHeader }
+            list.scrollToPosition(position)
+        }
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        var opened = false
+        while (!opened && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                val list = fragment(activity).requireView().findViewById<RecyclerView>(R.id.items_list)
+                val edit = list.findViewHolderForAdapterPosition(position)?.itemView?.findViewById<View>(R.id.channels_header_edit)
+                if (edit != null && edit.isShown) {
+                    opened = edit.performClick()
+                    assertEquals(View.GONE, list.visibility)
+                }
+            }
+            if (!opened) SystemClock.sleep(25)
+        }
+        assertTrue("The channel pencil must open the editor when the import shortcut is hidden", opened)
     }
 
     private fun awaitRows(scenario: ActivityScenario<AboutActivity>, listMode: Boolean, showImport: Boolean): List<Item<*>> {

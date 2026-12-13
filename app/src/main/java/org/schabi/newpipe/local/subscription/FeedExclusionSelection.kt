@@ -21,6 +21,10 @@ internal class FeedExclusionSelection(private val profileId: String, restoredSel
         selected.retainAll(channels.map(::key).toSet())
     }
 
+    fun updateMuted(subscriptions: List<SubscriptionEntity>) {
+        update(subscriptions, subscriptions.filter { it.profileId == profileId && it.feedMuted }.map(::key).toSet())
+    }
+
     fun isSelected(channel: SubscriptionEntity): Boolean = key(channel) in selected
 
     fun toggle(channel: SubscriptionEntity) {
