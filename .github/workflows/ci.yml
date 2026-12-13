@@ -15,6 +15,10 @@ on:
       - fix-**
       - isolated-plugin-**
       - radio-tv-details
+      # Qualify the dependent appearance PRs before retargeting them to pipe.
+      - liquid-glass-foundation
+      - liquid-bubble-motion
+      - liquid-glass-integration
       # Existing universal Tags stack uses these exact base branch names.
       - universal-tag-catalog-contract
       - collected-tag-index
