@@ -53,6 +53,21 @@ class RemotePlaylistManagerTest {
         manager.deletePlaylist(uid).test().await().assertValue(0)
     }
 
+    @Test
+    fun bulkRemovalOnlyDeletesSelectedBookmarksInTheCurrentProfile() {
+        val dao = database.playlistRemoteDAO()
+        val first = dao.upsert(remotePlaylist("https://www.youtube.com/playlist?list=first"))
+        val second = dao.upsert(remotePlaylist("https://www.youtube.com/playlist?list=second"))
+        val retained = dao.upsert(remotePlaylist("https://www.youtube.com/playlist?list=retained"))
+        val otherProfile = "other-profile"
+        val other = dao.upsertForProfile(otherProfile, remotePlaylist("https://www.youtube.com/playlist?list=other"))
+
+        manager.deleteBookmarks(listOf(first, second, first, other)).test().await().assertValue(2)
+        manager.playlists.test().awaitCount(1).assertValue { rows -> rows.map { it.uid } == listOf(retained) }
+        RemotePlaylistManager(database, otherProfile).playlists.test().awaitCount(1)
+            .assertValue { rows -> rows.map { it.uid } == listOf(other) }
+    }
+
     private fun remotePlaylist(
         url: String,
         streamCount: Long = 1

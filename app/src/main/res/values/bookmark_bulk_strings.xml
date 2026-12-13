@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bookmark_bulk_remove">Remove multiple bookmarks</string>
+    <string name="bookmark_bulk_empty">No bookmarked remote playlists in the current selection.</string>
+    <string name="bookmark_bulk_confirm">Remove %1$d selected playlist bookmarks? Local playlists and the original remote playlists will not be deleted.</string>
+    <string name="bookmark_bulk_finish_edit">Finish saving playlist order before removing bookmarks.</string>
+</resources>
