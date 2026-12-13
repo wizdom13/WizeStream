@@ -10,18 +10,30 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.stations.StationCheckResult
+import org.schabi.newpipe.local.stations.label
 import org.schabi.newpipe.util.image.CoilHelper
 
 internal class TvChannelAdapter(private val play: (TvChannel) -> Unit, private val actions: (TvChannel) -> Unit) :
     ListAdapter<TvChannel, TvChannelAdapter.Holder>(Diff) {
+    private var availability: Map<String, StationCheckResult> = emptyMap()
+
+    fun updateAvailability(results: Map<String, StationCheckResult>) {
+        if (availability == results) return
+        availability = results
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
         LayoutInflater.from(parent.context).inflate(R.layout.item_tv_channel, parent, false)
     )
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val channel = getItem(position)
         holder.name.text = channel.name
-        holder.group.text = channel.group
-        holder.group.isVisible = channel.group.isNotBlank()
+        val details = listOfNotNull(channel.group, availability[channel.url]?.label(holder.itemView.context))
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        holder.group.text = details
+        holder.group.isVisible = details.isNotBlank()
         CoilHelper.loadThumbnail(holder.logo, channel.logo)
         holder.itemView.setOnClickListener { play(channel) }
         holder.itemView.setOnLongClickListener {
