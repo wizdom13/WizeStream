@@ -84,8 +84,6 @@ public final class ExtractorHelper {
     private static final String TAG = ExtractorHelper.class.getSimpleName();
     private static final String RETURN_YOUTUBE_DISLIKE_VOTES_URL =
             "https://returnyoutubedislikeapi.com/votes?videoId=";
-    private static final String YOUTUBE_RELOAD_REQUIRED_MESSAGE =
-            "The page needs to be reloaded.";
     private static final InfoCache CACHE = InfoCache.getInstance();
 
     private ExtractorHelper() {
@@ -291,10 +289,8 @@ public final class ExtractorHelper {
             final int serviceId,
             @Nullable final ContentNotAvailableException error) {
         return serviceId == ServiceList.YouTube.getServiceId()
-                && error != null
-                && error.getMessage() != null
-                && YOUTUBE_RELOAD_REQUIRED_MESSAGE.equalsIgnoreCase(
-                        error.getMessage().trim());
+                && YoutubeReloadResponse.isTransient(error)
+                && !Thread.currentThread().isInterrupted();
     }
 
     private static void backfillYouTubeRatingsAndViewCount(final int serviceId,
