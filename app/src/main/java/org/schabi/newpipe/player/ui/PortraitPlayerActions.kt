@@ -1,7 +1,6 @@
 package org.schabi.newpipe.player.ui
 
 import android.content.Context
-import android.content.res.Configuration
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -37,6 +36,9 @@ object PortraitPlayerActions {
         Action("adjust", R.id.videoAdjustmentsButton, R.string.video_adjustments),
         Action("lock", R.id.touchLockButton, R.string.player_touch_lock),
         Action("listen", R.id.listenModeButton, R.string.enter_listen_mode),
+        Action("previous_chapter", R.id.previousChapterButton, R.string.previous_chapter),
+        Action("next_chapter", R.id.nextChapterButton, R.string.next_chapter),
+        Action("reverse_landscape", R.id.reverseLandscapeButton, R.string.player_reverse_landscape),
         Action("mute", R.id.switchMute, R.string.mute),
         Action("fullscreen", R.id.fullScreenButton, R.string.toggle_fullscreen)
     )
@@ -83,14 +85,7 @@ object PortraitPlayerActions {
         }.toMap()
         if (byKey.isEmpty()) return
 
-        val context = controls.context
-        val wanted = if (context.resources.configuration.orientation ==
-            Configuration.ORIENTATION_PORTRAIT
-        ) {
-            keys(context)
-        } else {
-            defaults
-        }
+        val wanted = keys(controls.context)
         val sorted = wanted.mapNotNull(byKey::get) + original.filterNot(byKey.values::contains)
         if (sorted == original) return
 

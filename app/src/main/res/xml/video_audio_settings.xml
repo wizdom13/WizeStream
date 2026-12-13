@@ -29,8 +29,8 @@
 
     <Preference
         android:key="@string/visible_player_actions_key"
-        android:title="@string/visible_player_actions_title"
-        android:summary="@string/visible_player_actions_summary"
+        android:title="@string/unified_player_actions_title"
+        android:summary="@string/unified_player_actions_hint"
         app:iconSpaceReserved="false"
         app:singleLineTitle="false" />
 

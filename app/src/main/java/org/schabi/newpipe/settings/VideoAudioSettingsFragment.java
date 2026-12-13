@@ -53,12 +53,18 @@ public class VideoAudioSettingsFragment extends BasePreferenceFragment {
                 });
         requirePreference(R.string.danmaku_realtime_translation_key)
                 .setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
-        org.schabi.newpipe.player.ui.PlayerActionVisibilityDialog.bind(this);
-        requirePreference(R.string.portrait_player_actions_key)
+        requirePreference(R.string.visible_player_actions_key)
                 .setOnPreferenceClickListener(preference -> {
-                    org.schabi.newpipe.player.ui.PortraitPlayerActionsDialog.show(requireContext());
+                    org.schabi.newpipe.player.ui.PortraitPlayerActionsDialog
+                            .showUnified(requireContext());
                     return true;
                 });
+        requirePreference(R.string.portrait_player_actions_key).setVisible(false);
+        final androidx.preference.Preference chapterNavigation =
+                findPreference("player_overlay_chapter_navigation");
+        if (chapterNavigation != null) {
+            chapterNavigation.setVisible(false);
+        }
         org.schabi.newpipe.util.external_communication.YtFifoUtils.configurePreference(
                 requirePreference(R.string.yt_fifo_url_key));
         setupCaptionTranslationPreferences();
