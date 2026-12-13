@@ -4,6 +4,31 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.66.0 (`1066000`)
+
+### Subscriptions and Universal Tags
+
+- Add bookmarked remote playlists to profile-owned subscription groups, including mixed channel and playlist selection, backup round trips and profile transfer.
+- Combine cached channel and playlist items chronologically, deduplicate before pagination and apply group watched filters. Playlist refreshes are bounded to five pages and 500 entries per playlist; real-service refresh and paired-device synchronization still require qualification.
+- Add a customizable Tags Home section with profile-scoped collected tags, 100-item paging, search, sorting, saved presets, content type, duration and publication filters.
+- Save favorite and followed tags, browse exact collected tag matches and related topics, and advance a native PeerTube tag browsing candidate. Native service coverage and production qualification remain incomplete.
+
+### Interface, playback and downloads
+
+- Add configurable video screenshot controls and export, detailed download progress notifications and grouped active download notifications with safe actions.
+- Unify filter and sort headers across stream lists, remember quick-filter visibility, and place local playlist editing and selection beside the title.
+- Preserve selected and prepared Learning lessons during playback startup, prioritize Feed refresh, ignore obsolete list preference callbacks and handle missing extractor list metadata.
+- Preserve explicit authentication-restriction classification in wrapped extraction failures and improve account-free playback and download error messages. This does not establish resolution of the reported Android 10 playback failure.
+- Retain local file likes and use saved local metadata for recommendations; update Ukrainian localization.
+
+### Performance, privacy and experimental integrations
+
+- Stream compact History selections directly from cursors, preserve lazy playback slots during appends, queue rebuilds and disk restoration, and avoid unnecessary hydration during state saves. Fully windowed History queues and physical-device memory profiling remain outstanding.
+- Bound in-flight playback requests and resolved media source retention to the preparation window, scope download observations to attached list windows and retire destroyed list views.
+- Guard extraction cache, feed duration and local unwatched writes across incognito transitions; bound realtime translation sessions and retire obsolete caption cues.
+- Advance host-owned isolated plugin listing pages, guarded stream selection and consent/session retirement. Production plugin registration, player integration and compatibility qualification remain outstanding.
+- Retire stopped background Device Sync work without interrupting manual synchronization; retain diagnostic coverage for notification stops, fullscreen touch dispatch and adapter memory retention. Physical-device confirmation remains outstanding.
+
 ## WizeStream 1.65.2 (`1065002`)
 
 - Add the candidate cached chronological feed for mixed subscription groups with bounded playlist refreshes and deduplication before pagination.
