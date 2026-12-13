@@ -79,6 +79,30 @@ class FullVideoLabelsTest {
     }
 
     @Test
+    fun disabledBadgeDoesNotRequestADisclosureAndClearsVisibleState() {
+        var requests = 0
+        val root = FrameLayout(context)
+        val badge = FullVideoLabelBadge(root) { _, _ ->
+            requests++
+            Single.just(Optional.of(FullVideoLabel.SPONSOR))
+        }
+        badge.bind(0, ID)
+        assertEquals(0, requests)
+        enable()
+        badge.bind(0, ID)
+        shadowOf(Looper.getMainLooper()).idle()
+        val view = root.findViewById<View>(R.id.full_video_label_badge)
+        assertEquals(View.VISIBLE, view.visibility)
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(FullVideoLabels.LABELS_KEY, false).commit()
+        badge.bind(0, ID)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, requests)
+        assertEquals(View.GONE, view.visibility)
+        assertNull(view.contentDescription)
+        assertTrue(PreferenceManager.getDefaultSharedPreferences(context).getBoolean(context.getString(R.string.sponsor_block_enable_key), false))
+    }
+
+    @Test
     fun rebindingAndRecyclingCannotDisplayAStaleDisclosure() {
         enable()
         val old = SingleSubject.create<Optional<FullVideoLabel>>()

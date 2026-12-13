@@ -85,6 +85,8 @@ internal class FullVideoLabelRepository(
 }
 
 internal object FullVideoLabels {
+    const val LABELS_KEY = "sponsor_block_full_video_labels"
+
     private val repository = FullVideoLabelRepository(
         fetch = { prefix ->
             val call = DownloaderImpl.getInstance().client.newCall(Request.Builder().url("https://sponsor.ajay.app/api/videoLabels/$prefix").build())
@@ -105,7 +107,7 @@ internal object FullVideoLabels {
     fun enabled(context: Context): Boolean {
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         return preferences.getBoolean(context.getString(R.string.sponsor_block_enable_key), false) &&
-            preferences.getBoolean("sponsor_block_full_video_labels", true)
+            preferences.getBoolean(LABELS_KEY, true)
     }
 
     fun get(context: Context, serviceId: Int, url: String): Single<Optional<FullVideoLabel>> {
