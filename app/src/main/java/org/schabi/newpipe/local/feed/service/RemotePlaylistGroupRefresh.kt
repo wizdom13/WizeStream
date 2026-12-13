@@ -6,6 +6,7 @@ import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.CancellationException
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedEntity
 import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity
@@ -39,7 +40,7 @@ internal class RemotePlaylistGroupRefresh(
         val privacy = ExtractionPrivacyScope.capture(context)
         return Completable.fromAction {
             if (privacy == null || privacy.profileId != profileId || groupId <= 0) return@fromAction
-            fun current() = !cancelled() && privacy.isCurrent(context)
+            fun current() = !Thread.currentThread().isInterrupted && !cancelled() && privacy.isCurrent(context)
             val available = ServiceList.all().mapTo(mutableSetOf()) { it.serviceId }
             for (playlist in dao.outdated(profileId, groupId, scope.serviceId, threshold)) {
                 if (!current()) break
@@ -88,6 +89,8 @@ internal class RemotePlaylistGroupRefresh(
                     }
                 } catch (_: RetiredRefresh) {
                     break
+                } catch (_: CancellationException) {
+                    break
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     break
@@ -98,29 +101,24 @@ internal class RemotePlaylistGroupRefresh(
         }.subscribeOn(Schedulers.io())
     }
 
-    private data class Fetched(val items: List<StreamInfoItem>, val complete: Boolean, val errors: List<Throwable>)
-
-    private fun fetch(playlist: PlaylistRemoteEntity, url: String, current: () -> Boolean): Fetched {
+    private fun fetch(
+        playlist: PlaylistRemoteEntity,
+        url: String,
+        current: () -> Boolean
+    ): RemotePlaylistFetchResult<StreamInfoItem> {
         val info = ExtractorHelper.getPlaylistInfo(playlist.serviceId, url, true).blockingGet()
-        val items = LinkedHashMap<Pair<Int, String>, StreamInfoItem>()
-        fun add(page: List<StreamInfoItem>) {
-            page.forEach { item ->
-                if (items.size < MAX_ITEMS && item.url.isNotBlank()) items.putIfAbsent(item.serviceId to item.url, item)
+        return collectRemotePlaylistPages(
+            initial = RemotePlaylistRefreshPage(info.relatedItems, info.nextPage, info.errors),
+            maxPages = MAX_PAGES,
+            maxItems = MAX_ITEMS,
+            current = current,
+            identity = { item -> item.url.takeIf { it.isNotBlank() }?.let { item.serviceId to it } },
+            valid = { Page.isValid(it) },
+            fetchNext = { next ->
+                val page = ExtractorHelper.getMorePlaylistItems(playlist.serviceId, url, next).blockingGet()
+                RemotePlaylistRefreshPage(page.items, page.nextPage, page.errors)
             }
-        }
-        add(info.relatedItems)
-        val errors = info.errors.toMutableList()
-        var next = info.nextPage
-        var pages = 1
-        while (current() && Page.isValid(next) && pages < MAX_PAGES && items.size < MAX_ITEMS) {
-            val page = ExtractorHelper.getMorePlaylistItems(playlist.serviceId, url, next).blockingGet()
-            add(page.items)
-            errors.addAll(page.errors)
-            next = page.nextPage
-            pages++
-        }
-        // A capped or failed extraction may not remove previously cached entries.
-        return Fetched(items.values.toList(), current() && !Page.isValid(next) && items.size < MAX_ITEMS && errors.isEmpty(), errors)
+        )
     }
 
     private class RetiredRefresh : RuntimeException()
@@ -129,4 +127,63 @@ internal class RemotePlaylistGroupRefresh(
         private const val MAX_PAGES = 5
         private const val MAX_ITEMS = 500
     }
+}
+
+internal data class RemotePlaylistRefreshPage<T, C : Any>(
+    val items: List<T>,
+    val next: C?,
+    val errors: List<Throwable> = emptyList()
+)
+
+internal data class RemotePlaylistFetchResult<T>(
+    val items: List<T>,
+    val complete: Boolean,
+    val errors: List<Throwable>
+)
+
+/** Preserve usable pages without treating a failed or capped refresh as a full snapshot. */
+internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
+    initial: RemotePlaylistRefreshPage<T, C>,
+    maxPages: Int,
+    maxItems: Int,
+    current: () -> Boolean,
+    identity: (T) -> K?,
+    valid: (C) -> Boolean,
+    fetchNext: (C) -> RemotePlaylistRefreshPage<T, C>
+): RemotePlaylistFetchResult<T> {
+    val items = LinkedHashMap<K, T>()
+    fun add(page: List<T>) {
+        page.forEach { item ->
+            if (items.size < maxItems) {
+                identity(item)?.let { items.putIfAbsent(it, item) }
+            }
+        }
+    }
+    add(initial.items)
+    val errors = initial.errors.toMutableList()
+    var next = initial.next
+    var pages = 1
+    while (current() && pages < maxPages && items.size < maxItems) {
+        val continuation = next ?: break
+        if (!valid(continuation)) break
+        val page = try {
+            fetchNext(continuation)
+        } catch (e: Exception) {
+            // RxJava can wrap an interruption in a RuntimeException.
+            val retired = generateSequence<Throwable>(e) { it.cause }
+                .take(8)
+                .firstOrNull { it is InterruptedException || it is CancellationException }
+            if (retired != null) throw retired
+            if (current()) errors.add(e)
+            break
+        }
+        if (!current()) break
+        add(page.items)
+        errors.addAll(page.errors)
+        next = page.next
+        pages++
+    }
+    val complete = current() && next?.let(valid) != true &&
+        items.size < maxItems && errors.isEmpty()
+    return RemotePlaylistFetchResult(items.values.toList(), complete, errors)
 }
