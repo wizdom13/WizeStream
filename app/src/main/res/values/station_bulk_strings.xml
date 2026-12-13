@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_bulk_save">Save selected stations</string>
+    <string name="station_bulk_unsave">Unsave selected stations</string>
+    <string name="station_bulk_selected">%d selected stations</string>
+</resources>
