@@ -1240,8 +1240,19 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             return;
         }
 
+        final String stationPosition = org.schabi.newpipe.player.playqueue.StationQueuePosition
+                .label(context, playQueue);
+        if (stationPosition != null) {
+            binding.itemsListHeaderDuration.setText(stationPosition);
+            return;
+        }
+
         final int currentStream = playQueue.getIndex();
         final List<PlayQueueItem> streams = playQueue.getStreams();
+        if (currentStream < 0 || currentStream >= streams.size()) {
+            binding.itemsListHeaderDuration.setText("");
+            return;
+        }
 
         final long before = streams.subList(0, currentStream).stream()
                 .collect(Collectors.summingLong(PlayQueueItem::getDuration)) * 1000;
