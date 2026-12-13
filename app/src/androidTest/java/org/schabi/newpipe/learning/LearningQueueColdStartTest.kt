@@ -28,6 +28,7 @@ import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.PlayerIntentType
 import org.schabi.newpipe.player.PlayerService
+import org.schabi.newpipe.player.mediasession.MediaSessionStopDiagnostics
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
@@ -77,6 +78,7 @@ class LearningQueueColdStartTest {
                 for (resume in listOf(1_250L, PlayQueueItem.RECOVERY_UNSET)) {
                     scenario.onActivity {
                         assertNull(service!!.player)
+                        MediaSessionStopDiagnostics.clear()
                         val queue = LocalMediaPlayQueue(
                             files.mapIndexed { index, file ->
                                 PlayQueueItem.localMedia("Lesson ${index + 1}", file.toURI().toString(), 8, null, null, null, "video/mp4", -1, true, null)
@@ -161,6 +163,7 @@ class LearningQueueColdStartTest {
             instrumentation.runOnMainSync {
                 service?.destroyPlayerAndStopService()
                 if (bound) context.unbindService(connection)
+                MediaSessionStopDiagnostics.clear()
             }
             directory.deleteRecursively()
         }
@@ -184,7 +187,8 @@ class LearningQueueColdStartTest {
             "managedSourcePresent=${owner != null}, managedSourceMatches=${selected != null && owner?.isStreamEqual(selected) == true}, " +
             "windowPlaceholder=${window?.isPlaceholder}, appState=${player?.currentState}, " +
             "pendingSelection=${player?.learningQueueStart?.isPending}, " +
-            "selectionRetirement=${player?.learningQueueStart?.lastRetirement}"
+            "selectionRetirement=${player?.learningQueueStart?.lastRetirement}, " +
+            "sessionStop=${MediaSessionStopDiagnostics.lastStop}"
     }
 
     private fun waitFor(label: String, diagnostic: () -> String, condition: () -> Boolean) {
