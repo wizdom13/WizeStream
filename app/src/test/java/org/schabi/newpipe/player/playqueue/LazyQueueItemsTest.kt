@@ -56,6 +56,30 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun comparingLargeReadOnlyViewsDoesNotMaterializeDormantSlots() {
+        val items = seeds(67_000)
+        val copy = items.copyForQueue()
+        assertTrue(items.sameStreams(items.readOnlyView()))
+        assertTrue(items.sameStreams(copy.readOnlyView()))
+        assertEquals(0, items.materializedCount())
+
+        copy[66_999] = copy[66_998]
+        val materialized = items.materializedCount()
+        assertFalse(items.sameStreams(copy.readOnlyView()))
+        assertFalse(copy.sameStreams(items.readOnlyView()))
+        assertEquals(materialized, items.materializedCount())
+    }
+
+    @Test
+    fun comparingDistinctReadOnlyViewsUsesCompactIdentities() {
+        val first = seeds(10_000)
+        val second = seeds(10_000)
+        assertTrue(first.sameStreams(second.readOnlyView()))
+        assertEquals(0, first.materializedCount())
+        assertEquals(0, second.materializedCount())
+    }
+
+    @Test
     fun compactIdentitiesMatchMaterializedDirectMediaAndRemoteItems() {
         val rows = listOf(
             StreamEntity(serviceId = 0, url = "https://fixture.example/video", title = "Video", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel"),

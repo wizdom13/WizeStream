@@ -130,10 +130,12 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
     /** Compare ordered stream identities without instantiating dormant queue items. */
     fun sameStreams(other: List<PlayQueueItem>): Boolean {
         if (size != other.size) return false
+        val otherLazy = lazyItems(other)
+        if (otherLazy === this) return true
         for (index in slots.indices) {
             val slot = slots[index]
-            if (other is LazyQueueItems) {
-                val candidate = other.slots[index]
+            if (otherLazy != null) {
+                val candidate = otherLazy.slots[index]
                 if (slot !== candidate && slot.identity() != candidate.identity()) return false
             } else if (slot.identity() != QueueStreamIdentity.from(other[index])) {
                 return false
