@@ -113,6 +113,35 @@ class YoutubeReloadResponseTest {
         }
     }
 
+    @Test
+    fun interruptionDuringRetryNotificationPreventsSecondRequest() {
+        val first = ContentNotAvailableException("The page needs to be reloaded.")
+        var calls = 0
+        var retries = 0
+        try {
+            val failure = runCatching {
+                YoutubeReloadResponse.fetchWithRetry(
+                    youtube,
+                    Callable<String> {
+                        calls++
+                        throw first
+                    },
+                    Runnable {
+                        retries++
+                        Thread.currentThread().interrupt()
+                    }
+                )
+            }.exceptionOrNull()
+            assertSame(first, failure)
+            assertEquals(1, calls)
+            assertEquals(1, retries)
+            assertTrue(Thread.currentThread().isInterrupted)
+            assertTrue(first.suppressed.isEmpty())
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
     private fun assertNotRetried(serviceId: Int, error: Exception) {
         var calls = 0
         var retries = 0
