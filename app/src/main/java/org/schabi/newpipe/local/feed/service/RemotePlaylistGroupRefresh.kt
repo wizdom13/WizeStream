@@ -156,11 +156,16 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     fetchNext: (C) -> RemotePlaylistRefreshPage<T, C>
 ): RemotePlaylistFetchResult<T> {
     val items = LinkedHashMap<K, T>()
+    var omittedItems = false
     fun add(page: List<T>) {
-        page.forEach { item ->
-            if (items.size < maxItems) {
-                identity(item)?.let { items.putIfAbsent(it, item) }
+        for (item in page) {
+            val key = identity(item) ?: continue
+            if (items.containsKey(key)) continue
+            if (items.size >= maxItems) {
+                omittedItems = true
+                break
             }
+            items[key] = item
         }
     }
     add(initial.items)
@@ -193,6 +198,6 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
         pages++
     }
     val complete = current() && next?.let(valid) != true &&
-        items.size < maxItems && errors.isEmpty()
+        !omittedItems && errors.isEmpty()
     return RemotePlaylistFetchResult(items.values.toList(), complete, errors)
 }
