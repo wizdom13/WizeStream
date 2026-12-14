@@ -17,6 +17,7 @@ import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.ExceptionTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.mediasource.FailedMediaSource
+import org.schabi.newpipe.player.playqueue.LazyQueueItems
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
@@ -54,9 +55,10 @@ internal class AutoplaySession(private val player: Player) {
 
     fun offer(queue: PlayQueue, candidates: List<PlayQueueItem>) {
         if (!enabled(queue) || queue.index != queue.size() - 1) return
-        val next = candidates.firstOrNull() ?: return
+        val eligible = candidates.filterNot { budget.hasFailed(it.serviceId, it.url) }
+        val next = eligible.firstOrNull() ?: return
         next.isAutoQueued = true
-        reserve = candidates.drop(1).take(AutoplayFailureBudget.MAX_FAILURES - 1)
+        reserve = eligible.drop(1).take(AutoplayFailureBudget.MAX_FAILURES - 1)
         queue.append(listOf(next))
     }
 
@@ -116,7 +118,7 @@ internal class AutoplaySession(private val player: Player) {
             if (queue.index == queue.size() - 1) {
                 val next = reserve.firstOrNull { candidate ->
                     !budget.hasFailed(candidate.serviceId, candidate.url) &&
-                        queue.streams.none { it.serviceId == candidate.serviceId && it.url == candidate.url }
+                        LazyQueueItems.matchingRemoteUrls(queue.streams, candidate.serviceId, setOf(candidate.url)).isEmpty()
                 }
                 if (next != null) {
                     reserve = reserve.dropWhile { it !== next }.drop(1)

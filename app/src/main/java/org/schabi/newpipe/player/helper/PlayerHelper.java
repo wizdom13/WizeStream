@@ -29,12 +29,11 @@ import androidx.media3.ui.AspectRatioFrameLayout.ResizeMode;
 import androidx.media3.ui.CaptionStyleCompat;
 
 import org.schabi.newpipe.R;
-import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.SubtitlesStream;
-import org.schabi.newpipe.extractor.utils.Utils;
 import org.schabi.newpipe.player.Player;
+import org.schabi.newpipe.player.autoplay.AutoplayCandidates;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
@@ -45,14 +44,10 @@ import java.lang.annotation.Retention;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 public final class PlayerHelper {
     private static final FormattersProvider FORMATTERS_PROVIDER = new FormattersProvider();
@@ -158,8 +153,8 @@ public final class PlayerHelper {
      * <p>
      * For short-form playback, only a non-repeating short-form related stream is returned. If none
      * is available, auto-queueing stops instead of switching into regular video playback. For
-     * regular playback, the first related stream is checked before selecting a random
-     * non-repeating stream. Non-stream items are ignored.
+     * regular playback, eligible related streams are ranked by context and duration.
+     * Non-stream items are ignored.
      * </p>
      *
      * @param info                   currently playing stream
@@ -171,41 +166,9 @@ public final class PlayerHelper {
     public static PlayQueue autoQueueOf(@NonNull final StreamInfo info,
                                         @NonNull final List<PlayQueueItem> existingItems,
                                         final boolean preferShortFormContent) {
-        final Set<String> urls = existingItems.stream()
-                .map(PlayQueueItem::getUrl)
-                .collect(Collectors.toUnmodifiableSet());
-
-        final List<InfoItem> relatedItems = info.getRelatedItems();
-        if (Utils.isNullOrEmpty(relatedItems)) {
-            return null;
-        }
-
-        if (preferShortFormContent) {
-            for (final InfoItem item : relatedItems) {
-                if (item instanceof StreamInfoItem
-                        && ((StreamInfoItem) item).isShortFormContent()
-                        && !urls.contains(item.getUrl())) {
-                    return getAutoQueuedSinglePlayQueue((StreamInfoItem) item);
-                }
-            }
-            return null;
-        }
-
-        if (relatedItems.get(0) instanceof StreamInfoItem
-                && !urls.contains(relatedItems.get(0).getUrl())) {
-            return getAutoQueuedSinglePlayQueue((StreamInfoItem) relatedItems.get(0));
-        }
-
-        final List<StreamInfoItem> autoQueueItems = new ArrayList<>();
-        for (final InfoItem item : relatedItems) {
-            if (item instanceof StreamInfoItem && !urls.contains(item.getUrl())) {
-                autoQueueItems.add((StreamInfoItem) item);
-            }
-        }
-
-        Collections.shuffle(autoQueueItems);
-        return autoQueueItems.isEmpty()
-                ? null : getAutoQueuedSinglePlayQueue(autoQueueItems.get(0));
+        final List<StreamInfoItem> candidates = AutoplayCandidates.rank(
+                info, info.getRelatedItems(), existingItems, preferShortFormContent);
+        return candidates.isEmpty() ? null : getAutoQueuedSinglePlayQueue(candidates.get(0));
     }
 
     @Nullable
