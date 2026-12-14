@@ -50,7 +50,13 @@ internal object DeviceSyncTransportRecovery {
         val trace = mutableListOf<String>()
         fun <V> step(label: String, action: () -> V): Result<V> {
             val start = clock?.invoke()
-            val outcome = runCatching(action)
+            val outcome = runCatching {
+                val value = action()
+                // A transport can return normally after its caller is interrupted.
+                // Such a result is retired, not a successful synchronization.
+                requireActive()
+                value
+            }
             if (causes(outcome.exceptionOrNull()).any { it is InterruptedException }) {
                 Thread.currentThread().interrupt()
             }
