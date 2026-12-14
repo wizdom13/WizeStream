@@ -4,4 +4,5 @@
     <string name="radio_generic_station_details">Radio station</string>
     <string name="radio_history_play_station">Play station</string>
     <string name="radio_history_search_song">Search song</string>
+    <string name="radio_history_title">Live Radio history</string>
 </resources>

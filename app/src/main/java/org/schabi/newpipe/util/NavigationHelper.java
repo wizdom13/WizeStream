@@ -782,6 +782,13 @@ public final class NavigationHelper {
                 .commit();
     }
 
+    public static void openRadioHistoryFragment(final FragmentManager fragmentManager) {
+        defaultTransaction(fragmentManager)
+                .replace(R.id.fragment_holder, StatisticsPlaylistFragment.forRadioHistory())
+                .addToBackStack(null)
+                .commit();
+    }
+
     public static void openLearningDashboardFragment(final FragmentManager fragmentManager) {
         defaultTransaction(fragmentManager)
                 .replace(R.id.fragment_holder, new LearningDashboardFragment())
