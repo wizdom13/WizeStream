@@ -17,7 +17,7 @@ checks remain in force.
 | BiliBili | Investigate | Investigate | Investigate |
 | NicoNico | Investigate | Investigate | Investigate |
 | Vimeo | Investigate | Investigate | Investigate |
-| Odysee | Investigate | Investigate | Investigate |
+| Odysee | Official frontend default/known tag snapshot | Native ANY claim search candidate | Not verified |
 | BitChute | Investigate | Investigate | Investigate |
 | Rumble | Investigate | Investigate | Investigate |
 | MediaCCC | Investigate conference topic/category semantics | Investigate | Investigate |
@@ -50,3 +50,24 @@ derive tags from the user's subscriptions or What's New, or invent metadata.
   retirement on devices. No native content or related-tag support is advertised
   by Bandcamp until its corresponding provider operations are verified.
 - Remaining adapters and live/device acceptance are separate outstanding work.
+
+## Odysee published tags
+
+The Odysee adapter uses the provider's official frontend default/known tag
+snapshot pinned to b092a747eee79dacd23001716da0aaebdf96b0a6. This is a
+provider-published vocabulary, not a complete or live ranked catalog and not
+the user's follows. The source and MIT notice are recorded in
+OdyseePublishedTags.kt and docs/licenses/odysee-published-tags.txt.
+
+Native Follow uses the existing managed Odysee RPC client with the provider's
+documented tag-search semantics (any_tags, free public video claims only).
+The host additionally verifies returned tag membership and claim identity,
+excludes known restricted and paid-tagged claims, and uses bounded
+request-owned pagination. No related tags or popularity counts are invented.
+
+References:
+- https://help.odysee.tv/category-contentdiscovery/search/
+- https://github.com/OdyseeTeam/odysee-frontend/blob/b092a747eee79dacd23001716da0aaebdf96b0a6/ui/constants/tags.ts
+- https://github.com/OdyseeTeam/odysee-frontend/blob/b092a747eee79dacd23001716da0aaebdf96b0a6/ui/util/search.ts
+
+Live response, transport and Android navigation qualification are still needed.

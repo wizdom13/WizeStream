@@ -21,6 +21,10 @@ class BuiltInTagProvidersTest {
         val peertube = requireNotNull(BuiltInTagProviders.forService(ServiceList.PeerTube)).getTagCapabilities(context)
         assertFalse(peertube.supportsCatalog)
         assertTrue(peertube.supportsTagContent)
+        val odysee = requireNotNull(BuiltInTagProviders.forService(ServiceList.Odysee)).getTagCapabilities(context)
+        assertTrue(odysee.supportsCatalog)
+        assertTrue(odysee.supportsTagContent)
+        assertFalse(odysee.supportsRelatedTags)
     }
 
     @Test
