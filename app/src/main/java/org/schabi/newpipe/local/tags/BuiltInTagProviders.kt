@@ -5,6 +5,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
 import org.schabi.newpipe.extractor.services.bandcamp.BandcampTagProvider
+import org.schabi.newpipe.extractor.services.bilibili.BilibiliTagProvider
 import org.schabi.newpipe.extractor.services.bitchute.BitchuteTagProvider
 import org.schabi.newpipe.extractor.services.media_ccc.MediaCCCTagProvider
 import org.schabi.newpipe.extractor.services.niconico.NiconicoTagProvider
@@ -21,15 +22,17 @@ internal object BuiltInTagProviders {
     fun owns(service: StreamingService): Boolean = service === ServiceList.Bandcamp ||
         service === ServiceList.PeerTube || service === ServiceList.Odysee ||
         service === ServiceList.NicoNico || service === ServiceList.BitChute ||
-        service === ServiceList.SoundCloud || service === ServiceList.MediaCCC ||
+        service === ServiceList.SoundCloud || service === ServiceList.MediaCCC || service === ServiceList.BiliBili ||
         (service === ServiceList.Vimeo && VimeoPublicApi.isConfigured()) ||
         (service === ServiceList.YouTube && !InvidiousBackend.isEnabled())
 
     fun isLookupOnly(serviceId: Int?): Boolean = serviceId == ServiceList.YouTube.serviceId ||
-        serviceId == ServiceList.Vimeo.serviceId || serviceId == ServiceList.MediaCCC.serviceId
+        serviceId == ServiceList.Vimeo.serviceId || serviceId == ServiceList.MediaCCC.serviceId ||
+        serviceId == ServiceList.BiliBili.serviceId
 
     fun forService(service: StreamingService): TagCatalogProvider? = when {
         service === ServiceList.Bandcamp -> BandcampTagProvider()
+        service === ServiceList.BiliBili -> BilibiliTagProvider()
         service === ServiceList.PeerTube -> PeertubeTagProvider(service)
         service === ServiceList.Odysee -> OdyseeTagProvider(service.serviceId)
         service === ServiceList.NicoNico -> NiconicoTagProvider()
