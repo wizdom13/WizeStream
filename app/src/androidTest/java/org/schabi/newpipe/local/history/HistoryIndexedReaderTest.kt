@@ -33,6 +33,37 @@ class HistoryIndexedReaderTest {
     }
 
     @Test
+    fun radioHistorySelectionKeepsOnlyRadioFromTheCurrentProfile() {
+        val profile = "radio-history"
+        val other = "other-radio-history"
+        val date = OffsetDateTime.parse("2026-11-01T10:00:00Z")
+        val dao = database.streamHistoryDAO()
+        fun record(service: Int, name: String, owner: String): Long {
+            val id = database.streamDAO().insert(
+                StreamEntity(
+                    serviceId = service,
+                    url = "https://example.org/$name",
+                    title = name,
+                    streamType = StreamType.AUDIO_LIVE_STREAM,
+                    duration = -1,
+                    uploader = "Station"
+                )
+            )
+            dao.insert(StreamHistoryEntity(id, date, 1, owner))
+            return id
+        }
+        val radio = record(PlayQueueItem.RADIO_SERVICE_ID, "Radio", profile)
+        record(0, "NonRadio", profile)
+        record(PlayQueueItem.RADIO_SERVICE_ID, "OtherProfile", other)
+        val reader = HistoryIndexedReader(dao, profile)
+        val criteria = HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE, true)
+        val selection = reader.readIndex(criteria, "LAST_PLAYED").blockingGet()
+        assertEquals(1, selection.size)
+        assertEquals(radio, selection.idAt(0))
+        assertEquals(listOf(radio), reader.readWindow(selection, 0, 100).blockingGet().map { it.streamId })
+    }
+
+    @Test
     fun indexedWindowsMatchCompleteSelectionAndAllFiveOrders() {
         val dao = database.streamHistoryDAO()
         val profile = "index-profile"
