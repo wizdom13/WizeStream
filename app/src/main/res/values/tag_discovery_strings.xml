@@ -118,4 +118,7 @@
     <string name="tags_provider_lookup_source">Provider-confirmed tag lookup (not a general catalog)</string>
     <string name="tags_provider_lookup_single">Select one tag to browse matching provider content.</string>
     <string name="tags_provider_vimeo_token">Configure a public Vimeo API token in Settings → Content → Vimeo to use exact tag lookup.</string>
+    <string name="tags_provider_bilibili_lookup">Provider-confirmed tag identity only; matching video browsing is unavailable.</string>
+    <string name="tags_provider_rumble_unavailable">Rumble does not have a verified native topic tag catalog or exact-tag browsing interface.</string>
+    <string name="tags_provider_podcasts_unavailable">RSS has no central topic tag catalog. Podcast directory categories and feed format tags are separate from topic tags.</string>
 </resources>

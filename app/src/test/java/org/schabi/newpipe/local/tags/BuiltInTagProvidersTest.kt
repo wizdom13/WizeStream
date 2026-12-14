@@ -63,7 +63,11 @@ class BuiltInTagProvidersTest {
         } else {
             assertNull(BuiltInTagProviders.forService(ServiceList.Vimeo))
         }
-        assertNull(BuiltInTagProviders.forService(ServiceList.BiliBili))
+        val bilibili = requireNotNull(BuiltInTagProviders.forService(ServiceList.BiliBili)).getTagCapabilities(context)
+        assertTrue(bilibili.supportsCatalog)
+        assertFalse(bilibili.supportsTagContent)
+        assertFalse(bilibili.supportsRelatedTags)
+        assertTrue(BuiltInTagProviders.isLookupOnly(ServiceList.BiliBili.serviceId))
         assertNull(BuiltInTagProviders.forService(ServiceList.Rumble))
         assertNull(BuiltInTagProviders.forService(ServiceList.Podcasts))
     }
