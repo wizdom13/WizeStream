@@ -29,6 +29,10 @@ class BuiltInTagProvidersTest {
         assertTrue(niconico.supportsCatalog)
         assertFalse(niconico.supportsTagContent)
         assertFalse(niconico.supportsRelatedTags)
+        val bitchute = requireNotNull(BuiltInTagProviders.forService(ServiceList.BitChute)).getTagCapabilities(context)
+        assertTrue(bitchute.supportsCatalog)
+        assertFalse(bitchute.supportsTagContent)
+        assertFalse(bitchute.supportsRelatedTags)
     }
 
     @Test
