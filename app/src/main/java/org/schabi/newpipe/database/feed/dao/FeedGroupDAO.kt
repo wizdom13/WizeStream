@@ -343,6 +343,21 @@ abstract class FeedGroupDAO {
 
     @Query(
         """
+        SELECT p.* FROM remote_playlists p
+        INNER JOIN feed_group_remote_playlist_join m ON m.playlist_id = p.uid
+        INNER JOIN feed_group g ON g.uid = m.group_id
+        WHERE g.uid = :groupId AND g.profile_id = :profileId
+        AND p.profile_id = :profileId
+        ORDER BY p.display_index, p.uid
+        """
+    )
+    abstract fun getRemotePlaylistsForGroupDirectForProfile(
+        profileId: String,
+        groupId: Long
+    ): List<PlaylistRemoteEntity>
+
+    @Query(
+        """
         SELECT m.playlist_id FROM feed_group_remote_playlist_join m
         INNER JOIN feed_group g ON g.uid = m.group_id
         INNER JOIN remote_playlists p ON p.uid = m.playlist_id

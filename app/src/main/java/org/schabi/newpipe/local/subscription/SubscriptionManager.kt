@@ -446,6 +446,15 @@ class SubscriptionManager @JvmOverloads constructor(
                 FeedGroupSubscriptionEntity(targetId, subscription.uid)
             }
         groups.insertSubscriptionsToGroup(memberships)
+        val playlistDao = database.playlistRemoteDAO()
+        val importedPlaylists = groups.getRemotePlaylistsForGroupDirectForProfile(profileId, groupId)
+            .map { playlist ->
+                val url = requireNotNull(playlist.url).also { require(it.isNotBlank()) }
+                playlistDao.getPlaylistIdForProfile(targetProfileId, playlist.serviceId.toLong(), url)
+                    ?: playlistDao.insert(playlist.copy(uid = 0, profileId = targetProfileId, displayIndex = -1))
+            }
+        val existingPlaylists = groups.getRemotePlaylistIdsForGroupForProfile(targetProfileId, targetId)
+        check(groups.updateRemotePlaylistsForGroupForProfile(targetProfileId, targetId, existingPlaylists + importedPlaylists))
         return targetId
     }
 
