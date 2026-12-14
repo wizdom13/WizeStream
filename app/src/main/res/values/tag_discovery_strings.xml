@@ -110,4 +110,8 @@
     <string name="tags_provider_niconico_trends">Provider-published trend tags (public ranking groups)</string>
     <string name="tags_provider_bitchute_trends">Provider-published trending hashtags (bounded catalog)</string>
     <string name="tags_provider_soundcloud_genres">Provider-published trending genres (primary tags)</string>
+    <string name="tags_provider_youtube_prompt">Use Filter → Search provider tags to enter a single YouTube hashtag. No general catalog is available.</string>
+    <string name="tags_provider_youtube_lookup">Provider-confirmed hashtag lookup (not a general catalog)</string>
+    <string name="tags_provider_youtube_single">Select one hashtag to browse its native video page.</string>
+    <string name="tags_provider_youtube_content">Initial native hashtag videos</string>
 </resources>

@@ -10,10 +10,15 @@ import org.schabi.newpipe.extractor.services.niconico.NiconicoTagProvider
 import org.schabi.newpipe.extractor.services.odysee.OdyseeTagProvider
 import org.schabi.newpipe.extractor.services.peertube.PeertubeTagProvider
 import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudTagProvider
+import org.schabi.newpipe.extractor.services.youtube.YoutubeTagProvider
+import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 
 /** Only registered built-in service objects may acquire a host-owned adapter. */
 internal object BuiltInTagProviders {
-    fun owns(service: StreamingService): Boolean = service === ServiceList.Bandcamp || service === ServiceList.PeerTube || service === ServiceList.Odysee || service === ServiceList.NicoNico || service === ServiceList.BitChute || service === ServiceList.SoundCloud
+    fun owns(service: StreamingService): Boolean = service === ServiceList.Bandcamp ||
+        service === ServiceList.PeerTube || service === ServiceList.Odysee ||
+        service === ServiceList.NicoNico || service === ServiceList.BitChute ||
+        service === ServiceList.SoundCloud || (service === ServiceList.YouTube && !InvidiousBackend.isEnabled())
 
     fun forService(service: StreamingService): TagCatalogProvider? = when {
         service === ServiceList.Bandcamp -> BandcampTagProvider()
@@ -22,6 +27,7 @@ internal object BuiltInTagProviders {
         service === ServiceList.NicoNico -> NiconicoTagProvider()
         service === ServiceList.BitChute -> BitchuteTagProvider()
         service === ServiceList.SoundCloud -> SoundcloudTagProvider()
+        service === ServiceList.YouTube && !InvidiousBackend.isEnabled() -> YoutubeTagProvider(service.serviceId)
         else -> null
     }
 }
