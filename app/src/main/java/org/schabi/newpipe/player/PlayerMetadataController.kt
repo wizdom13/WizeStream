@@ -9,6 +9,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.media3.common.C
 import androidx.media3.common.Player as Media3Player
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.core.Single
+import io.reactivex.rxjava3.disposables.Disposable
+import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.Optional
 import org.schabi.newpipe.R
 import org.schabi.newpipe.error.ErrorInfo
@@ -18,11 +22,11 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.player.autoplay.AutoplayCandidates
+import org.schabi.newpipe.player.autoplay.PersonalizedAutoplay
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
-import org.schabi.newpipe.recommendations.LocalRecommendations
 import org.schabi.newpipe.recommendations.RecommendationWorkDispatcher
 import org.schabi.newpipe.util.ContentBlockingHelper
 
@@ -40,6 +44,7 @@ internal class PlayerMetadataController(
     var currentMetadata: MediaItemTag? = null
         private set
 
+    private var autoplayRanking: Disposable? = null
     private var offlineEngine: Media3Player? = null
     private var offlineTag: LocalMediaItemTag? = null
 
@@ -62,6 +67,8 @@ internal class PlayerMetadataController(
             val previousInfo = currentMetadata?.maybeStreamInfo?.orElse(null)
             val previousAudioTrack = currentMetadata?.maybeAudioTrack?.orElse(null)
             currentMetadata = tag
+            val newInfo = tag.maybeStreamInfo.orElse(null)
+            if (previousInfo?.url != newInfo?.url || previousInfo?.serviceId != newInfo?.serviceId) cancelAutoplayRanking()
 
             if (tag is org.schabi.newpipe.player.mediaitem.ExceptionTag) {
                 player.autoplaySession.onFailedTag(tag)
@@ -124,6 +131,7 @@ internal class PlayerMetadataController(
     }
 
     fun clear() {
+        cancelAutoplayRanking()
         cancelOfflineSponsorBlock()
         currentMetadata = null
     }
@@ -243,6 +251,11 @@ internal class PlayerMetadataController(
         .flatMap(MediaItemTag::getMaybeAudioTrack)
         .map(MediaItemTag.AudioTrack::getSelectedAudioStream)
 
+    private fun cancelAutoplayRanking() {
+        autoplayRanking?.dispose()
+        autoplayRanking = null
+    }
+
     private fun maybeAutoQueueNextStream(info: StreamInfo) {
         val playQueue = player.playQueue ?: return
         if (playQueue.index != playQueue.size() - 1 ||
@@ -262,13 +275,22 @@ internal class PlayerMetadataController(
             playQueue.streams,
             preferShortFormContent
         )
-        val candidates = if (!player.isPlaybackHistoryPrivate() &&
-            LocalRecommendations.enabled(context) && LocalRecommendations.setting(context, "autoplay")
-        ) {
-            LocalRecommendations.rank(context, ranked)
-        } else {
-            ranked
+        val engine = player.getExoPlayer() ?: return
+        val item = currentQueueItem ?: return
+        val admission = if (!player.isPlaybackHistoryPrivate()) PersonalizedAutoplay.capture(context, info.serviceId, info.url) else null
+        if (admission == null) {
+            player.autoplaySession.offer(playQueue, ranked.take(3).map(::PlayQueueItem))
+            return
         }
-        player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
+        cancelAutoplayRanking()
+        autoplayRanking = Single.fromCallable { PersonalizedAutoplay.rank(context, admission, ranked) }
+            .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe({ candidates ->
+                if (player.getExoPlayer() === engine && player.autoplaySession.owns(playQueue) &&
+                    playQueue.item === item && currentMetadata?.streamUrl == info.url && !player.isPlaybackHistoryPrivate() &&
+                    admission.current(context)
+                ) {
+                    player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
+                }
+            }, { /* Do not fall back to potentially excluded items on model failure. */ })
     }
 }
