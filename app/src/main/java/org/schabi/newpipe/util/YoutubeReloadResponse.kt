@@ -25,8 +25,11 @@ object YoutubeReloadResponse {
             return request.call()
         } catch (error: ContentNotAvailableException) {
             if (!shouldRetry(serviceId, error)) throw error
+            onRetry.run()
+            // A cancellation may arrive while notifying the retry observer.
+            // Do not start another extraction after the worker has been interrupted.
+            if (Thread.currentThread().isInterrupted) throw error
         }
-        onRetry.run()
         try {
             return request.call()
         } catch (error: Exception) {
