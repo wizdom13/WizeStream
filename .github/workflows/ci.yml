@@ -41,6 +41,7 @@ on:
       - provider-tags-home-redesign
       - builtin-provider-tags
       - odysee-native-provider-tags
+      - niconico-native-provider-tags
     paths-ignore:
       - 'README.md'
       # Keep the changelog and other existing docs covered by CI.
