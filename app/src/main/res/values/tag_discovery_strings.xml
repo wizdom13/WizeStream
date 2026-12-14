@@ -109,4 +109,5 @@
     <string name="tags_provider_published_snapshot">Provider-published tag snapshot (not live rankings)</string>
     <string name="tags_provider_niconico_trends">Provider-published trend tags (public ranking groups)</string>
     <string name="tags_provider_bitchute_trends">Provider-published trending hashtags (bounded catalog)</string>
+    <string name="tags_provider_soundcloud_genres">Provider-published trending genres (primary tags)</string>
 </resources>
