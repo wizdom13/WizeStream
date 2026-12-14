@@ -835,6 +835,42 @@ class FeedDAOTest {
     }
 
     @Test
+    fun playlistRefreshDatesDistinguishMissingMembershipsFromNeverRefreshed() {
+        val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
+        val group = db.feedGroupDAO().insert(
+            FeedGroupEntity(0, "Refresh coverage", org.schabi.newpipe.local.subscription.FeedGroupIcon.WHATS_NEW)
+        )
+        fun bookmark(url: String, service: Int) = db.playlistRemoteDAO().insert(
+            org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity(
+                serviceId = service,
+                orderingName = url,
+                url = url,
+                thumbnailUrl = null,
+                uploader = null,
+                streamCount = 0,
+                profileId = profile
+            )
+        )
+        val first = bookmark("https://example.com/first", serviceId)
+        val second = bookmark("https://example.com/second", serviceId)
+        val other = bookmark("https://example.com/other", ServiceList.SoundCloud.serviceId)
+        val dao = db.remotePlaylistFeedDAO()
+        fun dates(service: Int = serviceId, owner: String = profile) = dao.oldestUpdate(owner, group, service).blockingFirst()
+        assertTrue(dates().isEmpty())
+        assertTrue(db.feedGroupDAO().updateRemotePlaylistsForGroupForProfile(profile, group, listOf(first, second, other)))
+        assertEquals(listOf<OffsetDateTime?>(null), dates())
+        val now = OffsetDateTime.parse("2026-12-14T00:00:00Z")
+        dao.setUpdated(org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity(first, now))
+        assertEquals(listOf<OffsetDateTime?>(null), dates())
+        dao.setUpdated(org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity(second, now.minusDays(1)))
+        assertEquals(listOf(now.minusDays(1)), dates())
+        assertEquals(listOf<OffsetDateTime?>(null), dates(-1))
+        assertTrue(dates(owner = "other-profile").isEmpty())
+        assertTrue(db.feedGroupDAO().updateRemotePlaylistsForGroupForProfile(profile, group, emptyList()))
+        assertTrue(dates().isEmpty())
+    }
+
+    @Test
     fun mixedGroupDeduplicatesAndSortsBeforePagination() {
         clearAndFillTables()
         val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
