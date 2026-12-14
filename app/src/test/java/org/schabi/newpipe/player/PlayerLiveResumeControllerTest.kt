@@ -288,6 +288,25 @@ class PlayerLiveResumeControllerTest {
         verify(engine, never()).seekTo(119_000)
     }
 
+    @Test fun dvrSeekWaitsForTheOwnedAndResolvedTimelineWindow() {
+        val seek = PlayerSeekController(player)
+        currentItem = null
+        seek.seekTo(40_000)
+        verify(engine, never()).seekTo(anyLong())
+        verify(player, never()).cancelLiveResume()
+
+        currentItem = item
+        window.isPlaceholder = true
+        seek.seekTo(40_000)
+        verify(engine, never()).seekTo(anyLong())
+        verify(player, never()).cancelLiveResume()
+
+        window.isPlaceholder = false
+        seek.seekTo(40_000)
+        verify(player).cancelLiveResume()
+        verify(engine).seekTo(40_000)
+    }
+
     @Test fun unknownOrPlaceholderDefaultDoesNotReportTheLiveEdge() {
         val seek = PlayerSeekController(player)
         window.defaultPositionUs = C.TIME_UNSET
