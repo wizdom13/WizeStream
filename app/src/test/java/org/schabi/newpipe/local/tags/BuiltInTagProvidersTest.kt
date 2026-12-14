@@ -33,6 +33,10 @@ class BuiltInTagProvidersTest {
         assertTrue(bitchute.supportsCatalog)
         assertFalse(bitchute.supportsTagContent)
         assertFalse(bitchute.supportsRelatedTags)
+        val soundcloud = requireNotNull(BuiltInTagProviders.forService(ServiceList.SoundCloud)).getTagCapabilities(context)
+        assertTrue(soundcloud.supportsCatalog)
+        assertFalse(soundcloud.supportsTagContent)
+        assertFalse(soundcloud.supportsRelatedTags)
     }
 
     @Test

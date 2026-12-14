@@ -290,6 +290,7 @@ class TagsHomeFragment : Fragment() {
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.Odysee.serviceId -> R.string.tags_provider_published_snapshot
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.NicoNico.serviceId -> R.string.tags_provider_niconico_trends
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.BitChute.serviceId -> R.string.tags_provider_bitchute_trends
+                        scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.SoundCloud.serviceId -> R.string.tags_provider_soundcloud_genres
                         else -> R.string.tags_provider_source
                     }
                 )
