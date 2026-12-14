@@ -55,12 +55,18 @@ internal class RealtimeTranslationSession(
         refreshTarget()
         val currentTime = now()
         if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= currentTime) return
+        // Apply the same failure cooldown as a delivered timeout if the timer is delayed.
+        active?.takeIf { it.cutoff <= currentTime }?.let { expired ->
+            retireActive()
+            if (currentTime < expired.deadline) rememberResult(expired.text, null, currentTime)
+        }
         cache[text]?.let { cached ->
-            if (cached.translation != null || currentTime - cached.failedAt < FAILURE_CACHE_MS) return
+            if (cached.translation != null || currentTime - cached.failedAt < FAILURE_CACHE_MS) {
+                startNext()
+                return
+            }
             cache.remove(text)
         }
-        // Retire expired work even if its timer has not run yet.
-        active?.takeIf { it.cutoff <= currentTime }?.let { retireActive() }
         val running = active
         if (running?.text == text) {
             val previousCutoff = running.cutoff
@@ -139,11 +145,15 @@ internal class RealtimeTranslationSession(
             val translated = translation?.takeIf {
                 completedAt < work.hardDeadline && it.isNotBlank() && it.length <= MAX_OUTPUT && it != work.text
             }
-            cache[work.text] = CacheEntry(translated, completedAt)
-            while (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
+            rememberResult(work.text, translated, completedAt)
             if (translated != null) onChanged.run()
         }
         startNext()
+    }
+
+    private fun rememberResult(text: String, translation: String?, completedAt: Long) {
+        cache[text] = CacheEntry(translation, completedAt)
+        while (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
     }
 
     private fun retireActive() {
