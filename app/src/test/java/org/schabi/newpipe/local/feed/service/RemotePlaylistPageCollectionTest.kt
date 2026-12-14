@@ -27,6 +27,38 @@ class RemotePlaylistPageCollectionTest {
     )
 
     @Test
+    fun retiredInitialPageDoesNotRetainResultsOrDiagnostics() {
+        val result = collectRemotePlaylistPages(
+            initial = RemotePlaylistRefreshPage(listOf("retired"), 1, listOf(IOException("retired"))),
+            maxPages = 5,
+            maxItems = 500,
+            current = { false },
+            identity = { it },
+            valid = { it > 0 },
+            fetchNext = { throw AssertionError("No continuation expected") }
+        )
+        assertTrue(result.items.isEmpty())
+        assertTrue(result.errors.isEmpty())
+        assertFalse(result.complete)
+    }
+
+    @Test
+    fun errorDeliveryStopsWhenTheRefreshOwnerRetires() {
+        val errors = listOf(IOException("first"), IOException("second"))
+        val reported = mutableListOf<Throwable>()
+        var current = false
+        reportCurrentPlaylistErrors(errors, { current }, reported::add)
+        assertTrue(reported.isEmpty())
+
+        current = true
+        reportCurrentPlaylistErrors(errors, { current }) {
+            reported.add(it)
+            current = false
+        }
+        assertEquals(listOf(errors.first()), reported)
+    }
+
+    @Test
     fun failedContinuationKeepsEarlierPagesWithoutCompleting() {
         val failure = IOException("continuation failed")
         val result = collect { token ->
