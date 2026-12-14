@@ -247,15 +247,21 @@ object LocalRecommendations {
     private fun rankFromModel(
         context: Context,
         model: Model,
-        items: List<StreamInfoItem>
+        items: List<StreamInfoItem>,
+        avoidWatched: Boolean = true
     ): List<StreamInfoItem> {
         val isEligible = eligibility(context)
         val options = rankingOptions(context, model)
-        return items.filter { isEligible(it) && id(it) !in model.watched }
+        return items.filter { isEligible(it) && (!avoidWatched || id(it) !in model.watched) }
             .distinctBy(::id)
             .map { it to recommendationScore(model, it, options) }
             .sortedByDescending { it.second }
             .map { it.first }
+    }
+
+    internal fun autoplayRank(context: Context, items: List<StreamInfoItem>, avoidWatched: Boolean): List<StreamInfoItem> {
+        if (!enabled(context)) return emptyList()
+        return rankFromModel(context, read(context), items, avoidWatched)
     }
 
     /**
