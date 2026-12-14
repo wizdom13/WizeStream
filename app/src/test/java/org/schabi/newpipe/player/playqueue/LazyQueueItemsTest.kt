@@ -96,6 +96,40 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun movingDormantHistoryItemsKeepsSelectionAndDoesNotHydrateSharedSlots() {
+        val items = seeds(67_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val selected = requireNotNull(queue.item)
+        queue.setRecovery(5_000, 1234)
+
+        queue.move(0, 66_000)
+        assertEquals(4_999, queue.index)
+        assertSame(selected, queue.item)
+        assertEquals(1, items.materializedCount())
+
+        queue.move(66_000, 0)
+        assertEquals(5_000, queue.index)
+        assertSame(selected, queue.item)
+        assertEquals(1234L, selected.recoveryPosition)
+        assertEquals(1, items.materializedCount())
+        assertEquals("https://fixture.example/0", queue.getItem(0)?.url)
+        assertEquals(67_000, queue.size())
+    }
+
+    @Test
+    fun movingMaterializedAutoQueuedItemMarksItManualAcrossSharedOrders() {
+        val items = seeds(3)
+        val copy = items.copyForQueue()
+        val selected = items[1]
+        selected.setAutoQueued(true)
+        LazyQueueItems.moveQueueItem(copy, 1, 2)
+        assertSame(selected, copy[2])
+        assertSame(selected, items[1])
+        assertFalse(selected.isAutoQueued)
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
     fun editsKeepMaterializedItemStateAndOriginalSelectionSnapshot() {
         val items = seeds(300)
         val queue = LocalMediaPlayQueue(items, 100)
