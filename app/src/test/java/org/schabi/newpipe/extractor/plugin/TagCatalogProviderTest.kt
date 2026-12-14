@@ -104,7 +104,8 @@ class TagCatalogProviderTest {
     }
 
     @Test
-    fun candidateDoesNotAdvertiseAnUnqualifiedCapability() {
-        assertFalse("tag-catalog" in WizeStreamPluginApi.getSupportedCapabilities())
+    fun hostAdvertisesTheAdditiveTagCapability() {
+        assertTrue(WizeStreamPluginApi.TAG_CATALOG in WizeStreamPluginApi.getSupportedCapabilities())
+        assertEquals("tag-catalog", WizeStreamPluginApi.TAG_CATALOG)
     }
 }
