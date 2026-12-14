@@ -25,6 +25,10 @@ class BuiltInTagProvidersTest {
         assertTrue(odysee.supportsCatalog)
         assertTrue(odysee.supportsTagContent)
         assertFalse(odysee.supportsRelatedTags)
+        val niconico = requireNotNull(BuiltInTagProviders.forService(ServiceList.NicoNico)).getTagCapabilities(context)
+        assertTrue(niconico.supportsCatalog)
+        assertFalse(niconico.supportsTagContent)
+        assertFalse(niconico.supportsRelatedTags)
     }
 
     @Test

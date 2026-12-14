@@ -288,6 +288,7 @@ class TagsHomeFragment : Fragment() {
                         result.page == null -> R.string.tags_provider_unavailable
                         entries.isEmpty() -> R.string.tags_provider_empty
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.Odysee.serviceId -> R.string.tags_provider_published_snapshot
+                        scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.NicoNico.serviceId -> R.string.tags_provider_niconico_trends
                         else -> R.string.tags_provider_source
                     }
                 )
