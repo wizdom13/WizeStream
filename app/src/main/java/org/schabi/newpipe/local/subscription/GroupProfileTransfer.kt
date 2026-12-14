@@ -29,6 +29,16 @@ internal class GroupProfileTransfer(
         val playlistIds: Set<Long>
     ) {
         val removedGroup: FeedGroupEntity get() = if (move) source else requireNotNull(target)
+
+        fun playlistConfirmation(context: Context): String? {
+            if (playlistIds.isEmpty()) return null
+            val message = if (move) {
+                R.string.group_move_playlist_memberships_confirm
+            } else {
+                R.string.group_remove_playlist_memberships_confirm
+            }
+            return context.getString(message, playlistIds.size)
+        }
     }
 
     class Rejected(message: String) : IllegalStateException(message)
