@@ -223,14 +223,13 @@ abstract class FeedGroupDAO {
             return
         }
         deleteSubscriptionsFromGroup(groupId)
-        val validIds = if (subscriptionIds.isEmpty()) {
-            emptyList()
-        } else {
-            validSubscriptionIds(profileId, subscriptionIds)
+        // A synchronized group can exceed the SQLite bind limit on older Android versions.
+        subscriptionIds.distinct().chunked(400).forEach { requested ->
+            val validIds = validSubscriptionIds(profileId, requested)
+            insertSubscriptionsToGroup(
+                validIds.map { FeedGroupSubscriptionEntity(groupId, it) }
+            )
         }
-        insertSubscriptionsToGroup(
-            validIds.map { FeedGroupSubscriptionEntity(groupId, it) }
-        )
     }
 
     @Query(
