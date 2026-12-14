@@ -472,9 +472,7 @@ public abstract class PlayQueue implements Serializable {
             queueIndex.incrementAndGet();
         }
 
-        final PlayQueueItem playQueueItem = streams.remove(source);
-        playQueueItem.setAutoQueued(false);
-        streams.add(target, playQueueItem);
+        LazyQueueItems.moveQueueItem(streams, source, target);
         broadcast(new MoveEvent(source, target));
     }
 
