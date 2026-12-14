@@ -67,5 +67,29 @@ class LocalMediaMetadataCacheTest {
         assertSame(current, cache.get("a", "v2"))
     }
 
+    @Test fun retiredReadsCannotEvictOrReorderNewGenerationEntries() {
+        val cache = LocalMediaMetadataCache(maxEntries = 2, maxArtworkBytes = 10)
+        val oldGeneration = cache.generation()
+        cache.put("a", "old", metadata(4), oldGeneration)
+        cache.clear()
+
+        val current = cache.generation()
+        val refreshed = metadata(4)
+        val second = metadata(4)
+        cache.put("a", "new", refreshed, current)
+        cache.put("b", "new", second, current)
+
+        assertNull(cache.get("a", "old", oldGeneration))
+        assertNull(cache.get("a", "new", oldGeneration))
+        assertNull(cache.get("a", null, oldGeneration))
+        assertEquals(8, cache.retainedArtworkBytes())
+
+        // Neither a stale miss nor a stale hit changes the current eviction order.
+        cache.put("c", "new", metadata(4), current)
+        assertNull(cache.get("a", "new", current))
+        assertSame(second, cache.get("b", "new", current))
+        assertEquals(8, cache.retainedArtworkBytes())
+    }
+
     private fun metadata(size: Int) = LocalMediaEmbeddedMetadata(title = "Original title", artwork = ByteArray(size) { it.toByte() })
 }
