@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.plugin.TagQueryContext
 import org.schabi.newpipe.extractor.services.bandcamp.BandcampService
+import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 
 class BuiltInTagProvidersTest {
     @Test
@@ -37,6 +38,14 @@ class BuiltInTagProvidersTest {
         assertTrue(soundcloud.supportsCatalog)
         assertFalse(soundcloud.supportsTagContent)
         assertFalse(soundcloud.supportsRelatedTags)
+        if (!InvidiousBackend.isEnabled()) {
+            val youtube = requireNotNull(BuiltInTagProviders.forService(ServiceList.YouTube)).getTagCapabilities(context)
+            assertTrue(youtube.supportsCatalog)
+            assertTrue(youtube.supportsTagContent)
+            assertFalse(youtube.supportsRelatedTags)
+        } else {
+            assertNull(BuiltInTagProviders.forService(ServiceList.YouTube))
+        }
     }
 
     @Test

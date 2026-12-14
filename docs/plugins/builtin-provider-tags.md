@@ -12,7 +12,7 @@ checks remain in force.
 | --- | --- | --- | --- |
 | Bandcamp | Published music/location tags page (bounded visible entries) | Not qualified | Not qualified |
 | PeerTube | Not verified | Existing instance-specific ALL/ANY candidate | Not verified |
-| YouTube | No verified anonymous general tag catalog | Investigate hashtag-specific discovery | Not verified |
+| YouTube | Explicit provider-confirmed hashtag lookup only; no general catalog | Single-hashtag initial native video page candidate | Not qualified |
 | SoundCloud | Discover trending genre vocabulary candidate (primary tags) | Authorized tag filtering documented; anonymous access not qualified | Not qualified |
 | BiliBili | Investigate | Investigate | Investigate |
 | NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
@@ -154,3 +154,29 @@ filters require authorized API access (https://developers.soundcloud.com/docs/).
 Do not send application secrets, use a third-party proxy, or substitute keyword
 search or ranked chart tracks for exact tags. Exact content and related browsing
 remain unavailable until a supported anonymous route is qualified.
+
+## YouTube explicit hashtag lookup
+
+YouTube documents clickable native hashtag pages at
+https://support.google.com/youtube/answer/6390658 and
+https://support.google.com/youtube/answer/10806146. No anonymous general catalog
+has been verified. The query-only adapter opens a single native public hashtag
+page and requires a matching provider-rendered hashtag header before producing
+an ID. Empty queries do not send requests or seed guessed tags. Follow uses the
+selected native video grid only, with no ordinary search, unrelated shelves,
+private or membership-only playback fallback, background sampling, or inferred
+counts. It accepts a conservative Unicode letters/marks/digits/underscore
+subset. The catalog label explicitly distinguishes lookup from a global list.
+
+The initial regular-video page is bounded and locally paginated; server-side
+continuation, Shorts-specific renderers, other header layouts, combinations and
+related tags are not qualified. One hashtag at a time is required for Follow.
+The provider is unavailable while Invidious is selected, with checks before
+and after fetching; the managed downloader also enforces that routing policy.
+No extra client credentials or authentication workaround is introduced.
+
+The public HTML was unavailable to this review; header and grid fixtures are
+synthetic based on known native renderer families (see NewPipeExtractor issue
+590 and yt-dlp's hashtagHeaderRenderer support). The current live response,
+locale behavior, restriction handling, route changes and device navigation must
+be qualified before release. The fixture does not establish live compatibility.
