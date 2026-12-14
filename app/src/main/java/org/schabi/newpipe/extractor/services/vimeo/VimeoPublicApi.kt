@@ -80,7 +80,7 @@ object VimeoPublicApi {
         }
         if (uri.scheme != "https" || uri.host != "api.vimeo.com" || uri.port !in setOf(-1, 443) ||
             uri.rawUserInfo != null || uri.rawFragment != null ||
-            !(READ_PATH.matches(uri.rawPath.orEmpty()) || verify && uri.rawPath == VERIFY_PATH)
+            !(READ_PATH.matches(uri.rawPath.orEmpty()) || VimeoTagPath.matches(uri.rawPath.orEmpty()) || verify && uri.rawPath == VERIFY_PATH)
         ) {
             throw ParsingException("Vimeo API requests must stay on the requested public endpoint")
         }
@@ -99,6 +99,10 @@ object VimeoPublicApi {
                 val number = decodedValue.toIntOrNull()
                 if (number == null || number < 1 || key == "per_page" && number > 100) throw ParsingException("Invalid Vimeo API page size or number")
             }
+        }
+        if (VimeoTagPath.matches(uri.rawPath.orEmpty())) {
+            val allowed = if (uri.rawPath.endsWith("/videos")) setOf("page", "per_page") else emptySet()
+            if (!allowed.containsAll(keys)) throw ParsingException("Unexpected Vimeo tag API query parameter")
         }
         if (verify && uri.rawQuery != null) throw ParsingException("Unexpected Vimeo token verification query")
         return uri.toASCIIString()
