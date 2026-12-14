@@ -76,6 +76,11 @@ import org.schabi.newpipe.extractor.plugin.PluginManifest
 import org.schabi.newpipe.extractor.plugin.PluginPackage
 import org.schabi.newpipe.extractor.plugin.PluginPreferences
 import org.schabi.newpipe.extractor.plugin.PluginRepository
+import org.schabi.newpipe.extractor.plugin.TagBrowseRequest
+import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
+import org.schabi.newpipe.extractor.plugin.TagCombination
+import org.schabi.newpipe.extractor.plugin.TagContentRequest
+import org.schabi.newpipe.extractor.plugin.TagQueryContext
 import org.schabi.newpipe.extractor.plugin.WizeStreamPluginApi
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.ContentAvailability
@@ -437,6 +442,7 @@ class PluginPackageCompatibilityTest {
         assertEquals(161_026_463, fixture.service.serviceId)
         assertEquals("Legacy fixture", fixture.service.serviceInfo.name)
         assertFalse(fixture.service is KioskFilterProvider)
+        assertFalse(fixture.service is TagCatalogProvider)
         assertTrue(fixture.service.javaClass.classLoader is DexClassLoader)
         assertEquals("live", fixture.service.kioskList.defaultKioskId)
         assertTrue(fixture.service.streamLHFactory.acceptUrl(LEGACY_STREAM_URL))
@@ -699,6 +705,27 @@ class PluginPackageCompatibilityTest {
         }
         assertTrue(offline.requests.isEmpty())
         assertTrue(offline.asynchronousRequests.isEmpty())
+    }
+
+    @Test
+    fun nativePackageNegotiatesTagsAcrossTheMinifiedHostBoundary() {
+        val fixture = loadNative()
+        assertTrue(WizeStreamPluginApi.TAG_CATALOG in fixture.manifest.requiredCapabilities)
+        val provider = fixture.service as TagCatalogProvider
+        val query = TagQueryContext(Localization.DEFAULT, ContentCountry.DEFAULT)
+        val request = TagBrowseRequest(query, "", emptyMap(), pageSize = 2)
+        val first = provider.getTags(request, null)
+        assertEquals(listOf("music", "science"), first.entries.map { it.id })
+        val second = provider.getTags(request, requireNotNull(first.nextCursor))
+        assertEquals(listOf("nature"), second.entries.map { it.id })
+        assertNull(second.nextCursor)
+        assertTrue(provider.getTagCapabilities(query).supportsTagContent)
+        val content = TagContentRequest(query, listOf("science"), TagCombination.ALL, emptyList(), emptyMap())
+        val item = provider.getTagContent(content, null).items.single()
+        assertEquals(fixture.service.serviceId, item.serviceId)
+        assertEquals("Science", item.name)
+        assertTrue(fixture.service.streamLHFactory.acceptUrl(item.url))
+        assertTrue(offline.requests.isEmpty())
     }
 
     @Test

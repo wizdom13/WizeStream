@@ -79,4 +79,11 @@
     <string name="tags_duration_from">Minimum minutes (optional)</string>
     <string name="tags_duration_through">Maximum minutes (optional)</string>
     <string name="tags_invalid_range">Enter a valid range with the start no later than the end.</string>
+    <string name="tags_provider_browse">Browse provider tags</string>
+    <string name="tags_provider_search">Search provider tags</string>
+    <string name="tags_provider_next">Next page</string>
+    <string name="tags_provider_empty">No matching provider tags or items on this page.</string>
+    <string name="tags_provider_no_content">This provider does not support native tag content browsing.</string>
+    <string name="tags_provider_unavailable">This provider does not offer a native tag catalog.</string>
+    <string name="tags_provider_source">Provider-published tags</string>
 </resources>
