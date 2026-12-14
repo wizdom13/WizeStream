@@ -997,6 +997,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onPlayQueueEdited() {
         super.onPlayQueueEdited();
         showOrHideButtons();
+        AutoplayPreviewUi.bind(binding.autoplayPreview, player, isQueueVisible);
     }
 
     private void onQueueClicked() {
@@ -1006,6 +1007,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
         isQueueVisible = true;
         areSegmentsVisible = false;
+        AutoplayPreviewUi.bind(binding.autoplayPreview, player, true);
         ChapterPanelLayout.apply(binding.itemsListPanel, binding.playerVideoContent.getWidth(),
                 binding.playerVideoContent.getHeight(), false);
 
@@ -1052,6 +1054,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private void onSegmentsClicked() {
         areSegmentsVisible = true;
         isQueueVisible = false;
+        AutoplayPreviewUi.bind(binding.autoplayPreview, player, false);
         ChapterPanelLayout.apply(binding.itemsListPanel, binding.playerVideoContent.getWidth(),
                 binding.playerVideoContent.getHeight(), true);
 

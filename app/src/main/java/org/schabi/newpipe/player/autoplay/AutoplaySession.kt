@@ -21,6 +21,7 @@ import org.schabi.newpipe.player.playqueue.LazyQueueItems
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.recommendations.LocalRecommendations
 
 /** Runtime-only recovery and reserve. Never change explicit queue items or persist failed URLs. */
 internal class AutoplaySession(private val player: Player) {
@@ -32,6 +33,9 @@ internal class AutoplaySession(private val player: Player) {
     private var reserve = emptyList<PlayQueueItem>()
     private var reserveSettings = AutoplaySettings()
     private val offered = LinkedHashSet<Pair<Int, String>>()
+    private val dismissed = LinkedHashSet<Pair<Int, String>>()
+    private var offeredItem: PlayQueueItem? = null
+    private var reason = AutoplayReason.RELATED
     private var readyCheck: Runnable? = null
     private val budget = AutoplayFailureBudget()
 
@@ -45,6 +49,9 @@ internal class AutoplaySession(private val player: Player) {
         reserve = emptyList()
         budget.reset()
         offered.clear()
+        dismissed.clear()
+        offeredItem = null
+        reason = AutoplayReason.RELATED
     }
 
     fun owns(queue: PlayQueue): Boolean = owner === queue && player.playQueue === queue &&
@@ -56,14 +63,16 @@ internal class AutoplaySession(private val player: Player) {
         !queue.isShuffled && queue.learningPlaylistContext == null &&
         player.repeatMode == Media3Player.REPEAT_MODE_OFF && PlayerHelper.isAutoQueueEnabled(player.context)
 
-    fun candidateAllowed(service: Int, url: String, settings: AutoplaySettings): Boolean = !budget.hasFailed(service, url) && (!settings.avoidRepeated || (service to url) !in offered)
+    fun candidateAllowed(service: Int, url: String, settings: AutoplaySettings): Boolean = !budget.hasFailed(service, url) && (service to url) !in dismissed &&
+        (!settings.avoidRepeated || (service to url) !in offered)
 
     private fun rememberOffer(item: PlayQueueItem) {
+        offeredItem = item
         offered.add(item.serviceId to item.url)
         while (offered.size > 128) offered.remove(offered.first())
     }
 
-    fun offer(queue: PlayQueue, candidates: List<PlayQueueItem>) {
+    fun offer(queue: PlayQueue, candidates: List<PlayQueueItem>, selectionReason: AutoplayReason = AutoplayReason.RELATED) {
         if (!enabled(queue) || queue.index != queue.size() - 1) return
         val settings = AutoplaySettings.read(player.context)
         val eligible = candidates.filter { candidateAllowed(it.serviceId, it.url, settings) }
@@ -71,6 +80,44 @@ internal class AutoplaySession(private val player: Player) {
         next.isAutoQueued = true
         reserve = eligible.drop(1).take(AutoplayFailureBudget.MAX_FAILURES - 1)
         reserveSettings = settings
+        reason = selectionReason
+        rememberOffer(next)
+        queue.append(listOf(next))
+    }
+
+    data class Preview(val queue: PlayQueue, val current: PlayQueueItem, val next: PlayQueueItem, val reason: AutoplayReason)
+
+    fun preview(): Preview? {
+        val queue = player.playQueue ?: return null
+        if (!enabled(queue)) return null
+        val current = queue.item ?: return null
+        val next = queue.getItem(queue.index + 1)?.takeIf { it.isAutoQueued } ?: return null
+        return Preview(queue, current, next, if (offeredItem === next) reason else AutoplayReason.RELATED)
+    }
+
+    /** A stale dialog cannot remove a new next item or an explicitly selected queue entry. */
+    fun dismissPreview(preview: Preview, notInterested: Boolean): Boolean {
+        val current = this.preview() ?: return false
+        if (current.queue !== preview.queue || current.current !== preview.current || current.next !== preview.next) return false
+        val item = current.next
+        dismissed.add(item.serviceId to item.url)
+        while (dismissed.size > 128) dismissed.remove(dismissed.first())
+        if (notInterested && !privateSession && !player.isPlaybackHistoryPrivate()) {
+            LocalRecommendations.excludeAutoplay(player.context, profile, privacyTicket, item.serviceId, item.url)
+        }
+        current.queue.remove(current.queue.index + 1)
+        appendReserve(current.queue, AutoplaySettings.read(player.context))
+        return true
+    }
+
+    private fun appendReserve(queue: PlayQueue, settings: AutoplaySettings) {
+        if (!enabled(queue) || queue.index != queue.size() - 1 || reserveSettings != settings) return
+        val next = reserve.firstOrNull { candidate ->
+            candidateAllowed(candidate.serviceId, candidate.url, settings) &&
+                LazyQueueItems.matchingRemoteUrls(queue.streams, candidate.serviceId, setOf(candidate.url)).isEmpty()
+        } ?: return
+        reserve = reserve.dropWhile { it !== next }.drop(1)
+        next.isAutoQueued = true
         rememberOffer(next)
         queue.append(listOf(next))
     }
@@ -129,18 +176,7 @@ internal class AutoplaySession(private val player: Player) {
         cancelReadyCheck()
         val settings = AutoplaySettings.read(player.context)
         if (settings.skipFailed && skipAllowed && !player.isPlaybackBlockedByVpn() && budget.record(item.serviceId, item.url)) {
-            if (queue.index == queue.size() - 1 && reserveSettings == settings) {
-                val next = reserve.firstOrNull { candidate ->
-                    candidateAllowed(candidate.serviceId, candidate.url, settings) &&
-                        LazyQueueItems.matchingRemoteUrls(queue.streams, candidate.serviceId, setOf(candidate.url)).isEmpty()
-                }
-                if (next != null) {
-                    reserve = reserve.dropWhile { it !== next }.drop(1)
-                    next.isAutoQueued = true
-                    rememberOffer(next)
-                    queue.append(listOf(next))
-                }
-            }
+            appendReserve(queue, settings)
             if (queue.index < queue.size() - 1) {
                 queue.error()
                 Toast.makeText(player.context, R.string.autoplay_failed_skipped, Toast.LENGTH_SHORT).show()
