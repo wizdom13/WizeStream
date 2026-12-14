@@ -425,14 +425,16 @@ public abstract class PlayQueue implements Serializable {
             queueIndex.set(0);
         }
 
-        if (backup != null) {
-            backup.remove(getItem(removeIndex));
-        }
+        if (!LazyQueueItems.removeDormantQueueItem(streams, backup, removeIndex)) {
+            if (backup != null) {
+                backup.remove(getItem(removeIndex));
+            }
 
-        final PlayQueueItem removed = streams.remove(removeIndex);
-        if (!streams.contains(removed)) {
-            // A removed item may have been visited more than once.
-            history.removeAll(Collections.singleton(removed));
+            final PlayQueueItem removed = streams.remove(removeIndex);
+            if (!streams.contains(removed)) {
+                // A removed item may have been visited more than once.
+                history.removeAll(Collections.singleton(removed));
+            }
         }
         final PlayQueueItem selected = getItem();
         if (selected != null && (history.isEmpty()
