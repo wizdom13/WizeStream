@@ -23,7 +23,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.player.autoplay.AutoplayCandidates
 import org.schabi.newpipe.player.autoplay.AutoplayHistory
+import org.schabi.newpipe.player.autoplay.AutoplayReason
 import org.schabi.newpipe.player.autoplay.AutoplaySettings
+import org.schabi.newpipe.player.autoplay.MusicAutoplayPolicy
 import org.schabi.newpipe.player.autoplay.PersonalizedAutoplay
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
@@ -287,9 +289,10 @@ internal class PlayerMetadataController(
         } else {
             null
         }
+        val reason = AutoplayReason.select(settings, admission != null, MusicAutoplayPolicy.isMusicSource(info))
         val history = if (publicSession && settings.avoidWatched) AutoplayHistory.capture(context) else null
         if (admission == null && history == null) {
-            player.autoplaySession.offer(playQueue, ranked.take(3).map(::PlayQueueItem))
+            player.autoplaySession.offer(playQueue, ranked.take(3).map(::PlayQueueItem), reason)
             return
         }
         cancelAutoplayRanking()
@@ -302,7 +305,7 @@ internal class PlayerMetadataController(
                 (admission == null || admission.current(context)) && (history == null || history.current(context)) &&
                 AutoplaySettings.read(context) == settings
             ) {
-                player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
+                player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem), reason)
             }
         }, { /* Do not fall back to potentially excluded items on model failure. */ })
     }

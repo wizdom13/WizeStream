@@ -168,6 +168,8 @@ public final class PlayQueueActivity extends AppCompatActivity
     // Allow to setup visibility of menuItems
     @Override
     public boolean onPrepareOptionsMenu(final Menu m) {
+        m.findItem(R.id.action_autoplay_preview).setVisible(
+                org.schabi.newpipe.player.ui.AutoplayPreviewUi.available(player));
         if (player != null) {
             menu.findItem(R.id.action_switch_background)
                     .setVisible(!player.audioPlayerSelected());
@@ -199,6 +201,9 @@ public final class PlayQueueActivity extends AppCompatActivity
         final int itemId = item.getItemId();
         if (itemId == android.R.id.home) {
             finish();
+            return true;
+        } else if (itemId == R.id.action_autoplay_preview) {
+            org.schabi.newpipe.player.ui.AutoplayPreviewUi.show(this, player);
             return true;
         } else if (itemId == R.id.action_settings) {
             NavigationHelper.openSettings(this);

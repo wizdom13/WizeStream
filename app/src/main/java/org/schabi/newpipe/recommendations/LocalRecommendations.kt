@@ -130,6 +130,22 @@ object LocalRecommendations {
         write(context, model)
     }
 
+    /** Explicit feedback from an owned playback session; no learning or persistence in incognito. */
+    @Synchronized
+    internal fun excludeAutoplay(context: Context, profileId: String, ticket: Long, serviceId: Int, url: String) {
+        if (profileId != profile(context) || !enabled(context) ||
+            !IncognitoMode.isPublicSessionCurrent(context, ticket)
+        ) {
+            return
+        }
+        val key = "$profileId:excluded"
+        val entries = prefs(context).getStringSet(key, emptySet()).orEmpty().toMutableSet()
+        entries.add("$serviceId:$url")
+        if (profileId == profile(context) && IncognitoMode.isPublicSessionCurrent(context, ticket)) {
+            prefs(context).edit().putStringSet(key, entries).apply()
+        }
+    }
+
     @JvmStatic
     @JvmOverloads
     @Synchronized
