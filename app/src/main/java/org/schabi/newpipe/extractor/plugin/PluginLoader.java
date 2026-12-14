@@ -114,6 +114,12 @@ public final class PluginLoader {
             throw new PluginException("Plugin " + manifest.getPluginId()
                     + " declares kiosk filters without implementing the provider contract");
         }
+        if (nativePlugin
+                && manifest.getRequiredCapabilities().contains(WizeStreamPluginApi.TAG_CATALOG)
+                && !(service instanceof TagCatalogProvider)) {
+            throw new PluginException("Plugin " + manifest.getPluginId()
+                    + " declares tags without implementing the provider contract");
+        }
         return service;
     }
 }

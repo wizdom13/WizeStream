@@ -12,11 +12,22 @@ import org.schabi.newpipe.extractor.plugin.KioskFilterKind
 import org.schabi.newpipe.extractor.plugin.KioskFilterOption
 import org.schabi.newpipe.extractor.plugin.KioskFilterOptionsPage
 import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
+import org.schabi.newpipe.extractor.plugin.TagBrowseRequest
+import org.schabi.newpipe.extractor.plugin.TagCapabilities
+import org.schabi.newpipe.extractor.plugin.TagCatalogEntry
+import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
+import org.schabi.newpipe.extractor.plugin.TagCombination
+import org.schabi.newpipe.extractor.plugin.TagContentPage
+import org.schabi.newpipe.extractor.plugin.TagContentRequest
+import org.schabi.newpipe.extractor.plugin.TagOptionsPage
+import org.schabi.newpipe.extractor.plugin.TagOptionsRequest
+import org.schabi.newpipe.extractor.plugin.TagPage
+import org.schabi.newpipe.extractor.plugin.TagQueryContext
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
 /** Test-only capability: no request leaves the synthetic fixture provider. */
-class NativeFilteredFixtureService(id: Int) : FixtureService(id, "Native fixture", FixtureData.NATIVE_BASE), KioskFilterProvider {
+class NativeFilteredFixtureService(id: Int) : FixtureService(id, "Native fixture", FixtureData.NATIVE_BASE), KioskFilterProvider, TagCatalogProvider {
     private val groups = listOf(
         KioskFilterGroup("sort", "Sort", KioskFilterKind.SORT, 1, false, listOf(KioskFilterOption("recent", "Recent"), KioskFilterOption("popular", "Popular"))),
         KioskFilterGroup("period", "Period", KioskFilterKind.PERIOD, 1, false, listOf(KioskFilterOption("week", "Week"), KioskFilterOption("month", "Month"))),
@@ -24,6 +35,29 @@ class NativeFilteredFixtureService(id: Int) : FixtureService(id, "Native fixture
         KioskFilterGroup("tag", "Topic", KioskFilterKind.TAG, 2, true, emptyList())
     )
     private val tags = listOf(KioskFilterOption("music", "Music"), KioskFilterOption("science", "Science"), KioskFilterOption("nature", "Nature"))
+
+    override fun getTagCapabilities(context: TagQueryContext): TagCapabilities =
+        TagCapabilities(true, true, emptyList(), emptyList(), setOf(TagCombination.ALL), false, false)
+
+    override fun getTags(request: TagBrowseRequest, cursor: String?): TagPage {
+        require(request.selections.isEmpty())
+        val matches = tags.filter { it.label.contains(request.query, ignoreCase = true) }
+        val offset = if (cursor == null) 0 else requireNotNull(cursor.toIntOrNull())
+        require(offset >= 0 && (offset == 0 || offset < matches.size))
+        val page = matches.drop(offset).take(request.pageSize)
+        val next = offset + page.size
+        return TagPage(page.map { TagCatalogEntry(it.id, it.label, null) }, next.takeIf { it < matches.size }?.toString())
+    }
+
+    override fun getTagContent(request: TagContentRequest, cursor: String?): TagContentPage {
+        require(request.selections.isEmpty() && request.excludedTagIds.isEmpty() && request.combination == TagCombination.ALL)
+        val tag = tags.single { it.id == request.tagIds.single() }
+        require(cursor == null)
+        return TagContentPage(listOf(StreamInfoItem(serviceId, "$baseUrl/watch/first", tag.label, StreamType.VIDEO_STREAM)), emptyList(), null)
+    }
+
+    override fun searchTagOptions(request: TagOptionsRequest, cursor: String?): TagOptionsPage =
+        throw IllegalArgumentException("No fixture tag filters")
 
     override fun describeKiosk(request: KioskBrowseRequest): List<KioskFilterGroup> {
         validate(request)
