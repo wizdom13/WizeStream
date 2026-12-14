@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package org.schabi.newpipe.local.tags
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.plugin.TagQueryContext
+import org.schabi.newpipe.extractor.services.bandcamp.BandcampService
+
+class BuiltInTagProvidersTest {
+    @Test
+    fun adaptersDeclareIndependentCatalogAndContentCapabilities() {
+        val context = TagQueryContext(Localization.DEFAULT, ContentCountry.DEFAULT)
+        val bandcamp = requireNotNull(BuiltInTagProviders.forService(ServiceList.Bandcamp)).getTagCapabilities(context)
+        assertTrue(bandcamp.supportsCatalog)
+        assertFalse(bandcamp.supportsTagContent)
+        val peertube = requireNotNull(BuiltInTagProviders.forService(ServiceList.PeerTube)).getTagCapabilities(context)
+        assertFalse(peertube.supportsCatalog)
+        assertTrue(peertube.supportsTagContent)
+    }
+
+    @Test
+    fun builtInIdentityIsNotAnIdOrDisplayNameMatch() {
+        val copy = BandcampService(ServiceList.Bandcamp.serviceId)
+        assertFalse(BuiltInTagProviders.owns(copy))
+        assertNull(BuiltInTagProviders.forService(copy))
+        ServiceList.builtIn().filterNot(BuiltInTagProviders::owns).forEach {
+            assertNull(BuiltInTagProviders.forService(it))
+        }
+    }
+}
