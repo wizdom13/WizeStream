@@ -47,6 +47,15 @@ class LiquidUiBindingsTest {
         val installed = view.background
         LiquidUiBindings.surface(view, 20f)
         assertSame(installed, view.background)
+        prefs.edit().putString(LiquidAppearance.STYLE_KEY, SurfaceStyle.MINIMAL.value).commit()
+        LiquidUiBindings.surface(view, 20f)
+        assertNotSame(installed, view.background)
+        prefs.edit().putString(LiquidAppearance.STYLE_KEY, SurfaceStyle.CLASSIC.value).commit()
+        LiquidUiBindings.surface(view, 20f)
+        assertSame(original, view.background)
+        assertEquals(listOf(1, 2, 3, 4), listOf(view.paddingStart, view.paddingTop, view.paddingEnd, view.paddingBottom))
+        view.performClick()
+        assertEquals(2, clicks)
         prefs.edit().clear().commit()
     }
 }
