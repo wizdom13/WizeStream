@@ -18,7 +18,7 @@ checks remain in force.
 | NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
 | Vimeo | Investigate | Investigate | Investigate |
 | Odysee | Official frontend default/known tag snapshot | Native ANY claim search candidate | Not verified |
-| BitChute | Investigate | Investigate | Investigate |
+| BitChute | Public trending hashtag catalog candidate | Not qualified | Not qualified |
 | Rumble | Investigate | Investigate | Investigate |
 | MediaCCC | Investigate conference topic/category semantics | Investigate | Investigate |
 | Podcasts/RSS | Investigate general directory categories, not local subscriptions | Investigate | Investigate |
@@ -105,3 +105,25 @@ catalog has not been verified (https://developer.vimeo.com/api/reference/tags).
 MediaCCC's public conferences are not video tags. Rumble's browse categories are
 not verified tag IDs. These and the remaining built-in services stay unsupported
 rather than silently falling back to keyword search or unrelated categories.
+
+## BitChute trending hashtags
+
+BitChute documents its provider-owned trending hashtag list and dedicated hashtag
+pages at https://support.bitchute.com/content/searching-via-hashtags and
+https://support.bitchute.com/creators/adding-hashtags-to-your-video.
+The candidate transport and response field names are independently implemented
+from the unauthenticated trending catalog references in
+https://github.com/bumatic/bitchute-scraper/blob/main/bitchute/core.py and
+https://github.com/bumatic/bitchute-scraper/blob/main/bitchute/utils.py.
+The current public HTML did not provide readable catalog evidence; live response
+and anonymous managed transport qualification remain outstanding.
+
+Only the explicit hashtag list is read; never sample videos, subscriptions,
+search results or user observations. Provider IDs are preserved; counts remain
+unknown until their scope is verified. Pages are limited to 100 accepted entries,
+with at most four 50-entry raw requests per page and 1,000 raw entries per catalog.
+Deduplication and cursors are request-owned; an empty filtered page may still
+have a continuation. Unexpected HTTP status, redirect or schema fails explicitly.
+No credential acquisition, authentication fallback or access-control workaround
+is introduced. Exact content and related browsing remain unavailable until
+hashtag semantics, visibility and sensitivity handling are qualified.
