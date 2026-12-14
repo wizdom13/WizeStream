@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoplay_next_item">Up next: %1$s</string>
+    <string name="autoplay_preview_title">Upcoming autoplay</string>
+    <string name="autoplay_reason_related">Selected from related items using topic, channel and duration relevance.</string>
+    <string name="autoplay_reason_personalized">Ranked using your enabled local interests, subscriptions and followed tags, within related items.</string>
+    <string name="autoplay_reason_music">Selected using music relevance and duration preferences.</string>
+    <string name="autoplay_reason_channel">Selected from the same channel.</string>
+    <string name="autoplay_preview_skip">Skip recommendation</string>
+    <string name="autoplay_preview_not_interested">Not interested</string>
+    <string name="autoplay_feedback_scope">Skip dismisses this item for this queue. Not interested also updates enabled local recommendations during public playback.</string>
+</resources>

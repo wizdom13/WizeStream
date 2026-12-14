@@ -1277,11 +1277,26 @@
 
             </RelativeLayout>
 
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/autoplayPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_below="@id/itemsListControl"
+                android:minHeight="48dp"
+                android:paddingHorizontal="12dp"
+                android:gravity="center_vertical"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackground"
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:visibility="gone" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/itemsList"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_below="@id/itemsListControl"
+                android:layout_below="@id/autoplayPreview"
                 android:clipToPadding="false"
                 android:paddingBottom="8dp"
                 android:scrollbars="vertical"

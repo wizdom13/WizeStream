@@ -64,6 +64,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_autoplay_preview"
+        android:title="@string/autoplay_preview_title"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_settings"
         android:orderInCategory="1"
         android:title="@string/settings"
