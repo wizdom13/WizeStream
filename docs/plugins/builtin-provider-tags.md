@@ -14,7 +14,7 @@ checks remain in force.
 | PeerTube | Not verified | Existing instance-specific ALL/ANY candidate | Not verified |
 | YouTube | Explicit provider-confirmed hashtag lookup only; no general catalog | Single-hashtag initial native video page candidate | Not qualified |
 | SoundCloud | Discover trending genre vocabulary candidate (primary tags) | Authorized tag filtering documented; anonymous access not qualified | Not qualified |
-| BiliBili | Standalone lookup and partition-hot-tag leads; current transport unverified | Not qualified | Not qualified |
+| BiliBili | Explicit standalone tag identity lookup candidate; no general catalog | Not qualified | Not qualified |
 | NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
 | Vimeo | Official exact tag lookup candidate with configured public-scope token | Official tag videos candidate | Not qualified |
 | Odysee | Official frontend default/known tag snapshot | Native ANY claim search candidate | Not verified |
@@ -189,8 +189,14 @@ The integrated service already exposes per-video tag metadata, which is not the
 requested discovery source. Community documentation describes `/x/tag/info` and
 partition popular tags, but live lookup could not be retrieved and the current
 library source was unavailable. Hot search terms, partitions, and tags on
-individual videos are not interchangeable. Leave native Tags unsupported until
-an ordinary public response and exact semantics can be verified. References:
+individual videos are not interchangeable. The explicit lookup candidate uses
+only the documented tag-name query and requires a successful provider response
+containing a positive numeric tag ID and matching label. Blank queries make no
+request. No credentials, forged headers, redirect following, fallback search,
+counts or matching-video support are added. Live managed transport, including
+response schema, rate limits and region availability, must qualify before merge.
+Fixtures are synthetic; no general catalog or content operation is claimed.
+References:
 https://notblog.vudrux.site/wiki/%E5%93%94%E5%93%A9%E5%93%94%E5%93%A9API%E8%AF%A6%E8%A7%A3
 and https://deepwiki.com/Nemo2011/bilibili-api/3.2-channel-series-and-content-collections.
 
@@ -236,3 +242,19 @@ RSS defines optional feed/item categories, not a central tag directory
 exact tag catalog for the existing Podcast Index search route. Existing
 subscriptions, RSS metadata and keyword directory search must not substitute
 for a global native Tags source. Keep the unsupported state explicit.
+
+## Remaining unsupported topical discovery
+
+Rumble's public Browse page (https://rumble.com/browse) enumerates categories,
+not an exact topical tag catalog. Creator-uploaded tags and ordinary keyword
+search do not establish native exact-match content semantics. The Tags Home
+now reports this distinction explicitly.
+
+Podcast Index's official `podcasts/bytag` API selects feed-format features
+(`podcast:value` and `podcast:valueTimeSplit`), not subject keywords. Its
+published Postman API documentation is available at
+https://github.com/Podcastindex-org/docs-api/blob/master/Postman%20Docs/PodcastIndex.postman_collection.json.
+These namespace elements, podcast directory categories and individual feed
+metadata do not meet the topical Tags requirement. The RSS service remains
+explicitly unsupported for topic discovery. No API credentials or background
+catalog collection are introduced.
