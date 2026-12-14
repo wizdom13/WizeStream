@@ -107,4 +107,5 @@
     <string name="tags_provider_private_unavailable">Provider tags are unavailable in private or restricted sessions.</string>
     <string name="tags_provider_blocking_unavailable">Provider tags are unavailable while active content-blocking rules cannot be safely applied.</string>
     <string name="tags_provider_published_snapshot">Provider-published tag snapshot (not live rankings)</string>
+    <string name="tags_provider_niconico_trends">Provider-published trend tags (public ranking groups)</string>
 </resources>

@@ -5,17 +5,19 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
 import org.schabi.newpipe.extractor.services.bandcamp.BandcampTagProvider
+import org.schabi.newpipe.extractor.services.niconico.NiconicoTagProvider
 import org.schabi.newpipe.extractor.services.odysee.OdyseeTagProvider
 import org.schabi.newpipe.extractor.services.peertube.PeertubeTagProvider
 
 /** Only registered built-in service objects may acquire a host-owned adapter. */
 internal object BuiltInTagProviders {
-    fun owns(service: StreamingService): Boolean = service === ServiceList.Bandcamp || service === ServiceList.PeerTube || service === ServiceList.Odysee
+    fun owns(service: StreamingService): Boolean = service === ServiceList.Bandcamp || service === ServiceList.PeerTube || service === ServiceList.Odysee || service === ServiceList.NicoNico
 
     fun forService(service: StreamingService): TagCatalogProvider? = when {
         service === ServiceList.Bandcamp -> BandcampTagProvider()
         service === ServiceList.PeerTube -> PeertubeTagProvider(service)
         service === ServiceList.Odysee -> OdyseeTagProvider(service.serviceId)
+        service === ServiceList.NicoNico -> NiconicoTagProvider()
         else -> null
     }
 }
