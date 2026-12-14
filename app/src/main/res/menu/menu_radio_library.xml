@@ -5,4 +5,8 @@
         android:id="@+id/radio_saved_order"
         android:title="@string/radio_saved_order"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/radio_history"
+        android:title="@string/radio_history_title"
+        app:showAsAction="never" />
 </menu>
