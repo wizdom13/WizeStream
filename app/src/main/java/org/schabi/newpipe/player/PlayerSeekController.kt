@@ -61,32 +61,34 @@ internal class PlayerSeekController(private val player: Player) {
 
     fun seekTo(positionMillis: Long) {
         if (!canSeekCurrentWindow()) return
+        val exoPlayer = player.getExoPlayer() ?: return
+        val liveWindow = if (exoPlayer.isCurrentMediaItemDynamic) {
+            val item = player.currentItem ?: return
+            val window = LivePlaybackWindow.matching(player, exoPlayer, item) ?: return
+            // The engine may still be presenting the previous queue occurrence.
+            // Never apply a DVR seek to an unresolved or unsynchronized window.
+            if (window.isPlaceholder || !window.isSeekable) return
+            window
+        } else {
+            null
+        }
         player.cancelLiveResume()
         player.channelSkipController.manualSeek(positionMillis)
         if (Player.DEBUG) {
             Log.d(Player.TAG, "seekBy() called with: position = [$positionMillis]")
         }
-        if (!player.exoPlayerIsNull()) {
-            val exoPlayer = player.exoPlayer
-            val target = resolveSeekPosition(positionMillis, exoPlayer.duration)
-            // A seek into the unsafe tail of a sliding DVR window can set a live-offset
-            // override too close to the newest segment. Rejoin the safe default instead.
-            val liveWindow = if (exoPlayer.isCurrentMediaItemDynamic) {
-                player.currentItem?.let { LivePlaybackWindow.matching(player, exoPlayer, it) }
-            } else {
-                null
-            }
-            if (liveWindow != null && liveWindow.isLive && liveWindow.isDynamic &&
-                liveWindow.isSeekable && !liveWindow.isPlaceholder &&
-                liveWindow.durationMs > 0 && liveWindow.defaultPositionMs in 0..liveWindow.durationMs &&
-                target >= liveWindow.defaultPositionMs
-            ) {
-                player.prepareForLiveSeek()
-                exoPlayer.seekToDefaultPosition()
-            } else {
-                userHistory.record(mediaIdentity(), exoPlayer.currentPosition, target)
-                exoPlayer.seekTo(target)
-            }
+        val target = resolveSeekPosition(positionMillis, exoPlayer.duration)
+        // A seek into the unsafe tail of a sliding DVR window can set a live-offset
+        // override too close to the newest segment. Rejoin the safe default instead.
+        if (liveWindow != null && liveWindow.isLive && liveWindow.isDynamic &&
+            liveWindow.durationMs > 0 && liveWindow.defaultPositionMs in 0..liveWindow.durationMs &&
+            target >= liveWindow.defaultPositionMs
+        ) {
+            player.prepareForLiveSeek()
+            exoPlayer.seekToDefaultPosition()
+        } else {
+            userHistory.record(mediaIdentity(), exoPlayer.currentPosition, target)
+            exoPlayer.seekTo(target)
         }
     }
 
