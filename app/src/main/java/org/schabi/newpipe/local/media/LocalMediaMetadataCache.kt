@@ -25,7 +25,9 @@ internal class LocalMediaMetadataCache(
     fun generation(): Long = epoch
 
     @Synchronized
-    fun get(uri: String, identity: String?): LocalMediaEmbeddedMetadata? {
+    fun get(uri: String, identity: String?, generation: Long = generation()): LocalMediaEmbeddedMetadata? {
+        // A retired read must not evict or touch the LRU order of refreshed entries.
+        if (generation != epoch) return null
         val entry = entries[uri] ?: return null
         if (identity != null && entry.identity == identity) return entry.metadata
         remove(uri)
