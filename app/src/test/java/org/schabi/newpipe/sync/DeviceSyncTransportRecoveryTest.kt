@@ -63,6 +63,52 @@ class DeviceSyncTransportRecoveryTest {
     }
 
     @Test
+    fun interruptedSuccessfulRequestIsRetiredWithoutDiscovery() {
+        var calls = 0
+        try {
+            val attempt = DeviceSyncTransportRecovery.run(
+                peer,
+                refreshPeer = { error("Unexpected discovery") },
+                clock = { 0L }
+            ) {
+                calls++
+                Thread.currentThread().interrupt()
+                "retired result"
+            }
+            assertEquals(1, calls)
+            assertFalse(attempt.retried)
+            assertTrue(attempt.result.exceptionOrNull() is InterruptedException)
+            assertTrue(Thread.currentThread().isInterrupted)
+            assertEquals("Initial request: cancelled (0 ms)", attempt.transportTrace)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun interruptedSuccessfulRetryDoesNotPublishItsResult() {
+        var calls = 0
+        try {
+            val attempt = DeviceSyncTransportRecovery.run(
+                peer,
+                refreshPeer = { null },
+                clock = { 0L }
+            ) {
+                if (++calls == 1) throw java.nio.channels.ClosedChannelException()
+                Thread.currentThread().interrupt()
+                "retired result"
+            }
+            assertEquals(2, calls)
+            assertTrue(attempt.retried)
+            assertTrue(attempt.result.exceptionOrNull() is InterruptedException)
+            assertTrue(Thread.currentThread().isInterrupted)
+            assertTrue(attempt.transportTrace.orEmpty().endsWith("Retry request: cancelled (0 ms)"))
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
     fun retriesReportedPeerTransportFailures() {
         listOf(
             "Network is unreachable",
