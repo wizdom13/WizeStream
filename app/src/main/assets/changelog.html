@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1066001">WizeStream 1.66.1 (2026-12-14)</a></li>
 <li><a href="#release-1066000">WizeStream 1.66.0 (2026-12-13)</a></li>
 <li><a href="#release-1065002">WizeStream 1.65.2 (2026-12-12)</a></li>
 <li><a href="#release-1065001">WizeStream 1.65.1 (2026-12-12)</a></li>
@@ -141,6 +142,32 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1066001" data-version="1.66.1" data-version-code="1066001">
+<h2>WizeStream 1.66.1 (<time datetime="2026-12-14">2026-12-14</time>)</h2>
+<div class="release-notes">
+<h3>Downloads and playback</h3>
+<ul>
+<li>Allow download notifications to start without a launcher bitmap, including adaptive-icon devices; retain the normal download icon, actions and progress details when available (#2404).</li>
+<li>Recognize wrapped transient YouTube reload responses with the existing bounded retry; real-device playback and download confirmation remains outstanding.</li>
+<li>Bound automatically queued playback failures and stalled ordinary video or audio buffering; preserve explicit queues and existing live recovery. Add deterministic contextual autoplay ranking while preserving publisher-defined podcast order; personalized and music-aware autoplay stages are not yet included.</li>
+<li>Keep fullscreen layout when playback ends, unify player action ordering and visibility, use the activity theme for popup permission dialogs, and restore modern popup playback controls.</li>
+</ul>
+<h3>Radio, TV, subscriptions and discovery</h3>
+<ul>
+<li>Add bounded station availability checks, status filters, bulk station saving and unsaving, queue position and size, preserve Radio browsing after saving, and open profile-scoped Radio history from the Radio menu.</li>
+<li>Retain successful playlist refresh pages when continuation fails or cycles; support native tag filter option pages and bulk removal of remote playlist bookmarks.</li>
+<li>Separate subscription browsing and editor actions, improve feed mute confirmations, support custom background refresh intervals and respect kiosk pull-to-refresh settings.</li>
+<li>Normalize BiliBili DASH response fields, preserve SoundCloud audio delivery methods, open selected comment images in an external browser, and review detected plugin updates without restarting checks.</li>
+</ul>
+<h3>Interface, privacy and performance</h3>
+<ul>
+<li>Add the optional Liquid Glass surface foundation, shared surface integration and bounded bubble and smooth motion effects; add user-facing appearance and motion controls with interactive previews; physical-device visual and performance qualification remains outstanding.</li>
+<li>Expose searchable current-version release notes, keep comment filters in a single scrollable header, and improve SponsorBlock badge explanations and segment editing.</li>
+<li>Read History queue durations without hydrating dormant items, keep local artwork cache bindings consistent, and retire obsolete Device Sync startup work and expired translation requests.</li>
+<li>Isolate playback notification publication ownership and keep private error reports out of notifications. Physical-device qualification remains outstanding.</li>
+</ul>
+</div>
+</section>
 <section id="release-1066000" data-version="1.66.0" data-version-code="1066000">
 <h2>WizeStream 1.66.0 (<time datetime="2026-12-13">2026-12-13</time>)</h2>
 <div class="release-notes">
