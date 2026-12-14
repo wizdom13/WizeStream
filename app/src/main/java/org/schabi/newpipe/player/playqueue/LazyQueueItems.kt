@@ -59,19 +59,55 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         fun isAutoQueued(): Boolean = item?.isAutoQueued ?: false
     }
 
+    // Remote durations are immutable; local metadata can change on shared slots.
+    // Keep this derived index process-local and rebuild only after ordering changes.
+    @Transient
+    private var durationPrefix: LongArray? = null
+
+    @Transient
+    private var hasMutableDurations = false
+
+    private fun invalidateDurationPrefix() {
+        durationPrefix = null
+        hasMutableDurations = false
+    }
+
+    private fun cachedDurationTotals(index: Int): QueueDurationTotals? {
+        if (hasMutableDurations) return null
+        val prefix = durationPrefix ?: run {
+            if (slots.any { it.isLocalMedia() }) {
+                hasMutableDurations = true
+                return null
+            }
+            LongArray(size + 1).also { sums ->
+                for (position in slots.indices) {
+                    sums[position + 1] = sums[position] + slots[position].durationSeconds()
+                }
+                durationPrefix = sums
+            }
+        }
+        return QueueDurationTotals(prefix[index], prefix[size])
+    }
+
     override val size: Int get() = slots.size
 
     override fun get(index: Int): PlayQueueItem = slots[index].get()
 
-    override fun set(index: Int, element: PlayQueueItem): PlayQueueItem = slots.set(index, Slot(null, element)).get()
+    override fun set(index: Int, element: PlayQueueItem): PlayQueueItem {
+        val previous = slots.set(index, Slot(null, element))
+        invalidateDurationPrefix()
+        return previous.get()
+    }
 
     override fun add(index: Int, element: PlayQueueItem) {
         slots.add(index, Slot(null, element))
+        invalidateDurationPrefix()
         modCount++
     }
 
     override fun removeAt(index: Int): PlayQueueItem {
         val removed = slots.removeAt(index)
+        invalidateDurationPrefix()
         modCount++
         return removed.get()
     }
@@ -123,11 +159,15 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
 
     private fun appendSlots(other: LazyQueueItems) {
-        if (slots.addAll(other.slots)) modCount++
+        if (slots.addAll(other.slots)) {
+            invalidateDurationPrefix()
+            modCount++
+        }
     }
 
     fun shuffleSlots() {
         Collections.shuffle(slots)
+        invalidateDurationPrefix()
     }
 
     internal fun materializedCount(): Int = slots.count { it.isMaterialized() }
@@ -252,7 +292,9 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         @JvmStatic
         fun durationTotals(items: List<PlayQueueItem>, currentIndex: Int): QueueDurationTotals? {
             if (currentIndex !in items.indices) return null
-            val slots = lazyItems(items)?.slots
+            val lazy = lazyItems(items)
+            lazy?.cachedDurationTotals(currentIndex)?.let { return it }
+            val slots = lazy?.slots
             var before = 0L
             var total = 0L
             for (index in items.indices) {
