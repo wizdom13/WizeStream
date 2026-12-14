@@ -565,6 +565,50 @@
             app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
 
+        <ListPreference
+            android:key="autoplay_candidate_mode"
+            android:dependency="@string/auto_queue_key"
+            android:defaultValue="AUTOMATIC"
+            android:entries="@array/autoplay_candidate_mode_entries"
+            android:entryValues="@array/autoplay_candidate_mode_values"
+            android:title="@string/autoplay_candidate_mode_title"
+            android:summary="@string/autoplay_candidate_mode_summary"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:key="autoplay_duration_limit"
+            android:dependency="@string/auto_queue_key"
+            android:defaultValue="-1"
+            android:entries="@array/autoplay_duration_entries"
+            android:entryValues="@array/autoplay_duration_values"
+            android:title="@string/autoplay_duration_title"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:key="autoplay_skip_failed"
+            android:dependency="@string/auto_queue_key"
+            android:defaultValue="true"
+            android:title="@string/autoplay_skip_failed_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="autoplay_avoid_watched"
+            android:dependency="@string/auto_queue_key"
+            android:defaultValue="true"
+            android:title="@string/autoplay_avoid_watched_title"
+            android:summary="@string/autoplay_avoid_watched_summary"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="autoplay_avoid_repeated"
+            android:dependency="@string/auto_queue_key"
+            android:defaultValue="true"
+            android:title="@string/autoplay_avoid_repeated_title"
+            android:summary="@string/autoplay_avoid_repeated_summary"
+            app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/resume_on_audio_focus_gain_key"

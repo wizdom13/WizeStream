@@ -29,7 +29,7 @@ internal object MusicAutoplayPolicy {
             AutoplayCandidates.tokens("${item.name} ${item.uploaderName}").containsAll(artistTerms)
     }
 
-    fun eligible(source: StreamInfo, item: StreamInfoItem): Boolean {
+    fun eligible(source: StreamInfo, item: StreamInfoItem, requireMusicEvidence: Boolean = false): Boolean {
         val words = AutoplayCandidates.tokens(item.name.orEmpty())
         if (words.any { it in nonMusic }) return false
         if (source.duration in 1..720 &&
@@ -39,7 +39,8 @@ internal object MusicAutoplayPolicy {
         }
         return !item.albumUrl.isNullOrBlank() ||
             musicProvider(item.serviceId) && item.streamType == StreamType.AUDIO_STREAM ||
-            sameChannel(source, item) || artistMatch(source, item) || words.any { it in musicWords }
+            words.any { it in musicWords } ||
+            (!requireMusicEvidence || isMusicSource(source)) && (sameChannel(source, item) || artistMatch(source, item))
     }
 
     fun score(source: StreamInfo, item: StreamInfoItem): Double {
