@@ -117,6 +117,62 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun removingDormantHistoryItemsPreservesSelectionAndDurationCache() {
+        val items = seeds(67_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val selected = requireNotNull(queue.item)
+        queue.setRecovery(5_000, 1234)
+        assertEquals(QueueDurationTotals(600_000, 8_040_000), LazyQueueItems.durationTotals(queue.streams, queue.index))
+
+        queue.remove(0)
+        queue.remove(queue.size() - 1)
+
+        assertEquals(66_998, queue.size())
+        assertEquals(4_999, queue.index)
+        assertSame(selected, queue.item)
+        assertEquals(1234L, selected.recoveryPosition)
+        assertEquals(1, items.materializedCount())
+        assertEquals(QueueDurationTotals(599_880, 8_039_760), LazyQueueItems.durationTotals(queue.streams, queue.index))
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
+    fun removingDormantShuffledItemDoesNotResurrectItAfterUnshuffle() {
+        val items = seeds(1_000)
+        val queue = LocalMediaPlayQueue(items, 500)
+        val selected = requireNotNull(queue.item)
+        val urls = (0 until 1_000).map { "https://fixture.example/$it" }.toSet()
+        queue.shuffle()
+
+        queue.remove(1)
+
+        assertEquals(999, queue.size())
+        assertSame(selected, queue.item)
+        assertEquals(1, items.materializedCount())
+        val remaining = LazyQueueItems.matchingRemoteUrls(queue.streams, 0, urls)
+        assertEquals(999, remaining.size)
+        queue.unshuffle()
+        assertEquals(999, queue.size())
+        assertSame(selected, queue.item)
+        assertEquals(remaining, LazyQueueItems.matchingRemoteUrls(queue.streams, 0, urls))
+        assertEquals(1, items.materializedCount())
+        assertEquals(urls.filter { it in remaining }, queue.streams.map { it.url })
+    }
+
+    @Test
+    fun removingMaterializedShuffledItemStillRemovesItFromBothOrders() {
+        val queue = LocalMediaPlayQueue(seeds(20), 10)
+        val selected = requireNotNull(queue.item)
+        queue.shuffle()
+        val removed = requireNotNull(queue.getItem(1))
+        queue.remove(1)
+        queue.unshuffle()
+        assertSame(selected, queue.item)
+        assertEquals(19, queue.size())
+        assertFalse(queue.streams.contains(removed))
+    }
+
+    @Test
     fun movingMaterializedAutoQueuedItemMarksItManualAcrossSharedOrders() {
         val items = seeds(3)
         val copy = items.copyForQueue()

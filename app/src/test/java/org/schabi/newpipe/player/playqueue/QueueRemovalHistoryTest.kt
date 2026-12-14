@@ -33,7 +33,8 @@ class QueueRemovalHistoryTest {
         assertTrue(queue.previous())
         assertEquals("https://fixture.example/0", queue.item?.url)
         assertFalse(queue.previous())
-        assertEquals(3, items.materializedCount())
+        // Removing an unvisited slot must not hydrate a third playback item.
+        assertEquals(2, items.materializedCount())
     }
 
     private fun seeds(count: Int): LazyQueueItems = LazyQueueItems.fromSeeds(

@@ -111,11 +111,13 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         modCount++
     }
 
-    override fun removeAt(index: Int): PlayQueueItem {
+    override fun removeAt(index: Int): PlayQueueItem = removeSlotAt(index).get()
+
+    private fun removeSlotAt(index: Int): Slot {
         val removed = slots.removeAt(index)
         invalidateDurationPrefix()
         modCount++
-        return removed.get()
+        return removed
     }
 
     // PlayQueueItem equality is identity. Looking for an existing object must not
@@ -285,6 +287,31 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
                 destination.appendSlots(lazySource)
             } else {
                 destination.addAll(source)
+            }
+        }
+
+        /**
+         * Remove a never-visited slot from both orders without creating a playback item.
+         * Materialized entries retain the caller's existing object-identity/history handling.
+         */
+        @JvmStatic
+        fun removeDormantQueueItem(
+            items: MutableList<PlayQueueItem>,
+            backup: MutableList<PlayQueueItem>?,
+            index: Int
+        ): Boolean {
+            if (items !is LazyQueueItems || (backup != null && backup !is LazyQueueItems)) {
+                return false
+            }
+            val slot = items.slots[index]
+            synchronized(slot) {
+                if (slot.isMaterialized()) return false
+                if (backup is LazyQueueItems) {
+                    val backupIndex = backup.slots.indexOf(slot)
+                    if (backupIndex >= 0) backup.removeSlotAt(backupIndex)
+                }
+                items.removeSlotAt(index)
+                return true
             }
         }
 
