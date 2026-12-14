@@ -19,18 +19,27 @@ object IncognitoMode {
 
     /** In-process admission ticket for automatic work that must not survive a privacy transition. */
     @JvmStatic
-    fun capturePublicSession(preferences: SharedPreferences): Long {
+    fun capturePublicSession(preferences: SharedPreferences): Long = captureSession(preferences, false)
+
+    private fun captureSession(preferences: SharedPreferences, privateSession: Boolean): Long {
         val ticket = generation.get()
-        return if (isPublicSessionCurrent(preferences, ticket)) ticket else PRIVATE_SESSION
+        return if (isSessionCurrent(preferences, ticket, privateSession)) ticket else PRIVATE_SESSION
     }
+
+    /** Runtime-only admission for work that may run in either privacy mode. */
+    internal fun captureSession(context: Context, privateSession: Boolean): Long = captureSession(PreferenceManager.getDefaultSharedPreferences(context), privateSession)
 
     @JvmStatic
     fun capturePublicSession(context: Context): Long = capturePublicSession(PreferenceManager.getDefaultSharedPreferences(context))
 
     @JvmStatic
-    fun isPublicSessionCurrent(preferences: SharedPreferences, ticket: Long): Boolean = ticket >= 0L &&
+    fun isPublicSessionCurrent(preferences: SharedPreferences, ticket: Long): Boolean = isSessionCurrent(preferences, ticket, false)
+
+    private fun isSessionCurrent(preferences: SharedPreferences, ticket: Long, privateSession: Boolean): Boolean = ticket >= 0L &&
         ticket % 2L == 0L && generation.get() == ticket &&
-        !isEnabled(preferences) && generation.get() == ticket
+        isEnabled(preferences) == privateSession && generation.get() == ticket
+
+    internal fun isSessionCurrent(context: Context, ticket: Long, privateSession: Boolean): Boolean = isSessionCurrent(PreferenceManager.getDefaultSharedPreferences(context), ticket, privateSession)
 
     @JvmStatic
     fun isPublicSessionCurrent(context: Context, ticket: Long): Boolean = isPublicSessionCurrent(PreferenceManager.getDefaultSharedPreferences(context), ticket)
