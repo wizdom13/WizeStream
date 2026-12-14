@@ -26,7 +26,12 @@ class LiquidUiBindings private constructor(private val manager: FragmentManager)
     }
 
     companion object {
-        private data class SurfaceState(val original: Drawable?, val installed: Drawable)
+        private data class SurfaceState(
+            val original: Drawable?,
+            val installed: Drawable,
+            val settings: LiquidAppearanceSettings? = null,
+            val radiusDp: Float? = null
+        )
 
         @JvmStatic
         fun install(manager: FragmentManager, activityRoot: View): LiquidUiBindings {
@@ -86,11 +91,18 @@ class LiquidUiBindings private constructor(private val manager: FragmentManager)
 
         @JvmStatic
         fun surface(view: View, radiusDp: Float) {
-            if (view.getTag(R.id.liquid_surface_state) != null) return
-            installSurface(view, LiquidSurfaces.chrome(view.context, radiusDp))
+            val settings = LiquidAppearance.read(view.context)
+            val old = view.getTag(R.id.liquid_surface_state) as? SurfaceState
+            if (old != null && view.background === old.installed && old.settings == settings && old.radiusDp == radiusDp) return
+            installSurface(view, LiquidSurfaces.create(view.context, settings, radiusDp), settings, radiusDp)
         }
 
-        private fun installSurface(view: View, drawable: Drawable?) {
+        private fun installSurface(
+            view: View,
+            drawable: Drawable?,
+            settings: LiquidAppearanceSettings? = null,
+            radiusDp: Float? = null
+        ) {
             val old = view.getTag(R.id.liquid_surface_state) as? SurfaceState
             if (old != null && view.background === old.installed) {
                 replaceBackground(view, old.original)
@@ -99,7 +111,7 @@ class LiquidUiBindings private constructor(private val manager: FragmentManager)
             if (drawable != null) {
                 val original = view.background
                 replaceBackground(view, drawable)
-                view.setTag(R.id.liquid_surface_state, SurfaceState(original, drawable))
+                view.setTag(R.id.liquid_surface_state, SurfaceState(original, drawable, settings, radiusDp))
             }
         }
 
