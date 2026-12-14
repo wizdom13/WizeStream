@@ -245,7 +245,7 @@ class TagsHomeFragment : Fragment() {
         favorites = TagSavedStore.providerFavorites(context, owner)
         browser = NativePluginTagBrowser.create(this, owner)
         if (browser == null) {
-            message(R.string.tags_provider_unavailable)
+            message(if (owner.serviceId == org.schabi.newpipe.extractor.ServiceList.Vimeo.serviceId) R.string.tags_provider_vimeo_token else R.string.tags_provider_unavailable)
             render()
             return
         }
@@ -286,13 +286,13 @@ class TagsHomeFragment : Fragment() {
                 message(
                     when {
                         result.page == null -> R.string.tags_provider_unavailable
-                        scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.YouTube.serviceId && browse.query.isBlank() -> R.string.tags_provider_youtube_prompt
+                        BuiltInTagProviders.isLookupOnly(scope?.serviceId) && browse.query.isBlank() -> R.string.tags_provider_lookup_prompt
                         entries.isEmpty() -> R.string.tags_provider_empty
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.Odysee.serviceId -> R.string.tags_provider_published_snapshot
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.NicoNico.serviceId -> R.string.tags_provider_niconico_trends
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.BitChute.serviceId -> R.string.tags_provider_bitchute_trends
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.SoundCloud.serviceId -> R.string.tags_provider_soundcloud_genres
-                        scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.YouTube.serviceId -> R.string.tags_provider_youtube_lookup
+                        BuiltInTagProviders.isLookupOnly(scope?.serviceId) -> R.string.tags_provider_lookup_source
                         else -> R.string.tags_provider_source
                     }
                 )
@@ -412,8 +412,8 @@ class TagsHomeFragment : Fragment() {
         val supported = capabilities ?: return
         val tags = selection.entries
         if (!current() || busy || tags.isEmpty() || !supported.supportsTagContent) return
-        if (scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.YouTube.serviceId && tags.size != 1) {
-            message(R.string.tags_provider_youtube_single)
+        if (BuiltInTagProviders.isLookupOnly(scope?.serviceId) && tags.size != 1) {
+            message(R.string.tags_provider_lookup_single)
             return
         }
         if (related && !supported.supportsRelatedTags) {

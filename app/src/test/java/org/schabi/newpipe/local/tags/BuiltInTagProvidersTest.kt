@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.plugin.TagQueryContext
 import org.schabi.newpipe.extractor.services.bandcamp.BandcampService
+import org.schabi.newpipe.extractor.services.vimeo.VimeoPublicApi
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 
 class BuiltInTagProvidersTest {
@@ -46,6 +47,25 @@ class BuiltInTagProvidersTest {
         } else {
             assertNull(BuiltInTagProviders.forService(ServiceList.YouTube))
         }
+    }
+
+    @Test
+    fun exactLookupProvidersAndUnsupportedProvidersRemainDistinct() {
+        val context = TagQueryContext(Localization.DEFAULT, ContentCountry.DEFAULT)
+        val media = requireNotNull(BuiltInTagProviders.forService(ServiceList.MediaCCC)).getTagCapabilities(context)
+        assertTrue(media.supportsCatalog)
+        assertTrue(media.supportsTagContent)
+        assertTrue(BuiltInTagProviders.isLookupOnly(ServiceList.MediaCCC.serviceId))
+        assertTrue(BuiltInTagProviders.isLookupOnly(ServiceList.Vimeo.serviceId))
+        if (VimeoPublicApi.isConfigured()) {
+            val vimeo = requireNotNull(BuiltInTagProviders.forService(ServiceList.Vimeo)).getTagCapabilities(context)
+            assertTrue(vimeo.supportsTagContent)
+        } else {
+            assertNull(BuiltInTagProviders.forService(ServiceList.Vimeo))
+        }
+        assertNull(BuiltInTagProviders.forService(ServiceList.BiliBili))
+        assertNull(BuiltInTagProviders.forService(ServiceList.Rumble))
+        assertNull(BuiltInTagProviders.forService(ServiceList.Podcasts))
     }
 
     @Test
