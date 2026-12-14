@@ -90,6 +90,49 @@ class RemotePlaylistPageCollectionTest {
     }
 
     @Test
+    fun exactlyFullFinalPageCompletesWithoutOmittingDistinctItems() {
+        val result = collect(maxItems = 2) {
+            RemotePlaylistRefreshPage(listOf("second", "first", "", "second"), null)
+        }
+
+        assertEquals(listOf("first", "second"), result.items)
+        assertTrue(result.complete)
+        assertTrue(result.errors.isEmpty())
+    }
+
+    @Test
+    fun exactlyFullPageWithContinuationRemainsIncomplete() {
+        var calls = 0
+        val result = collect(maxItems = 2) {
+            calls++
+            RemotePlaylistRefreshPage(listOf("second"), 2)
+        }
+
+        assertEquals(1, calls)
+        assertEquals(listOf("first", "second"), result.items)
+        assertFalse(result.complete)
+        assertTrue(result.errors.isEmpty())
+    }
+
+    @Test
+    fun initialPageAtItemLimitCompletesOnlyWithoutOmittedItems() {
+        fun initial(items: List<String>) = collectRemotePlaylistPages(
+            initial = RemotePlaylistRefreshPage<String, Int>(items, null),
+            maxPages = 5,
+            maxItems = 2,
+            current = { true },
+            identity = { it.takeIf(String::isNotBlank) },
+            valid = { it > 0 },
+            fetchNext = { throw AssertionError("No continuation expected") }
+        )
+
+        assertTrue(initial(listOf("first", "second", "first")).complete)
+        val truncated = initial(listOf("first", "second", "third"))
+        assertEquals(listOf("first", "second"), truncated.items)
+        assertFalse(truncated.complete)
+    }
+
+    @Test
     fun repeatedContinuationRetainsFetchedItemsAndDoesNotMarkRefreshComplete() {
         val calls = mutableListOf<Int>()
         val result = collect {
