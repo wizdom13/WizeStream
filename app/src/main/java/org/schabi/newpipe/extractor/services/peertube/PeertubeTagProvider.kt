@@ -31,32 +31,44 @@ internal class PeertubeTagProvider(
         response.responseBody()
     }
 ) : TagCatalogProvider {
-    override fun getTagCapabilities(context: TagQueryContext): TagCapabilities = TagCapabilities(
-        false,
-        true,
-        emptyList(),
-        emptyList(),
-        setOf(TagCombination.ALL, TagCombination.ANY),
-        false,
-        false
-    )
+    private val instanceUrl = service.baseUrl
+
+    private fun requireCurrentInstance() {
+        check(service.baseUrl == instanceUrl) { "PeerTube tag provider instance changed" }
+    }
+
+    override fun getTagCapabilities(context: TagQueryContext): TagCapabilities {
+        requireCurrentInstance()
+        return TagCapabilities(
+            false,
+            true,
+            emptyList(),
+            emptyList(),
+            setOf(TagCombination.ALL, TagCombination.ANY),
+            false,
+            false
+        )
+    }
 
     override fun getTags(request: TagBrowseRequest, cursor: String?): TagPage = throw UnsupportedOperationException("No verified PeerTube tag catalog")
 
     override fun searchTagOptions(request: TagOptionsRequest, cursor: String?): TagOptionsPage = throw UnsupportedOperationException("No verified PeerTube tag facets")
 
     override fun getTagContent(request: TagContentRequest, cursor: String?): TagContentPage {
-        val baseUrl = service.baseUrl
+        requireCurrentInstance()
         val offset = cursor?.toIntOrNull() ?: if (cursor == null) 0 else throw IllegalArgumentException("Invalid tag cursor")
-        val url = requestUrl(baseUrl, request, offset)
-        val json = JsonParser.`object`().from(fetch(url))
+        val url = requestUrl(instanceUrl, request, offset)
+        val response = fetch(url)
+        requireCurrentInstance()
+        val json = JsonParser.`object`().from(response)
         PeertubeParsingHelper.validate(json)
         val total = json.getLong("total", -1)
         require(total >= 0 && json.has("data"))
         val data = json.getArray("data")
         require(data.size <= request.pageSize)
         val collector = StreamInfoItemsCollector(service.serviceId)
-        PeertubeParsingHelper.collectStreamsFrom(collector, json, baseUrl)
+        PeertubeParsingHelper.collectStreamsFrom(collector, json, instanceUrl)
+        requireCurrentInstance()
         check(collector.items.size <= request.pageSize)
         val next = offset.toLong() + data.size
         val continuation = if (data.isNotEmpty() && next < total && next <= MAX_OFFSET) next.toString() else null
