@@ -13,7 +13,7 @@ checks remain in force.
 | Bandcamp | Published music/location tags page (bounded visible entries) | Not qualified | Not qualified |
 | PeerTube | Not verified | Existing instance-specific ALL/ANY candidate | Not verified |
 | YouTube | No verified anonymous general tag catalog | Investigate hashtag-specific discovery | Not verified |
-| SoundCloud | Published genres and tag-filtering semantics; transport unverified | Investigate supported public filters | Not verified |
+| SoundCloud | Discover trending genre vocabulary candidate (primary tags) | Authorized tag filtering documented; anonymous access not qualified | Not qualified |
 | BiliBili | Investigate | Investigate | Investigate |
 | NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
 | Vimeo | Investigate | Investigate | Investigate |
@@ -127,3 +127,30 @@ have a continuation. Unexpected HTTP status, redirect or schema fails explicitly
 No credential acquisition, authentication fallback or access-control workaround
 is introduced. Exact content and related browsing remain unavailable until
 hashtag semantics, visibility and sensitivity handling are qualified.
+
+## SoundCloud Discover genre tags
+
+SoundCloud explicitly treats the primary genre as the first tag and recommends
+its chart genres for tagging:
+https://help.soundcloud.com/hc/en-us/articles/115003446007-Adding-a-genre-and-tags-when-uploading-a-playlist.
+The provider's indexed public Discover page
+(https://soundcloud.com/discover?lang=en) includes a Trending by genre section
+with entries such as Trap, Hip Hop, Pop and Electronic. These are a limited
+provider-published genre vocabulary, not all user-defined tags. The candidate
+accepts only genre links in that explicit section and preserves their provider
+slugs and labels; it excludes the All Genres aggregate. The chart-link structure
+is a candidate derived from the published Discover URL family; the current
+unrendered HTTP response returned a JavaScript shell, so the adapter's actual
+HTML structure and Android transport are not yet qualified. Fixtures are
+synthetic and are not captured live responses.
+
+No chart track lists, subscriptions, search results or user observations are
+read. No counts, global completeness, region, language or exact content
+membership are inferred. Request-owned bounded snapshots support label search
+and pages of at most 100 entries. Missing catalog structure is a failure,
+not an empty success. The ordinary managed downloader uses no credentials or
+workarounds to get past challenges or authentication. Official developer tag
+filters require authorized API access (https://developers.soundcloud.com/docs/).
+Do not send application secrets, use a third-party proxy, or substitute keyword
+search or ranked chart tracks for exact tags. Exact content and related browsing
+remain unavailable until a supported anonymous route is qualified.
