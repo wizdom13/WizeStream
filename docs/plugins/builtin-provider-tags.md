@@ -14,14 +14,14 @@ checks remain in force.
 | PeerTube | Not verified | Existing instance-specific ALL/ANY candidate | Not verified |
 | YouTube | Explicit provider-confirmed hashtag lookup only; no general catalog | Single-hashtag initial native video page candidate | Not qualified |
 | SoundCloud | Discover trending genre vocabulary candidate (primary tags) | Authorized tag filtering documented; anonymous access not qualified | Not qualified |
-| BiliBili | Investigate | Investigate | Investigate |
+| BiliBili | Standalone lookup and partition-hot-tag leads; current transport unverified | Not qualified | Not qualified |
 | NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
-| Vimeo | Investigate | Investigate | Investigate |
+| Vimeo | Official exact tag lookup candidate with configured public-scope token | Official tag videos candidate | Not qualified |
 | Odysee | Official frontend default/known tag snapshot | Native ANY claim search candidate | Not verified |
 | BitChute | Public trending hashtag catalog candidate | Not qualified | Not qualified |
-| Rumble | Investigate | Investigate | Investigate |
-| MediaCCC | Investigate conference topic/category semantics | Investigate | Investigate |
-| Podcasts/RSS | Investigate general directory categories, not local subscriptions | Investigate | Investigate |
+| Rumble | No verified provider-published tag catalog | No verified exact-tag route | Not qualified |
+| MediaCCC | Explicit native global tag lookup only | Exact public tag page candidate | Not qualified |
+| Podcasts/RSS | No central RSS tag catalog; directory categories are distinct | Existing directory search is keyword-only | Not qualified |
 
 The Bandcamp adapter reads the published tag and location links at
 https://bandcamp.com/tags. It keeps provider slugs, preserves unknown counts,
@@ -180,3 +180,59 @@ synthetic based on known native renderer families (see NewPipeExtractor issue
 590 and yt-dlp's hashtagHeaderRenderer support). The current live response,
 locale behavior, restriction handling, route changes and device navigation must
 be qualified before release. The fixture does not establish live compatibility.
+
+## Final five provider review (2026-12-14)
+
+### BiliBili
+
+The integrated service already exposes per-video tag metadata, which is not the
+requested discovery source. Community documentation describes `/x/tag/info` and
+partition popular tags, but live lookup could not be retrieved and the current
+library source was unavailable. Hot search terms, partitions, and tags on
+individual videos are not interchangeable. Leave native Tags unsupported until
+an ordinary public response and exact semantics can be verified. References:
+https://notblog.vudrux.site/wiki/%E5%93%94%E5%93%A9%E5%93%94%E5%93%A9API%E8%AF%A6%E8%A7%A3
+and https://deepwiki.com/Nemo2011/bilibili-api/3.2-channel-series-and-content-collections.
+
+### Vimeo
+
+Official Tags and Videos API references document tag lookup and public videos
+with a specific tag: https://developer.vimeo.com/api/reference/tags and
+https://developer.vimeo.com/api/reference/videos. Use the existing optional,
+verified public-scope token transport with same-origin GET-only requests and
+redirect rejection. The allowlist is extended only to conservative single-tag
+paths and their video collections; no token acquisition or write operation is
+added. Exact lookup is not a global catalog. Initially only ASCII letters,
+digits, underscore and hyphen are supported. Public visibility and canonical
+video identity are required, with request-owned bounded continuation and no
+private, unlisted or ordinary keyword-search fallback. Live token and device
+qualification remain outstanding; fixtures are synthetic.
+
+### Rumble
+
+The current extractor offers browsing, trending and keyword search. Rumble's
+public help documents upload and browsing, but no qualified tag index or
+exact-tag endpoint was found (https://rumble.support/help/how-to-upload-a-video).
+Do not repurpose browse categories or tags on individual videos.
+
+### MediaCCC
+
+The provider's source (https://github.com/voc/voctoweb/blob/main/app/controllers/frontend/tags_controller.rb)
+shows an exact tag membership query. The public page https://media.ccc.de/tags/27c3
+was accessible and its matching event list confirmed; no global enumeration
+route was verified. The adapter reads only that native listing, requires its
+matching heading and event-preview link identities, bounds the response and
+locally paginates. Empty native matches do not create a tag. The navigation-only
+preview does not infer whether an event has audio or video. The host fetches
+playback metadata only when a user opens an event. Synthetic fixtures follow
+provider view templates; managed Android transport, page variations and device
+navigation are pending. No individual event tags are collected.
+
+### Podcasts/RSS
+
+RSS defines optional feed/item categories, not a central tag directory
+(https://www.rssboard.org/rss-specification). Apple Podcasts publishes categories
+(https://podcasters.apple.com/support/1691-apple-podcasts-categories), not an
+exact tag catalog for the existing Podcast Index search route. Existing
+subscriptions, RSS metadata and keyword directory search must not substitute
+for a global native Tags source. Keep the unsupported state explicit.
