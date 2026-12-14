@@ -10,7 +10,8 @@
   "minAndroidSdk": 24,
   "requiredCapabilities": [
     "profile-preferences",
-    "kiosk-filters"
+    "kiosk-filters",
+    "tag-catalog"
   ],
   "author": "WizeStream test suite",
   "entryClass": "org.example.fixture.NativeFixturePlugin",

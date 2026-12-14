@@ -106,6 +106,22 @@ class PluginContractTest {
     }
 
     @Test
+    fun nativeTagDeclarationRequiresAnActualProvider() {
+        val native = manifest(
+            api = "2.0",
+            entryClass = NativeFixturePlugin::class.java.name,
+            extra = mapOf(
+                "host" to "wizestream",
+                "requiredCapabilities" to JsonArray(listOf(WizeStreamPluginApi.TAG_CATALOG))
+            )
+        )
+        WizeStreamPluginApi.requireCompatible(native, 1051000)
+        assertThrows(PluginException::class.java) {
+            PluginLoader.createService(javaClass.classLoader, native, 12345, context())
+        }
+    }
+
+    @Test
     fun unsupportedNativeRequirementsFailBeforeEntryConstruction() {
         NativeFixturePlugin.constructions = 0
         val native = manifest(

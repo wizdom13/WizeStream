@@ -28,12 +28,14 @@ import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ServiceHelper
 
-/** A local-only, service-scoped catalog. Native providers will use a separate worker session. */
+/** Service-scoped local observations and explicitly requested native plugin catalogs. */
 class TagsHomeFragment : Fragment() {
     private var serviceTitle: TextView? = null
     private var status: TextView? = null
     private var control: MaterialButton? = null
     private var filterControl: MaterialButton? = null
+    private var providerControl: MaterialButton? = null
+    private var providerBrowser: NativePluginTagBrowser? = null
     private var spec = TagBrowseSpec()
     private var filterScope: TagScope? = null
     private var facetJob: Job? = null
@@ -73,8 +75,10 @@ class TagsHomeFragment : Fragment() {
             status = TextView(context).also { addView(it) }
             control = MaterialButton(context).also { addView(it) }
             filterControl = MaterialButton(context).also { addView(it) }
+            providerControl = MaterialButton(context).also { addView(it) }
             control?.let(org.schabi.newpipe.themes.LiquidMotion::bindPress)
             filterControl?.let(org.schabi.newpipe.themes.LiquidMotion::bindPress)
+            providerControl?.let(org.schabi.newpipe.themes.LiquidMotion::bindPress)
             list = RecyclerView(context).also { recycler ->
                 val grid = GridLayoutManager(context, 4)
                 grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -128,11 +132,14 @@ class TagsHomeFragment : Fragment() {
         status = null
         control = null
         filterControl = null
+        providerControl = null
         super.onDestroyView()
     }
 
     private fun retire() {
         generation++
+        providerBrowser?.close()
+        providerBrowser = null
         job?.cancel()
         job = null
         owner = null
@@ -163,6 +170,7 @@ class TagsHomeFragment : Fragment() {
         serviceTitle?.text = getString(R.string.tags_home_service, ServiceHelper.getSelectedServiceName(context))
         control?.visibility = View.GONE
         filterControl?.visibility = View.GONE
+        providerControl?.visibility = View.GONE
         if (!started || IncognitoMode.isEnabled(context) || KidsMode.isEnabled(context)) {
             spec = TagBrowseSpec()
             filterScope = null
@@ -179,6 +187,14 @@ class TagsHomeFragment : Fragment() {
         if (scope == null || !scope.isCurrent(context)) {
             status?.setText(R.string.tags_service_unavailable)
             return
+        }
+        providerBrowser = NativePluginTagBrowser.create(this, scope)
+        providerControl?.apply {
+            if (providerBrowser != null) {
+                visibility = View.VISIBLE
+                setText(R.string.tags_provider_browse)
+                setOnClickListener { providerBrowser?.open() }
+            }
         }
         if (!TagCollector.isEnabled(context, scope.profileId)) {
             status?.setText(R.string.tags_collection_explanation)
