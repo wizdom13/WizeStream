@@ -4,6 +4,29 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.66.1 (`1066001`)
+
+### Downloads and playback
+
+- Allow download notifications to start without a launcher bitmap, including adaptive-icon devices; retain the normal download icon, actions and progress details when available (#2404).
+- Recognize wrapped transient YouTube reload responses with the existing bounded retry; real-device playback and download confirmation remains outstanding.
+- Bound automatically queued playback failures and stalled ordinary video or audio buffering; preserve explicit queues and existing live recovery. Add deterministic contextual autoplay ranking while preserving publisher-defined podcast order; personalized and music-aware autoplay stages are not yet included.
+- Keep fullscreen layout when playback ends, unify player action ordering and visibility, use the activity theme for popup permission dialogs, and restore modern popup playback controls.
+
+### Radio, TV, subscriptions and discovery
+
+- Add bounded station availability checks, status filters, bulk station saving and unsaving, queue position and size, preserve Radio browsing after saving, and open profile-scoped Radio history from the Radio menu.
+- Retain successful playlist refresh pages when continuation fails or cycles; support native tag filter option pages and bulk removal of remote playlist bookmarks.
+- Separate subscription browsing and editor actions, improve feed mute confirmations, support custom background refresh intervals and respect kiosk pull-to-refresh settings.
+- Normalize BiliBili DASH response fields, preserve SoundCloud audio delivery methods, open selected comment images in an external browser, and review detected plugin updates without restarting checks.
+
+### Interface, privacy and performance
+
+- Add the optional Liquid Glass surface foundation, shared surface integration and bounded bubble and smooth motion effects; add user-facing appearance and motion controls with interactive previews; physical-device visual and performance qualification remains outstanding.
+- Expose searchable current-version release notes, keep comment filters in a single scrollable header, and improve SponsorBlock badge explanations and segment editing.
+- Read History queue durations without hydrating dormant items, keep local artwork cache bindings consistent, and retire obsolete Device Sync startup work and expired translation requests.
+- Isolate playback notification publication ownership and keep private error reports out of notifications. Physical-device qualification remains outstanding.
+
 ## WizeStream 1.66.0 (`1066000`)
 
 ### Subscriptions and Universal Tags
