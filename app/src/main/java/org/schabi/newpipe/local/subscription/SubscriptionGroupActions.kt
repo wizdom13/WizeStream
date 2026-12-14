@@ -108,7 +108,7 @@ internal class SubscriptionGroupActions(
         }
         dialog = MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(action.title)
-            .setMessage(message)
+            .setMessage(listOfNotNull(message, plan.playlistConfirmation(context)).joinToString("\n\n"))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(action.title) { _, _ ->
                 run({

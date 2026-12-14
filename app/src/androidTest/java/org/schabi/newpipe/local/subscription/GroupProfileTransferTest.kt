@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
@@ -241,6 +242,28 @@ class GroupProfileTransferTest {
         assertEquals(listOf(added), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup))
         assertTrue(groups.getAllDirectForProfile(target).isEmpty())
         assertTrue(database.playlistRemoteDAO().getAllDirectForProfile(target).isEmpty())
+    }
+
+    @Test
+    fun transferConfirmationCountsPlaylistsWithoutPromisingBookmarkDeletion() {
+        val sourceGroup = group(source, "Music")
+        val targetGroup = group(target, "Music")
+        assertNull(manager.previewGroupTransfer(sourceGroup, target, true).playlistConfirmation(context))
+
+        val first = bookmark(source, "first")
+        val second = bookmark(source, "second")
+        val existing = bookmark(target, "first")
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(source, sourceGroup, listOf(first, second)))
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(target, targetGroup, listOf(existing)))
+
+        val move = manager.previewGroupTransfer(sourceGroup, target, true)
+        assertEquals(context.getString(R.string.group_move_playlist_memberships_confirm, 2), move.playlistConfirmation(context))
+        val removal = manager.previewGroupTransfer(sourceGroup, target, false)
+        assertEquals(context.getString(R.string.group_remove_playlist_memberships_confirm, 1), removal.playlistConfirmation(context))
+        manager.applyGroupTransfer(removal)
+        assertNull(groups.getGroupDirectForProfile(target, targetGroup))
+        assertEquals(listOf(existing), database.playlistRemoteDAO().getAllDirectForProfile(target).map { it.uid })
+        assertEquals(setOf(first, second), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup).toSet())
     }
 
     private fun bookmark(profileId: String, name: String, title: String = name): Long = database.playlistRemoteDAO().insert(
