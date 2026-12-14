@@ -33,8 +33,13 @@ object AutoplayCandidates {
         val remaining = candidates.filterNot { it.url in queuedUrls }
         // Podcast related items already follow the publisher's episode order.
         if (RssLinks.isEpisodeUrl(source.url)) return remaining
+        val music = MusicAutoplayPolicy.isMusicSource(source)
         return remaining
-            .map { item -> item to contextualScore(source, item, sourceTerms) }
+            .filter { !music || MusicAutoplayPolicy.eligible(source, it) }
+            .map { item ->
+                val musicScore = if (music) MusicAutoplayPolicy.score(source, item) else 0.0
+                item to contextualScore(source, item, sourceTerms) + musicScore
+            }
             .sortedByDescending { it.second }.map { it.first }
     }
 
