@@ -392,6 +392,38 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun enqueueNextSkipsAnEquivalentDormantItemWithoutHydratingIt() {
+        val items = seeds(67_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val selected = requireNotNull(queue.item)
+        val equivalent = seeds(5_002)[5_001]
+
+        queue.enqueueNext(equivalent, true)
+
+        assertEquals(67_000, queue.size())
+        assertEquals(5_000, queue.index)
+        assertSame(selected, queue.item)
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
+    fun enqueueNextInsertsDifferentItemWithoutHydratingTheFormerNextSlot() {
+        val items = seeds(10_000)
+        val queue = LocalMediaPlayQueue(items, 5_000)
+        val selected = requireNotNull(queue.item)
+        val incoming = seeds(1)[0]
+
+        queue.enqueueNext(incoming, true)
+
+        assertEquals(10_001, queue.size())
+        assertEquals(5_000, queue.index)
+        assertSame(selected, queue.item)
+        assertSame(incoming, queue.getItem(5_001))
+        assertEquals(1, items.materializedCount())
+        assertEquals("https://fixture.example/5001", queue.getItem(5_002)?.url)
+    }
+
+    @Test
     fun manualLazyAppendReplacesAutoQueuedTailWithoutHydratingIncomingItems() {
         val items = seeds(10_000)
         val source = LocalMediaPlayQueue(items, 5_000)
