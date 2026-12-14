@@ -188,6 +188,35 @@ class RealtimeTranslationSessionTest {
     }
 
     @Test
+    fun delayedBackendTimeoutHonorsCooldownAndStartsPendingWork() {
+        val h = Harness()
+        h.offer("stuck", 100_000)
+        val old = h.reads.single()
+        val timeout = h.timeouts.single()
+        h.offer("next", 100_000)
+        h.time = RealtimeTranslationSession.MAX_REQUEST_MS + 1
+
+        h.offer("stuck", 100_000)
+        assertTrue(old.disposable.isDisposed())
+        assertTrue(timeout.disposable.isDisposed())
+        assertEquals(2, h.reads.size)
+        assertEquals("next", h.reads.last().text)
+        repeat(100) { h.offer("stuck", 100_000) }
+        old.callback("late")
+        timeout.task.run()
+        assertEquals("stuck", h.session.displayText("stuck"))
+        assertEquals(0, h.session.pendingCount)
+        h.finish("translated next")
+        assertEquals(2, h.reads.size)
+        assertEquals("translated next", h.session.displayText("next"))
+
+        h.time += RealtimeTranslationSession.FAILURE_CACHE_MS
+        h.offer("stuck", 100_000)
+        assertEquals(3, h.reads.size)
+        assertEquals("stuck", h.reads.last().text)
+    }
+
+    @Test
     fun retainVisibleTextsCancelsOldWorkWithoutClearingSharedCache() {
         val h = Harness()
         h.offer("cached")
