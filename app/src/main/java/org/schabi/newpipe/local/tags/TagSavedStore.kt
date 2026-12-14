@@ -4,6 +4,7 @@ package org.schabi.newpipe.local.tags
 import android.content.Context
 import java.security.MessageDigest
 import org.json.JSONObject
+import org.schabi.newpipe.extractor.plugin.TagCatalogEntry
 import org.schabi.newpipe.local.history.IncognitoMode
 
 /** Explicit user choices are durable independently of the disposable observation index. */
@@ -64,6 +65,47 @@ internal object TagSavedStore {
         }
         if (!scope.isCurrent(context) || !IncognitoMode.isPublicSessionCurrent(context, ticket)) return false
         prefs(context).edit().putString(key(scope), json.toString()).commit()
+    }
+
+    // Provider IDs are opaque and cannot be reconstructed from old observation labels.
+    // Keep the old favorite/followed records unchanged and use an independent namespace.
+    private fun providerKey(scope: TagScope): String = key(scope) + ":provider"
+
+    private fun readProviderStored(context: Context, scope: TagScope): List<TagCatalogEntry> = try {
+        val json = JSONObject(prefs(context).getString(providerKey(scope), "{}") ?: "{}")
+        json.keys().asSequence().take(MAX_SAVED).mapNotNull { id ->
+            runCatching { TagCatalogEntry(id, json.getString(id), null) }.getOrNull()
+        }.toList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun providerFavorites(context: Context, scope: TagScope): List<TagCatalogEntry> = synchronized(lock) {
+        if (!scope.isCurrent(context) || IncognitoMode.isEnabled(context)) return emptyList()
+        readProviderStored(context, scope)
+    }
+
+    fun addProviderFavorites(context: Context, scope: TagScope, tags: List<TagCatalogEntry>): Boolean = changeProviderFavorites(context, scope) { existing ->
+        (existing + tags).associateBy { it.id }.values.toList()
+    }
+
+    fun removeProviderFavorite(context: Context, scope: TagScope, id: String): Boolean = changeProviderFavorites(context, scope) { existing ->
+        existing.filterNot { it.id == id }
+    }
+
+    private fun changeProviderFavorites(
+        context: Context,
+        scope: TagScope,
+        update: (List<TagCatalogEntry>) -> List<TagCatalogEntry>
+    ): Boolean = synchronized(lock) {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        if (ticket < 0 || !scope.isCurrent(context)) return false
+        val values = update(readProviderStored(context, scope))
+        if (values.size > MAX_SAVED) return false
+        val json = JSONObject()
+        values.forEach { json.put(it.id, it.label) }
+        if (!scope.isCurrent(context) || !IncognitoMode.isPublicSessionCurrent(context, ticket)) return false
+        prefs(context).edit().putString(providerKey(scope), json.toString()).commit()
     }
 
     fun forgetProfile(context: Context, profile: String) = synchronized(lock) {
