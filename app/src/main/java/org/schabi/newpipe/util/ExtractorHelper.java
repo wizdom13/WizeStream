@@ -270,16 +270,9 @@ public final class ExtractorHelper {
     @NonNull
     private static StreamInfo getStreamInfoFromNetwork(final int serviceId,
                                                        final String url) throws Exception {
-        StreamInfo streamInfo;
-        try {
-            streamInfo = StreamInfo.getInfo(NewPipe.getService(serviceId), url);
-        } catch (final ContentNotAvailableException error) {
-            if (!isTransientYouTubeReloadError(serviceId, error)) {
-                throw error;
-            }
-            Log.i(TAG, "Retrying YouTube extraction after a transient reload response");
-            streamInfo = StreamInfo.getInfo(NewPipe.getService(serviceId), url);
-        }
+        final StreamInfo streamInfo = YoutubeReloadResponse.fetchWithRetry(serviceId,
+                () -> StreamInfo.getInfo(NewPipe.getService(serviceId), url),
+                () -> Log.i(TAG, "Retrying YouTube extraction after a transient reload response"));
         backfillYouTubeRatingsAndViewCount(serviceId, streamInfo);
         backfillYouTubeUploaderAvatarFromChannel(serviceId, streamInfo);
         return streamInfo;
@@ -288,9 +281,7 @@ public final class ExtractorHelper {
     static boolean isTransientYouTubeReloadError(
             final int serviceId,
             @Nullable final ContentNotAvailableException error) {
-        return serviceId == ServiceList.YouTube.getServiceId()
-                && YoutubeReloadResponse.isTransient(error)
-                && !Thread.currentThread().isInterrupted();
+        return YoutubeReloadResponse.shouldRetry(serviceId, error);
     }
 
     private static void backfillYouTubeRatingsAndViewCount(final int serviceId,
