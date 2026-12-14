@@ -57,6 +57,12 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         // Database seeds construct ordinary, never automatically queued items.
         @Synchronized
         fun isAutoQueued(): Boolean = item?.isAutoQueued ?: false
+
+        @Synchronized
+        fun markManual() {
+            // Dormant database seeds are already manual; do not hydrate them.
+            item?.setAutoQueued(false)
+        }
     }
 
     // Remote durations are immutable; local metadata can change on shared slots.
@@ -167,6 +173,14 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         }
     }
 
+    private fun moveSlot(source: Int, target: Int) {
+        val slot = slots.removeAt(source)
+        slot.markManual()
+        slots.add(target, slot)
+        invalidateDurationPrefix()
+        modCount++
+    }
+
     fun shuffleSlots() {
         Collections.shuffle(slots)
         invalidateDurationPrefix()
@@ -271,6 +285,18 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
                 destination.appendSlots(lazySource)
             } else {
                 destination.addAll(source)
+            }
+        }
+
+        /** A manual move preserves dormant slots and clears auto-queue status on live items. */
+        @JvmStatic
+        fun moveQueueItem(items: MutableList<PlayQueueItem>, source: Int, target: Int) {
+            if (items is LazyQueueItems) {
+                items.moveSlot(source, target)
+            } else {
+                val item = items.removeAt(source)
+                item.setAutoQueued(false)
+                items.add(target, item)
             }
         }
 
