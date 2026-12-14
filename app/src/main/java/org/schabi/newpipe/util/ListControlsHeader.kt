@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.util
 
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.widget.CompoundButton
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.children
 import androidx.core.view.isVisible
+import kotlin.math.roundToInt
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.ListControlsHeaderBinding
 import org.schabi.newpipe.databinding.ListStreamFilterChipsBinding
@@ -66,6 +69,30 @@ class ListControlsHeader @JvmOverloads constructor(
             org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.sortButton)
         }
 
+        /** Feed keeps the existing sort action beside the quick-filter switch, not in a second row. */
+        @JvmStatic
+        fun placeSortInFilterRow(binding: ListControlsHeaderBinding) {
+            if (binding.sortButton.parent === binding.historyQuickFiltersPanel) return
+            binding.listControlsActions.removeView(binding.sortButton)
+            binding.historyQuickFiltersPanel.addView(binding.sortButton, 0)
+            binding.sortButton.setPaddingRelative(
+                0,
+                binding.sortButton.paddingTop,
+                binding.sortButton.paddingEnd,
+                binding.sortButton.paddingBottom
+            )
+            binding.sortButtonText.maxLines = 3
+            // Both controls retain their weights, so long labels cannot consume the entire row.
+            binding.historyQuickFiltersEnabled.apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setSingleLine(false)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                switchPadding = (8f * resources.displayMetrics.density).roundToInt()
+            }
+            updateActions(binding)
+        }
+
         @JvmStatic
         fun setSortVisible(binding: ListControlsHeaderBinding, visible: Boolean) {
             org.schabi.newpipe.themes.LiquidUiBindings.surface(binding.root, 16f)
@@ -86,7 +113,7 @@ class ListControlsHeader @JvmOverloads constructor(
         }
 
         private fun updateActions(binding: ListControlsHeaderBinding) {
-            val sort = binding.sortButton.isVisible
+            val sort = binding.sortButton.parent === binding.listControlsActions && binding.sortButton.isVisible
             val date = binding.historyDateJumpButton.isVisible
             binding.listControlsActions.isVisible = sort || date
             binding.listControlsActionSpacer.isVisible = sort && !date

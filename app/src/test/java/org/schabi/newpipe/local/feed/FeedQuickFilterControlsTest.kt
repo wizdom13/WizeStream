@@ -6,11 +6,13 @@ import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import androidx.preference.PreferenceManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -20,6 +22,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.databinding.FragmentFeedBinding
+import org.schabi.newpipe.util.ListControlsHeader
 import org.schabi.newpipe.util.StreamFilterControls
 
 @RunWith(RobolectricTestRunner::class)
@@ -135,6 +138,55 @@ class FeedQuickFilterControlsTest {
         binding.listControls.historyQuickFiltersEnabled.performClick()
         assertEquals(selection, restored.selection(selection).encode())
         assertEquals(selection, preferences.getString(FeedFragment.streamFilterPreferenceKey(-1), null))
+    }
+
+    @Test
+    fun sortSharesTheFilterRowAndRemainsIndependentOfTheSwitchAndCollapse() {
+        val binding = binding()
+        val controls = binding.listControls
+        val state = FeedQuickFilterState(preferences, profile, -1)
+        var sorts = 0
+        var filterChanges = 0
+        ListControlsHeader.setSortVisible(controls, true)
+        ListControlsHeader.setSortLabel(controls, "Publication date (newest first)", "Sort feed")
+        controls.sortButton.setOnClickListener { sorts++ }
+        StreamFilterControls.bind(controls.streamFilterChips, selection, true) { }
+        FeedQuickFilterControls.bind(binding, state) { filterChanges++ }
+
+        assertSame(controls.historyQuickFiltersPanel, controls.sortButton.parent)
+        assertSame(controls.sortButton, controls.historyQuickFiltersPanel.getChildAt(0))
+        assertSame(controls.historyQuickFiltersEnabled, controls.historyQuickFiltersPanel.getChildAt(1))
+        assertSame(controls.historyQuickFiltersExpand, controls.historyQuickFiltersPanel.getChildAt(2))
+        assertEquals(1f, (controls.sortButton.layoutParams as LinearLayout.LayoutParams).weight, 0f)
+        assertEquals(1f, (controls.historyQuickFiltersEnabled.layoutParams as LinearLayout.LayoutParams).weight, 0f)
+        assertEquals(context.getString(R.string.feed_quick_filters), controls.historyQuickFiltersEnabled.text.toString())
+        assertEquals("Publication date (newest first)", controls.sortButtonText.text.toString())
+        assertFalse(controls.listControlsActions.isVisible)
+        assertFalse(controls.listControlsActionSpacer.isVisible)
+
+        controls.historyQuickFiltersExpand.performClick()
+        assertTrue(controls.sortButton.isVisible)
+        assertFalse(controls.streamFilterChips.root.isVisible)
+        controls.sortButton.performClick()
+        assertEquals(1, sorts)
+        assertEquals(0, filterChanges)
+        controls.historyQuickFiltersEnabled.performClick()
+        assertFalse(state.enabled)
+        assertEquals(1, filterChanges)
+        assertEquals(1, sorts)
+        assertTrue(controls.sortButton.isVisible)
+
+        binding.refreshProgressContainer.isVisible = true
+        FeedQuickFilterControls.update(binding, state)
+        assertFalse(controls.root.isVisible)
+        binding.refreshProgressContainer.isVisible = false
+        FeedQuickFilterControls.update(binding, state)
+        assertTrue(controls.root.isVisible)
+        assertTrue(controls.sortButton.isVisible)
+
+        FeedQuickFilterControls.bind(binding, state) { filterChanges++ }
+        assertEquals(3, controls.historyQuickFiltersPanel.childCount)
+        assertFalse(controls.listControlsActions.isVisible)
     }
 
     private fun binding(): FragmentFeedBinding {
