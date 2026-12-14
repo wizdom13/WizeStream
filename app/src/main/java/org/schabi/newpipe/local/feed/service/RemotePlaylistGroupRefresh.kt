@@ -43,6 +43,7 @@ internal class RemotePlaylistGroupRefresh(
         return Completable.fromAction {
             if (privacy == null || privacy.profileId != profileId || groupId <= 0) return@fromAction
             fun current() = !Thread.currentThread().isInterrupted && !cancelled() && privacy.isCurrent(context)
+            if (!current()) return@fromAction
             val available = ServiceList.all().mapTo(mutableSetOf()) { it.serviceId }
             for (playlist in dao.outdated(profileId, groupId, scope.serviceId, threshold)) {
                 if (!current()) break
@@ -53,6 +54,7 @@ internal class RemotePlaylistGroupRefresh(
                     PodcastEpisodeStorage.withProfile(profileId) {
                         val fetched = fetch(playlist, url, ::current)
                         if (current()) {
+                            var committed = false
                             database.runInTransaction {
                                 if (!current() || !dao.belongsToGroup(
                                         profileId,
@@ -85,8 +87,11 @@ internal class RemotePlaylistGroupRefresh(
                                     dao.setUpdated(RemotePlaylistFeedUpdatedEntity(playlist.uid, OffsetDateTime.now(ZoneOffset.UTC)))
                                 }
                                 if (!current()) throw RetiredRefresh()
+                                committed = true
                             }
-                            fetched.errors.forEach(onError)
+                            if (committed) {
+                                reportCurrentPlaylistErrors(fetched.errors, ::current, onError)
+                            }
                         }
                     }
                 } catch (_: RetiredRefresh) {
@@ -108,6 +113,7 @@ internal class RemotePlaylistGroupRefresh(
         url: String,
         current: () -> Boolean
     ): RemotePlaylistFetchResult<StreamInfoItem> {
+        if (!current()) throw RetiredRefresh()
         val info = ExtractorHelper.getPlaylistInfo(playlist.serviceId, url, true).blockingGet()
         return collectRemotePlaylistPages(
             initial = RemotePlaylistRefreshPage(info.relatedItems, info.nextPage, info.errors),
@@ -144,6 +150,14 @@ internal data class RemotePlaylistFetchResult<T>(
     val errors: List<Throwable>
 )
 
+/** Do not deliver diagnostics from a refresh that has lost its owner. */
+internal fun reportCurrentPlaylistErrors(errors: List<Throwable>, current: () -> Boolean, onError: (Throwable) -> Unit) {
+    for (error in errors) {
+        if (!current()) return
+        onError(error)
+    }
+}
+
 /** Preserve usable pages without treating a failed or capped refresh as a full snapshot. */
 internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     initial: RemotePlaylistRefreshPage<T, C>,
@@ -155,6 +169,7 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     continuationIdentity: (C) -> Any = { it },
     fetchNext: (C) -> RemotePlaylistRefreshPage<T, C>
 ): RemotePlaylistFetchResult<T> {
+    if (!current()) return RemotePlaylistFetchResult(emptyList(), false, emptyList())
     val items = LinkedHashMap<K, T>()
     var omittedItems = false
     fun add(page: List<T>) {
