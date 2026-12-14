@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.testUtil.TestDatabase
@@ -197,6 +198,62 @@ class GroupProfileTransferTest {
         assertEquals(listOf(first), groups.getSubscriptionIdsForDirectForProfile(source, other))
         assertNotNull(subscriptions.getSubscriptionForProfile(source, first))
     }
+
+    @Test
+    fun copyAndMoveRetainPlaylistMembershipsAndDestinationBookmarks() {
+        val sourceGroup = group(source, "Music")
+        val first = bookmark(source, "first")
+        val second = bookmark(source, "second")
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(source, sourceGroup, listOf(first, second)))
+        val targetGroup = group(target, "Music")
+        val existing = bookmark(target, "first", "Destination title")
+        val unrelated = bookmark(target, "unrelated")
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(target, targetGroup, listOf(existing, unrelated)))
+
+        assertEquals(targetGroup, manager.copyGroupToProfile(sourceGroup, target))
+        val playlists = database.playlistRemoteDAO()
+        val copied = requireNotNull(playlists.getPlaylistIdForProfile(target, 0L, "https://example.com/second"))
+        assertEquals(
+            setOf(existing, unrelated, copied),
+            groups.getRemotePlaylistIdsForGroupForProfile(target, targetGroup).toSet()
+        )
+        assertEquals("Destination title", playlists.getAllDirectForProfile(target).first { it.uid == existing }.orderingName)
+        assertEquals(setOf(first, second), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup).toSet())
+
+        manager.applyGroupTransfer(manager.previewGroupTransfer(sourceGroup, target, true))
+        assertNull(groups.getGroupDirectForProfile(source, sourceGroup))
+        assertEquals(setOf(first, second), playlists.getAllDirectForProfile(source).map { it.uid }.toSet())
+        assertEquals(
+            setOf(existing, unrelated, copied),
+            groups.getRemotePlaylistIdsForGroupForProfile(target, targetGroup).toSet()
+        )
+    }
+
+    @Test
+    fun playlistMembershipChangeInvalidatesConfirmedMove() {
+        val sourceGroup = group(source, "Music")
+        val plan = manager.previewGroupTransfer(sourceGroup, target, true)
+        val added = bookmark(source, "added")
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(source, sourceGroup, listOf(added)))
+
+        assertThrows(GroupProfileTransfer.Rejected::class.java) { manager.applyGroupTransfer(plan) }
+        assertNotNull(groups.getGroupDirectForProfile(source, sourceGroup))
+        assertEquals(listOf(added), groups.getRemotePlaylistIdsForGroupForProfile(source, sourceGroup))
+        assertTrue(groups.getAllDirectForProfile(target).isEmpty())
+        assertTrue(database.playlistRemoteDAO().getAllDirectForProfile(target).isEmpty())
+    }
+
+    private fun bookmark(profileId: String, name: String, title: String = name): Long = database.playlistRemoteDAO().insert(
+        PlaylistRemoteEntity(
+            serviceId = 0,
+            orderingName = title,
+            url = "https://example.com/$name",
+            thumbnailUrl = null,
+            uploader = null,
+            streamCount = 1,
+            profileId = profileId
+        )
+    )
 
     private fun channel(profileId: String, name: String, muted: Boolean = false): Long = subscriptions.insert(
         SubscriptionEntity(serviceId = 0, url = "https://example.com/$name", name = name, profileId = profileId, feedMuted = muted)

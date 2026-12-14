@@ -25,7 +25,8 @@ internal class GroupProfileTransfer(
         val move: Boolean,
         val memberIds: Set<Long>,
         val exclusiveIds: Set<Long>,
-        val newSubscriptionIds: Set<Long>
+        val newSubscriptionIds: Set<Long>,
+        val playlistIds: Set<Long>
     ) {
         val removedGroup: FeedGroupEntity get() = if (move) source else requireNotNull(target)
     }
@@ -76,7 +77,8 @@ internal class GroupProfileTransfer(
         } else {
             emptySet()
         }
-        return Plan(source, targetProfileId, target, move, members, exclusive, newSubscriptions)
+        val playlistIds = groups.getRemotePlaylistIdsForGroupForProfile(removed.profileId, removed.uid).toSet()
+        return Plan(source, targetProfileId, target, move, members, exclusive, newSubscriptions, playlistIds)
     }
 
     fun remove(plan: Plan): List<SubscriptionEntity> {
