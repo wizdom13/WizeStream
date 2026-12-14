@@ -17,11 +17,14 @@ import org.schabi.newpipe.error.UserAction
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
+import org.schabi.newpipe.player.autoplay.AutoplayCandidates
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.recommendations.LocalRecommendations
 import org.schabi.newpipe.recommendations.RecommendationWorkDispatcher
+import org.schabi.newpipe.util.ContentBlockingHelper
 
 /** Owns current media metadata and the work triggered when it changes. */
 internal class PlayerMetadataController(
@@ -251,22 +254,21 @@ internal class PlayerMetadataController(
         val currentQueueItem = playQueue.item
         val preferShortFormContent =
             info.isShortFormContent || currentQueueItem?.isShortFormContent == true
-        if (LocalRecommendations.enabled(context) &&
-            LocalRecommendations.setting(context, "autoplay")
+        if (!player.autoplaySession.owns(playQueue)) return
+        val rules = ContentBlockingHelper.getRules(context, ContentBlockingHelper.Target.RELATED_ITEMS)
+        val ranked = AutoplayCandidates.rank(
+            info,
+            info.relatedItems.orEmpty().filterNot(rules::isBlocked),
+            playQueue.streams,
+            preferShortFormContent
+        )
+        val candidates = if (!player.isPlaybackHistoryPrivate() &&
+            LocalRecommendations.enabled(context) && LocalRecommendations.setting(context, "autoplay")
         ) {
-            val candidate = LocalRecommendations.autoplay(
-                context,
-                info.relatedItems.orEmpty(),
-                info.serviceId,
-                preferShortFormContent,
-                playQueue.streams.map { it.url }.toSet()
-            ) ?: return
-            val queue = org.schabi.newpipe.player.playqueue.SinglePlayQueue(candidate)
-            queue.item?.isAutoQueued = true
-            player.autoplaySession.offer(playQueue, queue.streams)
-            return
+            LocalRecommendations.rank(context, ranked)
+        } else {
+            ranked
         }
-        PlayerHelper.autoQueueOf(info, playQueue.streams, preferShortFormContent)
-            ?.let { player.autoplaySession.offer(playQueue, it.streams) }
+        player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
     }
 }
