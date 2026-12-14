@@ -871,6 +871,59 @@ class FeedDAOTest {
     }
 
     @Test
+    fun largeGroupMembershipReplacementKeepsOnlyOwnedChannelsAndPreservesPlaylists() {
+        val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
+        val otherProfile = "other-profile"
+        val groups = db.feedGroupDAO()
+        val groupId = groups.insert(
+            FeedGroupEntity(0, "Large", org.schabi.newpipe.local.subscription.FeedGroupIcon.NEWS)
+        )
+        val otherGroup = groups.insert(
+            FeedGroupEntity(0, "Independent", org.schabi.newpipe.local.subscription.FeedGroupIcon.NEWS)
+        )
+        val selected = (1L..1200L).toList()
+        val stale = 1201L
+        val foreign = 1202L
+        subscriptionDAO.insertAll(
+            (selected + stale + foreign).map { id ->
+                SubscriptionEntity(
+                    uid = id,
+                    serviceId = serviceId,
+                    url = "https://example.com/channel/$id",
+                    profileId = if (id == foreign) otherProfile else profile
+                )
+            }
+        )
+        val playlist = db.playlistRemoteDAO().insert(
+            org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity(
+                serviceId = serviceId,
+                orderingName = "Playlist",
+                url = "https://example.com/playlist",
+                thumbnailUrl = null,
+                uploader = null,
+                streamCount = 1,
+                profileId = profile
+            )
+        )
+        assertTrue(groups.updateRemotePlaylistsForGroupForProfile(profile, groupId, listOf(playlist)))
+        groups.updateSubscriptionsForGroupForProfile(profile, groupId, listOf(stale))
+        groups.updateSubscriptionsForGroupForProfile(profile, otherGroup, listOf(stale))
+
+        groups.updateSubscriptionsForGroupForProfile(
+            profile,
+            groupId,
+            selected + foreign + selected.first() + 9999L
+        )
+        assertEquals(selected.toSet(), groups.getSubscriptionIdsForDirectForProfile(profile, groupId).toSet())
+        assertEquals(listOf(stale), groups.getSubscriptionIdsForDirectForProfile(profile, otherGroup))
+        assertEquals(listOf(playlist), groups.getRemotePlaylistIdsForGroupForProfile(profile, groupId))
+
+        groups.updateSubscriptionsForGroupForProfile(profile, groupId, emptyList())
+        assertTrue(groups.getSubscriptionIdsForDirectForProfile(profile, groupId).isEmpty())
+        assertEquals(listOf(playlist), groups.getRemotePlaylistIdsForGroupForProfile(profile, groupId))
+    }
+
+    @Test
     fun mixedGroupDeduplicatesAndSortsBeforePagination() {
         clearAndFillTables()
         val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
