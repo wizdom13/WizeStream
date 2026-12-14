@@ -18,6 +18,36 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28], application = Application::class)
 class ExpandableSettingsGroupsTest {
     @Test
+    fun expandsActualDestinationRowsIncludingUnclassifiedSettings() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("settings_navigation_groups", Context.MODE_PRIVATE).edit().clear().commit()
+        val screen = PreferenceManager(context).createPreferenceScreen(context)
+        fun row(key: String, destination: String) = Preference(context).apply {
+            this.key = key
+            fragment = destination
+            screen.addPreference(this)
+        }
+        val content = ContentSettingsFragment::class.java.name
+        val first = row("first", content)
+        val second = row("second", content)
+        val additional = row("additional", "example.AdditionalSettingsFragment")
+        val groups = ExpandableSettingsGroups(screen)
+
+        assertFalse(first.isVisible)
+        assertFalse(second.isVisible)
+        assertFalse(additional.isVisible)
+        groups.expandFor(content)
+        assertTrue(first.isVisible)
+        assertTrue(second.isVisible)
+        groups.expandFor(requireNotNull(additional.fragment))
+        assertTrue(additional.isVisible)
+        groups.setExpanded("content", false)
+        assertFalse(first.isVisible)
+        assertFalse(second.isVisible)
+        assertTrue(additional.isVisible)
+    }
+
+    @Test
     fun preservesRowsAndPersistsExpansionAcrossRecreation() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("settings_navigation_groups", Context.MODE_PRIVATE).edit().clear().commit()

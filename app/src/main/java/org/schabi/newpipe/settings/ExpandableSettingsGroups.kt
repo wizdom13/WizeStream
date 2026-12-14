@@ -17,8 +17,8 @@ class ExpandableSettingsGroups(private val screen: PreferenceScreen) {
         val original = (0 until screen.preferenceCount).map(screen::getPreference)
         var order = 0
         for (group in groups) {
-            val rows = group.destinations.mapNotNull { destination ->
-                original.firstOrNull { it.fragment == destination.name }
+            val rows = group.destinations.flatMap { destination ->
+                original.filter { it.fragment == destination.name }
             }.toMutableList()
             if (group.key == "advanced") {
                 rows += original.filter { row -> groups.none { entry -> entry.destinations.any { it.name == row.fragment } } }
@@ -53,9 +53,9 @@ class ExpandableSettingsGroups(private val screen: PreferenceScreen) {
     }
 
     fun expandFor(destination: String) {
-        val group = groups.firstOrNull { entry -> entry.destinations.any { it.name == destination } }
-            ?: groups.firstOrNull { it.key == nestedDestinations[destination] }
-        group?.let { setExpanded(it.key, true) }
+        val key = children.entries.firstOrNull { (_, rows) -> rows.any { it.fragment == destination } }?.key
+            ?: groupFor(destination)
+        key?.let { setExpanded(it, true) }
     }
 
     private fun render(key: String) {
