@@ -88,7 +88,7 @@ object LocalMediaMetadataLoader {
         val generation = cache.generation()
         repeat(2) {
             val before = OfflinePlaybackMetadata.identity(resolver, contentUri)?.signature
-            cache.get(contentUri, before)?.let { return it }
+            cache.get(contentUri, before, generation)?.let { return it }
             val resolved = read(resolver, contentUri, mimeType)
             // Providers without a stable, seekable identity remain readable, but are not cached.
             if (before == null) return resolved
