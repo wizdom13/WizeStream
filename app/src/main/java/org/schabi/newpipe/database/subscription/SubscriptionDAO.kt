@@ -193,6 +193,15 @@ abstract class SubscriptionDAO : BasicDAO<SubscriptionEntity> {
         handle: String? = null
     ): Completable
 
+    @Query(
+        """
+        SELECT url FROM subscriptions
+        WHERE profile_id = :profileId AND service_id = :serviceId
+        AND url IN (:urls)
+        """
+    )
+    abstract fun matchingSubscribedUrls(profileId: String, serviceId: Int, urls: List<String>): List<String>
+
     @Query("SELECT * FROM subscriptions WHERE url = :url AND service_id = :serviceId")
     abstract fun getSubscriptionDirect(serviceId: Int, url: String): SubscriptionEntity?
 
