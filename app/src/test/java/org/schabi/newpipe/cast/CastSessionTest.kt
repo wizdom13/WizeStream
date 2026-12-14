@@ -155,6 +155,52 @@ class CastSessionTest {
         assertEquals(1, f.confirmations)
     }
 
+    @Test
+    fun disconnectFromLoadingObserverDoesNotRequestMediaOrRearmDeadline() {
+        val scheduler = Scheduler()
+        val failures = mutableListOf<Pair<StartupStage, State>>()
+        var confirmations = 0
+        lateinit var session: CastSession
+        session = CastSession(
+            PlaybackHandoff({ 12.5 }) { confirmations++ },
+            { scheduler.now },
+            scheduler::schedule,
+            { if (session.state == State.LOADING) session.disconnect() },
+            { stage, state -> failures += stage to state }
+        )
+        session.start()
+        assertFalse(session.connected())
+        assertEquals(State.DISCONNECTED, session.state)
+        assertFalse(session.isStarting)
+        assertTrue(scheduler.tasks.all { it.cancelled })
+        scheduler.advanceBy(120_000)
+        assertTrue(failures.isEmpty())
+        assertEquals(0, confirmations)
+    }
+
+    @Test
+    fun reconnectObserverCanDisconnectWithoutLeavingAnActiveTimer() {
+        val scheduler = Scheduler()
+        var stopOnReconnect = false
+        lateinit var session: CastSession
+        session = CastSession(
+            null,
+            { scheduler.now },
+            scheduler::schedule,
+            { if (stopOnReconnect && session.state == State.CONNECTING) session.disconnect() },
+            { _, _ -> error("Retired session timed out") }
+        )
+        session.start()
+        assertTrue(session.connected())
+        session.playback(State.PLAYING)
+        stopOnReconnect = true
+        session.connecting()
+        assertEquals(State.DISCONNECTED, session.state)
+        assertFalse(session.isStarting)
+        assertTrue(scheduler.tasks.all { it.cancelled })
+        scheduler.advanceBy(120_000)
+    }
+
     private class Fixture {
         val scheduler = Scheduler()
         val failures = mutableListOf<Pair<StartupStage, State>>()

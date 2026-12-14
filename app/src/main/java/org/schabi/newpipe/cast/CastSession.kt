@@ -40,16 +40,19 @@ internal class CastSession(
         if (!started || isFinished || state == State.CONNECTING) return
         // Repeated reconnects before playback share the original overall deadline.
         if (startupDeadline == null) startupDeadline = now() + STARTUP_TIMEOUT_MILLIS
-        update(State.CONNECTING)
+        state = State.CONNECTING
         armDeadline(StartupStage.CONNECT, CONNECT_TIMEOUT_MILLIS)
+        changed()
     }
 
     /** True only for the first Connected event in this connection cycle. */
     fun connected(): Boolean {
         if (!started || isFinished || state != State.CONNECTING) return false
-        update(State.LOADING)
+        state = State.LOADING
         armDeadline(StartupStage.LOAD, LOAD_TIMEOUT_MILLIS)
-        return true
+        changed()
+        // An observer can synchronously disconnect or replace this session.
+        return state == State.LOADING && isStarting
     }
 
     fun resumePositionSeconds(): Double = handoff?.resumePositionSeconds() ?: 0.0
