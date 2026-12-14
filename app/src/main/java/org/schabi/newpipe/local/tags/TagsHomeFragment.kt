@@ -245,7 +245,13 @@ class TagsHomeFragment : Fragment() {
         favorites = TagSavedStore.providerFavorites(context, owner)
         browser = NativePluginTagBrowser.create(this, owner)
         if (browser == null) {
-            message(if (owner.serviceId == org.schabi.newpipe.extractor.ServiceList.Vimeo.serviceId) R.string.tags_provider_vimeo_token else R.string.tags_provider_unavailable)
+            val reason = when (owner.serviceId) {
+                org.schabi.newpipe.extractor.ServiceList.Vimeo.serviceId -> R.string.tags_provider_vimeo_token
+                org.schabi.newpipe.extractor.ServiceList.Rumble.serviceId -> R.string.tags_provider_rumble_unavailable
+                org.schabi.newpipe.extractor.ServiceList.Podcasts.serviceId -> R.string.tags_provider_podcasts_unavailable
+                else -> R.string.tags_provider_unavailable
+            }
+            message(reason)
             render()
             return
         }
@@ -292,6 +298,7 @@ class TagsHomeFragment : Fragment() {
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.NicoNico.serviceId -> R.string.tags_provider_niconico_trends
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.BitChute.serviceId -> R.string.tags_provider_bitchute_trends
                         scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.SoundCloud.serviceId -> R.string.tags_provider_soundcloud_genres
+                        scope?.serviceId == org.schabi.newpipe.extractor.ServiceList.BiliBili.serviceId -> R.string.tags_provider_bilibili_lookup
                         BuiltInTagProviders.isLookupOnly(scope?.serviceId) -> R.string.tags_provider_lookup_source
                         else -> R.string.tags_provider_source
                     }
