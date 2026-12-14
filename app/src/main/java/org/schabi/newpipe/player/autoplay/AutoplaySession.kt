@@ -45,7 +45,7 @@ internal class AutoplaySession(private val player: Player) {
         owner = queue
         profile = ProfileManager.getActiveProfileId(player.context)
         privateSession = IncognitoMode.isEnabled(player.context)
-        privacyTicket = IncognitoMode.capturePublicSession(player.context)
+        privacyTicket = IncognitoMode.captureSession(player.context, privateSession)
         reserve = emptyList()
         budget.reset()
         offered.clear()
@@ -56,8 +56,7 @@ internal class AutoplaySession(private val player: Player) {
 
     fun owns(queue: PlayQueue): Boolean = owner === queue && player.playQueue === queue &&
         profile == ProfileManager.getActiveProfileId(player.context) &&
-        privateSession == IncognitoMode.isEnabled(player.context) &&
-        (privateSession || IncognitoMode.isPublicSessionCurrent(player.context, privacyTicket))
+        IncognitoMode.isSessionCurrent(player.context, privacyTicket, privateSession)
 
     private fun enabled(queue: PlayQueue): Boolean = owns(queue) && queue.isComplete &&
         !queue.isShuffled && queue.learningPlaylistContext == null &&
