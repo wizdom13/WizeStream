@@ -39,6 +39,7 @@ on:
       - tags-privacy-qualification
       - plugin-native-tags
       - provider-tags-home-redesign
+      - builtin-provider-tags
     paths-ignore:
       - 'README.md'
       # Keep the changelog and other existing docs covered by CI.
