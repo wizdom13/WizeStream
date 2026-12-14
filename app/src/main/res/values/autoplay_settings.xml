@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoplay_candidate_mode_title">Autoplay recommendations</string>
+    <string name="autoplay_candidate_mode_summary">Personalization requires opting into local personalized autoplay.</string>
+    <string name="autoplay_mode_auto">Automatic (use existing local recommendation preference)</string>
+    <string name="autoplay_mode_related">Contextual related videos</string>
+    <string name="autoplay_mode_personalized">Personalized when enabled</string>
+    <string name="autoplay_mode_music">Music only</string>
+    <string name="autoplay_mode_channel">Same channel</string>
+    <string name="autoplay_duration_title">Maximum autoplay duration</string>
+    <string name="autoplay_duration_similar">Similar to current video</string>
+    <string name="autoplay_duration_no_limit">No maximum</string>
+    <string name="autoplay_duration_5">5 minutes</string>
+    <string name="autoplay_duration_10">10 minutes</string>
+    <string name="autoplay_duration_30">30 minutes</string>
+    <string name="autoplay_duration_60">60 minutes</string>
+    <string name="autoplay_skip_failed_title">Skip failed autoplay items</string>
+    <string name="autoplay_avoid_watched_title">Avoid previously watched items</string>
+    <string name="autoplay_avoid_watched_summary">Uses enabled local history only, never in private playback.</string>
+    <string name="autoplay_avoid_repeated_title">Avoid repeated recommendations</string>
+    <string name="autoplay_avoid_repeated_summary">Remember recently offered items only for this playback queue.</string>
+    <string-array name="autoplay_candidate_mode_entries">
+        <item>@string/autoplay_mode_auto</item>
+        <item>@string/autoplay_mode_related</item>
+        <item>@string/autoplay_mode_personalized</item>
+        <item>@string/autoplay_mode_music</item>
+        <item>@string/autoplay_mode_channel</item>
+    </string-array>
+    <string-array name="autoplay_candidate_mode_values" translatable="false">
+        <item>AUTOMATIC</item><item>RELATED</item><item>PERSONALIZED</item><item>MUSIC</item><item>SAME_CHANNEL</item>
+    </string-array>
+    <string-array name="autoplay_duration_entries">
+        <item>@string/autoplay_duration_similar</item>
+        <item>@string/autoplay_duration_5</item>
+        <item>@string/autoplay_duration_10</item>
+        <item>@string/autoplay_duration_30</item>
+        <item>@string/autoplay_duration_60</item>
+        <item>@string/autoplay_duration_no_limit</item>
+    </string-array>
+    <string-array name="autoplay_duration_values" translatable="false">
+        <item>-1</item><item>300</item><item>600</item><item>1800</item><item>3600</item><item>0</item>
+    </string-array>
+</resources>
