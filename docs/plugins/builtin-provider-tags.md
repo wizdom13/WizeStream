@@ -15,7 +15,7 @@ checks remain in force.
 | YouTube | No verified anonymous general tag catalog | Investigate hashtag-specific discovery | Not verified |
 | SoundCloud | Published genres and tag-filtering semantics; transport unverified | Investigate supported public filters | Not verified |
 | BiliBili | Investigate | Investigate | Investigate |
-| NicoNico | Investigate | Investigate | Investigate |
+| NicoNico | Published public ranking-group trend tags candidate | Not qualified | Not qualified |
 | Vimeo | Investigate | Investigate | Investigate |
 | Odysee | Official frontend default/known tag snapshot | Native ANY claim search candidate | Not verified |
 | BitChute | Investigate | Investigate | Investigate |
@@ -71,3 +71,37 @@ References:
 - https://github.com/OdyseeTeam/odysee-frontend/blob/b092a747eee79dacd23001716da0aaebdf96b0a6/ui/util/search.ts
 
 Live response, transport and Android navigation qualification are still needed.
+
+## NicoNico published trend tags
+
+NicoNico publishes provider-computed popular/trend tags separately from ranked
+videos (https://dwango.co.jp/news/4681241107293516508/). The candidate reads only
+the explicit ranking-group vocabulary and trend-tag arrays from the same public
+ranking page family already used by NiconicoTrendExtractor. The response-shape
+reference is https://github.com/kongyo2/niconicojs/blob/main/src/ranking.ts ; the
+adapter is independently implemented in Kotlin. Live response verification is
+still required; web retrieval of the ranking page was unavailable during review.
+
+Only groups explicitly enabled for trend tags and marked non-immoral are read.
+No video item tags, subscriptions, What's New, local observations, counts or
+personalized ranking are used. Each page visits at most four group pages (plus
+the root group index on a new request), returns at most 100 tags, deduplicates
+provider labels across pages, and preserves short/empty-page continuations.
+The searchable category facet uses provider group keys. A missing or changed
+response schema fails explicitly. Exact-tag content and related tags are not
+advertised until public transport, access and native tag matching are qualified.
+
+Acceptance: verify current root and group response fields on the managed
+Android downloader, exact redirect scope, cancellation, group visibility,
+large-catalog paging and translated/accessibility UI before release.
+
+## Remaining provider evidence
+
+SoundCloud's official help confirms tag filtering and genre as a lead tag,
+but does not establish a complete anonymous catalog or current supported
+transport (https://help.soundcloud.com/hc/en-us/articles/115003568168-Search-on-SoundCloud).
+Vimeo's documented tag API and video categories are distinct; a general anonymous
+catalog has not been verified (https://developer.vimeo.com/api/reference/tags).
+MediaCCC's public conferences are not video tags. Rumble's browse categories are
+not verified tag IDs. These and the remaining built-in services stay unsupported
+rather than silently falling back to keyword search or unrelated categories.
