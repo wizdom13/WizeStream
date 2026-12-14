@@ -22,6 +22,8 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.player.autoplay.AutoplayCandidates
+import org.schabi.newpipe.player.autoplay.AutoplayHistory
+import org.schabi.newpipe.player.autoplay.AutoplaySettings
 import org.schabi.newpipe.player.autoplay.PersonalizedAutoplay
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag
@@ -269,28 +271,39 @@ internal class PlayerMetadataController(
             info.isShortFormContent || currentQueueItem?.isShortFormContent == true
         if (!player.autoplaySession.owns(playQueue)) return
         val rules = ContentBlockingHelper.getRules(context, ContentBlockingHelper.Target.RELATED_ITEMS)
-        val ranked = AutoplayCandidates.rank(
+        val settings = AutoplaySettings.read(context)
+        val ranked = AutoplayCandidates.rankConfigured(
             info,
             info.relatedItems.orEmpty().filterNot(rules::isBlocked),
             playQueue.streams,
-            preferShortFormContent
-        )
+            preferShortFormContent,
+            settings
+        ).filter { player.autoplaySession.candidateAllowed(it.serviceId, it.url, settings) }
         val engine = player.getExoPlayer() ?: return
         val item = currentQueueItem ?: return
-        val admission = if (!player.isPlaybackHistoryPrivate()) PersonalizedAutoplay.capture(context, info.serviceId, info.url) else null
-        if (admission == null) {
+        val publicSession = !player.isPlaybackHistoryPrivate()
+        val admission = if (publicSession && settings.permitsPersonalization()) {
+            PersonalizedAutoplay.capture(context, info.serviceId, info.url)
+        } else {
+            null
+        }
+        val history = if (publicSession && settings.avoidWatched) AutoplayHistory.capture(context) else null
+        if (admission == null && history == null) {
             player.autoplaySession.offer(playQueue, ranked.take(3).map(::PlayQueueItem))
             return
         }
         cancelAutoplayRanking()
-        autoplayRanking = Single.fromCallable { PersonalizedAutoplay.rank(context, admission, ranked) }
-            .subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe({ candidates ->
-                if (player.getExoPlayer() === engine && player.autoplaySession.owns(playQueue) &&
-                    playQueue.item === item && currentMetadata?.streamUrl == info.url && !player.isPlaybackHistoryPrivate() &&
-                    admission.current(context)
-                ) {
-                    player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
-                }
-            }, { /* Do not fall back to potentially excluded items on model failure. */ })
+        autoplayRanking = Single.fromCallable {
+            val candidates = if (history != null) AutoplayHistory.exclude(context, history, info.serviceId, ranked) else ranked
+            if (admission != null) PersonalizedAutoplay.rank(context, admission, candidates, settings.avoidWatched) else candidates
+        }.subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe({ candidates ->
+            if (player.getExoPlayer() === engine && player.autoplaySession.owns(playQueue) &&
+                playQueue.item === item && currentMetadata?.streamUrl == info.url && !player.isPlaybackHistoryPrivate() &&
+                (admission == null || admission.current(context)) && (history == null || history.current(context)) &&
+                AutoplaySettings.read(context) == settings
+            ) {
+                player.autoplaySession.offer(playQueue, candidates.take(3).map(::PlayQueueItem))
+            }
+        }, { /* Do not fall back to potentially excluded items on model failure. */ })
     }
 }

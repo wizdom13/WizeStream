@@ -32,9 +32,9 @@ internal object PersonalizedAutoplay {
     }
 
     /** Invoked on IO; never fetch remote recommendations or inspect another profile. */
-    fun rank(context: Context, admission: Admission, contextual: List<StreamInfoItem>): List<StreamInfoItem> {
+    fun rank(context: Context, admission: Admission, contextual: List<StreamInfoItem>, avoidWatched: Boolean): List<StreamInfoItem> {
         if (!admission.current(context)) return emptyList()
-        val local = LocalRecommendations.rank(context, contextual)
+        val local = LocalRecommendations.autoplayRank(context, contextual, avoidWatched)
         if (local.isEmpty() || !admission.current(context)) return emptyList()
         val urls = local.mapNotNull { it.uploaderUrl?.takeIf(String::isNotBlank) }.distinct().take(100)
         val subscribed = if (urls.isEmpty()) {

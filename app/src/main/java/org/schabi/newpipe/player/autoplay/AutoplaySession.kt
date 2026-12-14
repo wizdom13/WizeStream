@@ -30,6 +30,8 @@ internal class AutoplaySession(private val player: Player) {
     private var privateSession = false
     private var privacyTicket = -1L
     private var reserve = emptyList<PlayQueueItem>()
+    private var reserveSettings = AutoplaySettings()
+    private val offered = LinkedHashSet<Pair<Int, String>>()
     private var readyCheck: Runnable? = null
     private val budget = AutoplayFailureBudget()
 
@@ -42,6 +44,7 @@ internal class AutoplaySession(private val player: Player) {
         privacyTicket = IncognitoMode.capturePublicSession(player.context)
         reserve = emptyList()
         budget.reset()
+        offered.clear()
     }
 
     fun owns(queue: PlayQueue): Boolean = owner === queue && player.playQueue === queue &&
@@ -53,12 +56,22 @@ internal class AutoplaySession(private val player: Player) {
         !queue.isShuffled && queue.learningPlaylistContext == null &&
         player.repeatMode == Media3Player.REPEAT_MODE_OFF && PlayerHelper.isAutoQueueEnabled(player.context)
 
+    fun candidateAllowed(service: Int, url: String, settings: AutoplaySettings): Boolean = !budget.hasFailed(service, url) && (!settings.avoidRepeated || (service to url) !in offered)
+
+    private fun rememberOffer(item: PlayQueueItem) {
+        offered.add(item.serviceId to item.url)
+        while (offered.size > 128) offered.remove(offered.first())
+    }
+
     fun offer(queue: PlayQueue, candidates: List<PlayQueueItem>) {
         if (!enabled(queue) || queue.index != queue.size() - 1) return
-        val eligible = candidates.filterNot { budget.hasFailed(it.serviceId, it.url) }
+        val settings = AutoplaySettings.read(player.context)
+        val eligible = candidates.filter { candidateAllowed(it.serviceId, it.url, settings) }
         val next = eligible.firstOrNull() ?: return
         next.isAutoQueued = true
         reserve = eligible.drop(1).take(AutoplayFailureBudget.MAX_FAILURES - 1)
+        reserveSettings = settings
+        rememberOffer(next)
         queue.append(listOf(next))
     }
 
@@ -114,15 +127,17 @@ internal class AutoplaySession(private val player: Player) {
         }
         val engine = player.getExoPlayer() ?: return false
         cancelReadyCheck()
-        if (skipAllowed && !player.isPlaybackBlockedByVpn() && budget.record(item.serviceId, item.url)) {
-            if (queue.index == queue.size() - 1) {
+        val settings = AutoplaySettings.read(player.context)
+        if (settings.skipFailed && skipAllowed && !player.isPlaybackBlockedByVpn() && budget.record(item.serviceId, item.url)) {
+            if (queue.index == queue.size() - 1 && reserveSettings == settings) {
                 val next = reserve.firstOrNull { candidate ->
-                    !budget.hasFailed(candidate.serviceId, candidate.url) &&
+                    candidateAllowed(candidate.serviceId, candidate.url, settings) &&
                         LazyQueueItems.matchingRemoteUrls(queue.streams, candidate.serviceId, setOf(candidate.url)).isEmpty()
                 }
                 if (next != null) {
                     reserve = reserve.dropWhile { it !== next }.drop(1)
                     next.isAutoQueued = true
+                    rememberOffer(next)
                     queue.append(listOf(next))
                 }
             }
