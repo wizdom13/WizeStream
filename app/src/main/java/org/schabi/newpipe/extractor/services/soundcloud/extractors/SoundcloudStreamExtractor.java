@@ -227,12 +227,7 @@ public class SoundcloudStreamExtractor extends StreamExtractor
     }
 
     static boolean isSupportedTranscoding(final String preset, final String protocol) {
-        return !isNullOrEmpty(protocol)
-                && !protocol.contains("encrypted")
-                && (preset.contains("mp3")
-                || preset.contains("opus")
-                || preset.contains("aac_160k")
-                || preset.contains("aac_96k"));
+        return SoundCloudTranscodingPolicy.deliveryMethod(preset, protocol) != null;
     }
 
     @Nullable
@@ -269,19 +264,20 @@ public class SoundcloudStreamExtractor extends StreamExtractor
                         final String preset = transcoding.getString("preset", ID_UNKNOWN);
                         final String protocol = transcoding.getObject("format")
                                 .getString("protocol");
-                        if (!isSupportedTranscoding(preset, protocol)) {
+                        final DeliveryMethod delivery =
+                                SoundCloudTranscodingPolicy.deliveryMethod(preset, protocol);
+                        if (delivery == null) {
                             return;
                         }
 
-                        final AudioStream.Builder builder = new AudioStream.Builder()
-                                .setId(preset);
-
-                        final boolean isHls = protocol.equals("hls");
-                        if (isHls) {
-                            builder.setDeliveryMethod(DeliveryMethod.HLS);
+                        final String streamUrl = getTranscodingUrl(url);
+                        if (isNullOrEmpty(streamUrl)) {
+                            return;
                         }
-
-                        builder.setContent(getTranscodingUrl(url), true);
+                        final AudioStream.Builder builder = new AudioStream.Builder()
+                                .setId(preset)
+                                .setDeliveryMethod(delivery)
+                                .setContent(streamUrl, true);
 
                         if (preset.contains("mp3")) {
                             builder.setMediaFormat(MediaFormat.MP3);
@@ -290,7 +286,6 @@ public class SoundcloudStreamExtractor extends StreamExtractor
                         } else if (preset.contains("opus")) {
                             builder.setMediaFormat(MediaFormat.OPUS);
                             builder.setAverageBitrate(64);
-                            builder.setDeliveryMethod(DeliveryMethod.HLS);
                         } else if (preset.contains("aac_160k")) {
                             builder.setMediaFormat(MediaFormat.M4A);
                             builder.setAverageBitrate(160);
