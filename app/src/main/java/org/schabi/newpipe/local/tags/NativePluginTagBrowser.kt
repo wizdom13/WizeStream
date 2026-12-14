@@ -35,7 +35,7 @@ internal class NativePluginTagBrowser private constructor(
     private val context: Context,
     private val scope: TagScope,
     private val service: StreamingService,
-    private val manifest: PluginManifest,
+    private val manifest: PluginManifest?,
     private val privacyTicket: Long,
     val queryContext: TagQueryContext,
     provider: TagCatalogProvider
@@ -47,13 +47,22 @@ internal class NativePluginTagBrowser private constructor(
     fun current(): Boolean = !closed && runCatching {
         IncognitoMode.isPublicSessionCurrent(context, privacyTicket) &&
             scope.isCurrent(context) &&
-            PluginManager.loadedProfileId == scope.profileId &&
-            PluginManager.getLoadedManifest(scope.serviceId) === manifest &&
+            providerOwnerCurrent() &&
             NewPipe.getService(scope.serviceId) === service &&
             ServiceHelper.getSelectedServiceId(context) == scope.serviceId &&
             NewPipe.getPreferredLocalization() == queryContext.localization &&
             NewPipe.getPreferredContentCountry() == queryContext.contentCountry
     }.getOrDefault(false)
+
+    private fun providerOwnerCurrent(): Boolean {
+        val installed = manifest
+        return if (installed == null) {
+            BuiltInTagProviders.owns(service)
+        } else {
+            PluginManager.loadedProfileId == scope.profileId &&
+                PluginManager.getLoadedManifest(scope.serviceId) === installed
+        }
+    }
 
     data class CatalogResult(val capabilities: TagCapabilities, val page: TagPage?)
     data class ContentResult(val rows: List<NativeTagNavigation.Row>, val related: List<TagCatalogEntry>, val next: String?)
@@ -135,15 +144,24 @@ internal class NativePluginTagBrowser private constructor(
     companion object {
         fun create(fragment: Fragment, scope: TagScope): NativePluginTagBrowser? {
             val context = fragment.requireContext().applicationContext
-            val manifest = PluginManager.getLoadedManifest(scope.serviceId) ?: return null
-            if (manifest.host != WizeStreamPluginApi.HOST ||
-                WizeStreamPluginApi.TAG_CATALOG !in manifest.requiredCapabilities ||
-                PluginManager.loadedProfileId != scope.profileId || !scope.isCurrent(context)
-            ) {
-                return null
-            }
+            if (!scope.isCurrent(context)) return null
             val service = runCatching { NewPipe.getService(scope.serviceId) }.getOrNull() ?: return null
-            val provider = service as? TagCatalogProvider ?: return null
+            val builtIn = BuiltInTagProviders.forService(service)
+            val manifest: PluginManifest?
+            val provider: TagCatalogProvider
+            if (builtIn != null) {
+                manifest = null
+                provider = builtIn
+            } else {
+                manifest = PluginManager.getLoadedManifest(scope.serviceId) ?: return null
+                if (manifest.host != WizeStreamPluginApi.HOST ||
+                    WizeStreamPluginApi.TAG_CATALOG !in manifest.requiredCapabilities ||
+                    PluginManager.loadedProfileId != scope.profileId
+                ) {
+                    return null
+                }
+                provider = service as? TagCatalogProvider ?: return null
+            }
             val ticket = IncognitoMode.capturePublicSession(context)
             if (ticket < 0) return null
             val locale = TagQueryContext(NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry())
