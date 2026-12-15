@@ -39,7 +39,8 @@ class Libp2pSyncNode(
         { _, request ->
             RemotePlaybackResponse(false, request.requestId, error = "Remote playback unavailable")
         },
-    private val pairingAddressResolver: (String) -> List<String> = { emptyList() }
+    private val pairingAddressResolver: (String) -> List<String> = { emptyList() },
+    private val captureHistorySession: () -> (() -> Boolean) = { { true } }
 ) {
     private val identity = stateRepository.loadOrCreateIdentity()
     private val requestDispatcher = SyncRequestDispatcher()
@@ -74,8 +75,9 @@ class Libp2pSyncNode(
         }
     }
     private val historyProtocol = HistorySyncProtocolBinding { peer, request, controller ->
+        val current = captureHistorySession()
         requestDispatcher.execute({ controller.close() }) {
-            handleHistorySyncRequest(peer, request, controller)
+            handleHistorySyncRequest(peer, request, controller, current)
         }
     }
     private val structuredPreferenceProtocol = StructuredPreferenceSyncProtocolBinding { peer, request, controller ->
@@ -647,7 +649,7 @@ class Libp2pSyncNode(
         recordStatus: Boolean = true
     ): HistorySyncResult {
         val currentHost = requireStartedHost()
-        val engine = historySyncEngine
+        val engine = historySyncEngine?.inSession(captureHistorySession())
             ?: throw HistorySyncException("History synchronization is unavailable")
         ensureTrusted(peer.peerId)
         val remotePeerId = parsePeerId(peer.peerId)
@@ -683,6 +685,7 @@ class Libp2pSyncNode(
                 }
 
                 val response = try {
+                    engine.ensureEnabled(category)
                     controller.sendRequest(request)
                     HistorySyncResponseWaiter.await(
                         controller.response,
@@ -1057,17 +1060,18 @@ class Libp2pSyncNode(
     private fun handleHistorySyncRequest(
         remotePeerId: PeerId,
         request: HistorySyncRequest,
-        controller: HistorySyncProtocolController
+        controller: HistorySyncProtocolController,
+        current: () -> Boolean
     ) {
         val peerIdValue = remotePeerId.toBase58()
         val performanceStart = runCatching(incomingHistoryPerformanceClock).getOrNull()
         val response = try {
             ensureTrusted(peerIdValue)
-            val engine = historySyncEngine
+            val engine = historySyncEngine?.inSession(current)
                 ?: throw HistorySyncException(
                     "History synchronization is unavailable"
                 )
-            engine.handleRequest(peerIdValue, request)
+            engine.handleRequest(peerIdValue, request).also { engine.ensureEnabled(request.category) }
         } catch (error: Exception) {
             HistorySyncResponse(
                 accepted = false,
