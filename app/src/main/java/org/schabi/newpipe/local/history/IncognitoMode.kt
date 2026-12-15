@@ -53,6 +53,7 @@ object IncognitoMode {
         // while holding a playback or database lock.
         generation.incrementAndGet()
         try {
+            ScreenStateSession.clearRotations()
             preferences.edit().putBoolean(KEY, enabled).apply()
         } finally {
             generation.incrementAndGet()
