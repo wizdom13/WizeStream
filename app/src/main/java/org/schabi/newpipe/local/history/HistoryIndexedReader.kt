@@ -117,11 +117,28 @@ internal class HistorySelectionIndex private constructor(
                 return HistorySelectionIndex(ids.copyOf(count), dates.copyOf(count))
             }
             // Stable sorting retains the database stream-ID tie breaker when keys compare equal.
+            // Compare primitive keys directly: generic compareBy selectors box Long values
+            // on each comparison during large filtered History sorts.
             val comparator = when (sortMode) {
-                "EARLIEST_PLAYED" -> compareBy<SortKey> { it.millis }.thenBy { it.id }
-                "MOST_PLAYED" -> compareByDescending<SortKey> { it.watchCount }.thenByDescending { it.millis }
-                "LEAST_PLAYED" -> compareBy<SortKey> { it.watchCount }.thenByDescending { it.millis }
-                else -> compareBy<SortKey> { it.title }.thenByDescending { it.millis }
+                "EARLIEST_PLAYED" -> Comparator<SortKey> { left, right ->
+                    val byDate = left.millis.compareTo(right.millis)
+                    if (byDate != 0) byDate else left.id.compareTo(right.id)
+                }
+
+                "MOST_PLAYED" -> Comparator<SortKey> { left, right ->
+                    val byCount = right.watchCount.compareTo(left.watchCount)
+                    if (byCount != 0) byCount else right.millis.compareTo(left.millis)
+                }
+
+                "LEAST_PLAYED" -> Comparator<SortKey> { left, right ->
+                    val byCount = left.watchCount.compareTo(right.watchCount)
+                    if (byCount != 0) byCount else right.millis.compareTo(left.millis)
+                }
+
+                else -> Comparator<SortKey> { left, right ->
+                    val byTitle = compareValues(left.title, right.title)
+                    if (byTitle != 0) byTitle else right.millis.compareTo(left.millis)
+                }
             }
             keys.sortWith { left, right ->
                 checkCancelled()
