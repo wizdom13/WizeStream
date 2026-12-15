@@ -24,7 +24,12 @@ internal class QueueItemSeed private constructor(
 ) : java.io.Serializable {
     fun isLocalMedia(): Boolean = sourceType == StreamEntity.SOURCE_TYPE_LOCAL
 
-    fun durationSeconds(): Long = duration
+    // Direct live items always materialize with unknown duration, even if an old
+    // database row contains a stale finite value.
+    fun durationSeconds(): Long = when (sourceType) {
+        StreamEntity.SOURCE_TYPE_RADIO, StreamEntity.SOURCE_TYPE_LIVE_TV -> -1L
+        else -> duration
+    }
 
     /** Check remote deletion candidates without allocating a stream identity for each row. */
     fun remoteUrlForService(requestedServiceId: Int): String? = when (sourceType) {
