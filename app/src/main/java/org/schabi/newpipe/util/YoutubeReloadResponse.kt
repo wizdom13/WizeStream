@@ -3,18 +3,25 @@ package org.schabi.newpipe.util
 import java.util.concurrent.Callable
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
+import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 
-/** Recognizes only the known transient reload response, not access restrictions. */
+/** Recognizes bounded, transient YouTube playback responses, not access restrictions. */
 object YoutubeReloadResponse {
-    private const val MESSAGE = "The page needs to be reloaded."
+    private const val RELOAD_MESSAGE = "The page needs to be reloaded."
+    private const val SABR_ONLY_MESSAGE =
+        "YouTube returned SABR-only streaming data without usable stream URLs. " +
+            "This stream is not supported by this WizeStream build."
 
     internal const val RETRY_FAILED_DIAGNOSTIC =
-        "YouTube extraction: one retry attempted after a transient reload response; retry failed."
+        "YouTube extraction: one retry attempted after a transient playback response; retry failed."
 
     @JvmStatic
-    fun shouldRetry(serviceId: Int, error: ContentNotAvailableException?): Boolean {
-        return serviceId == ServiceList.YouTube.serviceId && isTransient(error) && !Thread.currentThread().isInterrupted
+    fun shouldRetry(serviceId: Int, error: ExtractionException?): Boolean {
+        return serviceId == ServiceList.YouTube.serviceId &&
+            (isTransient(error as? ContentNotAvailableException) || isTransientSabrOnly(error)) &&
+            !Thread.currentThread().isInterrupted
     }
 
     /** Keep the final failure authoritative; report only a fixed marker, not first-attempt data. */
@@ -23,7 +30,7 @@ object YoutubeReloadResponse {
     fun <T> fetchWithRetry(serviceId: Int, request: Callable<T>, onRetry: Runnable): T {
         try {
             return request.call()
-        } catch (error: ContentNotAvailableException) {
+        } catch (error: ExtractionException) {
             if (!shouldRetry(serviceId, error)) throw error
             onRetry.run()
             // A cancellation may arrive while notifying the retry observer.
@@ -46,7 +53,13 @@ object YoutubeReloadResponse {
             return false
         }
         val message = error.message?.trim() ?: return false
-        return message.equals(MESSAGE, ignoreCase = true) ||
-            message.equals("Got error: \"$MESSAGE\"", ignoreCase = true)
+        return message.equals(RELOAD_MESSAGE, ignoreCase = true) ||
+            message.equals("Got error: \"$RELOAD_MESSAGE\"", ignoreCase = true)
+    }
+
+    @JvmStatic
+    fun isTransientSabrOnly(error: ExtractionException?): Boolean {
+        return error?.javaClass == ContentNotSupportedException::class.java &&
+            error.cause == null && error.message?.trim() == SABR_ONLY_MESSAGE
     }
 }

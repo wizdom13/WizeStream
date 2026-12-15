@@ -9,11 +9,15 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.AntiBotException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.exceptions.PrivateContentException
 
 class YoutubeReloadResponseTest {
     private val youtube = ServiceList.YouTube.serviceId
+    private val sabrOnly =
+        "YouTube returned SABR-only streaming data without usable stream URLs. " +
+            "This stream is not supported by this WizeStream build."
 
     @Test
     fun successfulFirstAttemptDoesNotRetry() {
@@ -41,6 +45,24 @@ class YoutubeReloadResponseTest {
             Callable {
                 calls++
                 if (calls == 1) throw ContentNotAvailableException("Got error: \"The page needs to be reloaded.\"")
+                "recovered"
+            },
+            Runnable { retries++ }
+        )
+        assertEquals("recovered", result)
+        assertEquals(2, calls)
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun exactSabrOnlyResponseRetriesOnceAndCanRecover() {
+        var calls = 0
+        var retries = 0
+        val result = YoutubeReloadResponse.fetchWithRetry(
+            youtube,
+            Callable {
+                calls++
+                if (calls == 1) throw ContentNotSupportedException(sabrOnly)
                 "recovered"
             },
             Runnable { retries++ }
@@ -101,9 +123,11 @@ class YoutubeReloadResponseTest {
     @Test
     fun unrelatedServicesRestrictionsAndInterruptedThreadsDoNotRetry() {
         assertNotRetried(youtube + 1, ContentNotAvailableException("The page needs to be reloaded."))
+        assertNotRetried(youtube + 1, ContentNotSupportedException(sabrOnly))
         assertNotRetried(youtube, PrivateContentException("The page needs to be reloaded."))
         assertNotRetried(youtube, AntiBotException("Sign in required"))
         assertNotRetried(youtube, ContentNotAvailableException("The page needs to be reloaded.", SecurityException()))
+        assertNotRetried(youtube, ContentNotSupportedException("Unrelated unsupported content"))
         Thread.currentThread().interrupt()
         try {
             assertNotRetried(youtube, ContentNotAvailableException("The page needs to be reloaded."))
@@ -171,6 +195,27 @@ class YoutubeReloadResponseTest {
         assertTrue(
             YoutubeReloadResponse.isTransient(
                 ContentNotAvailableException("Got error: \"The page needs to be reloaded.\"")
+            )
+        )
+    }
+
+    @Test
+    fun recognizesOnlyTheExactSabrOnlyFailure() {
+        assertTrue(YoutubeReloadResponse.isTransientSabrOnly(ContentNotSupportedException(sabrOnly)))
+        assertFalse(YoutubeReloadResponse.isTransientSabrOnly(null))
+        assertFalse(
+            YoutubeReloadResponse.isTransientSabrOnly(
+                ContentNotSupportedException(sabrOnly, SecurityException())
+            )
+        )
+        assertFalse(
+            YoutubeReloadResponse.isTransientSabrOnly(
+                object : ContentNotSupportedException(sabrOnly) {}
+            )
+        )
+        assertFalse(
+            YoutubeReloadResponse.isTransientSabrOnly(
+                ContentNotSupportedException("This stream is not supported")
             )
         )
     }
