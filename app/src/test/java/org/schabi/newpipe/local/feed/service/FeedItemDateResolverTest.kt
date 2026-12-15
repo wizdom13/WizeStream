@@ -19,12 +19,12 @@ class FeedItemDateResolverTest {
         val first = stream("https://youtube.com/shorts/first", isShort = true)
         val second = stream("https://youtube.com/shorts/second", isShort = true)
 
-        FeedItemDateResolver.applyApproximateDates(listOf(first, second), fetchedAt)
+        val result = FeedItemDateResolver.forFeed(listOf(first, second), fetchedAt)
 
-        assertEquals(fetchedAt, first.uploadDate!!.offsetDateTime())
-        assertEquals(fetchedAt.minusSeconds(1), second.uploadDate!!.offsetDateTime())
-        assertTrue(first.uploadDate!!.isApproximation)
-        assertTrue(second.uploadDate!!.isApproximation)
+        assertEquals(fetchedAt, result[0].uploadDate!!.offsetDateTime())
+        assertEquals(fetchedAt.minusSeconds(1), result[1].uploadDate!!.offsetDateTime())
+        assertTrue(result[0].uploadDate!!.isApproximation)
+        assertTrue(result[1].uploadDate!!.isApproximation)
     }
 
     @Test
@@ -35,13 +35,13 @@ class FeedItemDateResolverTest {
         }
         val regularVideo = stream("https://youtube.com/watch?v=regular", isShort = false)
 
-        FeedItemDateResolver.applyApproximateDates(listOf(datedShort, regularVideo), fetchedAt)
+        val result = FeedItemDateResolver.forFeed(listOf(datedShort, regularVideo), fetchedAt)
 
-        assertEquals(originalDate, datedShort.uploadDate)
-        assertFalse(datedShort.uploadDate!!.isApproximation)
-        assertEquals(fetchedAt, regularVideo.uploadDate!!.offsetDateTime())
-        assertTrue(regularVideo.uploadDate!!.isApproximation)
-        assertNull(regularVideo.textualUploadDate)
+        assertEquals(originalDate, result[0].uploadDate)
+        assertFalse(result[0].uploadDate!!.isApproximation)
+        assertEquals(fetchedAt, result[1].uploadDate!!.offsetDateTime())
+        assertTrue(result[1].uploadDate!!.isApproximation)
+        assertNull(result[1].textualUploadDate)
     }
 
     @Test
@@ -55,26 +55,26 @@ class FeedItemDateResolverTest {
         val firstShort = stream("https://youtube.com/shorts/first", isShort = true)
         val secondShort = stream("https://youtube.com/shorts/second", isShort = true)
 
-        FeedItemDateResolver.applyApproximateDates(
+        val result = FeedItemDateResolver.forFeed(
             listOf(newestVideo, oldestVideo, firstShort, secondShort),
             fetchedAt
         )
 
         // These are retention timestamps, not interpolated publication dates.
-        assertEquals(fetchedAt, firstShort.uploadDate!!.offsetDateTime())
-        assertEquals(fetchedAt.minusSeconds(1), secondShort.uploadDate!!.offsetDateTime())
-        assertTrue(firstShort.uploadDate!!.isApproximation)
-        assertNull(firstShort.textualUploadDate)
-        assertEquals(fetchedAt.minusDays(1), newestVideo.uploadDate!!.offsetDateTime())
+        assertEquals(fetchedAt, result[2].uploadDate!!.offsetDateTime())
+        assertEquals(fetchedAt.minusSeconds(1), result[3].uploadDate!!.offsetDateTime())
+        assertTrue(result[2].uploadDate!!.isApproximation)
+        assertNull(result[2].textualUploadDate)
+        assertEquals(fetchedAt.minusDays(1), result[0].uploadDate!!.offsetDateTime())
     }
 
     @Test
     fun `other services and live streams keep their existing date semantics`() {
         val otherService = StreamInfoItem(1, "https://example.com/audio", "Audio", StreamType.AUDIO_STREAM)
         val live = StreamInfoItem(0, "https://youtube.com/watch?v=live", "Live", StreamType.LIVE_STREAM)
-        FeedItemDateResolver.applyApproximateDates(listOf(otherService, live), fetchedAt)
-        assertNull(otherService.uploadDate)
-        assertNull(live.uploadDate)
+        val result = FeedItemDateResolver.forFeed(listOf(otherService, live), fetchedAt)
+        assertNull(result[0].uploadDate)
+        assertNull(result[1].uploadDate)
     }
 
     @Test
@@ -83,9 +83,35 @@ class FeedItemDateResolverTest {
             upcomingStatus = true
         }
         val ordinary = stream("https://youtube.com/watch?v=ordinary", isShort = false)
-        FeedItemDateResolver.applyApproximateDates(listOf(upcoming, ordinary), fetchedAt)
-        assertNull(upcoming.uploadDate)
-        assertEquals(fetchedAt, ordinary.uploadDate!!.offsetDateTime())
+        val result = FeedItemDateResolver.forFeed(listOf(upcoming, ordinary), fetchedAt)
+        assertNull(result[0].uploadDate)
+        assertEquals(fetchedAt, result[1].uploadDate!!.offsetDateTime())
+    }
+
+    @Test
+    fun repeatedFeedRefreshLeavesCachedChannelMetadataUntouched() {
+        val cached = stream("https://youtube.com/watch?v=sparse", isShort = true).apply {
+            textualUploadDate = "Starts soon"
+            uploaderId = "channel"
+            setRequiresMembership(true)
+        }
+        val scheduled = stream("https://youtube.com/watch?v=future", isShort = false).apply {
+            upcomingStatus = true
+            uploadDate = DateWrapper(fetchedAt.plusHours(2))
+        }
+        val channel = listOf(cached, scheduled)
+        repeat(2) {
+            val now = fetchedAt.plusMinutes(it.toLong())
+            val feed = FeedItemDateResolver.forFeed(channel, now)
+            assertNull(cached.uploadDate)
+            assertEquals("Starts soon", cached.textualUploadDate)
+            assertEquals(now, feed.first().uploadDate!!.offsetDateTime())
+            assertNull(feed.first().textualUploadDate)
+            assertEquals("channel", feed.first().uploaderId)
+            assertTrue(feed.first().isShortFormContent)
+            assertTrue(feed.first().requiresMembership())
+            assertEquals(fetchedAt.plusHours(2), feed.last().uploadDate!!.offsetDateTime())
+        }
     }
 
     private fun stream(url: String, isShort: Boolean) = StreamInfoItem(

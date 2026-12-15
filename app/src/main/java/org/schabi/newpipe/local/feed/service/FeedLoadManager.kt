@@ -450,7 +450,7 @@ class FeedLoadManager @JvmOverloads constructor(
                 fetchedTabs = loaded.tabs
             }
 
-            FeedItemDateResolver.applyApproximateDates(
+            val feedStreams = FeedItemDateResolver.forFeed(
                 streams!!,
                 OffsetDateTime.now(ZoneOffset.UTC)
             )
@@ -459,7 +459,7 @@ class FeedLoadManager @JvmOverloads constructor(
                 FeedUpdateInfo(
                     subscriptionEntity,
                     originalInfo!!,
-                    streams!!,
+                    feedStreams,
                     errors
                 ).also { update ->
                     // A bounded RSS/Live-tab refresh never proves that all prior live memberships
