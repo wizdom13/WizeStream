@@ -338,19 +338,7 @@ class TagsHomeFragment : Fragment() {
         val view = ui ?: return
         val available = current() && !busy
         fun chips(group: ChipGroup, tags: List<TagCatalogEntry>, favorite: Boolean) {
-            group.removeAllViews()
-            tags.forEach { tag ->
-                group.addView(
-                    providerTagChip(
-                        group.context,
-                        tag,
-                        selection.contains(tag.id),
-                        favorite,
-                        { toggle(tag) },
-                        { removeFavorite(tag) }
-                    ).apply { isEnabled = available }
-                )
-            }
+            renderProviderTagChips(group, tags, favorite, available, selection::contains, ::toggle, ::removeFavorite)
         }
         view.selectedPanel.visibility = if (selection.entries.isEmpty()) View.GONE else View.VISIBLE
         chips(view.selected, selection.entries, false)
