@@ -29,11 +29,18 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
 import kotlin.math.roundToInt
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
 import org.schabi.newpipe.profiles.ProfileManager
 
 internal data class ThumbnailFrameSource(val serviceId: Int, val url: String, val local: Boolean)
-internal data class ThumbnailFrameKey(val profile: String, val source: ThumbnailFrameSource, val position: ThumbnailFramePosition)
+internal data class ThumbnailFrameKey(
+    val profile: String,
+    val source: ThumbnailFrameSource,
+    val position: ThumbnailFramePosition,
+    val privateSession: Boolean,
+    val privacyTicket: Long
+)
 internal fun interface ThumbnailFrameCancellation {
     fun cancel()
 }
@@ -77,10 +84,11 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
         // Clearing the callback on cancellation releases its view owner even if a provider is slow.
         val receiver = java.util.concurrent.atomic.AtomicReference<((Bitmap?) -> Unit)?>(callback)
         fun active() = !cancelled.get() && generation == cacheGeneration.get() && !Thread.currentThread().isInterrupted && ImageStrategy.shouldLoadImages() &&
-            ProfileManager.getActiveProfileId(context) == key.profile
+            ProfileManager.getActiveProfileId(context) == key.profile &&
+            IncognitoMode.isSessionCurrent(context, key.privacyTicket, key.privateSession) && (!key.privateSession || key.source.local)
         val task = FutureTask<Unit> {
             if (!active()) return@FutureTask
-            val cached = frames.get(key)?.takeIf { it.generation == generation && it.expiresAt > SystemClock.elapsedRealtime() }
+            val cached = if (key.privateSession) null else frames.get(key)?.takeIf { it.generation == generation && it.expiresAt > SystemClock.elapsedRealtime() }
             val bitmap = if (cached != null) {
                 cached.bitmap
             } else {
@@ -92,7 +100,7 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
             }
             if (!active()) return@FutureTask
             // A metered-network fallback must not prevent a subsequent permitted request.
-            if (cached == null && (bitmap != null || networkPermitted(context, allowNetwork) || key.source.local)) {
+            if (!key.privateSession && cached == null && (bitmap != null || networkPermitted(context, allowNetwork) || key.source.local)) {
                 frames.put(key, CachedFrame(bitmap, SystemClock.elapsedRealtime() + if (bitmap == null) FAILURE_TTL else SUCCESS_TTL, generation))
             }
             main.post {
@@ -103,7 +111,7 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
         try {
             workers.execute(task)
         } catch (_: RejectedExecutionException) {
-            main.post { if (!cancelled.get()) receiver.getAndSet(null)?.invoke(null) }
+            main.post { if (active()) receiver.getAndSet(null)?.invoke(null) else receiver.set(null) }
         }
         return ThumbnailFrameCancellation {
             cancelled.set(true)

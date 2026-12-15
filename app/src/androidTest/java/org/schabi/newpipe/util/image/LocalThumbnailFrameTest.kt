@@ -13,6 +13,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
 
 class LocalThumbnailFrameTest {
@@ -29,10 +30,13 @@ class LocalThumbnailFrameTest {
         var request: ThumbnailFrameCancellation? = null
         try {
             ImageStrategy.setPreferredImageQuality(PreferredImageQuality.MEDIUM)
+            val privateSession = IncognitoMode.isEnabled(context)
             val key = ThumbnailFrameKey(
                 ProfileManager.getActiveProfileId(context),
                 ThumbnailFrameSource(-1, video.toURI().toString(), true),
-                ThumbnailFramePosition.END
+                ThumbnailFramePosition.END,
+                privateSession,
+                IncognitoMode.captureSession(context, privateSession)
             )
             request = DefaultThumbnailFrameBackend.load(context, key, false) {
                 result.set(it)
