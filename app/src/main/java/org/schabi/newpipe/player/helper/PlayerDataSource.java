@@ -24,12 +24,14 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.CacheKeyFactory;
 import androidx.media3.datasource.cache.SimpleCache;
 
+import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.extractor.services.bilibili.BilibiliService;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeAdaptiveDashManifestCreator;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeOtfDashManifestCreator;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubePostLiveStreamDvrDashManifestCreator;
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator;
+import org.schabi.newpipe.player.datasource.ManagedMediaHttp;
 import org.schabi.newpipe.player.datasource.NonUriHlsDataSourceFactory;
 import org.schabi.newpipe.player.datasource.YoutubeHttpDataSource;
 import org.schabi.newpipe.player.datasource.InvidiousDataSource;
@@ -176,10 +178,19 @@ public class PlayerDataSource {
     }
 
     public DashMediaSource.Factory getLiveYoutubeDashMediaSourceFactory() {
-        return new DashMediaSource.Factory(
-                getDefaultDashChunkSourceFactory(cachelessDataSourceFactory),
-                cachelessDataSourceFactory)
+        final boolean trace = BuildConfig.DEBUG && !InvidiousBackend.isEnabled();
+        final DataSource.Factory chunks = trace
+                ? tracedDashFactory(false) : cachelessDataSourceFactory;
+        final DataSource.Factory manifest = trace
+                ? tracedDashFactory(true) : cachelessDataSourceFactory;
+        return new DashMediaSource.Factory(getDefaultDashChunkSourceFactory(chunks), manifest)
                 .setManifestParser(new YoutubeDashLiveManifestParser());
+    }
+
+    private DataSource.Factory tracedDashFactory(final boolean manifest) {
+        return new DefaultDataSource.Factory(context,
+                ManagedMediaHttp.liveDashFactory(context, manifest))
+                .setTransferListener(transferListener);
     }
     //endregion
 
