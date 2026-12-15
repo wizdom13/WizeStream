@@ -13,6 +13,7 @@ import androidx.core.view.children
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.SubtitleView
@@ -21,6 +22,37 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.video.VideoFrameCapture
 import org.schabi.newpipe.profiles.ProfileManager
+
+/** Rendering can precede readiness or track selection. Observe only the engine that
+ * supplied this frame, and never promote a new item without its own first frame.
+ */
+internal class ScreenshotFrame(private val refresh: () -> Unit) : Player.Listener {
+    private var engine: Player? = null
+    private var item: MediaItem? = null
+
+    fun rendered(player: Player?) {
+        if (engine !== player) {
+            clear()
+            engine = player
+            player?.addListener(this)
+        }
+        item = player?.currentMediaItem
+        refresh()
+    }
+
+    fun clear() {
+        engine?.removeListener(this)
+        engine = null
+        item = null
+    }
+
+    fun ready(player: Player, current: MediaItem): Boolean = player === engine && current === item && player.playbackState == Player.STATE_READY &&
+        player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+
+    override fun onPlaybackStateChanged(playbackState: Int) = refresh()
+
+    override fun onTracksChanged(tracks: Tracks) = refresh()
+}
 
 /** Bind one configurable action to the existing main-player controls and render lifecycle. */
 @UnstableApi
@@ -31,8 +63,7 @@ class VideoScreenshotControls(private val ui: VideoPlayerUi) {
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val capture = VideoFrameCapture()
     private val originalParams = button.layoutParams
-    private var renderedEngine: ExoPlayer? = null
-    private var renderedItem: MediaItem? = null
+    private val frame = ScreenshotFrame(::refresh)
     private var bound = false
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == PLACEMENT || key == IncognitoMode.KEY) {
@@ -58,15 +89,12 @@ class VideoScreenshotControls(private val ui: VideoPlayerUi) {
     }
 
     fun firstFrame() {
-        renderedEngine = ui.player.getExoPlayer()
-        renderedItem = renderedEngine?.currentMediaItem
-        refresh()
+        if (bound && ui is MainPlayerUi) frame.rendered(ui.player.getExoPlayer())
     }
 
     fun retire() {
         capture.retire()
-        renderedEngine = null
-        renderedItem = null
+        frame.clear()
         refresh()
     }
 
@@ -74,8 +102,7 @@ class VideoScreenshotControls(private val ui: VideoPlayerUi) {
         if (!bound) return
         bound = false
         capture.retire()
-        renderedEngine = null
-        renderedItem = null
+        frame.clear()
         preferences.unregisterOnSharedPreferenceChangeListener(listener)
         binding.root.removeOnAttachStateChangeListener(attach)
         button.setOnClickListener(null)
@@ -108,9 +135,7 @@ class VideoScreenshotControls(private val ui: VideoPlayerUi) {
         val item = engine.currentMediaItem ?: return null
         val video = engine.videoFormat ?: return null
         return engine.takeIf {
-            renderedEngine === engine && renderedItem === item &&
-                engine.playbackState == Player.STATE_READY &&
-                engine.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+            frame.ready(engine, item) &&
                 item.localConfiguration?.drmConfiguration == null && video.drmInitData == null &&
                 ui.player.playbackPresentationMode.rendersVideo() && !ui.isSphericalVideo
         }
