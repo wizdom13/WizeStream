@@ -143,7 +143,28 @@ class DownloadProgressNotifications(
             missions.size,
             missions.size
         )
-        val summary = missions.take(MAX_SUMMARY_ITEMS).joinToString("\n") { missionTitle(it) }
+        val progress = missions.map { mission ->
+            DownloadProgressSample.Transfer(mission.done.coerceAtLeast(0), transferLength(mission))
+        }
+        val aggregate = DownloadProgressSample.combinedPercent(progress)
+        val lines = missions.take(MAX_SUMMARY_ITEMS).mapIndexed { index, mission ->
+            val transfer = progress[index]
+            val percent = DownloadProgressSample.percent(transfer.done, transfer.total)
+            val status = when {
+                mission.isPsRunning -> context.getString(
+                    if (mission.isConvertingToMp3) R.string.converting_to_mp3 else R.string.post_processing
+                )
+
+                mission.isRecovering -> context.getString(R.string.recovering)
+
+                !mission.isInitialized -> context.getString(R.string.download_progress_preparing)
+
+                percent != null -> context.getString(R.string.download_progress_percent, percent)
+
+                else -> Utility.formatBytes(transfer.done)
+            }
+            "$status · ${missionTitle(mission)}"
+        }
         val desired = if (individual) visible.map { checkNotNull(entries[it]).token }.toSet() else emptySet()
         val obsolete = postedChildren - desired
         obsolete.forEach { notifications?.cancel(childTag(it), notificationId) }
@@ -156,23 +177,24 @@ class DownloadProgressNotifications(
             }
         }
         val builder = builder().setContentTitle(title)
-            .setContentText(missionTitle(missions.first()))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
-            .setProgress(0, 0, true)
+            .setContentText(lines.first())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+            .setProgress(100, aggregate ?: 0, aggregate == null)
         if (individual) {
             builder.setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
         }
         return applyPrivacy(builder).build()
     }
 
+    private fun transferLength(mission: DownloadMission): Long? {
+        if (mission.unknownLength || !mission.isInitialized || mission.isPsRunning || mission.isRecovering) return null
+        return runCatching { mission.getLength() }.getOrNull()?.takeIf { it > 0 }
+    }
+
     private fun missionNotification(mission: DownloadMission, entry: Entry, grouped: Boolean): Notification {
         val done = mission.done.coerceAtLeast(0)
         val postProcessing = mission.isPsRunning
-        val total = if (mission.unknownLength || !mission.isInitialized || postProcessing || mission.isRecovering) {
-            null
-        } else {
-            runCatching { mission.getLength() }.getOrNull()?.takeIf { it > 0 }
-        }
+        val total = transferLength(mission)
         val next = DownloadProgressSample(done, SystemClock.elapsedRealtime())
         val speed = if (!postProcessing && !mission.isRecovering) entry.sample?.let { next.speedSince(it) } else null
         entry.sample = if (postProcessing || mission.isRecovering) null else next
@@ -297,7 +319,22 @@ internal data class DownloadProgressSample(val bytes: Long, val elapsedMs: Long)
         return (bytes - previous.bytes).toDouble() * 1000 / interval
     }
 
+    data class Transfer(val done: Long, val total: Long?)
+
     companion object {
+        /** Weight by bytes. One overrun must not hide unfinished work in another mission. */
+        fun combinedPercent(transfers: List<Transfer>): Int? {
+            if (transfers.isEmpty()) return null
+            var completed = 0.0
+            var expected = 0.0
+            for (transfer in transfers) {
+                val total = transfer.total?.takeIf { it > 0 } ?: return null
+                completed += transfer.done.coerceIn(0L, total).toDouble()
+                expected += total.toDouble()
+            }
+            return (completed / expected * 100).toInt().coerceIn(0, 99)
+        }
+
         /** Mission sizes are estimates until completion; never present an active job as finished. */
         fun percent(done: Long, total: Long?): Int? = total?.takeIf { it > 0 }?.let {
             (done.coerceAtLeast(0).toDouble() / it * 100).toInt().coerceIn(0, 99)
