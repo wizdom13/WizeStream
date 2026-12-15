@@ -30,6 +30,7 @@ object QuickPlaybackRequests {
         val profileId: String,
         val revision: Long,
         val recoveryGeneration: Long,
+        val publicSession: Long,
         val createdAt: Long
     )
 
@@ -66,13 +67,15 @@ object QuickPlaybackRequests {
     internal fun begin(context: Context): Request? {
         observe(context)
         invalidate()
+        val session = IncognitoMode.capturePublicSession(context)
         val profile = ProfileManager.getActiveProfileId(context)
-        if (!allowed(context, profile)) return null
+        if (!allowed(context, profile) || !IncognitoMode.isPublicSessionCurrent(context, session)) return null
         return Request(
             UUID.randomUUID().toString(),
             profile,
             revision,
             QueueRecovery.generation.get(),
+            session,
             SystemClock.elapsedRealtime()
         ).also { pending = it }
     }
@@ -80,7 +83,7 @@ object QuickPlaybackRequests {
     @Synchronized
     internal fun current(context: Context, request: Request): Boolean = request.revision == revision && request.recoveryGeneration == QueueRecovery.generation.get() &&
         SystemClock.elapsedRealtime() - request.createdAt in 0..MAX_AGE_MS &&
-        allowed(context, request.profileId)
+        allowed(context, request.profileId) && IncognitoMode.isPublicSessionCurrent(context, request.publicSession)
 
     @Synchronized
     internal fun claim(context: Context, token: String?): Request? {
