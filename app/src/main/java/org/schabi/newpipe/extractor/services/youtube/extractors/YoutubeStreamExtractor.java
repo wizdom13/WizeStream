@@ -1286,7 +1286,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                     .getObject("secondaryResults")
                     .getArray("results");
 
-            final TimeAgoParser timeAgoParser = getTimeAgoParser();
+            final TimeAgoParser timeAgoParser = new YoutubeWatchNextDates(getTimeAgoParser());
             results.stream()
                     .filter(JsonObject.class::isInstance)
                     .map(JsonObject.class::cast)
@@ -1309,7 +1309,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                             }
                             else if ("LOCKUP_CONTENT_TYPE_VIDEO".equals(
                                     lockupViewModel.getString("contentType"))){
-                                return new YoutubeLockupStreamInfoItemExtractor(lockupViewModel, timeAgoParser);
+                                return new YoutubeRelatedLockup(lockupViewModel, timeAgoParser);
                             }
                         }
                         return null;
@@ -1371,7 +1371,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         // InnerTube's hl parameter is a language code, while the content country is sent as gl.
         // Passing Android's regional locale (for example en-AE) can produce unrelated localized
         // playability responses, so keep player requests in English and preserve the selected gl.
-        final Localization localization = new Localization("en");
+        final Localization localization = YoutubeWatchNextDates.REQUEST_LOCALE;
         final ContentCountry contentCountry = getExtractorContentCountry();
 
         errors.clear();
