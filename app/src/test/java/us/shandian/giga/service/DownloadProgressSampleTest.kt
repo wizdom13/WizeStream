@@ -4,6 +4,7 @@ package us.shandian.giga.service
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import us.shandian.giga.service.DownloadProgressSample.Transfer
 
 class DownloadProgressSampleTest {
     @Test
@@ -25,6 +26,17 @@ class DownloadProgressSampleTest {
         assertEquals(50, DownloadProgressSample.percent(50, 100))
         assertEquals(99, DownloadProgressSample.percent(Long.MAX_VALUE, 100))
         assertEquals(0, DownloadProgressSample.percent(-1, 100))
+    }
+
+    @Test
+    fun groupedProgressWeightsBytesAndStaysIndeterminateWhenAnyLengthIsUnknown() {
+        fun combined(vararg rows: Transfer) = DownloadProgressSample.combinedPercent(rows.toList())
+        assertNull(combined())
+        assertNull(combined(Transfer(40, 100), Transfer(1, null)))
+        assertNull(combined(Transfer(40, 100), Transfer(0, 0)))
+        assertEquals(10, combined(Transfer(200, 100), Transfer(0, 900)))
+        assertEquals(50, combined(Transfer(Long.MAX_VALUE, Long.MAX_VALUE), Transfer(0, Long.MAX_VALUE)))
+        assertEquals(99, combined(Transfer(100, 100), Transfer(200, 200)))
     }
 
     @Test
