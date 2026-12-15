@@ -75,6 +75,16 @@ class QuickPlaybackRequestsTest {
             assertFalse(QuickPlaybackRequests.acceptPlayerIntent(context, privateIntent))
             assertNull(cache.get(requireNotNull(privateIntent.getStringExtra(Player.PLAY_QUEUE_KEY)), PlayQueue::class.java))
 
+            // Model delayed preference listeners. Even with the current revision and
+            // recovery generation, an earlier privacy session cannot dispatch audio.
+            val current = requireNotNull(QuickPlaybackRequests.begin(context))
+            assertTrue(QuickPlaybackRequests.current(context, current))
+            val stale = current.copy(publicSession = privateOwner.publicSession)
+            assertFalse(QuickPlaybackRequests.current(context, stale))
+            val staleIntent = playerIntent(context)
+            assertFalse(QuickPlaybackRequests.attach(context, stale, staleIntent))
+            assertNull(cache.get(requireNotNull(staleIntent.getStringExtra(Player.PLAY_QUEUE_KEY)), PlayQueue::class.java))
+
             val beforeLock = requireNotNull(QuickPlaybackRequests.begin(context))
             shadowOf(keyguard).setIsDeviceLocked(true)
             assertNull(QuickPlaybackRequests.claim(context, beforeLock.token))
