@@ -298,14 +298,18 @@ internal class PlayerErrorController(
                 } else {
                     LIVE_STALL_TIMEOUT_MILLIS
                 }
-                var lastBufferedPosition = player.exoPlayer.bufferedPosition
-                var lastPlaybackPosition = player.exoPlayer.currentPosition
+                val watchedQueue = player.playQueue ?: return
+                val watchedEngine = player.getExoPlayer() ?: return
+                var lastBufferedPosition = watchedEngine.bufferedPosition
+                var lastPlaybackPosition = watchedEngine.currentPosition
                 var lastProgressAt = SystemClock.elapsedRealtime()
                 val recovery = object : Runnable {
                     override fun run() {
+                        if (pendingLiveStallRecovery !== this) return
                         pendingLiveStallRecovery = null
                         val queue = player.playQueue ?: return
                         val currentItem = queue.item ?: return
+                        if (queue !== watchedQueue || currentItem !== item || player.getExoPlayer() !== watchedEngine) return
                         val currentKey = "${currentItem.serviceId}:${currentItem.url}"
                         val info = player.currentStreamInfo.orElse(null) ?: return
                         if (currentKey != key || !player.playWhenReady || player.exoPlayerIsNull() ||
@@ -366,9 +370,18 @@ internal class PlayerErrorController(
         }
     }
 
-    fun onPositionDiscontinuity() {
+    @JvmOverloads
+    fun onPositionDiscontinuity(sameItemSeek: Boolean = false) {
         bufferingWatchdog.positionChanged()
         liveUrlRecoveryHealth.reset()
+        if (sameItemSeek && pendingLiveStallRecovery != null) {
+            // A DVR seek can stay in BUFFERING. Give the new target its own load interval
+            // without restoring spent retry budgets or inheriting the previous deadline.
+            cancelPendingLiveStallRecovery()
+            if (player.getExoPlayer()?.playbackState == Media3Player.STATE_BUFFERING) {
+                onPlaybackStateChanged(Media3Player.STATE_BUFFERING)
+            }
+        }
     }
 
     fun resetRecovery() {

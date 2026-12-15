@@ -522,6 +522,30 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
+    fun sameItemDvrSeekRestartsTheBufferingInterval() = forVideoPlayers { fixture ->
+        `when`(fixture.player.isNormalLive()).thenReturn(false)
+        fixture.state(Media3Player.STATE_BUFFERING)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29))
+        fixture.controller.onPositionDiscontinuity(sameItemSeek = true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29))
+        verify(fixture.player, never()).reloadPlayQueueManager()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        verify(fixture.player).reloadPlayQueueManager()
+        verify(fixture.player).setRecovery()
+    }
+
+    @Test
+    fun replacementQueueWithSameStreamCannotInheritStallRecovery() = forVideoPlayers { fixture ->
+        fixture.state(Media3Player.STATE_BUFFERING)
+        val replacement = mock(PlayQueue::class.java)
+        `when`(replacement.item).thenReturn(fixture.item)
+        `when`(fixture.player.playQueue).thenReturn(replacement)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
+        verify(fixture.player, never()).reloadPlayQueueManager()
+        verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
+    }
+
+    @Test
     fun initialFullLiveStallRefreshesDashAfterThirtySeconds() = forVideoPlayers { fixture ->
         `when`(fixture.player.isNormalLive()).thenReturn(false)
         fixture.state(Media3Player.STATE_BUFFERING)
