@@ -3,6 +3,22 @@ package org.schabi.newpipe.util
 
 /** The default remains the established case-insensitive literal substring rule. */
 internal object LiteralKeywordMatcher {
+    /** Ignore pasted formatting-only rows without changing valid script or emoji sequences. */
+    @JvmStatic
+    fun hasKeywordContent(value: String): Boolean {
+        var index = 0
+        while (index < value.length) {
+            val point = Character.codePointAt(value, index)
+            if (!Character.isWhitespace(point) && !Character.isSpaceChar(point) &&
+                !Character.isISOControl(point) && Character.getType(point) != Character.FORMAT.toInt()
+            ) {
+                return true
+            }
+            index += Character.charCount(point)
+        }
+        return false
+    }
+
     @JvmStatic
     @JvmOverloads
     fun first(normalized: String, keywords: List<String>, wholeWords: Boolean = false): String? = keywords.firstOrNull { it.isNotEmpty() && matches(normalized, it, wholeWords) }
