@@ -75,6 +75,40 @@ class RemotePlaylistPageCollectionTest {
     }
 
     @Test
+    fun unreadableFirstPageCannotClearCachedMembershipButEmptyPlaylistsCan() {
+        fun snapshot(rows: List<String>) = collectRemotePlaylistPages(
+            initial = RemotePlaylistRefreshPage<String, Int>(rows, null),
+            maxPages = 5,
+            maxItems = 500,
+            current = { true },
+            identity = { it.takeIf(String::isNotBlank) },
+            valid = { it > 0 },
+            fetchNext = { throw AssertionError("No continuation expected") }
+        )
+
+        val unreadable = snapshot(listOf("", " "))
+        assertTrue(unreadable.items.isEmpty())
+        assertFalse(unreadable.complete)
+        assertTrue(unreadable.errors.single() is IOException)
+        assertTrue(snapshot(emptyList()).complete)
+    }
+
+    @Test
+    fun unreadableMiddlePageKeepsUsableRowsWithoutPruning() {
+        val result = collect { token ->
+            if (token == 1) {
+                RemotePlaylistRefreshPage(listOf(" "), 2)
+            } else {
+                RemotePlaylistRefreshPage(listOf("second"), null)
+            }
+        }
+        assertEquals(listOf("first", "second"), result.items)
+        assertFalse(result.complete)
+        assertTrue(result.errors.single() is IOException)
+        assertTrue(collect { RemotePlaylistRefreshPage(listOf("first"), null) }.complete)
+    }
+
+    @Test
     fun exhaustedContinuationCompletesDeduplicatedSnapshot() {
         val result = collect {
             RemotePlaylistRefreshPage(listOf("first", "", "second"), null)
