@@ -172,16 +172,8 @@ public class BillibiliStreamExtractor extends StreamExtractor {
         if (getStreamType() == StreamType.LIVE_STREAM && !isRoundPlay) {
             return null;
         }
-        JsonArray audioObjects = dataObject.getArray("audio");
-        if (dataObject.getObject("dolby").getArray("audio").size() != 0) {
-            audioObjects.addAll(0, dataObject.getObject("dolby").getArray("audio"));
-        }
-        if (dataObject.getObject("flac").getObject("audio").size() != 0) {
-            audioObjects.add(0, dataObject.getObject("flac").getObject("audio"));
-        }
         ArrayList<AudioStream> audioStreamsForDownloader = new ArrayList<>();
-        for (int i = 0; i < audioObjects.size(); i++) {
-            JsonObject audioObject = audioObjects.getObject(i);
+        for (JsonObject audioObject : BilibiliDashFields.audioTracks(dataObject, true)) {
             JsonObject segmentBase = BilibiliDashFields.segmentBase(audioObject);
             int[] initialization = parseRange(BilibiliDashFields.initialization(segmentBase));
             int[] indexRange = parseRange(BilibiliDashFields.indexRange(segmentBase));
@@ -245,7 +237,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
         if (getStreamType() == StreamType.LIVE_STREAM && !isRoundPlay) {
             return;
         }
-        JsonObject audioObject = dataObject.getArray("audio").getObject(0);
+        JsonObject audioObject = BilibiliDashFields.audioTracks(dataObject, false).get(0);
         JsonObject segmentBase = BilibiliDashFields.segmentBase(audioObject);
         int[] initialization = parseRange(BilibiliDashFields.initialization(segmentBase));
         int[] indexRange = parseRange(BilibiliDashFields.indexRange(segmentBase));
