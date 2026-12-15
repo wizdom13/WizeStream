@@ -6,7 +6,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.os.ConfigurationCompat
+import androidx.preference.PreferenceManager
 import io.reactivex.rxjava3.disposables.Disposable
+import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.CommentTranslationProvider.Callback
 import org.schabi.newpipe.util.CommentTranslationProvider.Failure
 
@@ -19,7 +22,7 @@ internal class RealtimeTranslationSession(
     private val request: (String, (String?) -> Unit) -> Disposable,
     private val now: () -> Long,
     private val scheduleTimeout: (Long, Runnable) -> Disposable,
-    private val targetKey: () -> String,
+    private val targetKey: () -> String?,
     private val onChanged: Runnable
 ) : AutoCloseable {
     private class Work(val text: String, var deadline: Long, val hardDeadline: Long) {
@@ -54,7 +57,7 @@ internal class RealtimeTranslationSession(
     fun offer(text: String, deadline: Long) {
         refreshTarget()
         val currentTime = now()
-        if (closed || text.isBlank() || text.length > MAX_INPUT || deadline <= currentTime) return
+        if (closed || target == null || text.isBlank() || text.length > MAX_INPUT || deadline <= currentTime) return
         // Apply the same failure cooldown as a delivered timeout if the timer is delayed.
         active?.takeIf { it.cutoff <= currentTime }?.let { expired ->
             retireActive()
@@ -99,6 +102,8 @@ internal class RealtimeTranslationSession(
 
     private fun startNext() {
         if (closed || active != null) return
+        refreshTarget()
+        if (target == null) return
         while (pending.isNotEmpty()) {
             val entry = pending.entries.last()
             val text = entry.key
@@ -186,6 +191,7 @@ internal class RealtimeTranslationSession(
         fun create(context: Context, onChanged: Runnable): RealtimeTranslationSession {
             val appContext = context.applicationContext
             val handler = Handler(Looper.getMainLooper())
+            val preferences = PreferenceManager.getDefaultSharedPreferences(appContext)
             return RealtimeTranslationSession(
                 { text, callback ->
                     CommentTranslationProvider.requestTranslation(
@@ -203,7 +209,18 @@ internal class RealtimeTranslationSession(
                     handler.postDelayed(timeout, delay)
                     Disposable.fromAction { handler.removeCallbacks(timeout) }
                 },
-                { ConfigurationCompat.getLocales(appContext.resources.configuration)[0]?.toLanguageTag().orEmpty() },
+                {
+                    // A private interval also invalidates older work if both switches occur
+                    // between two render calls. Never submit automatic private text.
+                    val ticket = IncognitoMode.capturePublicSession(preferences)
+                    if (ticket < 0) {
+                        null
+                    } else {
+                        val profile = preferences.getString(ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY, null)
+                        val locale = ConfigurationCompat.getLocales(appContext.resources.configuration)[0]?.toLanguageTag().orEmpty()
+                        "$ticket:$profile:$locale"
+                    }
+                },
                 onChanged
             )
         }
