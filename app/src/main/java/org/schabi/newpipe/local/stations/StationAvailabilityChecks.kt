@@ -14,6 +14,7 @@ import okhttp3.Callback
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
+import okio.Source
 import org.schabi.newpipe.local.tv.tvUrl
 import org.schabi.newpipe.player.datasource.ManagedMediaHttp
 
@@ -83,14 +84,8 @@ internal object StationAvailabilityChecks {
                         response.use {
                             when {
                                 it.code == 404 || it.code == 410 -> StationStatus.UNAVAILABLE
-
                                 !it.isSuccessful -> StationStatus.UNKNOWN
-
-                                else -> {
-                                    val sample = Buffer()
-                                    val read = it.body.source().read(sample, MAX_SAMPLE)
-                                    classify(it.body.contentType()?.toString(), if (read > 0) sample.readByteArray() else byteArrayOf())
-                                }
+                                else -> readSample(it.body.contentType()?.toString(), it.body.source())
                             }
                         }
                     } catch (_: IOException) {
@@ -104,15 +99,37 @@ internal object StationAvailabilityChecks {
         }
     }
 
+    /**
+     * A network read may return only part of the playlist header. Keep the existing
+     * byte and call-time limits and stop early for ordinary audio and video streams.
+     */
+    internal fun readSample(contentType: String?, source: Source): StationStatus {
+        val sample = Buffer()
+        var inspectAt = 1L
+        while (sample.size < MAX_SAMPLE) {
+            if (source.read(sample, MAX_SAMPLE - sample.size) <= 0) break
+            if (sample.size >= inspectAt) {
+                val bytes = sample.snapshot().toByteArray()
+                val prefix = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+                if (prefix.startsWith("<") || prefix.startsWith("{")) return StationStatus.UNKNOWN
+                if (classify(contentType, bytes) == StationStatus.AVAILABLE) return StationStatus.AVAILABLE
+                inspectAt = sample.size * 2
+            }
+        }
+        return classify(contentType, sample.readByteArray())
+    }
+
     internal fun classify(contentType: String?, sample: ByteArray): StationStatus {
         if (sample.isEmpty()) return StationStatus.UNKNOWN
         val type = contentType.orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
         val prefix = sample.toString(Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+        if (prefix.isEmpty()) return StationStatus.UNKNOWN
         if (prefix.startsWith("#EXTM3U") &&
             (prefix.contains("#EXTINF:") || prefix.contains("#EXT-X-STREAM-INF:"))
         ) {
             return StationStatus.AVAILABLE
         }
+        if (type.contains("mpegurl") || prefix.startsWith("#")) return StationStatus.UNKNOWN
         return if ((type.startsWith("audio/") || type.startsWith("video/")) &&
             !prefix.startsWith("<") && !prefix.startsWith("{")
         ) {
