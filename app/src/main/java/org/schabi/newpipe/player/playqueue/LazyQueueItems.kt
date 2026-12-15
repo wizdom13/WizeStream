@@ -30,6 +30,9 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             return value
         }
 
+        @Synchronized
+        fun bind(): RowBinding = RowBinding(item ?: checkNotNull(seed).materialize(), ::get)
+
         /** Preserve graph identity without permanently hydrating a dormant slot. */
         @Synchronized
         fun snapshot(snapshots: IdentityHashMap<Slot, PlayQueueItem>): PlayQueueItem {
@@ -73,6 +76,11 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             // Dormant database seeds are already manual; do not hydrate them.
             item?.setAutoQueued(false)
         }
+    }
+
+    /** Scrolling only needs a preview. Resolve the original slot on interaction, even after a move. */
+    class RowBinding internal constructor(val preview: PlayQueueItem, private val resolve: () -> PlayQueueItem) {
+        fun selectedItem(): PlayQueueItem = resolve()
     }
 
     // Remote durations are immutable; local metadata can change on shared slots.
@@ -212,10 +220,15 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
     /** Accumulates bounded pages directly into the final slots, without a second full seed list. */
     internal class SeedBuilder(expectedSize: Int) {
         private var slots: ArrayList<Slot>? = ArrayList(expectedSize)
+        private val window = if (expectedSize >= 1_000) HistoryMetadataWindow() else null
 
         fun addPage(seeds: List<QueueItemSeed>) {
             val target = checkNotNull(slots)
-            seeds.forEach { target.add(Slot(it, null)) }
+            if (window == null) {
+                seeds.forEach { target.add(Slot(it, null)) }
+            } else {
+                window.pack(seeds) { target.add(Slot(it, null)) }
+            }
         }
 
         fun build(): LazyQueueItems {
@@ -260,6 +273,13 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             item.url
         } else {
             null
+        }
+
+        @JvmStatic
+        fun bindRow(items: List<PlayQueueItem>, index: Int): RowBinding {
+            lazyItems(items)?.let { return it.slots[index].bind() }
+            val item = items[index]
+            return RowBinding(item) { item }
         }
 
         /** Inspect remote URLs without hydrating slots or allocating stream identities. */

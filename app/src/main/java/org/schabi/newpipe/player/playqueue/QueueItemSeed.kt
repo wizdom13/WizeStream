@@ -9,18 +9,14 @@ import org.schabi.newpipe.extractor.stream.StreamType
 internal class QueueItemSeed private constructor(
     private val serviceId: Int,
     private val url: String,
-    private val title: String,
     private val streamType: StreamType,
     private val duration: Long,
-    private val uploader: String,
-    private val uploaderUrl: String?,
-    private val thumbnailUrl: String?,
     private val sourceType: String,
-    private val mimeType: String?,
     private val localMediaId: Long?,
-    private val album: String?,
-    private val folder: String?,
-    private val shortForm: Boolean
+    private val shortForm: Boolean,
+    private val inlineDetails: HistoryMetadataWindow.Details?,
+    private val page: HistoryMetadataWindow.Page? = null,
+    private val offset: Int = 0
 ) : java.io.Serializable {
     fun isLocalMedia(): Boolean = sourceType == StreamEntity.SOURCE_TYPE_LOCAL
 
@@ -43,35 +39,78 @@ internal class QueueItemSeed private constructor(
         else -> QueueStreamIdentity(PlayQueueItem.SourceType.REMOTE, serviceId, url)
     }
 
-    fun materialize(): PlayQueueItem = StreamEntity(
-        serviceId = serviceId,
-        url = url,
-        title = title,
-        streamType = streamType,
-        duration = duration,
-        uploader = uploader,
-        uploaderUrl = uploaderUrl,
-        thumbnailUrl = thumbnailUrl,
-        sourceType = sourceType,
-        mimeType = mimeType,
-        localMediaId = localMediaId,
-        localAlbum = album,
-        localFolder = folder,
-        isShortFormContent = shortForm
-    ).toPlayQueueItem()
+    internal fun details(): HistoryMetadataWindow.Details = inlineDetails ?: checkNotNull(page).read(offset)
+
+    internal fun packed(page: HistoryMetadataWindow.Page, offset: Int) = QueueItemSeed(
+        serviceId,
+        url,
+        streamType,
+        duration,
+        sourceType,
+        localMediaId,
+        shortForm,
+        null,
+        page,
+        offset
+    )
+
+    fun materialize(): PlayQueueItem {
+        val metadata = details()
+        return StreamEntity(
+            serviceId = serviceId,
+            url = url,
+            title = metadata.title,
+            streamType = streamType,
+            duration = duration,
+            uploader = metadata.uploader,
+            uploaderUrl = metadata.uploaderUrl,
+            thumbnailUrl = metadata.thumbnailUrl,
+            sourceType = sourceType,
+            mimeType = metadata.mimeType,
+            localMediaId = localMediaId,
+            localAlbum = metadata.album,
+            localFolder = metadata.folder,
+            isShortFormContent = shortForm
+        ).toPlayQueueItem()
+    }
 
     companion object {
         fun from(row: HistoryQueueRow): QueueItemSeed = QueueItemSeed(
-            row.serviceId, row.url, row.title, row.streamType, row.duration,
-            row.uploader, row.uploaderUrl, row.thumbnailUrl, row.sourceType,
-            row.mimeType, row.localMediaId, row.localAlbum, row.localFolder, row.shortFormContent
+            row.serviceId,
+            row.url,
+            row.streamType,
+            row.duration,
+            row.sourceType,
+            row.localMediaId,
+            row.shortFormContent,
+            HistoryMetadataWindow.Details(
+                row.title,
+                row.uploader,
+                row.uploaderUrl,
+                row.thumbnailUrl,
+                row.mimeType,
+                row.localAlbum,
+                row.localFolder
+            )
         )
 
         fun from(stream: StreamEntity): QueueItemSeed = QueueItemSeed(
-            stream.serviceId, stream.url, stream.title, stream.streamType,
-            stream.duration, stream.uploader, stream.uploaderUrl, stream.thumbnailUrl,
-            stream.sourceType, stream.mimeType, stream.localMediaId, stream.localAlbum,
-            stream.localFolder, stream.isShortFormContent
+            stream.serviceId,
+            stream.url,
+            stream.streamType,
+            stream.duration,
+            stream.sourceType,
+            stream.localMediaId,
+            stream.isShortFormContent,
+            HistoryMetadataWindow.Details(
+                stream.title,
+                stream.uploader,
+                stream.uploaderUrl,
+                stream.thumbnailUrl,
+                stream.mimeType,
+                stream.localAlbum,
+                stream.localFolder
+            )
         )
     }
 }
