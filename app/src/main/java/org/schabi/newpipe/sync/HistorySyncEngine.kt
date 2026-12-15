@@ -11,6 +11,8 @@ class HistorySyncEngine internal constructor(
 ) {
     fun isEnabled(category: HistorySyncCategory): Boolean = categoryEnabled(category)
 
+    internal fun inSession(current: () -> Boolean) = HistorySyncEngine(store) { current() && categoryEnabled(it) }
+
     internal fun createRequest(
         peerId: String,
         category: HistorySyncCategory
@@ -38,7 +40,9 @@ class HistorySyncEngine internal constructor(
             ensureEnabled(request.category)
             HistorySyncValidation.validateRequest(request)
             store.reconcileLocal(request.category)
+            ensureEnabled(request.category)
             store.applyChanges(request.category, request.changes)
+            ensureEnabled(request.category)
             store.acknowledgePeer(
                 request.category,
                 peerId,
@@ -56,6 +60,7 @@ class HistorySyncEngine internal constructor(
                 changes = batch.changes,
                 hasMore = batch.hasMore
             ).also { response ->
+                ensureEnabled(request.category)
                 HistorySyncValidation.validateResponse(request.category, response)
             }
         } catch (error: Exception) {
@@ -74,6 +79,7 @@ class HistorySyncEngine internal constructor(
         category: HistorySyncCategory,
         response: HistorySyncResponse
     ): HistoryApplyResult {
+        ensureEnabled(category)
         HistorySyncValidation.validateResponse(category, response)
         if (!response.accepted) {
             throw HistorySyncException(
@@ -81,6 +87,7 @@ class HistorySyncEngine internal constructor(
             )
         }
         val applied = store.applyChanges(category, response.changes)
+        ensureEnabled(category)
         store.acknowledgePeer(category, peerId, response.knownRevisions)
         return applied
     }
@@ -89,7 +96,7 @@ class HistorySyncEngine internal constructor(
         store.clearPeerKnowledge()
     }
 
-    private fun ensureEnabled(category: HistorySyncCategory) {
+    internal fun ensureEnabled(category: HistorySyncCategory) {
         if (!categoryEnabled(category)) {
             val label = when (category) {
                 HistorySyncCategory.WATCH -> "Watch history"
