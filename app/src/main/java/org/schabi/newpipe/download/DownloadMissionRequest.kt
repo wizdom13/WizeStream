@@ -80,6 +80,22 @@ internal object DownloadMissionRequestFactory {
         )
     }
 
+    fun forHlsAudio(stream: AudioStream): DownloadMissionRequest {
+        require(DownloadSourcePolicy.isHlsAudio(stream))
+        return hlsRequest(stream, 'a')
+    }
+
+    private fun hlsRequest(selectedStream: Stream, kind: Char) = DownloadMissionRequest(
+        urls = arrayOf(selectedStream.content),
+        kind = kind,
+        threads = 1,
+        postprocessingName = Postprocessing.ALGORITHM_HLS_TO_MP4,
+        postprocessingArguments = null,
+        nearLength = 0,
+        recoveryInfo = arrayListOf(MissionRecoveryInfo(selectedStream)),
+        requestHeaders = DownloadRequestHeaders.capture(selectedStream)
+    )
+
     @JvmStatic
     fun forVideo(
         selectedStream: VideoStream,
@@ -90,16 +106,7 @@ internal object DownloadMissionRequestFactory {
     ): DownloadMissionRequest {
         if (DownloadSourcePolicy.isHlsVideo(selectedStream)) {
             require(secondaryStream == null) { "Separate audio is not supported for HLS downloads" }
-            return DownloadMissionRequest(
-                urls = arrayOf(selectedStream.content),
-                kind = 'v',
-                threads = 1,
-                postprocessingName = Postprocessing.ALGORITHM_HLS_TO_MP4,
-                postprocessingArguments = null,
-                nearLength = 0,
-                recoveryInfo = arrayListOf(MissionRecoveryInfo(selectedStream)),
-                requestHeaders = DownloadRequestHeaders.capture(selectedStream)
-            )
+            return hlsRequest(selectedStream, 'v')
         }
         require(DownloadSourcePolicy.isProgressive(selectedStream)) { "Unsupported video delivery format" }
         if (secondaryStream == null) {
