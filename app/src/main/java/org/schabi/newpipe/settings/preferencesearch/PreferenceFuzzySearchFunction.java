@@ -2,17 +2,13 @@ package org.schabi.newpipe.settings.preferencesearch;
 
 import org.apache.commons.text.similarity.FuzzyScore;
 
-import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public class PreferenceFuzzySearchFunction
         implements PreferenceSearchConfiguration.PreferenceSearchFunction {
     private static final FuzzyScore FUZZY_SCORE = new FuzzyScore(Locale.ROOT);
-    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     @Override
     public Stream<PreferenceSearchItem> search(final Stream<PreferenceSearchItem> allAvailable,
@@ -32,8 +28,7 @@ public class PreferenceFuzzySearchFunction
     }
 
     private static String normalize(final String text) {
-        return WHITESPACE.matcher(MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
-                .replaceAll("").toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
+        return SettingsSearchText.normalize(text);
     }
 
     private static final class RankedItem {
