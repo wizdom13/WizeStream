@@ -29,6 +29,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,6 +164,45 @@ class ThumbnailFrameBindingTest {
         assertTrue(backend.requests.last().key.source.local)
         backend.requests.last().callback(null)
         assertArtwork()
+    }
+
+    @Test
+    fun privacyTransitionsRetireTheOldOwnerAndRejectLateResults() {
+        install()
+        advance()
+        val request = backend.requests.single()
+        IncognitoMode.setEnabled(controller.get(), true)
+        assertTrue(request.cancelled)
+        val placeholder = image.drawable
+        request.callback(bitmap())
+        assertSame(placeholder, image.drawable)
+        IncognitoMode.setEnabled(controller.get(), false)
+        advance()
+        assertEquals(1, backend.requests.size)
+        request.callback(bitmap())
+        install()
+        advance()
+        assertEquals(2, backend.requests.size)
+        assertFalse(backend.requests.last().key.privateSession)
+        assertTrue(request.key.privacyTicket != backend.requests.last().key.privacyTicket)
+    }
+
+    @Test
+    fun privateRowsKeepOrdinaryRemoteArtworkAndAllowLocalFrames() {
+        IncognitoMode.setEnabled(controller.get(), true)
+        install()
+        advance()
+        assertTrue(backend.requests.isEmpty())
+        assertArtwork()
+        install(ThumbnailFrameSource(-1, "file:///storage/emulated/0/Movies/video.mp4", true))
+        advance()
+        val local = backend.requests.single()
+        assertTrue(local.key.privateSession)
+        IncognitoMode.setEnabled(controller.get(), false)
+        assertTrue(local.cancelled)
+        val placeholder = image.drawable
+        local.callback(bitmap())
+        assertSame(placeholder, image.drawable)
     }
 
     private fun install(item: ThumbnailFrameSource = source) = ThumbnailFrameBinding(
