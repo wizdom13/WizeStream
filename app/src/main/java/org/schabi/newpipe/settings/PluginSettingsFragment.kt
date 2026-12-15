@@ -639,8 +639,11 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         actions += getString(R.string.plugin_updates_sources) to { sourceActions.showUpdateSources(plugin) }
         val serviceId = PluginManager.getInstalled(requireContext())
             .firstOrNull { it.pluginId == plugin.pluginId }
-            ?.let { installedPluginServiceId(plugin.pluginId) }
-        if (serviceId != null && PluginManager.getLoadedManifest(serviceId)?.let { it.settings.isNotEmpty() || it.login != null } == true) {
+            ?.let { installedPluginServiceId(plugin.pluginId) ?: PluginManager.isolatedServiceId(plugin.pluginId) }
+        if (serviceId != null && PluginManager.settingsManifest(serviceId)?.let {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || it.settings.isNotEmpty() || it.login != null
+            } == true
+        ) {
             actions += getString(R.string.settings) to {
                 parentFragmentManager.beginTransaction()
                     .replace(R.id.settings_fragment_holder, PluginServiceSettingsFragment.newInstance(serviceId))

@@ -176,6 +176,48 @@ class PluginPackageCompatibilityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 30)
+    fun isolatedStartupNeverRegistersThePluginInProcessEvenWithoutPermission() {
+        val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
+        val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
+        val bytes = assets.open("native-fixture.ppp").use { it.readBytes() }
+        PluginManager.installDownloaded(context, NATIVE_REPOSITORY, entry, bytes)
+        val installed = PluginManager.getInstalled(context).single()
+        val profile = ProfileManager.getActiveProfileId(context)
+        val input = PluginSandboxInstalledInput.read(context, installed)
+        val permissions = PluginSandboxPermissions.parse(input.manifest, input.manifestText)
+        val grants = PluginSandboxGrantStore(context)
+        val previous = grants.read(installed, profile, permissions)
+        val serviceId = PluginManager.serviceIdFor(input.manifest)
+        try {
+            grants.revoke(installed, profile)
+            val state = context.getSharedPreferences("plugins", Context.MODE_PRIVATE)
+            assertTrue(state.edit().putBoolean("isolated.${entry.pluginId}", true).commit())
+            PluginManager.loadInstalledPlugins(context)
+            assertEquals(serviceId, requireNotNull(PluginManager.isolatedServiceId(entry.pluginId)))
+            assertFalse(PluginManager.isLoaded(entry.pluginId))
+            assertNull(ServiceList.getById(serviceId))
+            assertThrows(IllegalArgumentException::class.java) {
+                PluginSandboxHostSession.open(context, entry.pluginId).close()
+            }
+            grants.save(installed, profile, permissions, PluginSandboxPermissions.Grant(emptySet(), emptySet(), false))
+            PluginSandboxHostSession.open(context, entry.pluginId).use { session ->
+                assertTrue(session.isCurrent())
+                val retired = java.util.concurrent.CountDownLatch(1)
+                session.onRetirement { retired.countDown() }
+                grants.revoke(installed, profile)
+                assertTrue(retired.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(session.isClosed)
+            }
+            PluginManager.setIsolation(context, entry.pluginId, false)
+            assertTrue(PluginManager.isRestartRequired(context))
+            assertNull(ServiceList.getById(serviceId))
+        } finally {
+            if (previous == null) grants.revoke(installed, profile) else grants.save(installed, profile, permissions, previous)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
     fun installedIsolatedSessionRetiresOnSavedProxySelectionChange() {
         val catalog = assets.open("native-fixture-index.json").bufferedReader().use { it.readText() }
         val entry = PluginRepository.parse(NATIVE_REPOSITORY, catalog).plugins.single()
@@ -1151,7 +1193,7 @@ class PluginPackageCompatibilityTest {
         private const val LEGACY_CHANNEL_URL = "$LEGACY_BASE_URL/channel/fixture"
         private const val NATIVE_CHANNEL_URL = "$NATIVE_BASE_URL/channel/fixture"
         private const val HLS_URL = "https://media.example.invalid/live/720p.m3u8"
-        private val MAP_FIELDS = listOf("loaded", "loadedPackageHashes", "icons", "loadErrors")
+        private val MAP_FIELDS = listOf("loaded", "isolated", "loadedPackageHashes", "icons", "loadErrors")
 
         private fun field(name: String): Field = PluginManager::class.java.getDeclaredField(name).apply { isAccessible = true }
 

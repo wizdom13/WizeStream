@@ -34,7 +34,7 @@ class PluginServiceSettingsFragment : BasePreferenceFragment() {
         screen.title = getString(R.string.plugins_title)
         preferenceScreen = screen
         val serviceId = requireArguments().getInt(ARG_SERVICE_ID)
-        val manifest = PluginManager.getLoadedManifest(serviceId)
+        val manifest = PluginManager.settingsManifest(serviceId)
         if (manifest == null) {
             screen.addPreference(
                 Preference(context).apply {
@@ -90,7 +90,44 @@ class PluginServiceSettingsFragment : BasePreferenceFragment() {
             screen.addPreference(preference)
         }
         manifest.login?.let(::addLoginPreferences)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) addSandboxPermissions(manifest.pluginId)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            addSandboxPermissions(manifest.pluginId)
+            addIsolationControls(manifest.pluginId)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
+    private fun addIsolationControls(pluginId: String) {
+        val context = requireContext()
+        if (org.schabi.newpipe.profiles.KidsMode.isEnabled(context)) return
+        preferenceScreen.addPreference(
+            SwitchPreferenceCompat(context).apply {
+                setTitle(R.string.plugin_isolation)
+                setSummary(R.string.plugin_isolation_summary)
+                isIconSpaceReserved = false
+                isPersistent = false
+                isChecked = PluginManager.wantsIsolation(context, pluginId)
+                setOnPreferenceChangeListener { _, value ->
+                    if (!canChange()) return@setOnPreferenceChangeListener false
+                    val saved = runCatching { PluginManager.setIsolation(context, pluginId, value as Boolean) }.isSuccess
+                    if (saved) showRestartHint() else Toast.makeText(context, R.string.plugin_sandbox_permissions_failed, Toast.LENGTH_LONG).show()
+                    saved
+                }
+            }
+        )
+        if (PluginManager.isolatedServiceId(pluginId) == null) return
+        preferenceScreen.addPreference(
+            Preference(context).apply {
+                setTitle(R.string.plugin_isolated_browser)
+                isIconSpaceReserved = false
+                setOnPreferenceClickListener {
+                    if (canChange() && PluginManager.wantsIsolation(context, pluginId)) {
+                        IsolatedPluginBrowser.show(this@PluginServiceSettingsFragment, pluginId)
+                    }
+                    true
+                }
+            }
+        )
     }
 
     private fun addSandboxPermissions(pluginId: String) {
