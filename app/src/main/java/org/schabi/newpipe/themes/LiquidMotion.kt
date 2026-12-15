@@ -83,9 +83,41 @@ object LiquidMotion {
 
     @JvmStatic
     fun bindPageTransitions(pager: ViewPager) {
-        if (currentPlan(pager.context) == null) return
-        pager.setPageTransformer(false) { page, position ->
-            page.alpha = pageAlpha(position)
+        if (currentPlan(pager.context) == null) {
+            clearPageTransitions(pager)
+            return
+        }
+        if (pager.getTag(R.id.liquid_page_motion) != null) return
+        val motion = PageMotion()
+        pager.setTag(R.id.liquid_page_motion, motion)
+        pager.setPageTransformer(false, motion)
+    }
+
+    @JvmStatic
+    fun clearPageTransitions(pager: ViewPager) {
+        val motion = pager.getTag(R.id.liquid_page_motion) as? PageMotion ?: return
+        pager.setPageTransformer(false, null)
+        pager.setTag(R.id.liquid_page_motion, null)
+        motion.restore()
+    }
+
+    internal class PageMotion : ViewPager.PageTransformer {
+        private class Alpha(var original: Float, var applied: Float)
+
+        private val pages = java.util.WeakHashMap<View, Alpha>()
+
+        override fun transformPage(page: View, position: Float) {
+            val state = pages.getOrPut(page) { Alpha(page.alpha, page.alpha) }
+            if (page.alpha != state.applied) state.original = page.alpha
+            state.applied = state.original * pageAlpha(position)
+            page.alpha = state.applied
+        }
+
+        fun restore() {
+            for ((page, state) in pages) {
+                if (page.alpha == state.applied) page.alpha = state.original
+            }
+            pages.clear()
         }
     }
 
