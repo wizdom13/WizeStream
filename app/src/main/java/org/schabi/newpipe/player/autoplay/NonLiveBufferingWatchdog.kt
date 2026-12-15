@@ -108,8 +108,10 @@ internal class BufferingProgress(
 ) {
     fun stalled(newPosition: Long, newBuffered: Long, now: Long): Boolean {
         if (newPosition > position || newBuffered > buffered) progressAt = now
-        position = newPosition
-        buffered = newBuffered
+        // A renderer may repeatedly discard and refill the same range. Only a new
+        // high-water mark counts until a seek or item change starts a fresh watch.
+        position = maxOf(position, newPosition)
+        buffered = maxOf(buffered, newBuffered)
         return now - progressAt >= TIMEOUT_MILLIS
     }
 
