@@ -5,12 +5,15 @@
 package org.schabi.newpipe.player.ui
 
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,6 +29,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.lang.reflect.Proxy
 import java.util.Locale
 import org.hamcrest.Description
 import org.hamcrest.TypeSafeMatcher
@@ -40,6 +44,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding
 import org.schabi.newpipe.databinding.PlayerBinding
+import org.schabi.newpipe.player.event.PlayerServiceEventListener
 import org.schabi.newpipe.settings.preferencesearch.SettingsSearchIndex
 
 @RunWith(AndroidJUnit4::class)
@@ -69,6 +74,72 @@ class PlayerActionVisibilityViewsTest {
             oldOrder?.let { putString(orderKey, it) } ?: remove(orderKey)
             oldBottom?.let { putBoolean(bottomKey, it) } ?: remove(bottomKey)
         }.commit()
+    }
+
+    @Test
+    fun landscapeCompletionKeepsReplayControlsInsideFullscreenPlayer() {
+        preferences.edit().putBoolean(bottomKey, false).commit()
+        withCaptionPlayer { scenario, player ->
+            val transitions = mutableListOf<Boolean>()
+            val listener = Proxy.newProxyInstance(
+                PlayerServiceEventListener::class.java.classLoader,
+                arrayOf(PlayerServiceEventListener::class.java)
+            ) { _, method, args ->
+                if (method.name == "onFullscreenStateChanged") transitions.add(args!![0] as Boolean)
+                if (method.returnType == Boolean::class.javaPrimitiveType) false else null
+            } as PlayerServiceEventListener
+            lateinit var binding: PlayerBinding
+            lateinit var ui: MainPlayerUi
+            scenario.onActivity { activity ->
+                val landscape = Configuration(activity.resources.configuration).apply {
+                    orientation = Configuration.ORIENTATION_LANDSCAPE
+                    screenWidthDp = 780
+                    screenHeightDp = 360
+                }
+                val themed = ContextThemeWrapper(activity.createConfigurationContext(landscape), R.style.DarkTheme)
+                binding = PlayerBinding.inflate(LayoutInflater.from(themed))
+                activity.setContentView(binding.root)
+                val selector = DefaultTrackSelector(themed)
+                player.setExoPlayerForLifecycle(ExoPlayer.Builder(themed).setTrackSelector(selector).build())
+                player.setTrackSelectorForLifecycle(selector)
+                player.setFragmentListener(listener)
+                ui = MainPlayerUi(player, binding)
+                player.UIs().addAndPrepare(ui)
+                ui.setFullscreen(true)
+                assertTrue(ui.isFullscreen)
+                transitions.clear()
+                binding.playbackSeekBar.max = 60_000
+                binding.playbackSeekBar.progress = 59_000
+                ui.onCompleted()
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity {
+                val root = binding.root
+                val density = root.resources.displayMetrics.density
+                val width = (780 * density).toInt()
+                val height = (360 * density).toInt()
+                root.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                )
+                root.layout(0, 0, width, height)
+                assertTrue(ui.isFullscreen)
+                assertFalse(transitions.contains(false))
+                assertEquals(0, binding.playbackControlRoot.paddingTop)
+                assertEquals(0, binding.playbackControlRoot.paddingBottom)
+                val viewport = Rect(0, 0, width, height)
+                for (view in listOf<View>(binding.playbackSeekBar, binding.playbackCurrentTime, binding.screenRotationButton)) {
+                    val bounds = Rect(0, 0, view.width, view.height)
+                    root.offsetDescendantRectToMyCoords(view, bounds)
+                    assertEquals(View.VISIBLE, view.visibility)
+                    assertTrue("Replay control outside the player: $bounds", !bounds.isEmpty && viewport.contains(bounds))
+                }
+                ui.setFullscreen(false)
+                assertFalse(ui.isFullscreen)
+                assertEquals(listOf(false), transitions)
+                player.removeFragmentListener(listener)
+            }
+        }
     }
 
     @Test
