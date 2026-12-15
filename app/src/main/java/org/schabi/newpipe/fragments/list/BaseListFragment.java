@@ -1,5 +1,6 @@
 package org.schabi.newpipe.fragments.list;
 
+import org.schabi.newpipe.local.history.ScreenStateSession;
 import org.schabi.newpipe.recommendations.LocalRecommendations;
 
 import static org.schabi.newpipe.ktx.ViewUtils.animate;
@@ -65,6 +66,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         implements ListViewContract<I, N>, StateSaver.WriteRead,
         SharedPreferences.OnSharedPreferenceChangeListener {
     private static final int LIST_MODE_UPDATE_FLAG = 0x32;
+    private ScreenStateSession screenStateSession;
     protected org.schabi.newpipe.util.SavedState savedState;
 
     private boolean useDefaultStateSaving = true;
@@ -98,6 +100,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
 
     @Override
     public void onCreate(final Bundle savedInstanceState) {
+        screenStateSession = new ScreenStateSession(requireContext());
         super.onCreate(savedInstanceState);
         setHasOptionsMenu(true);
         PreferenceManager.getDefaultSharedPreferences(activity)
@@ -220,8 +223,8 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     public void onSaveInstanceState(@NonNull final Bundle bundle) {
         super.onSaveInstanceState(bundle);
         if (useDefaultStateSaving && shouldPersistScreenContent()) {
-            savedState = StateSaver
-                    .tryToSave(activity.isChangingConfigurations(), savedState, bundle, this);
+            savedState = screenStateSession
+                    .save(activity.isChangingConfigurations(), savedState, bundle, this);
         }
     }
 
@@ -229,7 +232,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     protected void onRestoreInstanceState(@NonNull final Bundle bundle) {
         super.onRestoreInstanceState(bundle);
         if (useDefaultStateSaving) {
-            savedState = StateSaver.tryToRestore(bundle, this);
+            savedState = screenStateSession.restore(bundle, this);
         }
     }
 

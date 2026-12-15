@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentManager;
 
 import org.schabi.newpipe.NewPipeDatabase;
 import org.schabi.newpipe.database.stream.model.StreamEntity;
+import org.schabi.newpipe.local.history.ScreenStateSession;
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.profiles.ProfileManager;
@@ -35,6 +36,7 @@ public abstract class PlaylistDialog extends DialogFragment implements StateSave
 
     private List<StreamEntity> streamEntities;
 
+    private ScreenStateSession screenStateSession;
     private org.schabi.newpipe.util.SavedState savedState;
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -43,8 +45,9 @@ public abstract class PlaylistDialog extends DialogFragment implements StateSave
 
     @Override
     public void onCreate(@Nullable final Bundle savedInstanceState) {
+        screenStateSession = new ScreenStateSession(requireContext());
         super.onCreate(savedInstanceState);
-        savedState = StateSaver.tryToRestore(savedInstanceState, this);
+        savedState = screenStateSession.restore(savedInstanceState, this);
     }
 
     @Override
@@ -102,7 +105,7 @@ public abstract class PlaylistDialog extends DialogFragment implements StateSave
     public void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
         if (getActivity() != null) {
-            savedState = StateSaver.tryToSave(getActivity().isChangingConfigurations(),
+            savedState = screenStateSession.save(getActivity().isChangingConfigurations(),
                     savedState, outState, this);
         }
     }

@@ -66,6 +66,11 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
     public void onViewCreated(@NonNull final View view, @Nullable final Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (getStreamEntities() == null || getStreamEntities().isEmpty()) {
+            dismissAllowingStateLoss();
+            return;
+        }
+
         final LocalPlaylistManager playlistManager =
                 new LocalPlaylistManager(NewPipeDatabase.getInstance(requireContext()),
                         ProfileManager.getActiveProfileId(requireContext()));
