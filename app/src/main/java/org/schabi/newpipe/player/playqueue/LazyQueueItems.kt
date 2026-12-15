@@ -43,6 +43,16 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             ?: checkNotNull(seed).identity()
 
         @Synchronized
+        fun remoteUrlForService(serviceId: Int): String? {
+            val current = item
+            return if (current != null) {
+                remoteItemUrl(current, serviceId)
+            } else {
+                checkNotNull(seed).remoteUrlForService(serviceId)
+            }
+        }
+
+        @Synchronized
         fun holds(value: PlayQueueItem): Boolean = item === value
 
         @Synchronized
@@ -243,27 +253,32 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             else -> null
         }
 
-        /** Inspect compact identities without materializing dormant history queue items. */
+        private fun remoteItemUrl(item: PlayQueueItem, serviceId: Int): String? = if (
+            item.sourceType == PlayQueueItem.SourceType.REMOTE &&
+            (serviceId < 0 || item.serviceId == serviceId)
+        ) {
+            item.url
+        } else {
+            null
+        }
+
+        /** Inspect remote URLs without hydrating slots or allocating stream identities. */
         @JvmStatic
         fun matchingRemoteUrls(items: List<PlayQueueItem>, serviceId: Int, urls: Set<String>): Set<String> {
             if (urls.isEmpty()) return emptySet()
             val result = HashSet<String>()
-            fun include(identity: QueueStreamIdentity) {
-                if (identity.source == PlayQueueItem.SourceType.REMOTE &&
-                    (serviceId < 0 || identity.serviceId == serviceId) && identity.url in urls
-                ) {
-                    result.add(identity.url)
-                }
+            fun include(url: String?) {
+                if (url != null && url in urls) result.add(url)
             }
             val lazy = lazyItems(items)
             if (lazy != null) {
                 for (slot in lazy.slots) {
-                    include(slot.identity())
+                    include(slot.remoteUrlForService(serviceId))
                     if (result.size == urls.size) break
                 }
             } else {
                 for (item in items) {
-                    include(QueueStreamIdentity.from(item))
+                    include(remoteItemUrl(item, serviceId))
                     if (result.size == urls.size) break
                 }
             }
