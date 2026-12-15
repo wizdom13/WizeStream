@@ -27,7 +27,8 @@ trap collect_previews EXIT
 # Stream progress before a disconnected emulator can make its saved logs unavailable.
 # Include native fatal signals and debugger backtraces, not only Java test progress.
 adb logcat -b main -b system -b crash -v threadtime -s \
-    TestRunner AndroidRuntime HistoryLoadingBenchmark HistoryNavigationBenchmark RealtimeTranslationPerf:I \
+    TestRunner AndroidRuntime HistoryLoadingBenchmark HistoryNavigationBenchmark HistoryDiskStateStress:I \
+    RealtimeTranslationPerf:I \
     libc:F DEBUG:I crash_dump32:I crash_dump64:I tombstoned:I &
 LOGCAT_PID=$!
 # Leave time for logs and reports before the enclosing CI job expires.
