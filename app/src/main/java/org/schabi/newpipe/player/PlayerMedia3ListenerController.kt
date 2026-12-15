@@ -146,7 +146,9 @@ internal class PlayerMedia3ListenerController(
         // The initial masking timeline is not a user selection. In particular it can report
         // the first window before the selected learning lesson has been synchronized.
         if (queue != null && !learningQueueStart.acceptsIndex(queue, newPosition.mediaItemIndex)) return
-        errorController.onPositionDiscontinuity()
+        errorController.onPositionDiscontinuity(
+            sameItemSeek = reason == Media3Player.DISCONTINUITY_REASON_SEEK && newPosition.mediaItemIndex == oldPosition.mediaItemIndex
+        )
         if (queue == null) return
         sponsorBlockController.onPositionDiscontinuity(
             reason == Media3Player.DISCONTINUITY_REASON_SEEK,
