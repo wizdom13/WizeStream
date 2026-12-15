@@ -28,10 +28,15 @@ device/test profile, no configured proxies, Require VPN, incognito or Invidious,
 and a controlled nonredirecting HTTPS host on port 443 offering HTTP/3. Do not
 use an account URL, a signed CDN URL or a private user media identifier.
 
-The fixture must serve bytes 0 through 127 in increasing order (raw bytes, not
-text), support Range and HEAD, and reject unexpected redirects. The test reads
-64 bytes starting at byte 32. Set nativeHttp3RequireQuic=true to require an
-HTTP/3 or QUIC result for the HEAD, not merely an HTTP/2 fallback. Example:
+The fixture must serve exactly 128 raw bytes in increasing order, support HEAD
+and return status 206 with `Content-Range: bytes 32-95/128` for the test range.
+Use a direct, nonredirecting controlled server. On each range response, have
+the TLS endpoint set one `X-WizeStream-Protocol` header to the actual protocol
+of that request (`h3`, `h2` or `http/1.1`). Never hard-code the value or
+reuse cached responses. Strict mode requires HTTP/3 on the range and a QUIC
+HEAD. It also checks the same bytes with a fresh QUIC-disabled engine using
+HTTP/2 or HTTP/1.1. Missing protocol evidence in exploratory mode is logged
+as unknown. Run strict mode with the following command.
 
 ```sh
 ./gradlew :app:connectedDebugAndroidTest \\
@@ -55,8 +60,8 @@ device results have been collected.
 - Qualify cache and incognito behavior, Android extension/API support and
   failure handling. Do not replay requests automatically after media bytes
   have been consumed.
-- Measure the negotiated protocol on the actual media request and compare
-  controlled matched playback workloads, buffering, reconnects and CPU/memory.
+- Verify the range response protocol against the controlled endpoint's logs.
+  Compare matched playback workloads, buffering, reconnects and CPU/memory.
 
 This candidate does not enable HTTP/3 for normal WizeStream playback. The
 production networking switch remains outstanding until these checks pass.

@@ -25,7 +25,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -70,10 +72,46 @@ class NativeHttp3MediaQualificationTest {
         )
         assumeTrue("Native transport qualification requires an unprotected disposable test route", routeAllowed(uri))
         val executor = Executors.newSingleThreadExecutor()
-        val engine = newEngine(uri.host)
+        val strict = args.getString("nativeHttp3RequireQuic") == "true"
+        val ticket = IncognitoMode.capturePublicSession(context)
+        check(ticket >= 0)
         try {
-            // Media3 does not expose the negotiated protocol. A separate HEAD on the same
-            // controlled origin records it; this is not proof of the subsequent range protocol.
+            compareRange(uri, executor, ticket, quic = true, strict = strict)
+            compareRange(uri, executor, ticket, quic = false, strict = strict)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun strictRangeEvidenceRequiresAnUnambiguousMatchingTransport() {
+        val protocol = "X-WizeStream-Protocol"
+        assertEquals("h3", rangeProtocol(mapOf(protocol.lowercase() to listOf("h3")), quic = true, strict = true))
+        assertEquals("h2", rangeProtocol(mapOf(protocol to listOf("h2")), quic = false, strict = true))
+        assertThrows(IllegalStateException::class.java) { rangeProtocol(emptyMap(), quic = true, strict = true) }
+        for (values in listOf(listOf("h2"), listOf("h3", "h2"), listOf("h3-invalid"))) {
+            assertThrows(IllegalStateException::class.java) { rangeProtocol(mapOf(protocol to values), quic = true, strict = true) }
+        }
+        assertThrows(IllegalStateException::class.java) {
+            rangeProtocol(mapOf(protocol to listOf("h3")), quic = false, strict = true)
+        }
+    }
+
+    private fun rangeProtocol(headers: Map<String, List<String>>, quic: Boolean, strict: Boolean): String {
+        val matches = headers.entries.filter { it.key.equals("X-WizeStream-Protocol", ignoreCase = true) }
+        if (!strict && matches.isEmpty()) return "unknown"
+        val protocol = matches.singleOrNull()?.value?.singleOrNull()
+        check(protocol == "h3" || protocol == "h2" || protocol == "http/1.1") { "Missing or ambiguous range protocol" }
+        if (!quic || strict) check((protocol == "h3") == quic) { "Unexpected range protocol" }
+        return requireNotNull(protocol)
+    }
+
+    @RequiresApi(34)
+    private fun compareRange(uri: URI, executor: java.util.concurrent.Executor, ticket: Long, quic: Boolean, strict: Boolean) {
+        fun requireRoute() = check(IncognitoMode.isPublicSessionCurrent(context, ticket) && routeAllowed(uri))
+        requireRoute()
+        val engine = newEngine(uri.host, quic)
+        try {
             val negotiated = probeProtocol(engine, executor, uri)
             val factory = HttpEngineDataSource.Factory(engine, executor)
                 .setConnectionTimeoutMs(5_000)
@@ -81,28 +119,34 @@ class NativeHttp3MediaQualificationTest {
             val source = factory.createDataSource()
             val bytes = ByteArray(64)
             val start = SystemClock.elapsedRealtime()
+            val protocol: String
             try {
-                check(routeAllowed(uri))
-                source.open(DataSpec.Builder().setUri(raw).setPosition(32).setLength(bytes.size.toLong()).build())
+                requireRoute()
+                source.open(DataSpec.Builder().setUri(uri.toString()).setPosition(32).setLength(bytes.size.toLong()).build())
+                assertEquals(uri.toString(), source.uri?.toString())
+                assertEquals(206, source.responseCode)
+                val headers = source.responseHeaders
+                val range = headers.entries.single { it.key.equals("Content-Range", ignoreCase = true) }.value.single()
+                assertEquals("bytes 32-95/128", range)
+                protocol = rangeProtocol(headers, quic, strict)
                 var count = 0
                 while (count < bytes.size) {
-                    check(routeAllowed(uri))
+                    requireRoute()
                     val read = source.read(bytes, count, bytes.size - count)
                     check(read != C.RESULT_END_OF_INPUT && read > 0)
                     count += read
                 }
-                check(routeAllowed(uri))
+                requireRoute()
                 assertArrayEquals(ByteArray(64) { (it + 32).toByte() }, bytes)
             } finally {
                 source.close()
             }
-            android.util.Log.i("NativeHttp3Qualification", "HEAD protocol=$negotiated rangeMillis=${SystemClock.elapsedRealtime() - start}")
-            if (args.getString("nativeHttp3RequireQuic") == "true") {
+            android.util.Log.i("NativeHttp3Qualification", "quic=$quic head=$negotiated range=$protocol rangeMillis=${SystemClock.elapsedRealtime() - start}")
+            if (quic && strict) {
                 assertTrue("HEAD did not negotiate HTTP/3", negotiated.startsWith("h3") || negotiated.startsWith("quic"))
             }
         } finally {
             engine.shutdown()
-            executor.shutdownNow()
         }
     }
 
@@ -118,11 +162,11 @@ class NativeHttp3MediaQualificationTest {
     }
 
     @RequiresApi(34)
-    private fun newEngine(host: String? = null): HttpEngine = HttpEngine.Builder(context)
-        .setEnableQuic(true)
+    private fun newEngine(host: String? = null, quic: Boolean = true): HttpEngine = HttpEngine.Builder(context)
+        .setEnableQuic(quic)
         .setEnableHttp2(true)
         .setEnableHttpCache(HttpEngine.Builder.HTTP_CACHE_DISABLED, 0)
-        .apply { if (host != null) addQuicHint(host, 443, 443) }
+        .apply { if (quic && host != null) addQuicHint(host, 443, 443) }
         .build()
 
     @RequiresApi(34)
