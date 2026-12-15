@@ -41,8 +41,7 @@ import org.schabi.newpipe.profiles.ProfileManager
 
 /**
  * Host-side installed package connection. No fallback to the in-process loader.
- * Not yet selected by PluginManager: callers need independently approved origins and
- * qualified extractor adapters before exposing this path to users.
+ * Used by the opt-in isolated browser. Callers need independently approved origins.
  */
 @RequiresApi(Build.VERSION_CODES.R)
 internal class PluginSandboxHostSession private constructor(
@@ -53,6 +52,7 @@ internal class PluginSandboxHostSession private constructor(
 ) : AutoCloseable {
     private val transactions = PluginSandboxCalls()
     private val closed = AtomicBoolean()
+    internal val isClosed: Boolean get() = closed.get()
     private val bound = AtomicBoolean()
     private val connected = CountDownLatch(1)
     private val remote = AtomicReference<IBinder?>()
@@ -272,6 +272,13 @@ internal class PluginSandboxHostSession private constructor(
         if (bound.compareAndSet(true, false)) runCatching { app.unbindService(connection) }
     }
 
+    private val retirement = AtomicReference<(() -> Unit)?>(null)
+
+    internal fun onRetirement(action: () -> Unit) {
+        check(retirement.compareAndSet(null, action))
+        if (closed.get()) retirement.getAndSet(null)?.invoke()
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         transactions.retire()
@@ -288,6 +295,7 @@ internal class PluginSandboxHostSession private constructor(
             pluginPreferences.unregisterOnSharedPreferenceChangeListener(installedListener)
         }
         unbind()
+        retirement.getAndSet(null)?.invoke()
     }
 
     companion object {

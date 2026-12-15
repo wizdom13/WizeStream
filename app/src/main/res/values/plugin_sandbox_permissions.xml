@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="plugin_sandbox_permissions">Review isolated plugin permissions</string>
-    <string name="plugin_sandbox_permissions_preview">Preview only: approve access for the isolated runtime. This does not enable isolation for the currently loaded plugin. Approved setting values may be sensitive; approve only those you intend to share.</string>
+    <string name="plugin_sandbox_permissions_preview">Approve only the network origins and saved settings you want to share with this package in the current profile. Changing permissions ends active isolated sessions.</string>
+    <string name="plugin_isolation">Run in an isolated process</string>
+    <string name="plugin_isolation_summary">Experimental. After restart, use this plugin from its settings on all profiles. Review permissions separately in each profile. Turning this off restores in-app execution after restart.</string>
+    <string name="plugin_isolated_browser">Browse isolated plugin</string>
+    <string name="plugin_isolated_search">Search</string>
+    <string name="plugin_isolated_kiosk">Kiosk ID</string>
+    <string name="plugin_isolated_more">Next page</string>
+    <string name="plugin_isolated_unavailable">Unable to open this content. Check plugin permissions and network access. Isolated browsing is unavailable in incognito or Kids Mode.</string>
     <string name="plugin_sandbox_network_origin">Network: %1$s</string>
     <string name="plugin_sandbox_preference_key">Read saved setting: %1$s</string>
     <string name="plugin_sandbox_login_origin">Allow saved login at %1$s (when supported)</string>
