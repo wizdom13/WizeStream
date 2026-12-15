@@ -77,6 +77,7 @@ object PluginManager {
     )
 
     private val loaded = ConcurrentHashMap<Int, PluginManifest>()
+    private val isolated = ConcurrentHashMap<Int, PluginManifest>()
     private val loadedPackageHashes = ConcurrentHashMap<String, String>()
     private val icons = ConcurrentHashMap<Int, Bitmap>()
     private val classLoaders = CopyOnWriteArrayList<Pair<PluginManifest, ClassLoader>>()
@@ -127,10 +128,11 @@ object PluginManager {
     fun requiresProfileRestart(context: Context): Boolean = PluginInstallPolicy.needsProfileRestart(
         loadedProfileId,
         ProfileManager.getActiveProfileId(context),
-        loaded.isNotEmpty()
+        loaded.isNotEmpty() || isolated.isNotEmpty()
     )
 
     fun isRestartRequired(context: Context): Boolean = requiresProfileRestart(context) ||
+        (loaded.values + isolated.values).any { wantsIsolation(context, it.pluginId) != isolated.containsKey(serviceIdFor(it)) } ||
         PluginInstallPolicy.needsPackageRestart(
             isEnabled(context),
             getInstalled(context).associate { it.pluginId to it.sha256 },
@@ -439,7 +441,15 @@ object PluginManager {
         if (!PluginPackage.hasDex(file)) throw PluginException("Package has no Android code")
         if (!file.setReadOnly()) throw IOException("Cannot protect plugin package")
         val id = serviceIdFor(manifest)
-        if (ServiceList.getById(id) != null) throw PluginException("Service id is already registered")
+        if (ServiceList.getById(id) != null || isolated.containsKey(id)) throw PluginException("Service id is already registered")
+        if (wantsIsolation(context, plugin.pluginId)) {
+            // Preserve isolation across upgrades and revoked grants. Only the broker may
+            // execute this package, and only after checking the active profile's authorization.
+            isolated[id] = manifest
+            loadedPackageHashes[plugin.pluginId] = plugin.sha256
+            loadedFiles.add(plugin.fileName)
+            return
+        }
         val optimized = codeCacheDir(context, plugin.pluginId).apply { mkdirs() }
         val parent = if (manifest.host == WizeStreamPluginApi.HOST) {
             javaClass.classLoader
@@ -491,6 +501,20 @@ object PluginManager {
     }
 
     @JvmStatic fun getLoadedManifest(serviceId: Int): PluginManifest? = loaded[serviceId]
+
+    internal fun settingsManifest(serviceId: Int): PluginManifest? = loaded[serviceId] ?: isolated[serviceId]
+
+    internal fun isolatedServiceId(pluginId: String): Int? = isolated.entries.firstOrNull { it.value.pluginId == pluginId }?.key
+
+    internal fun wantsIsolation(context: Context, pluginId: String): Boolean = state(context).getBoolean("isolated.$pluginId", false)
+
+    internal fun setIsolation(context: Context, pluginId: String, enabled: Boolean) = synchronized(mutationLock) {
+        requireManagementAccess(context)
+        require(!KidsMode.isEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        val plugin = getInstalled(context).single { it.pluginId == pluginId }
+        check(loadedPackageHashes[pluginId] == plugin.sha256)
+        check(state(context).edit().putBoolean("isolated.$pluginId", enabled).commit())
+    }
 
     @JvmStatic fun isPluginService(service: StreamingService): Boolean = loaded.containsKey(service.serviceId)
     fun getLoadedManifests(): List<PluginManifest> = loaded.values.toList()

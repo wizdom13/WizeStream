@@ -14,7 +14,9 @@ Origins are exact HTTPS origins on port 443, without paths, wildcards or credent
 
 A separately approved login grant permits only the cookie named by the signed login declaration to be sent by the host to the declared exact login origin. Duplicate or malformed cookies are rejected. Cookies are never serialized into the isolated runtime, and no redirect, challenge-based authentication or plugin-supplied credential header is allowed. A changed login invalidates the runtime session. Other cookie names and origins are not authorized by this grant.
 
-The plugin settings permission review is a preview. It does not switch installed plugins from the existing in-process implementation. Do not interpret it as a security guarantee before production registration and media routing are qualified.
+On Android 11 and later, open the installed plugin’s settings, review the permissions, enable experimental isolation and restart. The selection applies to that plugin across profiles. Each profile must grant its own permissions. At startup a selected package is kept out of the app class loader and the normal service registry, even if a grant is missing. To return to ordinary in-process execution, disable isolation and restart.
+
+Use **Browse isolated plugin** in the plugin’s settings to search, enter a kiosk ID, open channels and playlists, advance pages and play supported media. Leaving this screen ends playback. This preview excludes background playback, downloads, casting and integration with the main player. Existing installations retain their execution mode until explicitly changed. Real-device compatibility testing is outstanding.
 
 ## Candidate media transport
 
