@@ -31,13 +31,10 @@ import androidx.core.os.BundleCompat;
 
 import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.MainActivity;
-import org.schabi.newpipe.player.playqueue.LazyQueueItems;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.util.LinkedList;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -244,18 +241,19 @@ public final class StateSaver {
             if (file.exists() && file.length() > 0) {
                 // If the file already exists, just return it
                 return new SavedState(prefixFileName, file.getAbsolutePath());
-            } else {
-                // Delete any file that contains the prefix
-                final File[] files = cacheDir.listFiles((dir, name) ->
-                        name.contains(prefixFileName));
-                for (final File fileToDelete : files) {
-                    fileToDelete.delete();
-                }
             }
 
-            try (FileOutputStream fileOutputStream = new FileOutputStream(file);
-                 ObjectOutputStream outputStream = new ObjectOutputStream(fileOutputStream)) {
-                LazyQueueItems.writeForStateCache(outputStream, savedObjects);
+            StateCacheFile.write(file, savedObjects);
+
+            // Keep the previous state until its replacement has been fully written.
+            final File[] files = cacheDir.listFiles((dir, name) ->
+                    name.contains(prefixFileName));
+            if (files != null) {
+                for (final File fileToDelete : files) {
+                    if (!file.equals(fileToDelete) && fileToDelete.isFile()) {
+                        fileToDelete.delete();
+                    }
+                }
             }
 
             return new SavedState(prefixFileName, file.getAbsolutePath());
