@@ -35,6 +35,7 @@ internal object DownloadStreamCatalogFactory {
     @JvmStatic
     fun create(context: Context, info: StreamInfo): DownloadStreamCatalog {
         val audioStreams = info.audioStreams.filter(DownloadSourcePolicy::isProgressive)
+            .ifEmpty { DownloadSourcePolicy.hlsAudioFallback(info) }
         val groupedAudioStreams = ArrayList(
             ListHelper.getGroupedAudioStreams(context, audioStreams)
         )

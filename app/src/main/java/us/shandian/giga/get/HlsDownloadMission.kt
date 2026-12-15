@@ -42,7 +42,7 @@ open class HlsDownloadMission(urls: Array<String>, storage: StoredFileHelper, ki
     @Transient private var lastProgressWrite = 0L
 
     init {
-        require(urls.size == 1 && kind == 'v') { "HLS missions require one video playlist." }
+        require(urls.size == 1 && (kind == 'v' || kind == 'a')) { "HLS missions require one media playlist." }
     }
 
     @Synchronized
@@ -145,7 +145,8 @@ open class HlsDownloadMission(urls: Array<String>, storage: StoredFileHelper, ki
                 urls[0],
                 headers,
                 HlsDownloadPreparation.desiredHeight(recoveryInfo?.firstOrNull()?.desired),
-                transport
+                transport,
+                audioOnly = kind == 'a'
             ).also {
                 synchronized(this) {
                     if (!isCurrent()) throw InterruptedIOException("The HLS download was cancelled.")

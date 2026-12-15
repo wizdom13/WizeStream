@@ -30,6 +30,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.extractor.MediaFormat as SourceFormat
 
 /** Real platform muxing/readback with generated color/tone media; no external service is used. */
 class HlsMp4ExporterTest {
@@ -139,6 +140,39 @@ class HlsMp4ExporterTest {
         }
     }
 
+    @Test(timeout = 60_000)
+    fun audioOnlyFmp4ExportsOneAacTrackWithoutNetwork() {
+        Fixture().use { fixture ->
+            val plan = fixture.download("fmp4/audio.m3u8", audioOnly = true)
+            HlsAudioExporter.export(context, plan, fixture.output, SourceFormat.M4A) { false }
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(fixture.output.path)
+                assertEquals(1, extractor.trackCount)
+                assertEquals("audio/mp4a-latm", extractor.getTrackFormat(0).getString(MediaFormat.KEY_MIME))
+            } finally {
+                extractor.release()
+            }
+            assertEquals(0, fixture.network.attempts.get())
+            fixture.assertCacheReleased()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun packedAudioChecksTheDeclaredCodecAndRemovesMismatchedOutput() {
+        Fixture().use { fixture ->
+            val plan = fixture.download("packed/index.m3u8", audioOnly = true)
+            HlsAudioExporter.export(context, plan, fixture.output, SourceFormat.MP3) { false }
+            assertEquals(417L * 120, fixture.output.length())
+            assertThrows(IOException::class.java) {
+                HlsAudioExporter.export(context, plan, fixture.output, SourceFormat.OPUS) { false }
+            }
+            assertFalse(fixture.output.exists())
+            assertEquals(0, fixture.network.attempts.get())
+            fixture.assertCacheReleased()
+        }
+    }
+
     private fun assertValidMp4(file: File, hasAudio: Boolean = true) {
         assertTrue("Exported MP4 is empty", file.length() > 1024)
         val extractor = MediaExtractor()
@@ -195,6 +229,21 @@ class HlsMp4ExporterTest {
         val headers = mapOf("Referer" to "https://example.com/watch", "Origin" to "https://example.com")
         val loaded = CopyOnWriteArrayList<String>()
         private val files = buildMap {
+            val playlist = """
+                #EXTM3U
+                #EXT-X-TARGETDURATION:2
+                #EXTINF:1.567,
+                a.mp3
+                #EXTINF:1.567,
+                b.mp3
+                #EXT-X-ENDLIST
+            """.trimIndent().toByteArray()
+            put("packed/index.m3u8", playlist)
+            // MPEG-1 Layer III silence, 128 kbps, 44.1 kHz, no padding.
+            val frame = byteArrayOf(-1, -5, -112, 0) + ByteArray(413)
+            val segment = ByteArray(frame.size * 60) { frame[it % frame.size] }
+            put("packed/a.mp3", segment)
+            put("packed/b.mp3", segment)
             val encoded = instrumentation.context.assets.open("hls-downloads/avc-aac.zip.base64").use { it.readBytes() }
             ZipInputStream(ByteArrayInputStream(Base64.decode(encoded, Base64.DEFAULT))).use { zip ->
                 while (true) {
@@ -213,11 +262,11 @@ class HlsMp4ExporterTest {
             }
         }
 
-        fun download(path: String): HlsDownloadPlan {
+        fun download(path: String, audioOnly: Boolean = false): HlsDownloadPlan {
             val url = "http://127.0.0.1:${network.port}/$path?$SIGNED_QUERY"
             val cache = HlsDownloadCache.open(context, cacheId)
             try {
-                val plan = HlsDownloadPreparation.prepare(cache, cacheId, url, headers, upstreamFactory = upstream)
+                val plan = HlsDownloadPreparation.prepare(cache, cacheId, url, headers, upstreamFactory = upstream, audioOnly = audioOnly)
                 HlsDownloader.Factory(HlsDownloadCache.networkFactory(cache, upstream))
                     .create(plan.toMediaItem()).download { _, _, _ -> }
                 assertEquals(0, network.attempts.get())

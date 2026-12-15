@@ -37,13 +37,17 @@ import kotlin.math.max
 /** Remuxes completed private HLS input without a network upstream or an encoder. */
 object HlsMp4Exporter {
     fun export(context: Context, plan: HlsDownloadPlan, output: File, isCancelled: () -> Boolean = { false }) {
+        exportChecked(context, plan, output, false, isCancelled)
+    }
+
+    internal fun exportChecked(context: Context, plan: HlsDownloadPlan, output: File, audioOnly: Boolean, isCancelled: () -> Boolean) {
         var complete = false
         try {
             checkCancelled(isCancelled)
             if (output.exists() && !output.delete()) throw IOException("Cannot replace temporary HLS output")
             exportCached(context.applicationContext, plan, output, isCancelled)
             checkCancelled(isCancelled)
-            validateOutput(plan, output, isCancelled)
+            validateOutput(plan, output, if (audioOnly) MimeTypes.AUDIO_AAC else null, isCancelled)
             checkCancelled(isCancelled)
             complete = true
         } finally {
@@ -134,7 +138,7 @@ object HlsMp4Exporter {
         }
     }
 
-    private fun validateOutput(plan: HlsDownloadPlan, output: File, isCancelled: () -> Boolean) {
+    internal fun validateOutput(plan: HlsDownloadPlan, output: File, audioMime: String?, isCancelled: () -> Boolean) {
         if (output.length() == 0L) throw IOException("HLS export produced an empty file")
         val extractor = MediaExtractor()
         try {
@@ -144,9 +148,18 @@ object HlsMp4Exporter {
             for (index in 0 until extractor.trackCount) {
                 checkCancelled(isCancelled)
                 val format = extractor.getTrackFormat(index)
-                when (format.getString(MediaFormat.KEY_MIME)) {
+                val mime = format.getString(MediaFormat.KEY_MIME)
+                if (audioMime != null && mime != audioMime) throw IOException("Unexpected HLS audio format")
+                when (mime) {
                     MimeTypes.VIDEO_H264 -> videoTracks++
+
                     MimeTypes.AUDIO_AAC -> audioTracks++
+
+                    MimeTypes.AUDIO_MPEG, MimeTypes.AUDIO_OPUS -> {
+                        if (audioMime == null) throw IOException("Unexpected MP4 audio track")
+                        audioTracks++
+                    }
+
                     else -> throw UnsupportedHlsDownloadException("HLS download requires AVC video and AAC audio")
                 }
                 extractor.selectTrack(index)
@@ -176,7 +189,9 @@ object HlsMp4Exporter {
                 val toleranceUs = 2_000_000L
                 if (lastTimestampUs + toleranceUs < plan.durationUs) throw IOException("HLS export is shorter than the selected playlist")
             }
-            if (videoTracks != 1 || audioTracks > 1 || (plan.hasAudio == true && audioTracks != 1)) {
+            if (audioMime != null) {
+                if (videoTracks != 0 || audioTracks != 1) throw IOException("Expected one audio track and no video")
+            } else if (videoTracks != 1 || audioTracks > 1 || (plan.hasAudio == true && audioTracks != 1)) {
                 throw IOException("HLS export did not preserve the selected video and audio tracks")
             }
         } finally {

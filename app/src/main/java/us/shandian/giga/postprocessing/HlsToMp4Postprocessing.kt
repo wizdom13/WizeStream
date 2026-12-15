@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import org.schabi.newpipe.App
+import org.schabi.newpipe.download.hls.HlsAudioExporter
 import org.schabi.newpipe.download.hls.HlsMp4Exporter
 import org.schabi.newpipe.streams.io.SharpStream
 import us.shandian.giga.get.HlsDownloadMission
@@ -19,7 +20,12 @@ internal class HlsToMp4Postprocessing : Postprocessing(false, false, ALGORITHM_H
         val plan = target.hlsPlan ?: throw IOException("HLS download has no completed input")
         val output = temporalFile ?: throw IOException("HLS export has no temporary directory")
         try {
-            HlsMp4Exporter.export(App.instance, plan, output, ::isCancellationRequested)
+            if (target.kind == 'a') {
+                val format = target.recoveryInfo?.firstOrNull()?.format ?: throw IOException("Missing HLS audio format")
+                HlsAudioExporter.export(App.instance, plan, output, format, ::isCancellationRequested)
+            } else {
+                HlsMp4Exporter.export(App.instance, plan, output, ::isCancellationRequested)
+            }
             copyOutput(target, output)
             return OK_RESULT.toInt()
         } finally {
@@ -28,7 +34,7 @@ internal class HlsToMp4Postprocessing : Postprocessing(false, false, ALGORITHM_H
     }
 
     internal companion object {
-        /** Copies only the completed MP4; failed writes leave private HLS input available to retry. */
+        /** Copies only the completed media; failed writes leave private HLS input available to retry. */
         fun copyOutput(target: HlsDownloadMission, output: File) {
             try {
                 checkCancellation(target)
