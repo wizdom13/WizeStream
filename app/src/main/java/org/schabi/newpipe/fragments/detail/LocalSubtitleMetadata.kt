@@ -112,10 +112,18 @@ internal object LocalSubtitleMetadata {
         if (captionBase.equals(base, true)) return LocalSubtitleTrack("", format, external = true)
         if (!captionBase.startsWith("$base.", ignoreCase = true)) return null
         val suffix = captionBase.substring(base.length + 1)
-        val forced = suffix.endsWith(".forced", ignoreCase = true)
-        val lang = if (forced) suffix.substringBeforeLast('.') else suffix
-        if (!languagePattern.matches(lang)) return null
-        return LocalSubtitleTrack(lang.replace('_', '-'), format, external = true, forced = forced)
+        val parts = suffix.split('.', limit = 4)
+        if (parts.any { it.isBlank() } || parts.size > 3) return null
+        val lang = parts.first().takeIf(languagePattern::matches)
+        val flags = parts.drop(if (lang == null) 0 else 1).map { it.lowercase(Locale.ROOT) }
+        if (flags.any { it != "forced" && it != "default" } || flags.distinct().size != flags.size) return null
+        return LocalSubtitleTrack(
+            language = lang.orEmpty().replace('_', '-'),
+            format = format,
+            external = true,
+            forced = "forced" in flags,
+            default = "default" in flags
+        )
     }
 
     private fun text(format: MediaFormat, key: String): String = runCatching { format.getString(key).orEmpty().trim().take(128) }.getOrDefault("")
