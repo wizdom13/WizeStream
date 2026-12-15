@@ -39,6 +39,49 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun dormantLiveDurationsMatchMaterializedQueueItems() {
+        val rows = listOf(
+            StreamEntity(
+                serviceId = 0,
+                url = "https://fixture.example/video",
+                title = "Video",
+                streamType = StreamType.VIDEO_STREAM,
+                duration = 120,
+                uploader = "Channel"
+            ),
+            StreamEntity(
+                serviceId = 0,
+                url = "https://fixture.example/radio#station",
+                title = "Radio",
+                streamType = StreamType.AUDIO_LIVE_STREAM,
+                duration = 90,
+                uploader = "Radio",
+                sourceType = StreamEntity.SOURCE_TYPE_RADIO
+            ),
+            StreamEntity(
+                serviceId = 0,
+                url = "https://fixture.example/tv",
+                title = "TV",
+                streamType = StreamType.LIVE_STREAM,
+                duration = 60,
+                uploader = "TV",
+                sourceType = StreamEntity.SOURCE_TYPE_LIVE_TV
+            )
+        )
+        val lazy = LazyQueueItems.fromSeeds(rows.map { QueueItemSeed.from(it) })
+        val eager = rows.map { it.toPlayQueueItem() }
+        val expected = QueueDurationTotals(119L, 118L)
+        assertEquals(expected, LazyQueueItems.durationTotals(eager, 2))
+        assertEquals(expected, LazyQueueItems.durationTotals(lazy, 2))
+        assertEquals(0, lazy.materializedCount())
+
+        assertEquals(-1L, lazy[1].duration)
+        assertEquals(-1L, lazy[2].duration)
+        assertEquals(expected, LazyQueueItems.durationTotals(lazy, 2))
+        assertEquals(2, lazy.materializedCount())
+    }
+
+    @Test
     fun comparingDistinctLargeQueuesDoesNotMaterializeDormantItems() {
         val first = seeds(10_000)
         val second = seeds(10_000)
