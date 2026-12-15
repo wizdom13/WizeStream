@@ -31,6 +31,32 @@ collect_preinstall_diagnostics() {
         -name '*pluginCompatibility*.apk' -printf '%s bytes %p\n'
 }
 
+wait_for_package_manager() {
+    local deadline=$((SECONDS + 90))
+    local consecutive=0 state boot package attempt=0
+    while (( SECONDS < deadline )); do
+        attempt=$((attempt + 1))
+        if state=$(timeout --signal=TERM --kill-after=2s 5s adb -s "$DEVICE_SERIAL" get-state 2>/dev/null) \
+            && [[ "$state" == device ]] \
+            && boot=$(timeout --signal=TERM --kill-after=2s 5s adb -s "$DEVICE_SERIAL" shell getprop sys.boot_completed 2>/dev/null) \
+            && [[ "${boot//$'\r'/}" == 1 ]] \
+            && package=$(timeout --signal=TERM --kill-after=2s 5s adb -s "$DEVICE_SERIAL" shell pm path android 2>/dev/null) \
+            && [[ "$package" == package:* ]]; then
+            consecutive=$((consecutive + 1))
+            if (( consecutive >= 2 )); then
+                printf 'Emulator and package manager ready after %s checks.\n' "$attempt"
+                return 0
+            fi
+        else
+            consecutive=0
+        fi
+        printf 'Waiting for stable emulator/package-manager readiness (check %s).\n' "$attempt"
+        sleep 3
+    done
+    printf 'Emulator/package manager did not become stable before APK installation.\n' >&2
+    return 1
+}
+
 finish() {
     local test_exit=$?
     trap - EXIT
@@ -54,6 +80,9 @@ trap 'exit 143' TERM
 
 collect_preinstall_diagnostics > "$DIAGNOSTICS_DIR/pre-install.txt" 2>&1 || true
 cat "$DIAGNOSTICS_DIR/pre-install.txt" || true
+
+# Require two successful probes rather than trusting a single boot-completed signal.
+wait_for_package_manager
 
 ./gradlew connectedPluginCompatibilityAndroidTest \
     -PpluginCompatibilityTest=true -PreleaseAbi=x86_64 \
