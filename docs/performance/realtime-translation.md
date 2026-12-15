@@ -66,3 +66,32 @@ Record frame gaps, seek correctness, late-cue fallback and heap/PSS during
 a long session and after leaving playback. Actual timing depends on the
 installed Android model and the device. No measurements are claimed until
 the tests are run and the logs are collected.
+
+## Emulator qualification evidence (2026-12-15)
+
+The instrumentation fixture introduced by #2024 ran in the successful CI
+workflow for #2523 (head `672f385a8fbf70d96c1c07838e8eb70d7e44a211`).
+The fixture's blob `05a47ab34a7a9ad8c26694f0246a670522c40f16` also
+matches the version in integrated commit
+`d6bc80bb3595f120ac4a8231b72ad09fdbe2637e`.
+An additional successful #2521 run used the same fixture.
+
+All four observations below offered 10,000 synthetic inputs and completed
+344 backend requests. Heap and PSS values are initial / sampled peak /
+final, as logged by the test.
+
+| CI job | Android API | Elapsed (ms) | Max main batch (ms) | Java heap (bytes) | Process PSS (KiB) |
+| --- | ---: | ---: | ---: | --- | --- |
+| [#2523 API 23 shard 1](https://github.com/wizdom13/WizeStream/actions/runs/49525412972/job/152524207634) | 23 | 281 | 4.39479 | 145427264 / 147651616 / 147651616 | 389691 / 389691 / 386151 |
+| [#2523 API 35](https://github.com/wizdom13/WizeStream/actions/runs/49525412972/job/152524207636) | 35 | 119 | 2.466358 | 76711856 / 78612400 / 78612400 | 697286 / 699178 / 699178 |
+| [#2523 API 37](https://github.com/wizdom13/WizeStream/actions/runs/49525412972/job/152524207672) | 37 | 203 | 6.531659 | 46682096 / 48582640 / 48582640 | 543881 / 545761 / 545761 |
+| [#2521 API 35](https://github.com/wizdom13/WizeStream/actions/runs/49524503666/job/152511123619) | 35 | 259 | 12.624525 | 100007936 / 101056512 / 72322928 | 750484 / 751500 / 691912 |
+
+These are emulator instrumentation observations with a synthetic backend,
+not isolated heap measurements of the translation session, sustained
+playback benchmarks or device-independent performance guarantees. The
+API 35 and API 37 logs above report that no compatible on-device model
+was available, so the real-backend latency test was skipped. Real model
+latency, frame pacing during translated playback and long-session memory
+behavior on physical devices remain unqualified. The original #2024
+pre-merge workflow conclusion is not changed by this later evidence.
