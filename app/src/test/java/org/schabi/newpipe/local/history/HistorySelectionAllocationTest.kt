@@ -146,6 +146,40 @@ class HistorySelectionAllocationTest {
     }
 
     @Test
+    fun watchCountSortPreservesLatestAccessAndStableTiesWithoutOverflow() {
+        val rows = listOf(
+            row(1, "match", 0).copy(watchCount = Long.MAX_VALUE),
+            row(2, "match", 0).copy(watchCount = 1),
+            row(3, "match", 0).copy(watchCount = 1),
+            row(4, "match", 1).copy(watchCount = 1),
+            row(5, "match", 2).copy(watchCount = Long.MAX_VALUE),
+            row(6, "match", 3).copy(watchCount = 0),
+            row(7, "other", 4).copy(watchCount = Long.MAX_VALUE)
+        )
+
+        val most = HistorySelectionIndex.build(rows, criteria("match"), "MOST_PLAYED")
+        val least = HistorySelectionIndex.build(rows, criteria("match"), "LEAST_PLAYED")
+
+        assertEquals(listOf(1L, 5L, 2L, 3L, 4L, 6L), most.windowIds(0, 100))
+        assertEquals(listOf(6L, 2L, 3L, 4L, 1L, 5L), least.windowIds(0, 100))
+    }
+
+    @Test
+    fun earliestSortPreservesAscendingIdsForEqualDates() {
+        val rows = listOf(
+            row(1, "match", 0),
+            row(2, "match", 0),
+            row(3, "match", 1),
+            row(4, "match", 1),
+            row(5, "other", 2)
+        )
+
+        val result = HistorySelectionIndex.build(rows, criteria("match"), "EARLIEST_PLAYED")
+
+        assertEquals(listOf(3L, 4L, 1L, 2L), result.windowIds(0, 100))
+    }
+
+    @Test
     fun titleKeysUseUnicodeAndRetainLatestAccessTieBreaking() {
         val rows = listOf(row(1, "ÄLTER", 0), row(2, "Alpha", 1), row(3, "älter", 2))
         val result = HistorySelectionIndex.build(rows, criteria(), "TITLE")
