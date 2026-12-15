@@ -69,8 +69,8 @@ internal class NativePluginTagBrowser private constructor(
 
     fun catalog(request: TagBrowseRequest, cursor: String?, present: (CatalogResult) -> Unit, failed: () -> Unit): Boolean = load(
         {
-            val capabilities = session.capabilities(request.context)
-            CatalogResult(capabilities, if (capabilities.supportsCatalog) session.catalog(request, cursor) else null)
+            val (capabilities, page) = session.catalogWithCapabilities(request, cursor)
+            CatalogResult(capabilities, page)
         },
         present,
         failed

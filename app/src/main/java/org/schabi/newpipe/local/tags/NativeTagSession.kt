@@ -41,20 +41,25 @@ internal class NativeTagSession(
         return result
     }
 
-    @Synchronized
     fun catalog(request: TagBrowseRequest, cursor: String?): TagPage {
+        return requireNotNull(catalogWithCapabilities(request, cursor).second)
+    }
+
+    /** Return the same capability snapshot used to validate and fetch this page. */
+    @Synchronized
+    fun catalogWithCapabilities(request: TagBrowseRequest, cursor: String?): Pair<TagCapabilities, TagPage?> {
         requireCurrent()
+        val capabilities = capabilities(request.context)
+        if (!capabilities.supportsCatalog) return capabilities to null
         if (cursor == null) catalogRequest = request
         check(catalogRequest === request) { "Catalog continuation request changed" }
         catalogCursors.begin(cursor)
-        val capabilities = capabilities(request.context)
-        require(capabilities.supportsCatalog)
         validate(request.selections, capabilities.catalogFilters)
         val page = provider.getTags(request, cursor)
         requireCurrent()
         check(page.entries.size <= request.pageSize)
         catalogCursors.finish(page.nextCursor)
-        return page
+        return capabilities to page
     }
 
     @Synchronized
