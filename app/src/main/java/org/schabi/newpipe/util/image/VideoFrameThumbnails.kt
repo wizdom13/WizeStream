@@ -15,6 +15,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
 import us.shandian.giga.get.FinishedMission
 import us.shandian.giga.get.Mission
@@ -95,6 +96,8 @@ internal class ThumbnailFrameBinding(
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val main = Handler(Looper.getMainLooper())
     private val boundProfile = profile()
+    private val privateSession = IncognitoMode.isEnabled(context)
+    private val privacyTicket = IncognitoMode.captureSession(context, privateSession)
     private var generation = 0L
     private var request: ThumbnailFrameCancellation? = null
     private var pending: Runnable? = null
@@ -105,7 +108,13 @@ internal class ThumbnailFrameBinding(
         (target.getTag(R.id.video_frame_thumbnail_request) as? ThumbnailFrameBinding)?.close()
         target.setTag(R.id.video_frame_thumbnail_request, this)
         target.addOnAttachStateChangeListener(this)
-        if (target.isAttachedToWindow) onViewAttachedToWindow(target) else fallback()
+        if (target.isAttachedToWindow) {
+            onViewAttachedToWindow(target)
+        } else if (currentOwner()) {
+            fallback()
+        } else {
+            clearArtwork()
+        }
     }
 
     override fun onViewAttachedToWindow(view: View) {
@@ -127,7 +136,7 @@ internal class ThumbnailFrameBinding(
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == ThumbnailFramePolicy.MODE || key == ThumbnailFramePolicy.UNMETERED ||
-            key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY || key == context.getString(R.string.image_quality_key)
+            key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY || key == IncognitoMode.KEY || key == context.getString(R.string.image_quality_key)
         ) {
             refresh()
         }
@@ -135,17 +144,19 @@ internal class ThumbnailFrameBinding(
 
     private fun refresh() {
         cancelRequest()
-        if (profile() != boundProfile) {
-            target.tag = null
-            CoilUtils.dispose(target)
-            target.setImageResource(R.drawable.placeholder_thumbnail_video)
+        if (!currentOwner()) {
+            clearArtwork()
             return
         }
         fallback()
         val position = position()
-        if (closed || !target.isAttachedToWindow || position == ThumbnailFramePosition.ORIGINAL || !ImageStrategy.shouldLoadImages()) return
+        if (closed || !target.isAttachedToWindow || position == ThumbnailFramePosition.ORIGINAL || !ImageStrategy.shouldLoadImages() ||
+            (privateSession && !source.local)
+        ) {
+            return
+        }
         val token = generation
-        val key = ThumbnailFrameKey(boundProfile, source, position)
+        val key = ThumbnailFrameKey(boundProfile, source, position, privateSession, privacyTicket)
         val start = Runnable {
             pending = null
             if (!owns(token, position)) return@Runnable
@@ -172,7 +183,15 @@ internal class ThumbnailFrameBinding(
     private fun position() = ThumbnailFramePosition.from(preferences.getString(ThumbnailFramePolicy.MODE, ThumbnailFramePosition.ORIGINAL.value))
 
     private fun owns(token: Long, selectedPosition: ThumbnailFramePosition): Boolean = !closed && generation == token && target.isAttachedToWindow &&
-        target.getTag(R.id.video_frame_thumbnail_request) === this && profile() == boundProfile && position() == selectedPosition && ImageStrategy.shouldLoadImages()
+        target.getTag(R.id.video_frame_thumbnail_request) === this && currentOwner() && position() == selectedPosition && ImageStrategy.shouldLoadImages()
+
+    private fun currentOwner(): Boolean = profile() == boundProfile && IncognitoMode.isSessionCurrent(context, privacyTicket, privateSession)
+
+    private fun clearArtwork() {
+        target.tag = null
+        CoilUtils.dispose(target)
+        target.setImageResource(R.drawable.placeholder_thumbnail_video)
+    }
 
     private fun cancelRequest() {
         generation++
