@@ -11,6 +11,8 @@ on:
       - 'app/build.gradle.kts'
       - 'app/src/androidTest/native/native_mp3_probe.c'
       - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3CandidateTest.kt'
+      - 'app/src/androidTest/java/us/shandian/giga/postprocessing/Mp3ToneVerification.kt'
+      - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3PhysicalBenchmarkTest.kt'
       - 'app/src/androidTest/java/us/shandian/giga/postprocessing/NativeMp3ConversionTest.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3ConversionRetry.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3ConversionTimings.kt'
