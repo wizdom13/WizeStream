@@ -137,6 +137,7 @@ final class Mp3FromAudio extends Postprocessing {
         final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputEnded = false;
         boolean outputEnded = false;
+        final Mp3PcmInput pcm = new Mp3PcmInput();
         Mp3PcmEncoder encoder = null;
 
         try {
@@ -170,17 +171,7 @@ final class Mp3FromAudio extends Postprocessing {
                     if (encoder != null) {
                         throw new IOException("Audio decoder changed PCM format during MP3 conversion");
                     }
-                    final MediaFormat outputFormat = decoder.getOutputFormat();
-                    final int pcmEncoding = outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)
-                            ? outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
-                            : AudioFormat.ENCODING_PCM_16BIT;
-                    if (pcmEncoding != AudioFormat.ENCODING_PCM_16BIT) {
-                        throw new IOException("Unsupported decoder PCM encoding: " + pcmEncoding);
-                    }
-                    encoder = Mp3PcmEncoders.create(
-                            outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE),
-                            outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                            bitrate,
+                    encoder = pcm.createEncoder(decoder.getOutputFormat(), bitrate,
                             output, allowNative);
                 } else if (outputIndex >= 0) {
                     final ByteBuffer decoded = decoder.getOutputBuffer(outputIndex);
@@ -188,14 +179,11 @@ final class Mp3FromAudio extends Postprocessing {
                         throw new IOException("Audio decoder returned no output buffer");
                     }
                     if (encoder == null) {
-                        final MediaFormat outputFormat = decoder.getOutputFormat(outputIndex);
-                        encoder = Mp3PcmEncoders.create(
-                                outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE),
-                                outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                                bitrate,
-                                output, allowNative);
+                        encoder = pcm.createEncoder(decoder.getOutputFormat(outputIndex),
+                                bitrate, output, allowNative);
                     }
                     if (info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                        pcm.accept(info.size);
                         decoded.position(info.offset);
                         decoded.limit(info.offset + info.size);
                         timings.encode(encoder, decoded.slice());
@@ -205,9 +193,7 @@ final class Mp3FromAudio extends Postprocessing {
                     decoder.releaseOutputBuffer(outputIndex, false);
                 }
             }
-            if (encoder == null) {
-                throw new IOException("Audio decoder produced no PCM output");
-            }
+            pcm.requireAudio();
             timings.finish(encoder);
         } finally {
             if (encoder != null) {
