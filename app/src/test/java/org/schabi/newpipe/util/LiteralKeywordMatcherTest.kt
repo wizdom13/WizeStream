@@ -11,6 +11,21 @@ import org.schabi.newpipe.extractor.stream.StreamType
 
 class LiteralKeywordMatcherTest {
     @Test
+    fun formattingOnlyRulesCannotHideUnrelatedTitles() {
+        val pasted = "\uFEFF,\u200f\u061C,\u200B, \u2067 \u2069 ,spoiler"
+        val rules = ContentBlockingHelper.Rules.create(true, emptySet(), emptySet(), pasted)
+        assertEquals("spoiler", ContentBlockingHelper.sanitizeKeywords(pasted))
+        assertNull(rules.firstTitleKeyword("\u200fNews\u200B today"))
+        assertEquals("spoiler", rules.firstTitleKeyword("Spoiler warning"))
+    }
+
+    @Test
+    fun embeddedJoinersAndLiteralPunctuationRemainIntact() {
+        val keyword = "👩\u200D💻"
+        assertEquals("$keyword\n#\nفارسی", ContentBlockingHelper.sanitizeKeywords("$keyword,#,فارسی"))
+    }
+
+    @Test
     fun previewAndActualLiteralBlockingUseIdenticalSubstringRules() {
         val rules = ContentBlockingHelper.Rules.create(true, emptySet(), emptySet(), "  KI , spoiler\n")
         val item = StreamInfoItem(0, "https://example.test/video", "Ski lesson", StreamType.VIDEO_STREAM)
