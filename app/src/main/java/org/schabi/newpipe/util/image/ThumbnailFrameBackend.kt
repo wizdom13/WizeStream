@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
 import kotlin.math.roundToInt
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
 import org.schabi.newpipe.profiles.ProfileManager
@@ -39,7 +41,8 @@ internal data class ThumbnailFrameKey(
     val source: ThumbnailFrameSource,
     val position: ThumbnailFramePosition,
     val privateSession: Boolean,
-    val privacyTicket: Long
+    val privacyTicket: Long,
+    val quality: PreferredImageQuality = PreferredImageQuality.MEDIUM
 )
 internal fun interface ThumbnailFrameCancellation {
     fun cancel()
@@ -65,10 +68,11 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
         ThreadPoolExecutor.AbortPolicy()
     ).apply { allowCoreThreadTimeOut(true) }
     private val cacheGeneration = AtomicLong()
+    private data class FrameCacheKey(val request: ThumbnailFrameKey, val directYoutube: Boolean)
     private data class CachedFrame(val bitmap: Bitmap?, val expiresAt: Long, val generation: Long)
     private data class CachedMetadata(val frames: List<ThumbnailStoryboardFrame>, val expiresAt: Long, val generation: Long)
-    private val frames = object : LruCache<ThumbnailFrameKey, CachedFrame>(CACHE_BYTES) {
-        override fun sizeOf(key: ThumbnailFrameKey, value: CachedFrame) = maxOf(CACHE_BYTES / MAX_ENTRIES, value.bitmap?.allocationByteCount ?: 0)
+    private val frames = object : LruCache<FrameCacheKey, CachedFrame>(CACHE_BYTES) {
+        override fun sizeOf(key: FrameCacheKey, value: CachedFrame) = maxOf(CACHE_BYTES / MAX_ENTRIES, value.bitmap?.allocationByteCount ?: 0)
     }
     private val metadata = LruCache<ThumbnailFrameKey, CachedMetadata>(MAX_ENTRIES)
 
@@ -81,19 +85,27 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
     override fun load(context: Context, key: ThumbnailFrameKey, allowNetwork: Boolean, callback: (Bitmap?) -> Unit): ThumbnailFrameCancellation {
         val cancelled = AtomicBoolean()
         val generation = cacheGeneration.get()
+        val youtubeSource = !key.source.local && key.source.serviceId == ServiceList.YouTube.serviceId
+        val directYoutube = youtubeSource && !InvidiousBackend.isEnabled()
+        val frameCacheKey = FrameCacheKey(key, directYoutube)
         // Clearing the callback on cancellation releases its view owner even if a provider is slow.
         val receiver = java.util.concurrent.atomic.AtomicReference<((Bitmap?) -> Unit)?>(callback)
         fun active() = !cancelled.get() && generation == cacheGeneration.get() && !Thread.currentThread().isInterrupted && ImageStrategy.shouldLoadImages() &&
             ProfileManager.getActiveProfileId(context) == key.profile &&
-            IncognitoMode.isSessionCurrent(context, key.privacyTicket, key.privateSession) && (!key.privateSession || key.source.local)
+            IncognitoMode.isSessionCurrent(context, key.privacyTicket, key.privateSession) && (!key.privateSession || key.source.local) &&
+            (!youtubeSource || directYoutube == !InvidiousBackend.isEnabled())
         val task = FutureTask<Unit> {
             if (!active()) return@FutureTask
-            val cached = if (key.privateSession) null else frames.get(key)?.takeIf { it.generation == generation && it.expiresAt > SystemClock.elapsedRealtime() }
+            val cached = if (key.privateSession) null else frames.get(frameCacheKey)?.takeIf { it.generation == generation && it.expiresAt > SystemClock.elapsedRealtime() }
             val bitmap = if (cached != null) {
                 cached.bitmap
             } else {
                 try {
-                    if (key.source.local) localFrame(context, key, ::active) else storyboardFrame(context, key, allowNetwork, generation, ::active)
+                    when {
+                        key.source.local -> localFrame(context, key, ::active)
+                        directYoutube -> youtubeFrame(context, key, allowNetwork, ::active)
+                        else -> storyboardFrame(context, key, allowNetwork, generation, ::active)
+                    }
                 } catch (_: Exception) {
                     null
                 }
@@ -101,7 +113,7 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
             if (!active()) return@FutureTask
             // A metered-network fallback must not prevent a subsequent permitted request.
             if (!key.privateSession && cached == null && (bitmap != null || networkPermitted(context, allowNetwork) || key.source.local)) {
-                frames.put(key, CachedFrame(bitmap, SystemClock.elapsedRealtime() + if (bitmap == null) FAILURE_TTL else SUCCESS_TTL, generation))
+                frames.put(frameCacheKey, CachedFrame(bitmap, SystemClock.elapsedRealtime() + if (bitmap == null) FAILURE_TTL else SUCCESS_TTL, generation))
             }
             main.post {
                 if (active()) receiver.getAndSet(null)?.invoke(bitmap) else receiver.set(null)
@@ -119,6 +131,31 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
             task.cancel(true)
             workers.remove(task)
         }
+    }
+
+    private fun youtubeFrame(context: Context, key: ThumbnailFrameKey, allowNetwork: Boolean, active: () -> Boolean): Bitmap? {
+        if (key.privateSession || !networkPermitted(context, allowNetwork) || !active()) return null
+        val candidates = YoutubePublishedFrames.candidates(key.source.url, key.position, key.quality)
+        val bitmap = YoutubePublishedFrames.firstAvailable(candidates, { active() && networkPermitted(context, allowNetwork) }) { candidate ->
+            val request = CoilHelper.getImageRequest(context, candidate.url, 0, false)
+                .allowHardware(false)
+                .size(candidate.width, candidate.height)
+                .scale(Scale.FIT)
+                .precision(Precision.INEXACT)
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                // Only validated frames enter our bounded memory cache; never cache CDN placeholders on disk.
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .build()
+            val image = runCatching { context.imageLoader.executeBlocking(request).image?.toBitmap() }.getOrNull()
+            image?.takeIf { !it.isRecycled && candidate.accepts(it.width, it.height) }
+        } ?: return null
+        val width = when (key.quality) {
+            PreferredImageQuality.HIGH -> 640
+            PreferredImageQuality.LOW -> 160
+            else -> 320
+        }
+        val result = bounded(bitmap, width, width * 9 / 16)
+        return if (result === bitmap) result.copy(Bitmap.Config.ARGB_8888, false) else result
     }
 
     private fun storyboardFrame(context: Context, key: ThumbnailFrameKey, allowNetwork: Boolean, generation: Long, active: () -> Boolean): Bitmap? {
@@ -206,8 +243,8 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
         }
     }
 
-    private fun bounded(bitmap: Bitmap): Bitmap {
-        val scale = min(1.0, min(320.0 / bitmap.width, 180.0 / bitmap.height))
+    private fun bounded(bitmap: Bitmap, maxWidth: Int = 320, maxHeight: Int = 180): Bitmap {
+        val scale = min(1.0, min(maxWidth.toDouble() / bitmap.width, maxHeight.toDouble() / bitmap.height))
         return if (scale == 1.0) bitmap else Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1), true)
     }
 }
