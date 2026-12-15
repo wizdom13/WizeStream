@@ -46,6 +46,7 @@ on:
       - soundcloud-native-provider-tags
       - youtube-native-provider-tags
       - vimeo-mediaccc-native-tags
+      - thumbnail-incognito-ownership
     paths-ignore:
       - 'README.md'
       # Keep the changelog and other existing docs covered by CI.

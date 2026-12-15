@@ -156,7 +156,8 @@ internal class ThumbnailFrameBinding(
             return
         }
         val token = generation
-        val key = ThumbnailFrameKey(boundProfile, source, position, privateSession, privacyTicket)
+        val quality = PreferredImageQuality.fromPreferenceKey(context, preferences.getString(context.getString(R.string.image_quality_key), null))
+        val key = ThumbnailFrameKey(boundProfile, source, position, privateSession, privacyTicket, quality)
         val start = Runnable {
             pending = null
             if (!owns(token, position)) return@Runnable
