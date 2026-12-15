@@ -344,7 +344,8 @@ public final class ContentBlockingHelper {
         final Set<String> seen = new HashSet<>();
         for (final String value : keywords.split("[,\\n]")) {
             final String keyword = trimWhitespace(value);
-            if (!keyword.isEmpty() && seen.add(normalize(keyword))) {
+            if (LiteralKeywordMatcher.hasKeywordContent(keyword)
+                    && seen.add(normalize(keyword))) {
                 sanitized.add(keyword);
             }
         }
