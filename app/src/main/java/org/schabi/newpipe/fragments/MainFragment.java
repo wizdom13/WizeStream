@@ -239,6 +239,9 @@ public class MainFragment extends BaseFragment
     @Override
     public void onResume() {
         super.onResume();
+        if (binding != null) {
+            LiquidMotion.bindPageTransitions(binding.pager);
+        }
 
         final boolean navigationChanged = selectMainNavigation();
 
@@ -329,6 +332,7 @@ public class MainFragment extends BaseFragment
         stopObservingHomeGroupIcons();
         contextualSearchHandler.removeCallbacksAndMessages(null);
         if (binding != null) {
+            LiquidMotion.clearPageTransitions(binding.pager);
             ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         }
         contextualSearchImeBottomInset = 0;

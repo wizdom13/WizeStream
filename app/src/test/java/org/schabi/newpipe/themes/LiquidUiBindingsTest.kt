@@ -21,6 +21,24 @@ import org.schabi.newpipe.R
 @Config(sdk = [28], application = Application::class)
 class LiquidUiBindingsTest {
     @Test
+    fun retiringPageMotionRestoresOnlyOwnedAlphaWithoutCompoundingFades() {
+        val app = RuntimeEnvironment.getApplication()
+        val page = View(app).apply { alpha = 0.8f }
+        val changed = View(app)
+        val motion = LiquidMotion.PageMotion()
+        repeat(12) { motion.transformPage(page, 0.5f) }
+        assertEquals(0.8f * LiquidMotion.pageAlpha(0.5f), page.alpha, 0.0001f)
+        motion.transformPage(changed, 1f)
+        changed.alpha = 0.5f
+        motion.restore()
+        assertEquals(0.8f, page.alpha, 0.0001f)
+        assertEquals(0.5f, changed.alpha, 0.0001f)
+        page.alpha = 0.3f
+        motion.restore()
+        assertEquals(0.3f, page.alpha, 0.0001f)
+    }
+
+    @Test
     fun glassChangesPresentationWithoutReplacingActionsOrPadding() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
