@@ -41,6 +41,7 @@ object AndroidNetworkAddressProvider {
             }
 
         val networkAddresses = selectAdvertisableIpv4Addresses(candidates)
+            .ifEmpty { HotspotPairingAddress.fallback(connectivityManager) }
             .asSequence()
             .map { address ->
                 "/ip4/${address.hostAddress}/tcp/$port/p2p/${host.peerId.toBase58()}"
