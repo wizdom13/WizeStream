@@ -270,6 +270,18 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             return result
         }
 
+        /** Compare the next stream without materializing a dormant History slot. */
+        @JvmStatic
+        fun matchesStreamAt(items: List<PlayQueueItem>, index: Int, candidate: PlayQueueItem): Boolean {
+            if (index !in items.indices) return false
+            val lazy = lazyItems(items)
+            return if (lazy != null) {
+                lazy.slots[index].identity() == QueueStreamIdentity.from(candidate)
+            } else {
+                candidate.isSameItem(items[index])
+            }
+        }
+
         @JvmStatic
         fun containsManualItems(items: List<PlayQueueItem>): Boolean {
             return lazyItems(items)?.slots?.any { !it.isAutoQueued() } ?: items.any { !it.isAutoQueued }
