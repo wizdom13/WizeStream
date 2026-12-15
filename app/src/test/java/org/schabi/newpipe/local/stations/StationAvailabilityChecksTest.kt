@@ -3,6 +3,8 @@ package org.schabi.newpipe.local.stations
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import okio.Buffer
+import okio.ForwardingSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +16,31 @@ class StationAvailabilityChecksTest {
         assertEquals(StationStatus.AVAILABLE, StationAvailabilityChecks.classify("application/vnd.apple.mpegurl", "#EXTM3U\n#EXTINF:8,\nsegment.ts".toByteArray()))
         assertEquals(StationStatus.UNKNOWN, StationAvailabilityChecks.classify("text/html", "<html>error</html>".toByteArray()))
         assertEquals(StationStatus.UNKNOWN, StationAvailabilityChecks.classify("audio/mpeg", byteArrayOf()))
+    }
+
+    @Test
+    fun fragmentedPlaylistsRequireMediaEvidenceWithinTheSampleBudget() {
+        val input = Buffer().writeUtf8("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\nradio.m3u8")
+        val chunks = object : ForwardingSource(input) {
+            override fun read(sink: Buffer, byteCount: Long): Long = super.read(sink, minOf(3L, byteCount))
+        }
+        assertEquals(StationStatus.AVAILABLE, StationAvailabilityChecks.readSample("application/vnd.apple.mpegurl", chunks))
+        assertEquals(StationStatus.UNKNOWN, StationAvailabilityChecks.readSample("audio/x-mpegurl", Buffer().writeUtf8("#EXTM3U")))
+        val oversized = Buffer().writeUtf8("#EXTM3U\n" + " ".repeat(4096) + "#EXTINF:5,")
+        val before = oversized.size
+        assertEquals(StationStatus.UNKNOWN, StationAvailabilityChecks.readSample("audio/mpegurl", oversized))
+        assertEquals(4096L, before - oversized.size)
+    }
+
+    @Test
+    fun directAudioDoesNotWaitForAnotherRead() {
+        val source = object : ForwardingSource(Buffer().writeUtf8("ID3")) {
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                check(sink.size == 0L)
+                return super.read(sink, byteCount)
+            }
+        }
+        assertEquals(StationStatus.AVAILABLE, StationAvailabilityChecks.readSample("audio/mpeg", source))
     }
 
     @Test
