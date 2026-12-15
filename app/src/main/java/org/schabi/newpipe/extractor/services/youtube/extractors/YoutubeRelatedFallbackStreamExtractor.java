@@ -292,7 +292,7 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
         }
 
         final MultiInfoItemsCollector collector = new MultiInfoItemsCollector(getServiceId());
-        final RelatedScanState state = new RelatedScanState(getId());
+        final RelatedScanState state = new RelatedScanState(getId(), new YoutubeWatchNextDates(getTimeAgoParser()));
         scanForRelatedItems(nextResponse, collector, state, null);
 
         if (ServiceList.YouTube.getFilterTypes().contains("related_item")) {
@@ -400,18 +400,20 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
         }
 
         final int beforeCount = collector.getItems().size();
+        final StreamInfoItemExtractor source;
         if (lockupRenderer) {
-            collector.commit(new YoutubeLockupStreamInfoItemExtractor(renderer, timeAgoParser()));
+            source = new YoutubeRelatedLockup(renderer, state.dates);
         } else {
             final YoutubeStreamInfoItemExtractor extractor = new YoutubeStreamInfoItemExtractor(
-                    renderer, timeAgoParser());
+                    renderer, state.dates);
             extractor.setFallbackUploaderName("YouTube");
             extractor.setFallbackUploaderUrl("https://www.youtube.com");
-            collector.commit(extractor);
+            source = extractor;
         }
+        collector.commit(source);
 
         if (collector.getItems().size() == beforeCount) {
-            collector.commit(new FallbackRelatedStreamInfoItemExtractor(renderer, videoId));
+            collector.commit(new FallbackRelatedStreamInfoItemExtractor(renderer, videoId, source));
         }
         if (collector.getItems().size() > beforeCount) {
             state.collectedCount++;
@@ -452,11 +454,6 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
         return true;
     }
 
-    @Nullable
-    private TimeAgoParser timeAgoParser() {
-        return null;
-    }
-
     private boolean isKnownRendererContainer(final String key) {
         return "compactVideoRenderer".equals(key)
                 || "videoRenderer".equals(key)
@@ -471,8 +468,11 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
         private final Set<String> seenPlaylistKeys = new HashSet<>();
         private int collectedCount;
 
-        private RelatedScanState(final String currentVideoId) {
+        private final TimeAgoParser dates;
+
+        private RelatedScanState(final String currentVideoId, final TimeAgoParser dates) {
             this.currentVideoId = currentVideoId;
+            this.dates = dates;
         }
     }
 
@@ -480,8 +480,12 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
         private final JsonObject renderer;
         private final String videoId;
 
+        private final StreamInfoItemExtractor source;
+
         private FallbackRelatedStreamInfoItemExtractor(final JsonObject renderer,
-                                                       final String videoId) {
+                                                       final String videoId,
+                                                       final StreamInfoItemExtractor source) {
+            this.source = source;
             this.renderer = renderer;
             this.videoId = videoId;
         }
@@ -544,14 +548,14 @@ public class YoutubeRelatedFallbackStreamExtractor extends YoutubeStreamExtracto
 
         @Nullable
         @Override
-        public String getTextualUploadDate() {
-            return null;
+        public String getTextualUploadDate() throws ParsingException {
+            return source.getTextualUploadDate();
         }
 
         @Nullable
         @Override
-        public DateWrapper getUploadDate() {
-            return null;
+        public DateWrapper getUploadDate() throws ParsingException {
+            return source.getUploadDate();
         }
     }
 

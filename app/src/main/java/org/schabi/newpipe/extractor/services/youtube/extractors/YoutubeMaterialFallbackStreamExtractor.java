@@ -53,7 +53,7 @@ public class YoutubeMaterialFallbackStreamExtractor extends YoutubeRelatedFallba
         if (getPrivateJsonObject("nextResponse") == null) {
             JsonObject recoveredNextResponse;
             try {
-                final Localization localization = new Localization("en");
+                final Localization localization = YoutubeWatchNextDates.REQUEST_LOCALE;
                 final ContentCountry contentCountry = getExtractorContentCountry();
                 final byte[] body = JsonWriter.string(
                                 prepareDesktopJsonBuilder(localization, contentCountry)
