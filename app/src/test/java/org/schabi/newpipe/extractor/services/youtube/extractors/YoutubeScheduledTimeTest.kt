@@ -183,6 +183,17 @@ class YoutubeScheduledTimeTest {
         assertNull(YoutubeScheduledTime.read(renderer, StreamType.LIVE_STREAM, british))
     }
 
+    @Test
+    fun channelRefreshParsesNamedScheduleWithAnExplicitClock() {
+        val card = fixture()
+        schedulePart(card).getObject("text")["content"] = "Scheduled for December 14, 2026 at 1:05 PM"
+        for (item in collected(card, american)) {
+            assertEquals(true, item.upcomingStatus)
+            assertEquals(OffsetDateTime.parse("2026-12-14T13:05:00Z"), item.uploadDate!!.offsetDateTime())
+        }
+        assertNull(YoutubeScheduledTime.parse("Scheduled for December 14, 2026 at 1:05 PM PST", american))
+    }
+
     private fun collected(card: JsonObject, locale: Localization?): List<StreamInfoItem> {
         val parser = locale?.let(TimeAgoPatternsManager::getTimeAgoParserFor)
         return listOf<StreamInfoItemExtractor>(

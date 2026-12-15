@@ -91,10 +91,11 @@ object YoutubeScheduledTime {
 
     private fun parseNamedDate(text: String, localization: Localization?): OffsetDateTime? {
         val date = YoutubeUpcomingMetadata.stripSchedulePrefix(text)
+            .replace(" at ", ", ", ignoreCase = true)
         // Only try explicit full calendar date/clock patterns, never relative labels.
         if (date.none(Char::isLetter) || date.count { it.isDigit() } < 7 || ':' !in date) return null
         val locales = listOfNotNull(localization?.asLocale(), Locale.ENGLISH).distinct()
-        val patterns = listOf("MMM d, uuuu, h:mm a", "MMM d, uuuu, H:mm", "MMMM d, uuuu, h:mm a", "d MMM uuuu, H:mm", "d MMMM uuuu H:mm")
+        val patterns = listOf("MMM d, uuuu, h:mm a", "MMM d, uuuu, H:mm", "MMMM d, uuuu, h:mm a", "MMMM d, uuuu, H:mm", "d MMM uuuu, H:mm", "d MMMM uuuu H:mm")
         for (locale in locales) {
             for (pattern in patterns) {
                 val parsed = runCatching {
