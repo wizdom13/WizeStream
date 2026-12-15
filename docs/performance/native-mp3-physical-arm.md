@@ -14,7 +14,12 @@ bash scripts/benchmark-native-mp3-device.sh native /tmp/wizestream-mp3
 The script performs a warm-up and three measured production conversions of the same
 30-second stereo PCM WAV at 44.1 kHz and 192 kbps. It verifies output duration,
 sample rate, channels, estimated bitrate, mission completion, and the completed
-backend in every conversion log. The result includes device model, SDK, ABI,
+backend in every conversion log. After each timed conversion, Android decodes
+the output and checks the frame count, signal level and fraction of energy at
+220 Hz on the left and 330 Hz on the right. The result records those fractions
+in trial order, including the warm-up. These synthetic checks detect silence
+and channel swaps. Perceptual quality on music still requires separate testing.
+The result includes device model, SDK, ABI,
 commit and timings without a serial number or personal media. No log buffer is cleared.
 
 Keep charging, battery range, background load and thermal conditions matched; cool

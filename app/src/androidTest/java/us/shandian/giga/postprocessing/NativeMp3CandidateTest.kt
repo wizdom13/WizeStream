@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -53,6 +55,24 @@ class NativeMp3CandidateTest {
                 } finally {
                     extractor.release()
                 }
+                val tones = ByteBuffer.allocate(44100 * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
+                repeat(44100) { sample ->
+                    repeat(channels) { channel ->
+                        val hz = if (channel == 0) 220 else 330
+                        tones.putShort((sin(2 * Math.PI * sample * hz / 44100) * 9000).toInt().toShort())
+                    }
+                }
+                file.outputStream().use { output ->
+                    Mp3PcmEncoders.create(44100, channels, 192, output, true).use { encoder ->
+                        assertTrue(encoder is NativeLamePcmEncoder)
+                        repeat(3) {
+                            tones.rewind()
+                            encoder.encode(tones)
+                        }
+                        encoder.finish()
+                    }
+                }
+                Mp3ToneVerification.verify(file, channels, 3)
             } finally {
                 file.delete()
             }
