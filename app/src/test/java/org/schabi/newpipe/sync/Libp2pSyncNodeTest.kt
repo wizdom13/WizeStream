@@ -462,6 +462,63 @@ class Libp2pSyncNodeTest {
     }
 
     @Test
+    fun `a privacy transition discards an in flight history reply and retry converges without duplicates`() {
+        val phoneState = InMemorySyncStateRepository()
+        val tabletState = InMemorySyncStateRepository()
+        val generation = AtomicInteger()
+        val phoneHistory = TestHistorySyncStore(phoneState.loadOrCreateIdentity().peerId.toBase58())
+        val tabletHistory = TestHistorySyncStore(tabletState.loadOrCreateIdentity().peerId.toBase58())
+        val interrupted = object : HistorySyncStore by tabletHistory {
+            override fun reconcileLocal(category: HistorySyncCategory) {
+                // The sender enters and leaves private mode while the receiver prepares the first reply.
+                generation.compareAndSet(0, 2)
+                tabletHistory.reconcileLocal(category)
+            }
+        }
+        val tablet = Libp2pSyncNode(
+            stateRepository = tabletState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Tablet",
+            advertisedAddressProvider = ::loopbackAddresses,
+            listenAddress = TEST_LISTEN_ADDRESS,
+            historySyncEngine = HistorySyncEngine(interrupted)
+        )
+        val phone = Libp2pSyncNode(
+            stateRepository = phoneState,
+            pairingSecurity = PairingSecurity(),
+            deviceName = "Phone",
+            advertisedAddressProvider = ::loopbackAddresses,
+            listenAddress = TEST_LISTEN_ADDRESS,
+            historySyncEngine = HistorySyncEngine(phoneHistory),
+            captureHistorySession = {
+                val initial = generation.get()
+                val current = { generation.get() == initial }
+                current
+            }
+        )
+        val category = HistorySyncCategory.SEARCH
+        phoneHistory.recordSearch(0, "phone", 1000)
+        tabletHistory.recordSearch(0, "tablet", 2000)
+        try {
+            tablet.start()
+            phone.start()
+            val peer = phone.pair(tablet.createPairingCode())
+            val failure = assertThrows(HistorySyncException::class.java) { phone.syncHistory(peer, category) }
+            assertTrue(failure.message.orEmpty().contains("disabled"))
+            assertEquals(listOf("phone"), phoneHistory.searchQueries)
+            assertTrue(phoneHistory.getPendingChanges(category, peer.peerId, 10).changes.isNotEmpty())
+            phone.syncHistory(peer, category)
+            phone.syncHistory(peer, category)
+            assertEquals(listOf("phone", "tablet"), phoneHistory.searchQueries)
+            assertEquals(phoneHistory.searchQueries, tabletHistory.searchQueries)
+            assertTrue(phoneHistory.getPendingChanges(category, peer.peerId, 10).changes.isEmpty())
+        } finally {
+            phone.stop()
+            tablet.stop()
+        }
+    }
+
+    @Test
     fun `slow watch reconciliation does not block another stream on the same connection`() {
         val tabletState = InMemorySyncStateRepository()
         val phoneState = InMemorySyncStateRepository()
