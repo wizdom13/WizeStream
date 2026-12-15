@@ -96,6 +96,49 @@ class LazyQueueItemsTest {
     }
 
     @Test
+    fun matchingRemoteUrlsScansLargeHistoryWithoutHydratingDormantSlots() {
+        val items = seeds(67_000)
+        val requested = setOf(
+            "https://fixture.example/0",
+            "https://fixture.example/66999",
+            "https://fixture.example/missing"
+        )
+        val expected = requested - "https://fixture.example/missing"
+        items[0]
+
+        assertEquals(expected, LazyQueueItems.matchingRemoteUrls(items.readOnlyView(), 0, requested))
+        assertEquals(expected, LazyQueueItems.matchingRemoteUrls(items, -1, requested))
+        assertTrue(LazyQueueItems.matchingRemoteUrls(items, 1, requested).isEmpty())
+        assertTrue(LazyQueueItems.matchingRemoteUrls(items, 0, emptySet()).isEmpty())
+        assertEquals(1, items.materializedCount())
+    }
+
+    @Test
+    fun matchingRemoteUrlsPreservesServiceAndSourceFilteringAcrossStorageTypes() {
+        val rows = listOf(
+            StreamEntity(serviceId = 0, url = "https://fixture.example/video", title = "Video", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel"),
+            StreamEntity(serviceId = 1, url = "https://fixture.example/other", title = "Other", streamType = StreamType.VIDEO_STREAM, duration = 120, uploader = "Channel"),
+            StreamEntity(serviceId = 0, url = "content://media/1", title = "Local", streamType = StreamType.AUDIO_STREAM, duration = 120, uploader = "Artist", sourceType = StreamEntity.SOURCE_TYPE_LOCAL),
+            StreamEntity(serviceId = 0, url = "https://fixture.example/radio#station", title = "Radio", streamType = StreamType.AUDIO_LIVE_STREAM, duration = -1, uploader = "Radio", sourceType = StreamEntity.SOURCE_TYPE_RADIO),
+            StreamEntity(serviceId = 0, url = "https://fixture.example/tv", title = "TV", streamType = StreamType.LIVE_STREAM, duration = -1, uploader = "TV", sourceType = StreamEntity.SOURCE_TYPE_LIVE_TV)
+        )
+        val requested = rows.map { it.url }.toSet() + "https://fixture.example/radio"
+        val lazy = LazyQueueItems.fromSeeds(rows.map { QueueItemSeed.from(it) })
+        val eager = rows.map { it.toPlayQueueItem() }
+        lazy[1]
+
+        for (items in listOf(lazy, lazy.readOnlyView(), eager)) {
+            assertEquals(setOf(rows[0].url), LazyQueueItems.matchingRemoteUrls(items, 0, requested))
+            assertEquals(setOf(rows[1].url), LazyQueueItems.matchingRemoteUrls(items, 1, requested))
+            assertEquals(
+                setOf(rows[0].url, rows[1].url),
+                LazyQueueItems.matchingRemoteUrls(items, -1, requested)
+            )
+        }
+        assertEquals(1, lazy.materializedCount())
+    }
+
+    @Test
     fun movingDormantHistoryItemsKeepsSelectionAndDoesNotHydrateSharedSlots() {
         val items = seeds(67_000)
         val queue = LocalMediaPlayQueue(items, 5_000)
