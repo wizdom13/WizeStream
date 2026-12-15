@@ -16,16 +16,37 @@ internal object FeedItemDateResolver {
      * Unparsed date text is cleared so StreamUploadDate recognizes this as first-seen.
      * This also matches undated Shorts already cached by earlier app versions.
      */
-    fun applyApproximateDates(streams: List<StreamInfoItem>, fetchedAt: OffsetDateTime) {
-        streams.filter {
-            it.serviceId == ServiceList.YouTube.serviceId && it.uploadDate == null &&
-                it.upcomingStatus != true &&
-                it.streamType in setOf(StreamType.VIDEO_STREAM, StreamType.AUDIO_STREAM)
-        }
-            .forEachIndexed { index, stream ->
-                // Mark this as first-seen, not a parsed publication date.
-                stream.textualUploadDate = null
-                stream.uploadDate = DateWrapper(fetchedAt.minusSeconds(index.toLong()), true)
+    fun forFeed(streams: List<StreamInfoItem>, fetchedAt: OffsetDateTime): List<StreamInfoItem> {
+        var index = 0L
+        return streams.map { item ->
+            if (item.serviceId == ServiceList.YouTube.serviceId && item.uploadDate == null &&
+                item.upcomingStatus != true &&
+                (item.streamType == StreamType.VIDEO_STREAM || item.streamType == StreamType.AUDIO_STREAM)
+            ) {
+                // The extractor cache owns the original, including any unparsed schedule text.
+                item.feedCopy().apply { uploadDate = DateWrapper(fetchedAt.minusSeconds(index++), true) }
+            } else {
+                item
             }
+        }
+    }
+
+    private fun StreamInfoItem.feedCopy() = StreamInfoItem(serviceId, url, name, streamType).also { copy ->
+        copy.thumbnailUrl = thumbnailUrl
+        copy.albumUrl = albumUrl
+        copy.uploaderName = uploaderName
+        copy.uploaderId = uploaderId
+        copy.uploaderUrl = uploaderUrl
+        copy.uploaderAvatarUrl = uploaderAvatarUrl
+        copy.setUploaderVerified(isUploaderVerified)
+        copy.shortDescription = shortDescription
+        copy.duration = duration
+        copy.viewCount = viewCount
+        copy.startAt = startAt
+        copy.setRoundPlayStream(isRoundPlayStream)
+        copy.setShortFormContent(isShortFormContent)
+        copy.setRequiresMembership(requiresMembership())
+        copy.upcomingStatus = upcomingStatus
+        copy.contentDisclosure = contentDisclosure
     }
 }
