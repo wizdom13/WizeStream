@@ -367,7 +367,7 @@ public abstract class PlayQueue implements Serializable {
     public void enqueueNext(@NonNull final PlayQueueItem item, final boolean skipIfSame) {
         final int currentIndex = getIndex();
         // if the next item is the same item as the one we want to enqueue, skip if flag is true
-        if (skipIfSame && item.isSameItem(getItem(currentIndex + 1))) {
+        if (skipIfSame && LazyQueueItems.matchesStreamAt(streams, currentIndex + 1, item)) {
             return;
         }
         append(List.of(item));
