@@ -75,8 +75,7 @@ internal class HistorySyncProtocolController(
     private val ready: CompletableFuture<Void>
 ) : ProtocolMessageHandler<ByteBuf> {
     val response = CompletableFuture<HistorySyncResponse>()
-    private var pendingBytes = ByteArray(0)
-    private var handledFrame = false
+    private val frameReader = HistorySyncFrameReader(MAX_FRAME_BYTES)
 
     override fun onActivated(stream: Stream) {
         ready.complete(null)
@@ -84,41 +83,10 @@ internal class HistorySyncProtocolController(
 
     override fun onMessage(stream: Stream, msg: ByteBuf) {
         try {
-            val received = ByteArray(msg.readableBytes())
-            msg.readBytes(received)
-            pendingBytes += received
-            while (pendingBytes.size >= FRAME_LENGTH_BYTES) {
-                val frameLength = ByteBuffer.wrap(
-                    pendingBytes,
-                    0,
-                    FRAME_LENGTH_BYTES
-                ).int
-                if (frameLength !in 1..MAX_FRAME_BYTES) {
-                    throw HistorySyncException(
-                        "The history synchronization message has an invalid length"
-                    )
-                }
-                val totalFrameLength = FRAME_LENGTH_BYTES + frameLength
-                if (pendingBytes.size < totalFrameLength) {
-                    return
-                }
-                if (handledFrame) {
-                    throw HistorySyncException(
-                        "The history synchronization stream sent an unexpected extra message"
-                    )
-                }
-                val frame = pendingBytes.copyOfRange(
-                    FRAME_LENGTH_BYTES,
-                    totalFrameLength
-                )
-                pendingBytes = pendingBytes.copyOfRange(
-                    totalFrameLength,
-                    pendingBytes.size
-                )
-                handledFrame = true
-                handleFrame(stream.remotePeerId(), frame)
-            }
+            val frame = frameReader.accept(msg) ?: return
+            handleFrame(stream.remotePeerId(), frame)
         } catch (error: Exception) {
+            frameReader.discard()
             handleFailure(error)
         }
     }
@@ -138,6 +106,7 @@ internal class HistorySyncProtocolController(
     }
 
     override fun onClosed(stream: Stream) {
+        frameReader.discard()
         if (initiator && !response.isDone) {
             response.completeExceptionally(
                 HistorySyncException("The history synchronization connection closed")
@@ -146,6 +115,7 @@ internal class HistorySyncProtocolController(
     }
 
     override fun onException(cause: Throwable?) {
+        frameReader.discard()
         if (initiator && !response.isDone) {
             response.completeExceptionally(
                 cause ?: HistorySyncException(
