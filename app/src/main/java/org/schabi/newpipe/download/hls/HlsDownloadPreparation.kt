@@ -31,7 +31,8 @@ object HlsDownloadPreparation {
         manifestUrl: String,
         requestHeaders: Map<String, String>,
         desiredHeight: Int? = null,
-        upstreamFactory: DataSource.Factory
+        upstreamFactory: DataSource.Factory,
+        audioOnly: Boolean = false
     ): HlsDownloadPlan {
         validateUrl(manifestUrl)
         val factory = HlsDownloadCache.networkFactory(cache, upstreamFactory)
@@ -43,6 +44,7 @@ object HlsDownloadPreparation {
                 null, desiredHeight ?: Format.NO_VALUE, first.durationUs, null
             )
         }
+        if (audioOnly) unsupported("Audio downloads require a direct HLS media playlist.")
         val master = first as? HlsMultivariantPlaylist
             ?: unsupported("This HLS playlist cannot be downloaded.")
         if (master.sessionKeyDrmInitData.isNotEmpty()) unsupported("Encrypted HLS downloads are not supported.")
@@ -118,7 +120,7 @@ object HlsDownloadPreparation {
         }
     }
 
-    private fun readPlaylist(factory: DataSource.Factory, url: String, parser: HlsPlaylistParser): HlsPlaylist {
+    internal fun readPlaylist(factory: DataSource.Factory, url: String, parser: HlsPlaylistParser): HlsPlaylist {
         val source = factory.createDataSource()
         try {
             val length = source.open(DataSpec(Uri.parse(url)))
