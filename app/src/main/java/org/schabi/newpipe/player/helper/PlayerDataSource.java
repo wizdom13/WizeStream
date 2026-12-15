@@ -91,6 +91,7 @@ public class PlayerDataSource {
     private final CacheFactory ytHlsCacheDataSourceFactory;
     private final CacheFactory ytDashCacheDataSourceFactory;
     private final CacheFactory ytProgressiveDashCacheDataSourceFactory;
+    private final java.util.function.BooleanSupplier privatePlayback;
 
 
     public boolean isNormalLive(final String streamUrl) {
@@ -103,6 +104,13 @@ public class PlayerDataSource {
 
     public PlayerDataSource(final Context context,
                             final TransferListener transferListener) {
+        this(context, transferListener, () -> false);
+    }
+
+    public PlayerDataSource(final Context context,
+                            final TransferListener transferListener,
+                            final java.util.function.BooleanSupplier privatePlayback) {
+        this.privatePlayback = privatePlayback;
         this.context = context.getApplicationContext();
         livePlaybackMode = new org.schabi.newpipe.player.LivePlaybackMode(context);
         this.transferListener = transferListener;
@@ -116,18 +124,22 @@ public class PlayerDataSource {
                 getGenericHttpDataSourceFactory())
                 .setTransferListener(transferListener);
         cacheDataSourceFactory = new CacheFactory(context, transferListener, cache,
-                getGenericHttpDataSourceFactory());
+                getGenericHttpDataSourceFactory(), CacheKeyFactory.DEFAULT, privatePlayback);
         bilibiliCacheDataSourceFactory = new CacheFactory(context, transferListener, cache,
                 getGenericHttpDataSourceFactory()
-                        .setDefaultRequestProperties(getBilibiliPlaybackHeaders()));
+                        .setDefaultRequestProperties(getBilibiliPlaybackHeaders()),
+                CacheKeyFactory.DEFAULT, privatePlayback);
 
         // YouTube-specific data source factories use getYoutubeHttpDataSourceFactory()
         ytHlsCacheDataSourceFactory = new CacheFactory(context, transferListener, cache,
-                getYoutubeHttpDataSourceFactory(false, false));
+                getYoutubeHttpDataSourceFactory(false, false), CacheKeyFactory.DEFAULT,
+                privatePlayback);
         ytDashCacheDataSourceFactory = new CacheFactory(context, transferListener, cache,
-                getYoutubeHttpDataSourceFactory(true, true));
+                getYoutubeHttpDataSourceFactory(true, true), CacheKeyFactory.DEFAULT,
+                privatePlayback);
         ytProgressiveDashCacheDataSourceFactory = new CacheFactory(context, transferListener, cache,
-                getYoutubeHttpDataSourceFactory(false, true));
+                getYoutubeHttpDataSourceFactory(false, true), CacheKeyFactory.DEFAULT,
+                privatePlayback);
 
         // set the maximum size to manifest creators
         YoutubeProgressiveDashManifestCreator.getCache().setMaximumSize(MAX_MANIFEST_CACHE_SIZE);
@@ -214,7 +226,8 @@ public class PlayerDataSource {
         final String prefix = "plugin:"
                 + org.schabi.newpipe.profiles.ProfileManager.getActiveProfileId(context) + ":";
         return new CacheFactory(context, transferListener, cache, httpFactory,
-                dataSpec -> prefix + CacheKeyFactory.DEFAULT.buildCacheKey(dataSpec));
+                dataSpec -> prefix + CacheKeyFactory.DEFAULT.buildCacheKey(dataSpec),
+                privatePlayback);
     }
 
     public HlsMediaSource.Factory getHlsMediaSourceFactory(
@@ -259,7 +272,8 @@ public class PlayerDataSource {
                         "Referer", "https://www.nicovideo.jp/",
                         "Origin", "https://www.nicovideo.jp"));
         return new HlsMediaSource.Factory(
-                new CacheFactory(context, transferListener, cache, httpFactory));
+                new CacheFactory(context, transferListener, cache, httpFactory,
+                        CacheKeyFactory.DEFAULT, privatePlayback));
     }
 
     public ProgressiveMediaSource.Factory getProgressiveMediaSourceFactory() {
