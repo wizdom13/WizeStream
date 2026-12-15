@@ -13,7 +13,7 @@ class RealtimeTranslationSessionTest {
         data class Timeout(val delay: Long, val task: Runnable, val disposable: Disposable)
 
         var time = 0L
-        var target = "en"
+        var target: String? = "en"
         var changes = 0
         val reads = mutableListOf<Read>()
         val timeouts = mutableListOf<Timeout>()
@@ -128,6 +128,40 @@ class RealtimeTranslationSessionTest {
         assertEquals("stuck", h.session.displayText("stuck"))
         h.finish("current")
         assertEquals("current", h.session.displayText("next"))
+        assertEquals(1, h.changes)
+    }
+
+    @Test
+    fun privateIntervalDiscardsQueuedTextAndNeverStartsAutomaticWork() {
+        val h = Harness()
+        h.offer("before")
+        h.offer("pending")
+        h.target = null
+        h.finish("late")
+        h.offer("private")
+        assertEquals("private", h.session.displayText("private"))
+        assertEquals(1, h.reads.size)
+        assertEquals(0, h.session.pendingCount)
+        assertEquals(0, h.changes)
+        h.target = "2:main:en"
+        h.offer("after")
+        assertEquals(listOf("before", "after"), h.reads.map { it.text })
+        h.finish("translated")
+        assertEquals("translated", h.session.displayText("after"))
+    }
+
+    @Test
+    fun aNewSessionWithTheSameLanguageCannotReuseCachedText() {
+        val h = Harness()
+        h.target = "0:main:en"
+        h.offer("caption")
+        h.finish("old")
+        h.target = "4:main:en"
+        assertEquals("caption", h.session.displayText("caption"))
+        h.offer("caption")
+        h.target = "4:other:en"
+        h.finish("wrong profile")
+        assertEquals("caption", h.session.displayText("caption"))
         assertEquals(1, h.changes)
     }
 
