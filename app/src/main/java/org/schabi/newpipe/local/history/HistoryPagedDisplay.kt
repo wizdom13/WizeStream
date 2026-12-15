@@ -115,14 +115,15 @@ internal class HistoryPagedDisplay(
         )
     }
 
-    fun requestQueue(start: Int, callback: Consumer<PlayQueue>, failure: Consumer<Throwable>) {
+    fun requestQueue(start: Int, enqueue: Boolean, callback: Consumer<PlayQueue>, failure: Consumer<Throwable>) {
         val index = currentIndex ?: return
         if (!valid || closed || start !in 0 until index.size) return
         // A database progress update may refresh the display; explicit playback still owns the
         // selection captured at the click. A changed filter or retired view cancels that action.
         val selection = selectionGeneration
+        val work = if (enqueue) reader.readQueue(index, start) else reader.startQueue(index, start)
         queueWork.set(
-            reader.readQueue(index, start).observeOn(main).subscribe({ queue ->
+            work.observeOn(main).subscribe({ queue ->
                 if (!closed && selection == selectionGeneration) callback.accept(queue)
             }, { error ->
                 if (!closed && selection == selectionGeneration) failure.accept(error)

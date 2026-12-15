@@ -92,7 +92,8 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                 break;
             case APPEND:
                 final AppendEvent appendEvent = (AppendEvent) message;
-                notifyItemRangeInserted(playQueue.size(), appendEvent.getAmount());
+                notifyItemRangeInserted(playQueue.size() - appendEvent.getAmount(),
+                        appendEvent.getAmount());
                 break;
             case ERROR:
                 final ErrorEvent errorEvent = (ErrorEvent) message;

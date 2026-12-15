@@ -38,6 +38,7 @@ import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.history.model.StreamHistoryEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.local.LocalItemListAdapter
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.settings.tabs.Tab
 import org.schabi.newpipe.settings.tabs.TabsManager
@@ -266,16 +267,45 @@ class HistoryInitialLoadingTest {
                 }
                 ready
             }
+            val expected = manager.streamStatistics.blockingFirst().map { it.streamEntity.url }
+            assertEquals(650, expected.size)
+            val started = CountDownLatch(1)
+            lateinit var playback: PlayQueue
+            scenario.onActivity {
+                fragment.requestPlayQueue { queue ->
+                    playback = queue
+                    started.countDown()
+                }
+            }
+            assertTrue("Playback queue was not delivered", started.await(20, TimeUnit.SECONDS))
+            playback.init()
+            try {
+                assertEquals(0, playback.index)
+                assertEquals(expected.take(200), playback.streams.map { it.url })
+                for (size in listOf(400, 600, 650)) {
+                    assertFalse(playback.isComplete)
+                    val page = playback.broadcastReceiver!!.skip(1).take(1).test()
+                    scenario.onActivity { playback.fetch() }
+                    page.awaitDone(10, TimeUnit.SECONDS).assertValueCount(1)
+                    assertEquals(expected.take(size), playback.streams.map { it.url })
+                }
+                assertTrue(playback.isComplete)
+                assertEquals(expected, playback.streams.map { it.url })
+            } finally {
+                playback.dispose()
+            }
+
+            // Append-all must still deliver the full selection in a single callback.
             val completed = CountDownLatch(1)
             val urls = java.util.concurrent.atomic.AtomicReference<List<String>>()
             scenario.onActivity {
-                fragment.requestPlayQueue { queue ->
+                fragment.requestQueueForAppend { queue ->
                     urls.set(queue.streams.map { item -> item.url })
                     completed.countDown()
                 }
             }
             assertTrue("Full selected queue was not delivered", completed.await(20, TimeUnit.SECONDS))
-            assertEquals(manager.streamStatistics.blockingFirst().map { it.streamEntity.url }, urls.get())
+            assertEquals(expected, urls.get())
         }
     }
 
