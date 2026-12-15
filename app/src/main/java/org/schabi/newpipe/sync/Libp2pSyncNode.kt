@@ -256,7 +256,8 @@ class Libp2pSyncNode(
      */
     fun sendRemotePlayback(
         peer: TrustedPeer,
-        request: RemotePlaybackRequest
+        request: RemotePlaybackRequest,
+        current: () -> Boolean = { true }
     ): RemotePlaybackResponse {
         val currentHost = requireStartedHost()
         ensureTrusted(peer.peerId)
@@ -274,8 +275,9 @@ class Libp2pSyncNode(
             throw RemotePlaybackException("Could not contact the paired playback device", error)
         }
         val response = try {
+            check(current())
             controller.sendRequest(request)
-            controller.response.get(REMOTE_PLAYBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            controller.response.get(REMOTE_PLAYBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS).also { check(current()) }
         } catch (error: Exception) {
             throw RemotePlaybackException("Remote playback command failed", error)
         } finally {

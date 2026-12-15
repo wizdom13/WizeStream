@@ -136,13 +136,16 @@ class DeviceSyncManager private constructor(context: Context) {
     @Synchronized
     internal fun remotePlayback(
         peer: TrustedPeer,
-        request: RemotePlaybackRequest
+        request: RemotePlaybackRequest,
+        ticket: Long
     ): RemotePlaybackResponse = operationGate.run {
+        fun current() = org.schabi.newpipe.local.history.IncognitoMode.isPublicSessionCurrent(defaultPreferences, ticket)
+        check(current())
         startNode()
         val selectedPeer = trustedPeers.firstOrNull { it.peerId == peer.peerId }
             ?: throw RemotePlaybackException("The receiver is not paired")
         val refreshed = node.refreshPeerAddresses(selectedPeer) ?: selectedPeer
-        node.sendRemotePlayback(refreshed, request)
+        node.sendRemotePlayback(refreshed, request, ::current)
     }
 
     @Synchronized

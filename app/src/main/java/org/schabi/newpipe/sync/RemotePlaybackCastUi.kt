@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.ui.PlayerPopupMenu
 
@@ -65,6 +66,11 @@ object RemotePlaybackCastUi {
     }
 
     private fun dispatch(player: Player, anchor: View, peer: TrustedPeer, index: Int) {
+        val ticket = IncognitoMode.capturePublicSession(anchor.context)
+        if (ticket < 0 || player.isPlaybackHistoryPrivate()) {
+            Toast.makeText(anchor.context, R.string.device_cast_no_video, Toast.LENGTH_LONG).show()
+            return
+        }
         val currentItem = player.currentItem
         val castable = currentItem != null &&
             !currentItem.isLocalMedia &&
@@ -101,7 +107,7 @@ object RemotePlaybackCastUi {
             val result = runCatching {
                 val manager = DeviceSyncManager.get(context)
                 if (index in 3..4) {
-                    val previous = manager.remotePlayback(peer, command(RemotePlaybackAction.STATUS))
+                    val previous = manager.remotePlayback(peer, command(RemotePlaybackAction.STATUS), ticket)
                         .status ?: error("The receiver has no playback position")
                     val delta = if (index == 3) -10_000L else 10_000L
                     val shifted = (previous.positionMillis + delta).coerceAtLeast(0)
@@ -116,13 +122,15 @@ object RemotePlaybackCastUi {
                             requestId = requestId(),
                             action = RemotePlaybackAction.SEEK,
                             positionMillis = destination
-                        )
+                        ),
+                        ticket
                     )
                 } else {
-                    manager.remotePlayback(peer, request)
+                    manager.remotePlayback(peer, request, ticket)
                 }
             }
             withContext(Dispatchers.Main) {
+                if (!IncognitoMode.isPublicSessionCurrent(context, ticket) || player.isPlaybackHistoryPrivate()) return@withContext
                 result.onSuccess { response ->
                     if (index == 0 && player.currentItem?.url == urlAtSend) {
                         player.pause()
