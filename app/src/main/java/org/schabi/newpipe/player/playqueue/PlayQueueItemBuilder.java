@@ -24,6 +24,12 @@ public class PlayQueueItemBuilder {
     }
 
     public void buildStreamInfoItem(final PlayQueueItemHolder holder, final PlayQueueItem item) {
+        buildStreamInfoItem(holder, new LazyQueueItems.RowBinding(item, () -> item));
+    }
+
+    void buildStreamInfoItem(final PlayQueueItemHolder holder,
+                             final LazyQueueItems.RowBinding row) {
+        final PlayQueueItem item = row.getPreview();
         OriginalVideoTitles.bind(holder.itemVideoTitleView, item.getServiceId(),
                 item.getUrl(), item.getTitle());
         final String sourceName;
@@ -66,13 +72,13 @@ public class PlayQueueItemBuilder {
 
         holder.itemRoot.setOnClickListener(view -> {
             if (onItemClickListener != null) {
-                onItemClickListener.selected(item, view);
+                onItemClickListener.selected(row.selectedItem(), view);
             }
         });
 
         holder.itemRoot.setOnLongClickListener(view -> {
             if (onItemClickListener != null) {
-                onItemClickListener.held(item, view);
+                onItemClickListener.held(row.selectedItem(), view);
                 return true;
             }
             return false;
