@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.player.datasource
 
+import android.content.Context
+import android.util.Log
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.util.concurrent.TimeUnit
@@ -8,6 +10,7 @@ import okhttp3.Call
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.DownloaderImpl
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.network.ProxyConnectionGeneration
 import org.schabi.newpipe.network.VpnNetworkPolicy
 import org.schabi.newpipe.network.VpnRequestInterceptor
@@ -21,6 +24,19 @@ object ManagedMediaHttp {
 
     @JvmStatic
     fun factory(): OkHttpDataSource.Factory = factory(calls)
+
+    @JvmStatic
+    fun liveDashFactory(context: Context, manifest: Boolean): OkHttpDataSource.Factory {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        if (ticket < 0) return factory()
+        return factory(
+            LiveDashCalls(manifest, ::currentClient) { summary ->
+                if (IncognitoMode.isPublicSessionCurrent(context, ticket)) {
+                    Log.d("LiveLoadDiagnostics", summary)
+                }
+            }
+        )
+    }
 
     /** Short user-requested media checks share the credential-free playback route. */
     internal fun stationAvailabilityCall(request: okhttp3.Request): Call = calls.newCall(request).apply {
