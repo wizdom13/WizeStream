@@ -178,6 +178,37 @@ class PreviousPlaybackViewModelTest {
     }
 
     @Test
+    fun removedTimelineRestoresLastVerifiedProgressThroughThePlayerIntent() {
+        begin(queue(1), 78_654)
+        model.rememberProgress(player)
+        `when`(engine.currentTimeline).thenReturn(Timeline.EMPTY)
+        `when`(engine.contentPosition).thenReturn(0L)
+        model.rememberProgress(player)
+        model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/2")
+        assertEquals(78_654L, deliver(model.takePrevious()!!).item!!.recoveryPosition)
+    }
+
+    @Test
+    fun duplicateUrlAtAnotherIndexCannotInheritTheOldPosition() {
+        val active = queue(1, 1)
+        begin(active, 65_432)
+        model.rememberProgress(player)
+        active.index = 1
+        `when`(engine.currentTimeline).thenReturn(Timeline.EMPTY)
+        model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/2")
+        assertEquals(0L, model.takePrevious()!!.queue.item!!.recoveryPosition)
+    }
+
+    @Test
+    fun explicitSeekToZeroWinsOverEarlierProgress() {
+        begin(queue(1), 78_654)
+        model.rememberProgress(player)
+        `when`(engine.contentPosition).thenReturn(0L)
+        model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/2")
+        assertEquals(0L, model.takePrevious()!!.queue.item!!.recoveryPosition)
+    }
+
+    @Test
     fun missingTimelineKeepsTheExplicitPendingResumePosition() {
         val first = queue(1).apply { setRecovery(0, 63_000) }
         begin(first, 0)
