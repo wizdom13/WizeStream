@@ -26,6 +26,15 @@ internal class QueueItemSeed private constructor(
 
     fun durationSeconds(): Long = duration
 
+    /** Check remote deletion candidates without allocating a stream identity for each row. */
+    fun remoteUrlForService(requestedServiceId: Int): String? = when (sourceType) {
+        StreamEntity.SOURCE_TYPE_LOCAL,
+        StreamEntity.SOURCE_TYPE_RADIO,
+        StreamEntity.SOURCE_TYPE_LIVE_TV -> null
+
+        else -> url.takeIf { requestedServiceId < 0 || requestedServiceId == serviceId }
+    }
+
     /** Match the effective identity produced by StreamEntity.toPlayQueueItem, not raw database IDs. */
     fun identity(): QueueStreamIdentity = when (sourceType) {
         StreamEntity.SOURCE_TYPE_LOCAL -> QueueStreamIdentity(PlayQueueItem.SourceType.LOCAL, PlayQueueItem.LOCAL_SERVICE_ID, url)
