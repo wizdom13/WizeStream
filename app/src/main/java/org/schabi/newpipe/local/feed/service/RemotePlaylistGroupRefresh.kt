@@ -172,9 +172,12 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
     if (!current()) return RemotePlaylistFetchResult(emptyList(), false, emptyList())
     val items = LinkedHashMap<K, T>()
     var omittedItems = false
+    val errors = initial.errors.toMutableList()
     fun add(page: List<T>) {
+        var identifiable = false
         for (item in page) {
             val key = identity(item) ?: continue
+            identifiable = true
             if (items.containsKey(key)) continue
             if (items.size >= maxItems) {
                 omittedItems = true
@@ -182,9 +185,13 @@ internal fun <T, C : Any, K : Any> collectRemotePlaylistPages(
             }
             items[key] = item
         }
+        // An extractor can return placeholders for an entire page. Never let that
+        // authorize deletion of cached membership or mark the playlist up to date.
+        if (page.isNotEmpty() && !identifiable) {
+            errors.add(IOException("Playlist page contained no identifiable streams"))
+        }
     }
     add(initial.items)
-    val errors = initial.errors.toMutableList()
     var next = initial.next
     var pages = 1
     val visited = mutableSetOf<Any>()
