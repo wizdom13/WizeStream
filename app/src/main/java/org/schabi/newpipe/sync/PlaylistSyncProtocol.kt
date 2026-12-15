@@ -75,8 +75,11 @@ internal class PlaylistSyncProtocolController(
     private val ready: CompletableFuture<Void>
 ) : ProtocolMessageHandler<ByteBuf> {
     val response = CompletableFuture<PlaylistSyncResponse>()
-    private var pendingBytes = ByteArray(0)
-    private var handledFrame = false
+    private val frameReader = SyncFrameReader(
+        MAX_FRAME_BYTES,
+        { PlaylistSyncException("The playlist synchronization message has an invalid length") },
+        { PlaylistSyncException("The playlist synchronization stream sent an unexpected extra message") }
+    )
 
     override fun onActivated(stream: Stream) {
         ready.complete(null)
@@ -84,40 +87,8 @@ internal class PlaylistSyncProtocolController(
 
     override fun onMessage(stream: Stream, msg: ByteBuf) {
         try {
-            val received = ByteArray(msg.readableBytes())
-            msg.readBytes(received)
-            pendingBytes += received
-            while (pendingBytes.size >= FRAME_LENGTH_BYTES) {
-                val frameLength = ByteBuffer.wrap(
-                    pendingBytes,
-                    0,
-                    FRAME_LENGTH_BYTES
-                ).int
-                if (frameLength !in 1..MAX_FRAME_BYTES) {
-                    throw PlaylistSyncException(
-                        "The playlist synchronization message has an invalid length"
-                    )
-                }
-                val totalFrameLength = FRAME_LENGTH_BYTES + frameLength
-                if (pendingBytes.size < totalFrameLength) {
-                    return
-                }
-                if (handledFrame) {
-                    throw PlaylistSyncException(
-                        "The playlist synchronization stream sent an unexpected extra message"
-                    )
-                }
-                val frame = pendingBytes.copyOfRange(
-                    FRAME_LENGTH_BYTES,
-                    totalFrameLength
-                )
-                pendingBytes = pendingBytes.copyOfRange(
-                    totalFrameLength,
-                    pendingBytes.size
-                )
-                handledFrame = true
-                handleFrame(stream.remotePeerId(), frame)
-            }
+            val frame = frameReader.accept(msg) ?: return
+            handleFrame(stream.remotePeerId(), frame)
         } catch (error: Exception) {
             handleFailure(error)
         }
@@ -138,6 +109,7 @@ internal class PlaylistSyncProtocolController(
     }
 
     override fun onClosed(stream: Stream) {
+        frameReader.discard()
         if (initiator && !response.isDone) {
             response.completeExceptionally(
                 PlaylistSyncException("The playlist synchronization connection closed")
@@ -146,6 +118,7 @@ internal class PlaylistSyncProtocolController(
     }
 
     override fun onException(cause: Throwable?) {
+        frameReader.discard()
         if (initiator && !response.isDone) {
             response.completeExceptionally(
                 cause ?: PlaylistSyncException(
@@ -169,6 +142,7 @@ internal class PlaylistSyncProtocolController(
     }
 
     private fun handleFailure(error: Exception) {
+        frameReader.discard()
         if (initiator) {
             response.completeExceptionally(error)
             return
