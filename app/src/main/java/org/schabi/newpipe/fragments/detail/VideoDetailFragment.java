@@ -3501,6 +3501,9 @@ public final class VideoDetailFragment
         final PlayQueue currentQueue = currentPlayer.getPlayQueue();
         final PlayQueueItem currentItem = currentQueue == null ? null : currentQueue.getItem();
         if (currentItem != null && url != null && url.equals(currentItem.getUrl())) {
+            if (previousPlayback != null) {
+                previousPlayback.rememberProgress(currentPlayer);
+            }
             updatePlaybackProgress(currentProgress, duration);
         }
     }
