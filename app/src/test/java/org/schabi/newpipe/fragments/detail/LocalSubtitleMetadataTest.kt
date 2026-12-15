@@ -28,6 +28,23 @@ class LocalSubtitleMetadataTest {
     }
 
     @Test
+    fun sidecarFlagsDoNotRequireALanguageOrChangeTheMediaBasename() {
+        val media = "Film.Part.1.mkv"
+        val forced = LocalSubtitleTrack("", "SRT", external = true, forced = true)
+        assertEquals(forced, LocalSubtitleMetadata.match(media, "Film.Part.1.FORCED.srt"))
+        assertEquals(forced.copy(forced = false, default = true), LocalSubtitleMetadata.match(media, "Film.Part.1.default.srt"))
+        for (flags in listOf("default.forced", "Forced.DEFAULT")) {
+            assertEquals(
+                forced.copy(language = "zh-Hant", default = true),
+                LocalSubtitleMetadata.match(media, "Film.Part.1.zh_Hant.$flags.srt")
+            )
+        }
+        for (suffix in listOf("en.forced.forced", "en..default", "default.fr", "en.extras", "forced.")) {
+            assertNull(LocalSubtitleMetadata.match(media, "Film.Part.1.$suffix.srt"))
+        }
+    }
+
+    @Test
     fun localFileSiblingsExcludePreviouslyVerifiedAndUnrelatedCaptions() {
         val folder = temporary.newFolder()
         val media = folder.resolve("Film.mkv").apply { writeText("fixture") }
