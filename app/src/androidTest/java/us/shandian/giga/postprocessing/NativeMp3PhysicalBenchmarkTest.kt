@@ -54,6 +54,7 @@ class NativeMp3PhysicalBenchmarkTest {
         val input = wav()
         val file = File(directory, "fixture.wav")
         val times = mutableListOf<Long>()
+        val fractions = org.json.JSONArray()
         Log.i(TAG, "BEGIN $runId")
         try {
             repeat(4) { trial ->
@@ -70,6 +71,7 @@ class NativeMp3PhysicalBenchmarkTest {
                     assertEquals(DownloadMission.ERROR_NOTHING, mission.errCode)
                     assertEquals(file.length(), mission.length)
                     verify(file)
+                    fractions.put(org.json.JSONArray(Mp3ToneVerification.verify(file, CHANNELS, SECONDS)))
                     if (trial > 0) times.add(elapsed)
                 } finally {
                     processor.cleanupTemporalDir()
@@ -86,6 +88,7 @@ class NativeMp3PhysicalBenchmarkTest {
                 .put("channels", CHANNELS)
                 .put("bitrateKbps", BITRATE)
                 .put("trialsMs", org.json.JSONArray(times))
+                .put("decodedToneEnergyFractions", fractions)
                 .put("medianMs", times.sorted()[1])
             Log.i(TAG, "RESULT $runId $result")
             Log.i(TAG, "END $runId")
