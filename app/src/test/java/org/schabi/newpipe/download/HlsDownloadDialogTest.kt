@@ -157,6 +157,39 @@ class HlsDownloadDialogTest {
         assertFalse(windowDialog.isShowing)
     }
 
+    @Test
+    fun soundCloudAudioUsesTheOfflineMissionAndSuppressesIncompatibleChoices() {
+        val source = StreamInfo(1, "track", "https://soundcloud.com/example/track", "Track").apply {
+            streamType = StreamType.AUDIO_STREAM
+            duration = 120
+            audioStreams = listOf(
+                AudioStream.Builder().setId("aac_160k")
+                    .setContent("https://example.org/audio.m3u8", true)
+                    .setMediaFormat(MediaFormat.M4A)
+                    .setDeliveryMethod(DeliveryMethod.HLS)
+                    .setAverageBitrate(160)
+                    .build()
+            )
+        }
+        assertTrue(DownloadSourcePolicy.hasDownload(source))
+        val request = DownloadMissionRequestFactory.forHlsAudio(source.audioStreams.single())
+        assertEquals('a', request.kind)
+        assertEquals(1, request.threads)
+        assertEquals(MediaFormat.M4A, request.recoveryInfo.single().format)
+        assertEquals(us.shandian.giga.postprocessing.Postprocessing.ALGORITHM_HLS_TO_MP4, request.postprocessingName)
+        withDialog(source) { dialog, root ->
+            assertTrue(root.findViewById<RadioButton>(R.id.audio_button).isChecked)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.download_segments).visibility)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.audio_output_format_spinner).visibility)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.threads_layout).visibility)
+            assertEquals("", dialog.selectedSegments)
+        }
+        source.audioStreams = source.audioStreams + AudioStream.Builder().setId("direct")
+            .setContent("https://example.org/audio.mp3", true).setMediaFormat(MediaFormat.MP3)
+            .setAverageBitrate(128).build()
+        assertTrue(DownloadSourcePolicy.hlsAudioFallback(source).isEmpty())
+    }
+
     private fun withDialog(source: StreamInfo, test: (DownloadDialog, View) -> Unit) {
         mockStatic(Bridge::class.java).use {
             mockConstruction(DownloadServiceConnector::class.java).use {
