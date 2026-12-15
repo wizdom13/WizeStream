@@ -120,8 +120,18 @@ public class RouterActivity extends AppCompatActivity {
     private AlertDialog alertDialogChoice = null;
     private FragmentManager.FragmentLifecycleCallbacks dismissListener = null;
 
+    private final org.schabi.newpipe.local.history.ActivityStatePrivacy activityPrivacy =
+            new org.schabi.newpipe.local.history.ActivityStatePrivacy();
+
+    @SuppressWarnings("deprecation")
     @Override
-    protected void onCreate(final Bundle savedInstanceState) {
+    public Object onRetainCustomNonConfigurationInstance() {
+        return activityPrivacy.retain();
+    }
+
+    @Override
+    protected void onCreate(final Bundle incomingState) {
+        final Bundle savedInstanceState = activityPrivacy.restore(this, incomingState);
         ThemeHelper.setDayNightMode(this);
         setTheme(ThemeHelper.isLightThemeSelected(this)
                 ? R.style.RouterActivityThemeLight : R.style.RouterActivityThemeDark);
@@ -192,6 +202,7 @@ public class RouterActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
         Bridge.saveInstanceState(this, outState);
+        activityPrivacy.seal(this, outState);
     }
 
     @Override

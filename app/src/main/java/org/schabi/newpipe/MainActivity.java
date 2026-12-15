@@ -232,8 +232,18 @@ public class MainActivity extends AppCompatActivity {
         super.onWindowFocusChanged(hasFocus);
     }
 
+    private final org.schabi.newpipe.local.history.ActivityStatePrivacy activityPrivacy =
+            new org.schabi.newpipe.local.history.ActivityStatePrivacy();
+
+    @SuppressWarnings("deprecation")
     @Override
-    protected void onCreate(final Bundle savedInstanceState) {
+    public Object onRetainCustomNonConfigurationInstance() {
+        return activityPrivacy.retain();
+    }
+
+    @Override
+    protected void onCreate(final Bundle incomingState) {
+        final Bundle savedInstanceState = activityPrivacy.restore(this, incomingState);
         if (savedInstanceState != null) {
             savedInstanceState.setClassLoader(
                     org.schabi.newpipe.plugin.PluginManager.getHostAndPluginsClassLoader());
@@ -377,6 +387,7 @@ public class MainActivity extends AppCompatActivity {
         MainProfileActivityState.recordOwner(outState, activeProfileId);
         MainProfileActivityState.recordBookmarks(outState, getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_holder) instanceof BookmarkFragment);
+        activityPrivacy.seal(this, outState);
     }
 
     @Override
