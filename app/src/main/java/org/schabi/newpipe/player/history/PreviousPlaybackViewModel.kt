@@ -36,6 +36,9 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
     private var owner = ProfileManager.getActiveProfileId(context)
     private var epoch = QueueRecovery.generation.get()
     private var queue: PlayQueue? = null
+    private var checkpointItem: PlayQueueItem? = null
+    private var checkpointIndex = -1
+    private var checkpointMillis = 0L
     private var queueEligible = false
     private var requiresSelection = false
     private var expectedSelection: Target? = null
@@ -67,6 +70,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
     /** A privacy change remains latched for the existing playback even after changing back. */
     private fun invalidate() {
         history.clear()
+        forgetCheckpoint()
         queue = null
         queueEligible = false
         requiresSelection = true
@@ -90,6 +94,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
         if (!checkScope()) return
         if (!acceptsQueue(value)) return
         if (queue !== value) {
+            forgetCheckpoint()
             queue = value
             queueEligible = allowed() && (!requiresSelection || expectedSelection?.matches(value.item) == true)
             if (queueEligible) {
@@ -105,6 +110,26 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
         updateAvailable()
     }
 
+    /** Keep one verified position in memory in case navigation detaches the window first. */
+    fun rememberProgress(player: Player) {
+        val active = queue ?: return
+        if (!queueEligible || restoring != null || player.playQueue !== active) return
+        if (!checkScope() || queue !== active) return
+        val item = active.item ?: return
+        if (checkpointItem !== item || checkpointIndex != active.index) forgetCheckpoint()
+        if (player.exoPlayerIsNull()) return
+        val position = PlaybackCheckpointPosition.read(player, active, player.exoPlayer) ?: return
+        checkpointItem = item
+        checkpointIndex = active.index
+        checkpointMillis = position
+    }
+
+    private fun forgetCheckpoint() {
+        checkpointItem = null
+        checkpointIndex = -1
+        checkpointMillis = 0L
+    }
+
     /** Called before selectAndLoadVideo can stop the engine, dispose its queue or replace metadata. */
     fun beforeSelection(player: Player?, serviceId: Int, url: String?) {
         val target = url?.let { Target(serviceId, it) } ?: return
@@ -117,9 +142,11 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
             val engine = player.takeUnless { it.exoPlayerIsNull() }?.exoPlayer
             val position = engine?.let { PlaybackCheckpointPosition.read(player, activeQueue, it) }
                 ?: item?.recoveryPosition?.takeIf { it != PlayQueueItem.RECOVERY_UNSET }
+                ?: checkpointMillis.takeIf { checkpointItem === item && checkpointIndex == activeQueue.index }
                 ?: 0L
             history.push(activeQueue, position, player.playWhenReady, player.repeatMode)
         }
+        forgetCheckpoint()
         // Rapid taps while a replacement is loading must not capture the old player twice.
         queueEligible = false
         requiresSelection = true
@@ -169,6 +196,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
     /** Closing the mini player is an explicit end to this navigation session. */
     fun clear() {
         history.clear()
+        forgetCheckpoint()
         queue = null
         queueEligible = false
         requiresSelection = false
