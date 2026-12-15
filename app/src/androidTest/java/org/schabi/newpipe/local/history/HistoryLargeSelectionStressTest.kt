@@ -2,19 +2,30 @@
 package org.schabi.newpipe.local.history
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.playqueue.LazyQueueItems
+import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
+import org.schabi.newpipe.player.playqueue.QueueItemSeed
+import org.schabi.newpipe.util.PluginObjectInputStream
+import org.schabi.newpipe.util.StateCacheFile
 
-/** The opt-in 67k workload exercises the full filtered projection and bounded row hydration. */
+/** Opt-in 67k workloads for filtered projection, bounded row hydration and disk-state restoration. */
 @RunWith(AndroidJUnit4::class)
 class HistoryLargeSelectionStressTest {
     @Test(timeout = 240_000)
@@ -53,6 +64,78 @@ class HistoryLargeSelectionStressTest {
         } finally {
             database.close()
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test(timeout = 240_000)
+    fun largeQueueDiskStatePreservesShuffleAndRecoveryWithoutHydratingSource() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue("Run in the dedicated large-library CI job", args.getString("historyMemoryStress") == "true")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val target = File(context.cacheDir, "history-disk-state-${UUID.randomUUID()}.cache")
+        try {
+            val builder = LazyQueueItems.SeedBuilder(COUNT)
+            for (offset in 0 until COUNT step HistoryQueueWindows.PAGE_SIZE) {
+                builder.addPage(
+                    List(minOf(HistoryQueueWindows.PAGE_SIZE, COUNT - offset)) { position ->
+                        val id = offset + position
+                        QueueItemSeed.from(
+                            StreamEntity(
+                                serviceId = 0,
+                                url = "https://example.invalid/history/$id",
+                                title = "Stream $id",
+                                streamType = StreamType.VIDEO_STREAM,
+                                duration = 600,
+                                uploader = "Fixture"
+                            )
+                        )
+                    }
+                )
+            }
+            val items = builder.build()
+            val queue = LocalMediaPlayQueue(items, COUNT / 2)
+            queue.setRecovery(COUNT / 2, 1234L)
+            queue.shuffle()
+            val view = queue.streams
+            assertEquals(1, items.materializedCount())
+
+            val runtime = Runtime.getRuntime()
+            val beforeWrite = runtime.totalMemory() - runtime.freeMemory()
+            val writeStart = SystemClock.elapsedRealtime()
+            StateCacheFile.write(target, arrayListOf(queue, view))
+            val writeMillis = SystemClock.elapsedRealtime() - writeStart
+            val afterWrite = runtime.totalMemory() - runtime.freeMemory()
+            assertTrue(target.length() > 0)
+            assertEquals(1, items.materializedCount())
+
+            val readStart = SystemClock.elapsedRealtime()
+            val restored = PluginObjectInputStream(target.inputStream()).use {
+                it.readObject() as List<*>
+            }
+            val readMillis = SystemClock.elapsedRealtime() - readStart
+            val afterRead = runtime.totalMemory() - runtime.freeMemory()
+            val restoredQueue = restored[0] as LocalMediaPlayQueue
+            val restoredView = restored[1] as List<*>
+            assertEquals(COUNT, restoredQueue.size())
+            assertSame(restoredQueue.item, restoredView[0])
+            assertEquals(1234L, restoredQueue.item?.recoveryPosition)
+            val selected = requireNotNull(restoredQueue.item)
+            val another = requireNotNull(restoredQueue.getItem(1))
+            assertSame(another, restoredView[1])
+            restoredQueue.unshuffle()
+            assertEquals(COUNT / 2, restoredQueue.index)
+            assertSame(selected, restoredQueue.item)
+            assertSame(another, restoredQueue.getItem(restoredQueue.indexOf(another)))
+            assertEquals("https://example.invalid/history/0", restoredQueue.getItem(0)?.url)
+            assertEquals("https://example.invalid/history/${COUNT - 1}", restoredQueue.getItem(COUNT - 1)?.url)
+            assertEquals(1, items.materializedCount())
+            Log.i(
+                "HistoryDiskStateStress",
+                "rows=$COUNT bytes=${target.length()} writeMs=$writeMillis readMs=$readMillis " +
+                    "sampledHeapBefore=$beforeWrite sampledHeapAfterWrite=$afterWrite sampledHeapAfterRead=$afterRead"
+            )
+        } finally {
+            target.delete()
         }
     }
 
