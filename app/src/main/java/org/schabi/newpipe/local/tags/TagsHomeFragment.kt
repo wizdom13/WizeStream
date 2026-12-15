@@ -53,6 +53,7 @@ class TagsHomeFragment : Fragment() {
         val status: TextView,
         val catalog: ChipGroup,
         val scroll: ScrollView,
+        val previous: MaterialButton,
         val next: MaterialButton
     )
 
@@ -63,7 +64,9 @@ class TagsHomeFragment : Fragment() {
     private var browser: NativePluginTagBrowser? = null
     private var capabilities: TagCapabilities? = null
     private var request: TagBrowseRequest? = null
-    private var nextCursor: String? = null
+    private val pages = ProviderTagPages()
+    private var scrollPosition = 0
+    private var statusMessage: Int? = null
     private var dialog: AlertDialog? = null
     private var busy = false
     private var relatedMode = false
@@ -72,7 +75,7 @@ class TagsHomeFragment : Fragment() {
     private val filters = linkedMapOf<String, List<String>>()
     private val selection = ProviderTagSelection()
     private var favorites = emptyList<TagCatalogEntry>()
-    private var entries = emptyList<TagCatalogEntry>()
+    private val entries get() = pages.entries
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         val context = context
         if (context != null && (
@@ -153,7 +156,8 @@ class TagsHomeFragment : Fragment() {
         val title = label(R.string.tags_provider_general)
         val status = label().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val catalog = group()
-        val next = button(R.string.tags_provider_next) { nextCursor?.let(::loadCatalog) }
+        val previous = button(R.string.tags_provider_previous) { navigatePage(false) }
+        val next = button(R.string.tags_provider_next) { navigatePage(true) }
         val scroll = ScrollView(context).apply {
             isFillViewport = true
             addView(
@@ -164,13 +168,12 @@ class TagsHomeFragment : Fragment() {
                     addView(title)
                     addView(status)
                     addView(catalog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                    addView(next)
+                    addView(row(previous, next))
                 }
             )
         }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, catalog, scroll, next)
-        render()
+        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, catalog, scroll, previous, next)
         return root
     }
 
@@ -182,7 +185,22 @@ class TagsHomeFragment : Fragment() {
         prefs = PreferenceManager.getDefaultSharedPreferences(requireContext()).also {
             it.registerOnSharedPreferenceChangeListener(listener)
         }
-        reset()
+        val owner = scope
+        if (owner == null || !current()) {
+            reset()
+        } else {
+            val context = requireContext()
+            favorites = TagSavedStore.providerFavorites(context, owner)
+            ui?.service?.text = getString(R.string.tags_home_service, ServiceHelper.getSelectedServiceName(context))
+            statusMessage?.let(::message)
+            render()
+            val active = browser
+            ui?.scroll?.let { view ->
+                view.post {
+                    if (ui?.scroll === view && active != null && owns(active)) view.scrollTo(0, scrollPosition)
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -194,14 +212,21 @@ class TagsHomeFragment : Fragment() {
         started = false
         prefs?.unregisterOnSharedPreferenceChangeListener(listener)
         prefs = null
-        retire()
+        dialog?.dismiss()
+        dialog = null
+        scrollPosition = ui?.scroll?.scrollY ?: 0
+        if (busy || browser?.current() != true) retire()
         super.onStop()
     }
 
     override fun onDestroyView() {
-        retire()
         ui = null
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        retire()
+        super.onDestroy()
     }
 
     private fun retire() {
@@ -212,7 +237,8 @@ class TagsHomeFragment : Fragment() {
         scope = null
         capabilities = null
         request = null
-        nextCursor = null
+        scrollPosition = 0
+        statusMessage = null
         busy = false
         relatedMode = false
         query = ""
@@ -220,7 +246,7 @@ class TagsHomeFragment : Fragment() {
         order = ProviderTagOrder.PROVIDER
         selection.clear()
         favorites = emptyList()
-        entries = emptyList()
+        pages.restart(false)
         render()
     }
 
@@ -261,19 +287,29 @@ class TagsHomeFragment : Fragment() {
     private fun current(): Boolean = started && browser?.current() == true
 
     private fun message(text: Int) {
+        statusMessage = text
         ui?.status?.setText(text)
     }
 
     private fun refresh() {
-        if (!current()) reset() else reloadCatalog()
+        if (!current()) reset() else reloadCatalog(keepVisible = !relatedMode)
     }
 
-    private fun reloadCatalog() {
+    private fun navigatePage(forward: Boolean) {
+        if (!current() || busy || relatedMode) return
+        if (pages.move(forward)) {
+            render()
+            ui?.scroll?.scrollTo(0, 0)
+        } else if (forward) {
+            pages.nextCursor?.let(::loadCatalog)
+        }
+    }
+
+    private fun reloadCatalog(keepVisible: Boolean = false) {
         val active = browser ?: return
         if (!current() || busy) return
         relatedMode = false
-        entries = emptyList()
-        nextCursor = null
+        pages.restart(keepVisible)
         request = TagBrowseRequest(active.queryContext, query, filters)
         render()
         loadCatalog(null)
@@ -287,8 +323,7 @@ class TagsHomeFragment : Fragment() {
         if (!active.catalog(browse, cursor, { result ->
                 if (!owns(active)) return@catalog
                 capabilities = result.capabilities
-                entries = result.page?.entries.orEmpty()
-                nextCursor = result.page?.nextCursor
+                pages.accept(result.page?.entries.orEmpty(), result.page?.nextCursor, first = cursor == null)
                 message(
                     when {
                         result.page == null -> R.string.tags_provider_unavailable
@@ -359,7 +394,9 @@ class TagsHomeFragment : Fragment() {
         view.refresh.isEnabled = started && !busy
         view.filter.isEnabled = available && capabilities?.supportsCatalog == true
         view.sort.isEnabled = available && capabilities?.supportsCatalog == true
-        view.next.visibility = if (!relatedMode && nextCursor != null) View.VISIBLE else View.GONE
+        view.previous.visibility = if (!relatedMode && pages.hasPrevious) View.VISIBLE else View.GONE
+        view.previous.isEnabled = available
+        view.next.visibility = if (!relatedMode && (pages.hasForward || pages.nextCursor != null)) View.VISIBLE else View.GONE
         view.next.isEnabled = available
         listOf(view.selected, view.favorites, view.catalog).forEach { group ->
             for (index in 0 until group.childCount) group.getChildAt(index).isEnabled = available
@@ -440,8 +477,7 @@ class TagsHomeFragment : Fragment() {
                 if (!owns(active)) return@content
                 if (related) {
                     relatedMode = true
-                    entries = result.related
-                    nextCursor = null
+                    pages.accept(result.related, null, first = true)
                     message(if (entries.isEmpty()) R.string.tags_provider_empty else R.string.tags_provider_source)
                     finishLoad()
                     ui?.scroll?.scrollTo(0, 0)
