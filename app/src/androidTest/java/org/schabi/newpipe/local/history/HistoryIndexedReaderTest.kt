@@ -7,6 +7,8 @@ import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -17,6 +19,7 @@ import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.player.recovery.QueueSnapshot
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.testUtil.TestDatabase
 
@@ -92,6 +95,18 @@ class HistoryIndexedReaderTest {
         assertEquals(200, queue.size())
         assertEquals(100, queue.index)
         assertEquals("https://example.org/history/225", queue.item!!.url)
+        val checkpoint = requireNotNull(QueueSnapshot.capture(queue, "history", 12_345, 1000))
+        assertEquals(450, checkpoint.displaySize)
+        assertEquals(225, checkpoint.displayIndex)
+        assertEquals(1, checkpoint.entries.size)
+        val restored = QueueSnapshot.parse(checkpoint.json()).restore(dao, profile)
+        assertEquals(200, restored.size())
+        assertEquals(queue.item!!.url, restored.item!!.url)
+        assertEquals(12_345L, restored.item!!.recoveryPosition)
+        restored.move(restored.index, restored.index + 1)
+        assertNull(QueueSnapshot.capture(restored, "edited", 12_345, 1000))
+        restored.dispose()
+        assertThrows(IllegalArgumentException::class.java) { checkpoint.restore(dao, "wrong-profile") }
         queue.init()
         try {
             val prefix = queue.broadcastReceiver!!.skip(1).filter { queue.size() == 325 }.take(1).test()
@@ -99,6 +114,9 @@ class HistoryIndexedReaderTest {
             prefix.awaitDone(10, TimeUnit.SECONDS).assertValueCount(1)
             assertEquals(126, queue.index)
             assertEquals("https://example.org/history/126", queue.item!!.url)
+            val afterPrepend = requireNotNull(QueueSnapshot.capture(queue, "history", 45_678, 2000))
+            assertEquals(126, afterPrepend.displayIndex)
+            assertEquals(450, afterPrepend.displaySize)
             val tail = queue.broadcastReceiver!!.skip(1).take(1).test()
             instrumentation.runOnMainSync {
                 queue.fetch()
@@ -115,6 +133,8 @@ class HistoryIndexedReaderTest {
         assertEquals(200, changed.size())
         reader.startQueue(index, 449).test().awaitDone(10, TimeUnit.SECONDS).assertError(IllegalStateException::class.java)
         changed.dispose()
+        database.openHelper.writableDatabase.execSQL("DELETE FROM stream_history WHERE stream_id = ?", arrayOf(ids[225]))
+        assertThrows(IllegalStateException::class.java) { checkpoint.restore(dao, profile) }
     }
 
     @Test
