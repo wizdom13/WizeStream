@@ -4,6 +4,7 @@ package org.schabi.newpipe.util
 import android.app.Application
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.View
 import androidx.core.view.isVisible
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +59,32 @@ class ListControlsHeaderTest {
         binding.listControls.historyQuickFiltersEnabled.performClick()
         assertEquals(listOf("", saved), changes)
         assertTrue(chips.filterDownloaded.isEnabled)
+    }
+
+    @Test
+    fun sortContentUsesTheEndOfItsSlotWithAndWithoutDateJump() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
+        val inflater = LayoutInflater.from(context)
+        val headers = listOf(
+            FragmentPlaylistBinding.inflate(inflater).listControls,
+            FragmentFeedBinding.inflate(inflater).listControls,
+            FragmentPlaylistBinding.inflate(inflater).listControls
+        )
+        headers.forEachIndexed { index, binding ->
+            ListControlsHeader.setSortVisible(binding, true)
+            ListControlsHeader.setSortLabel(binding, "Newest", "Sort: Newest")
+            if (index == 1) {
+                ListControlsHeader.of(binding).update(true, false, true)
+                ListControlsHeader.placeSortInFilterRow(binding)
+            }
+            if (index == 2) ListControlsHeader.setDateJumpVisible(binding, true)
+            val width = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+            val height = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            binding.root.measure(width, height)
+            binding.root.layout(0, 0, binding.root.measuredWidth, binding.root.measuredHeight)
+            assertEquals(binding.sortButton.width - binding.sortButton.paddingEnd, binding.sortButtonText.right)
+            assertTrue(binding.sortButtonIcon.left > binding.sortButton.paddingStart)
+        }
     }
 
     @Test
