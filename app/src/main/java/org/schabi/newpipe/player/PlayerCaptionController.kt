@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.media3.common.C
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import java.lang.ref.WeakReference
 import org.schabi.newpipe.R
 import org.schabi.newpipe.player.helper.ChannelPlaybackProfileManager
 import org.schabi.newpipe.player.helper.PlayerHelper
+import org.schabi.newpipe.player.playqueue.PlayQueue
 
 /** Owns caption renderer selection and persisted language preferences. */
 internal class PlayerCaptionController(
@@ -20,6 +22,9 @@ internal class PlayerCaptionController(
     private val prefs: SharedPreferences,
     private val trackSelectorProvider: () -> DefaultTrackSelector?
 ) {
+    private var temporaryCaptionQueue: WeakReference<PlayQueue>? = null
+    private var temporaryLanguage: String? = null
+
     fun rendererIndex(): Int {
         if (player.exoPlayerIsNull()) return Player.RENDERER_UNAVAILABLE
         return (0 until player.exoPlayer.rendererCount).firstOrNull { index ->
@@ -28,6 +33,12 @@ internal class PlayerCaptionController(
     }
 
     fun preference(): String? {
+        val temporaryQueue = temporaryCaptionQueue?.get()
+        if (player.isPlaybackHistoryPrivate() && temporaryQueue != null && temporaryQueue === player.playQueue) {
+            return temporaryLanguage
+        }
+        temporaryCaptionQueue = null
+        temporaryLanguage = null
         val currentInfo = player.currentStreamInfo.orElse(null)
         val hasChannelOverride = currentInfo != null &&
             ChannelPlaybackProfileManager.hasCaptionPreference(context, currentInfo)
@@ -61,6 +72,14 @@ internal class PlayerCaptionController(
             }
             trackSelector.setParameters(parameters)
         }
+
+        if (player.isPlaybackHistoryPrivate()) {
+            temporaryCaptionQueue = player.playQueue?.let { WeakReference(it) }
+            temporaryLanguage = language
+            return
+        }
+        temporaryCaptionQueue = null
+        temporaryLanguage = null
 
         // An explicit caption selection is also the fallback for future channels.
         // Existing channel-specific overrides still take precedence when they exist.
