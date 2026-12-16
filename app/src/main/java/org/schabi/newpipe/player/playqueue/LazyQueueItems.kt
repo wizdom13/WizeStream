@@ -434,6 +434,13 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
             }
         }
 
+        /** Pack every fetched History page into a shared decompression window. */
+        internal fun fromPackedSeeds(seeds: List<QueueItemSeed>, window: HistoryMetadataWindow): LazyQueueItems {
+            val slots = ArrayList<Slot>(seeds.size)
+            window.pack(seeds) { slots.add(Slot(it, null)) }
+            return LazyQueueItems(slots)
+        }
+
         internal fun fromSeeds(seeds: List<QueueItemSeed>): LazyQueueItems = LazyQueueItems(
             ArrayList<Slot>(seeds.size).apply { seeds.forEach { add(Slot(it, null)) } }
         )
