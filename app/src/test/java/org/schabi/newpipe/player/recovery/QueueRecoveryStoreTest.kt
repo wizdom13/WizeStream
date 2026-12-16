@@ -106,6 +106,44 @@ class QueueRecoveryStoreTest {
         assertEquals(PlayQueueItem.RECOVERY_UNSET, live.queue().item!!.recoveryPosition)
     }
 
+    @Test fun largeHistoryCheckpointsRetainBothSelectionsAndAbsoluteOffsets() {
+        val store = QueueRecoveryStore(File(temporary.root, "history.json"))
+        val ids = LongArray(100_000) { (it + 1L) * 3 }
+        val first = snapshot("history-one").let {
+            it.copy(
+                entries = listOf(it.entries[0]),
+                index = 0,
+                history = HistoryRecoveryState(HistoryRecoverySelection("profile", ids), 67_000)
+            )
+        }
+        val second = first.copy(
+            session = "history-two",
+            savedAt = now + 1,
+            history = HistoryRecoveryState(HistoryRecoverySelection("profile", ids.reversedArray()), 99_999)
+        )
+        assertTrue(store.save(first))
+        assertTrue(store.save(second))
+        val restored = store.load(now + 1)
+        assertEquals(listOf("history-two", "history-one"), restored.map { it.session })
+        assertEquals(listOf(99_999, 67_000), restored.map { it.displayIndex })
+        assertEquals(listOf(100_000, 100_000), restored.map { it.displaySize })
+        assertEquals(
+            first.json().getJSONObject("history").getString("ids"),
+            restored[1].json().getJSONObject("history").getString("ids")
+        )
+        assertThrows(IllegalStateException::class.java) { restored[0].queue() }
+    }
+
+    @Test fun malformedHistoryDescriptorIsRejected() {
+        val json = HistoryRecoverySelection("profile", longArrayOf(1, 2, 3)).json(1)
+        assertThrows(IllegalArgumentException::class.java) {
+            HistoryRecoverySelection.parse(json.put("count", 100_001))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HistoryRecoverySelection.parse(json.put("count", 3).put("offset", 3))
+        }
+    }
+
     @Test fun invalidIndexAndOversizedQueuesAreRejected() {
         val snapshot = snapshot("one")
         assertThrows(IllegalArgumentException::class.java) { QueueSnapshot.parse(snapshot.json().put("index", 10)) }

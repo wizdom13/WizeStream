@@ -10,6 +10,8 @@ import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.local.history.HistoryQueueWindows
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.player.recovery.HistoryRecoverySelection
+import org.schabi.newpipe.player.recovery.HistoryRecoveryState
 import org.schabi.newpipe.profiles.ProfileManager
 
 /** Keep order by ID across progress updates. Only visited pages enter the player timeline. */
@@ -25,6 +27,54 @@ internal class HistoryPlayQueue private constructor(
     private var pending: Disposable? = null
 
     private var failed = false
+    private var recoveryOrderIntact = true
+
+    @Transient
+    private var recoverySelection: HistoryRecoverySelection? = null
+
+    /** Capture only the selected ID offset, never the accumulated metadata pages. */
+    @Synchronized
+    fun recoveryState(): HistoryRecoveryState? {
+        if (!recoveryOrderIntact || isShuffled || failed || size() != end - first ||
+            ids.size > HistoryRecoverySelection.MAX_IDS || index !in 0 until size()
+        ) {
+            return null
+        }
+        val selection = recoverySelection ?: HistoryRecoverySelection(profile, ids).also {
+            recoverySelection = it
+        }
+        return HistoryRecoveryState(selection, first + index)
+    }
+
+    @Synchronized
+    override fun append(items: List<PlayQueueItem>) {
+        if (items.isNotEmpty()) recoveryOrderIntact = false
+        super.append(items)
+    }
+
+    @Synchronized
+    override fun remove(index: Int) {
+        if (index in 0 until size()) recoveryOrderIntact = false
+        super.remove(index)
+    }
+
+    @Synchronized
+    override fun move(source: Int, target: Int) {
+        if (source != target && source in 0 until size() && target in 0 until size()) recoveryOrderIntact = false
+        super.move(source, target)
+    }
+
+    @Synchronized
+    override fun shuffle() {
+        recoveryOrderIntact = false
+        super.shuffle()
+    }
+
+    @Synchronized
+    override fun shuffleFromStart() {
+        recoveryOrderIntact = false
+        super.shuffleFromStart()
+    }
 
     override fun isComplete(): Boolean = failed || end == ids.size && (!isShuffled || first == 0)
 
