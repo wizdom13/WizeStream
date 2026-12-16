@@ -19,7 +19,8 @@ internal class HistoryPlayQueue private constructor(
     private var first: Int,
     private var end: Int,
     start: Int,
-    items: LazyQueueItems
+    items: LazyQueueItems,
+    private var packedWindow: HistoryMetadataWindow? = null
 ) : PlayQueue(start - first, items) {
     @Transient
     private var pending: Disposable? = null
@@ -52,6 +53,7 @@ internal class HistoryPlayQueue private constructor(
         val from = if (backward) maxOf(0, first - PAGE) else end
         val to = if (backward) first else minOf(ids.size, end + PAGE)
         if (from >= to) return
+        val window = packedWindow ?: HistoryMetadataWindow().also { packedWindow = it }
         val app = App.instance
         val privateMode = IncognitoMode.isEnabled(app)
         val ticket = IncognitoMode.captureSession(app, privateMode)
@@ -59,7 +61,7 @@ internal class HistoryPlayQueue private constructor(
             ProfileManager.getActiveProfileId(app) == profile
         pending = Single.defer {
             check(current())
-            page(NewPipeDatabase.getInstance(app).streamHistoryDAO(), profile, ids, from, to)
+            page(NewPipeDatabase.getInstance(app).streamHistoryDAO(), profile, ids, from, to, window)
         }.subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe({ items ->
             synchronized(this) {
                 pending = null
@@ -106,15 +108,23 @@ internal class HistoryPlayQueue private constructor(
             require(start in ids.indices)
             val from = (start - PAGE / 2).coerceIn(0, maxOf(0, ids.size - PAGE))
             val to = minOf(ids.size, from + PAGE)
-            return page(dao, profile, ids, from, to).map { HistoryPlayQueue(profile, ids, from, to, start, it) }
+            val window = HistoryMetadataWindow()
+            return page(dao, profile, ids, from, to, window).map { HistoryPlayQueue(profile, ids, from, to, start, it, window) }
         }
 
-        private fun page(dao: StreamHistoryDAO, profile: String, ids: LongArray, from: Int, to: Int): Single<LazyQueueItems> {
+        private fun page(
+            dao: StreamHistoryDAO,
+            profile: String,
+            ids: LongArray,
+            from: Int,
+            to: Int,
+            window: HistoryMetadataWindow
+        ): Single<LazyQueueItems> {
             val requested = List(to - from) { ids[from + it] }
             return dao.getQueueWindowForProfile(profile, requested).map { rows ->
                 val byId = rows.associateBy { it.streamId }
                 check(byId.size == requested.size) { "History selection changed" }
-                LazyQueueItems.fromSeeds(requested.map { QueueItemSeed.from(checkNotNull(byId[it])) })
+                LazyQueueItems.fromPackedSeeds(requested.map { QueueItemSeed.from(checkNotNull(byId[it])) }, window)
             }
         }
     }
