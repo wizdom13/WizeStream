@@ -15,10 +15,33 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.local.history.IncognitoMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class RemotePlaybackConsentTest {
+    @Test
+    fun privateReceiverRejectsStatusAndCommandsWithoutChangingConsent() {
+        val context = RuntimeEnvironment.getApplication()
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val setting = context.getString(R.string.device_sync_remote_playback_key)
+        preferences.edit().putBoolean(setting, true).commit()
+        try {
+            IncognitoMode.setEnabled(context, true)
+            for (action in listOf(RemotePlaybackAction.STATUS, RemotePlaybackAction.NEXT)) {
+                val request = RemotePlaybackRequest(requestId = UUID.randomUUID().toString(), action = action)
+                val reply = RemotePlaybackReceiver.handle(context, request)
+                assertFalse(reply.accepted)
+                assertTrue(reply.status == null)
+            }
+            IncognitoMode.setEnabled(context, false)
+            assertTrue(RemotePlaybackReceiver.isEnabled(context))
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+            preferences.edit().remove(setting).commit()
+        }
+    }
+
     @Test
     fun receiverDoesNotAcceptCommandsUntilExplicitlyEnabled() {
         val context = RuntimeEnvironment.getApplication()
