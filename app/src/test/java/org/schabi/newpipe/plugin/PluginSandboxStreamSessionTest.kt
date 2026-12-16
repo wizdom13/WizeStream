@@ -2,9 +2,11 @@
 package org.schabi.newpipe.plugin
 
 import android.app.Application
+import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +54,7 @@ class PluginSandboxStreamSessionTest {
         var current = true
         var returned = detail
         var transportRequests = 0
+        var sourceFactory = DataSource.Factory { mock(DataSource::class.java) }
         val session = PluginSandboxStreamSession(
             123,
             { current },
@@ -62,7 +65,7 @@ class PluginSandboxStreamSessionTest {
             },
             {
                 transportRequests++
-                PluginSandboxPlayback(DataSource.Factory { mock(DataSource::class.java) }) {
+                PluginSandboxPlayback(sourceFactory) {
                     it.startsWith("https://media.example.invalid/")
                 }
             }
@@ -115,6 +118,34 @@ class PluginSandboxStreamSessionTest {
         assertThrows(IOException::class.java) { prepared.source(2) }
         assertThrows(IOException::class.java) { prepared.live(true) }
         assertEquals(requests, fixture.transportRequests)
+    }
+
+    @Test
+    fun progressiveTransferUsesBrokerAndRejectsUnsupportedOrRetiredChoices() {
+        val fixture = Fixture()
+        fixture.returned = fixture.detail.copy(ageLimit = 0, item = fixture.item.copy(membershipRequired = false))
+        fixture.sourceFactory = DataSource.Factory { ByteArrayDataSource(byteArrayOf(1, 2, 3)) }
+        val prepared = fixture.session.open(fixture.item.url)
+        val output = ByteArrayOutputStream()
+        assertEquals(3L, prepared.copyProgressive(2, output, 3) { false })
+        assertEquals(listOf<Byte>(1, 2, 3), output.toByteArray().toList())
+        assertThrows(IOException::class.java) { prepared.copyProgressive(2, ByteArrayOutputStream(), 2) { false } }
+        assertThrows(IllegalArgumentException::class.java) { prepared.copyProgressive(0, ByteArrayOutputStream(), 10) { false } }
+        assertThrows(IllegalArgumentException::class.java) { prepared.copyProgressive(3, ByteArrayOutputStream(), 10) { false } }
+        assertThrows(IOException::class.java) { prepared.copyProgressive(4, ByteArrayOutputStream(), 10) { false } }
+        assertThrows(IOException::class.java) { prepared.copyProgressive(2, ByteArrayOutputStream(), 10) { true } }
+        fixture.current = false
+        assertThrows(IOException::class.java) { prepared.copyProgressive(2, ByteArrayOutputStream(), 10) { false } }
+    }
+
+    @Test
+    fun restrictedMediaCannotBecomeADownload() {
+        val fixture = Fixture()
+        val prepared = fixture.session.open(fixture.item.url)
+        assertThrows(IllegalArgumentException::class.java) {
+            prepared.copyProgressive(2, ByteArrayOutputStream(), 10) { false }
+        }
+        assertEquals(0, fixture.transportRequests)
     }
 
     @Test

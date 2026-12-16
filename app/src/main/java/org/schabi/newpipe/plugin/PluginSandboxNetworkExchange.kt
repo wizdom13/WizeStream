@@ -41,6 +41,8 @@ internal class PluginSandboxNetworkExchange(
     private val lock = Any()
     private val calls = mutableSetOf<Call>()
     private val mediaCalls = mutableSetOf<Call>()
+
+    @Volatile
     private var closed = false
 
     private val client = OkHttpClient.Builder()
@@ -91,7 +93,8 @@ internal class PluginSandboxNetworkExchange(
     internal fun mediaFactory(): DataSource.Factory = PluginSandboxMediaTransport.factory(
         ::allowsMediaRequest,
         ::newMediaCall,
-        ::releaseMediaCall
+        ::releaseMediaCall,
+        retired = { closed }
     )
 
     private fun allowsMediaRequest(method: String, url: String): Boolean = synchronized(lock) {
