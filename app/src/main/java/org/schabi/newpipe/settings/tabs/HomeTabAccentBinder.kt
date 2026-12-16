@@ -55,7 +55,14 @@ object HomeTabAccentBinder {
     }
 
     @JvmStatic
-    fun bindNavigationItem(navigation: NavigationBarView, item: MenuItem, color: Int?) {
+    fun bindNavigationItem(navigation: NavigationBarView, item: MenuItem, color: Int?, iconRes: Int) {
+        applyNavigationAccent(navigation, item, color)
+        // NavigationBarItemView clones and caches the first drawable supplied by the menu.
+        // Set its tint before installing the icon, including for the last menu entry.
+        if (iconRes != 0) item.setIcon(iconRes)
+    }
+
+    private fun applyNavigationAccent(navigation: NavigationBarView, item: MenuItem, color: Int?) {
         if (navigation.itemIconTintList != null && color == null) return
         val defaultTint = (navigation.getTag(R.id.home_tab_original_navigation_tint) as? OriginalTint)?.tint
         if (color == null) {
