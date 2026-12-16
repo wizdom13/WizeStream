@@ -183,7 +183,7 @@ class Player(
     private var activeTrackSelector: DefaultTrackSelector? = null
     private var activeLoadController: LoadController? = null
     private val bandwidthMeter = DefaultBandwidthMeter.Builder(appContext).build()
-    private val dataSource = PlayerDataSource(appContext, bandwidthMeter)
+    private val dataSource = PlayerDataSource(appContext, bandwidthMeter) { historyController.isPrivate() }
     private val playerVisualizerAudioProcessor = VisualizerAudioProcessor()
     private val renderFactory: CustomRenderersFactory = CustomRenderersFactory(
         appContext,
