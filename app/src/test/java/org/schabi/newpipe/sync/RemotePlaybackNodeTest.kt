@@ -47,6 +47,10 @@ class RemotePlaybackNodeTest {
                 title = "Test video",
                 positionMillis = 24_000
             )
+            assertThrows(RemotePlaybackException::class.java) {
+                sender.sendRemotePlayback(paired, request) { false }
+            }
+            assertTrue(senderSeen == null)
             val response = sender.sendRemotePlayback(paired, request)
             assertTrue(response.accepted)
             assertEquals(sender.peerId.toBase58(), senderSeen)
