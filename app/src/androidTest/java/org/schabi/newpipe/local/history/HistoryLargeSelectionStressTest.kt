@@ -2,6 +2,7 @@
 package org.schabi.newpipe.local.history
 
 import android.content.Context
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.room.Room
@@ -139,7 +140,52 @@ class HistoryLargeSelectionStressTest {
         }
     }
 
-    private fun seed(database: AppDatabase) {
+    @Test(timeout = 240_000)
+    fun playbackStartupReadsOnlyTheSelectedRange() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue("Run in the dedicated large-library CI job", args.getString("historyMemoryStress") == "true")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "history-startup-${UUID.randomUUID()}.db"
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        try {
+            seed(database, 100_000)
+            val reader = HistoryIndexedReader(database.streamHistoryDAO(), PROFILE)
+            val all = HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE)
+            val before = SystemClock.elapsedRealtime()
+            val index = reader.readIndex(all, "LAST_PLAYED").blockingGet()
+            assertEquals(100_000, index.size)
+            val indexMs = SystemClock.elapsedRealtime() - before
+            val runtime = Runtime.getRuntime()
+            for (count in listOf(COUNT, index.size)) {
+                val selection = HistorySelectionIndex.ChronologicalAccumulator().apply {
+                    repeat(count) { accept(index.idAt(it), 0L) }
+                }.build()
+                for (start in listOf(0, count / 2, count - 1, 199, 200)) {
+                    val heap = runtime.totalMemory() - runtime.freeMemory()
+                    val gc = Debug.getRuntimeStat("art.gc.gc-count")?.toLongOrNull()
+                    val begin = SystemClock.elapsedRealtimeNanos()
+                    val queue = reader.startQueue(selection, start).blockingGet()
+                    val micros = (SystemClock.elapsedRealtimeNanos() - begin) / 1000
+                    val delta = runtime.totalMemory() - runtime.freeMemory() - heap
+                    val collections = gc?.let { Debug.getRuntimeStat("art.gc.gc-count")?.toLongOrNull()?.minus(it) }
+                    assertEquals(HistoryQueueWindows.PAGE_SIZE, queue.size())
+                    assertEquals("https://example.invalid/history/${selection.idAt(start)}", queue.item!!.url)
+                    assertEquals(start >= count - HistoryQueueWindows.PAGE_SIZE / 2, queue.isComplete)
+                    Log.i(
+                        "HistoryDiskStateStress",
+                        "startup rows=$count selected=$start loaded=${queue.size()} index100kMs=$indexMs " +
+                            "startupUs=$micros heapDelta=$delta gc=$collections pssKiB=${Debug.getPss()}"
+                    )
+                    queue.dispose()
+                }
+            }
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    private fun seed(database: AppDatabase, count: Int = COUNT) {
         val sqlite = database.openHelper.writableDatabase
         sqlite.compileStatement(
             "INSERT INTO streams (uid, service_id, url, title, stream_type, duration, uploader) VALUES (?, 0, ?, ?, 'VIDEO_STREAM', 600, 'Fixture')"
@@ -148,15 +194,15 @@ class HistoryLargeSelectionStressTest {
                 "INSERT INTO stream_history (stream_id, access_date, repeat_count, profile_id) VALUES (?, ?, 1, ?)"
             ).use { history ->
                 database.runInTransaction {
-                    for (id in 1..COUNT + 1) {
-                        val title = if (id % 2 == 0 || id > COUNT) "Épisode" else "Music"
+                    for (id in 1..count + 1) {
+                        val title = if (id % 2 == 0 || id > count) "Épisode" else "Music"
                         stream.bindLong(1, id.toLong())
                         stream.bindString(2, "https://example.invalid/history/$id")
                         stream.bindString(3, "$title ${id.toString().padStart(6, '0')}")
                         stream.executeInsert()
                         history.bindLong(1, id.toLong())
                         history.bindLong(2, 1_750_000_000_000L - id * 1000L)
-                        history.bindString(3, if (id <= COUNT) PROFILE else OTHER_PROFILE)
+                        history.bindString(3, if (id <= count) PROFILE else OTHER_PROFILE)
                         history.executeInsert()
                     }
                 }
