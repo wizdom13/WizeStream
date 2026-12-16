@@ -2,6 +2,7 @@
 package org.schabi.newpipe.extractor.services.youtube.extractors
 
 import com.grack.nanojson.JsonObject
+import org.schabi.newpipe.extractor.Extractor
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.localization.Localization
@@ -9,7 +10,7 @@ import org.schabi.newpipe.extractor.localization.TimeAgoParser
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.timeago.patterns.en
 
-/** Watch-next uses English independently of the service's title localization. */
+/** Watch-next follows the service locale; also accept English dates supplied by the provider. */
 internal class YoutubeWatchNextDates(private val localized: TimeAgoParser) : TimeAgoParser(en.getInstance(), REQUEST_LOCALE) {
     override fun parse(textualDate: String): DateWrapper {
         val text = textualDate.trim().replace('\u00a0', ' ').replace('\u202f', ' ')
@@ -30,6 +31,11 @@ internal class YoutubeWatchNextDates(private val localized: TimeAgoParser) : Tim
     companion object {
         @JvmField
         val REQUEST_LOCALE = Localization("en")
+
+        /** Keep player requests in English but use the service language for watch-next metadata. */
+        @JvmStatic
+        fun requestLocale(extractor: Extractor): Localization = Localization(extractor.extractorLocalization.languageCode)
+
         private val units = mapOf("s" to "seconds", "m" to "minutes", "h" to "hours", "d" to "days", "w" to "weeks", "mo" to "months", "y" to "years")
         private val compact = Regex("""([0-9]{1,5})(mo|[smhdwy])\s+ago""")
         private val english = Regex(

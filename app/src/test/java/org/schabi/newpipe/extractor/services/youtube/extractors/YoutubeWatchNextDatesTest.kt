@@ -13,6 +13,7 @@ import org.schabi.newpipe.extractor.Extractor
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.services.youtube.WatchDataCache
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
@@ -32,7 +33,21 @@ class YoutubeWatchNextDatesTest {
     }
 
     @Test
-    fun englishWatchNextOverridesServiceLocaleOnBothRoutes() {
+    fun watchNextUsesServiceAndForcedLanguageWithoutChangingPlayerLocale() {
+        val service = ServiceList.YouTube
+        val extractor = YoutubeDiagnosticStreamExtractor(
+            service,
+            service.streamLHFactory.fromUrl("https://www.youtube.com/watch?v=LWQUdKwde74"),
+            WatchDataCache()
+        )
+        assertEquals(service.localization.languageCode, YoutubeWatchNextDates.requestLocale(extractor).localizationCode)
+        extractor.forceLocalization(Localization("ru", "RU"))
+        assertEquals("ru", YoutubeWatchNextDates.requestLocale(extractor).localizationCode)
+        assertEquals("en", YoutubeWatchNextDates.REQUEST_LOCALE.localizationCode)
+    }
+
+    @Test
+    fun englishProviderDatesStillParseOnBothRoutes() {
         for (nested in listOf(false, true)) {
             val item = related(lockup("2 days ago"), nested)
             assertEquals("2 days ago", item.textualUploadDate)
@@ -51,6 +66,15 @@ class YoutubeWatchNextDatesTest {
         val compact = """{"compactVideoRenderer":{"videoId":"abcdefghijk","title":{"simpleText":"Video"},
             "publishedTimeText":{"simpleText":"45 minutes ago"}}}"""
         assertNotNull(related(compact, false).uploadDate)
+    }
+
+    @Test
+    fun nonEnglishTitleIsPreservedInBothRelatedLayouts() {
+        for (nested in listOf(false, true)) {
+            val item = related(lockup("2 days ago").replace("Example title", "Русское название"), nested)
+            assertEquals("Русское название", item.name)
+            assertNotNull(item.uploadDate)
+        }
     }
 
     @Test
