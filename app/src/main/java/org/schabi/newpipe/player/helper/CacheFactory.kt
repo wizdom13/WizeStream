@@ -12,6 +12,7 @@ import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
 import androidx.media3.datasource.cache.SimpleCache
+import java.io.IOException
 import java.util.function.BooleanSupplier
 import org.schabi.newpipe.local.history.IncognitoMode
 
@@ -43,16 +44,40 @@ class CacheFactory @JvmOverloads constructor(
         )
         return object : DataSource by cached {
             private var active: DataSource = cached
+            private var retired = false
 
             override fun open(dataSpec: DataSpec): Long {
                 // A source may be created during prefetch and opened after a mode switch.
-                if (!allowed()) active = dataSource
+                if (retired || !allowed()) {
+                    retired = true
+                    active = dataSource
+                }
                 return active.open(dataSpec)
             }
 
             override fun getUri(): Uri? = active.uri
             override fun getResponseHeaders(): Map<String, List<String>> = active.responseHeaders
-            override fun read(buffer: ByteArray, offset: Int, length: Int) = active.read(buffer, offset, length)
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                checkPublicRead()
+                val count = active.read(buffer, offset, length)
+                // The privacy transition can occur while a blocking read is in progress.
+                checkPublicRead()
+                return count
+            }
+
+            private fun checkPublicRead() {
+                if (active !== cached || allowed() && !retired) return
+                retired = true
+                // Fail the current load rather than serving cached bytes after a transition.
+                // Media3 can reopen at its last delivered offset using the uncached source.
+                val failure = IOException("Public media cache session retired")
+                try {
+                    cached.close()
+                } catch (error: IOException) {
+                    failure.addSuppressed(error)
+                }
+                throw failure
+            }
             override fun close() = active.close()
         }
     }
