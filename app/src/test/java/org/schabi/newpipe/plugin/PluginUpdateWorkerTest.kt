@@ -81,6 +81,15 @@ class PluginUpdateWorkerTest {
     }
 
     @Test
+    fun missingWorkWithoutAnInitialLiveDataEmissionIsScheduledOnce() = withQueuedCheck { _, work, _, id, requests ->
+        assertEquals(id, requests.single().id)
+        assertEquals(NetworkType.NOT_REQUIRED, requests.single().workSpec.constraints.requiredNetworkType)
+        work.value = null
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun asynchronousSchedulingFailureClearsTheQueuedRequestAndRemovesItsObserver() = withQueuedCheck { context, work, completion, requestId, requests ->
         assertEquals(requestId, requests.single().id)
         assertEquals(requestId.toString(), PluginUpdateStore(context).read().manualCheckId)
@@ -172,13 +181,18 @@ class PluginUpdateWorkerTest {
         context.getSharedPreferences(KidsMode.PREFERENCES, Context.MODE_PRIVATE).edit().clear().commit()
         KidsMode.lock()
         PluginManager.setEnabled(context, true)
-        val work = MutableLiveData<WorkInfo?>(null)
+        val work = MutableLiveData<WorkInfo?>()
         val completion = SettableFuture.create<Operation.State.SUCCESS>()
         val operation = Mockito.mock(Operation::class.java)
         Mockito.`when`(operation.result).thenReturn(completion)
         val requests = mutableListOf<OneTimeWorkRequest>()
         val manager = Mockito.mock(WorkManagerImpl::class.java) { invocation ->
             when (invocation.method.name) {
+                "getWorkInfoById" -> {
+                    assertEquals(expectedId, invocation.arguments[0])
+                    SettableFuture.create<WorkInfo?>().apply { set(null) }
+                }
+
                 "getWorkInfoByIdLiveData" -> {
                     assertEquals(expectedId, invocation.arguments[0])
                     work
