@@ -19,15 +19,16 @@ internal object PluginSandboxMediaTransport {
         allows: (String, String) -> Boolean,
         create: (Request) -> Call,
         release: (Call) -> Unit,
-        elapsed: () -> Long = SystemClock::elapsedRealtime
+        elapsed: () -> Long = SystemClock::elapsedRealtime,
+        retired: () -> Boolean = { false }
     ): DataSource.Factory = DataSource.Factory {
         val active = AtomicReference<Call?>()
         val calls = Call.Factory { request ->
-            if (!allows(request.method, request.url.toString())) throw IOException("Plugin media request denied")
+            if (retired() || !allows(request.method, request.url.toString())) throw IOException("Plugin media request denied")
             create(request).also { call -> active.getAndSet(call)?.let(release) }
         }
         val delegate = OkHttpDataSource.Factory(calls).createDataSource()
-        GuardedSource(delegate, active, allows, release, elapsed)
+        GuardedSource(delegate, active, allows, release, elapsed, retired)
     }
 
     private class GuardedSource(
@@ -35,7 +36,8 @@ internal object PluginSandboxMediaTransport {
         private val active: AtomicReference<Call?>,
         private val allows: (String, String) -> Boolean,
         private val release: (Call) -> Unit,
-        private val elapsed: () -> Long
+        private val elapsed: () -> Long,
+        private val retired: () -> Boolean
     ) : DataSource by delegate {
         private var opened: DataSpec? = null
         private var checkedAt = 0L
@@ -44,7 +46,7 @@ internal object PluginSandboxMediaTransport {
             check(opened == null)
             val url = dataSpec.uri.toString()
             val method = method(dataSpec)
-            if (!allows(method, url) || !safeHeaders(dataSpec)) throw IOException("Plugin media request denied")
+            if (retired() || !allows(method, url) || !safeHeaders(dataSpec)) throw IOException("Plugin media request denied")
             opened = dataSpec
             checkedAt = elapsed()
             return try {
@@ -66,6 +68,10 @@ internal object PluginSandboxMediaTransport {
 
         private fun verify(force: Boolean) {
             val spec = opened ?: throw IOException("Plugin media source closed")
+            if (retired()) {
+                close()
+                throw IOException("Plugin media session retired")
+            }
             val now = elapsed()
             // Preference changes also cancel owned calls. Recheck the durable grant periodically
             // without reading the consent file for every small decoder buffer.

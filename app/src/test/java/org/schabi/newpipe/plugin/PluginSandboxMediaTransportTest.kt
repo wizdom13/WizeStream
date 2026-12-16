@@ -5,6 +5,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -32,6 +37,32 @@ class PluginSandboxMediaTransportTest {
         }
         assertFalse(attempted)
         source.close()
+    }
+
+    @Test
+    fun retiringExchangeRejectsBufferedMediaWithoutWaitingForPeriodicGrantCheck() {
+        var retired = false
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(byteArrayOf(1, 2, 3).toResponseBody()).build()
+        }.build()
+        val source = PluginSandboxMediaTransport.factory(
+            { _, _ -> true },
+            client::newCall,
+            { it.cancel() },
+            elapsed = { 1L },
+            retired = { retired }
+        ).createDataSource()
+        try {
+            source.open(DataSpec(Uri.parse("https://media.example.com/video")))
+            val bytes = ByteArray(1)
+            assertEquals(1, source.read(bytes, 0, 1))
+            retired = true
+            assertThrows(IOException::class.java) { source.read(bytes, 0, 1) }
+            assertThrows(IOException::class.java) { source.open(DataSpec(Uri.parse("https://media.example.com/video"))) }
+        } finally {
+            source.close()
+        }
     }
 
     @Test
