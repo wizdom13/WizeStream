@@ -17,8 +17,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
 
 /** Two bounded snapshots per profile, outside backups and synchronization. Access on the IO worker. */
@@ -29,7 +31,7 @@ internal class QueueRecoveryStore(private val file: File) {
             val bytes = input.readBytesLimited(MAX_BYTES)
             JSONObject(String(bytes, Charsets.UTF_8))
         }
-        require(data.getInt("version") == 1)
+        require(data.getInt("version") in 1..2)
         val snapshots = data.getJSONArray("queues")
         require(snapshots.length() <= 2)
         val valid = (0 until snapshots.length()).map { QueueSnapshot.parse(snapshots.getJSONObject(it)) }
@@ -51,7 +53,7 @@ internal class QueueRecoveryStore(private val file: File) {
     }
 
     private fun write(queues: List<QueueSnapshot>, canCommit: () -> Boolean = { true }): Boolean {
-        val data = JSONObject().put("version", 1).put("queues", JSONArray().also { list -> queues.forEach { list.put(it.json()) } })
+        val data = JSONObject().put("version", if (queues.any { it.history != null }) 2 else 1).put("queues", JSONArray().also { list -> queues.forEach { list.put(it.json()) } })
             .toString().toByteArray(Charsets.UTF_8)
         if (data.size > MAX_BYTES || !canCommit()) return false
         file.parentFile?.mkdirs()
@@ -86,7 +88,8 @@ internal class QueueRecoveryStore(private val file: File) {
     }
 
     companion object {
-        const val MAX_BYTES = 2 * 1024 * 1024
+        // Two compressed 100,000-ID selections, plus their selected metadata.
+        const val MAX_BYTES = 3 * 1024 * 1024
         const val MAX_AGE = 7L * 24 * 60 * 60 * 1000
     }
 }
@@ -140,7 +143,9 @@ object QueueRecovery {
     ) {
         val applicationContext = context.applicationContext
         val ticket = IncognitoMode.capturePublicSession(applicationContext)
-        if (!eligible.get() || !IncognitoMode.isPublicSessionCurrent(applicationContext, ticket)) {
+        if (!eligible.get() || !IncognitoMode.isPublicSessionCurrent(applicationContext, ticket) ||
+            snapshot.history?.selection?.profile?.let { it != profile } == true
+        ) {
             onCommitted(false)
             return
         }
@@ -183,8 +188,35 @@ object QueueRecovery {
         fun permitted() = enabled(context) && IncognitoMode.isPublicSessionCurrent(context, ticket) &&
             epoch == generation.get() && ProfileManager.getActiveProfileId(context) == profile
         io.execute {
-            val snapshots = if (permitted()) store(context, profile).load() else emptyList()
+            val snapshots = if (permitted()) {
+                store(context, profile).load().filter {
+                    it.history?.selection?.profile?.let { owner -> owner == profile } ?: true
+                }
+            } else {
+                emptyList()
+            }
             main.post { callback(if (permitted()) snapshots else emptyList()) }
+        }
+    }
+
+    internal fun restore(context: Context, profile: String, snapshot: QueueSnapshot, callback: (PlayQueue?) -> Unit) {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        val epoch = generation.get()
+        fun permitted() = enabled(context) && IncognitoMode.isPublicSessionCurrent(context, ticket) &&
+            epoch == generation.get() && ProfileManager.getActiveProfileId(context) == profile
+        io.execute {
+            val queue = if (permitted()) {
+                runCatching {
+                    if (snapshot.history == null) {
+                        snapshot.queue()
+                    } else {
+                        snapshot.restore(NewPipeDatabase.getInstance(context).streamHistoryDAO(), profile)
+                    }
+                }.getOrNull()
+            } else {
+                null
+            }
+            main.post { callback(queue.takeIf { permitted() }) }
         }
     }
 

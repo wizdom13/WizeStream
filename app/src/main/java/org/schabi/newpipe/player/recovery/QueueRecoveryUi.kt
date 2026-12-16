@@ -56,8 +56,8 @@ object QueueRecoveryUi {
                 activity.getString(if (index == 0) R.string.queue_recovery_recent else R.string.queue_recovery_previous) + "\n" + activity.getString(
                     R.string.queue_recovery_entry,
                     snapshot.entries[snapshot.index].title,
-                    snapshot.index + 1,
-                    snapshot.entries.size,
+                    snapshot.displayIndex + 1,
+                    snapshot.displaySize,
                     DateUtils.getRelativeTimeSpanString(snapshot.savedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
                 )
             }.toTypedArray()
@@ -71,13 +71,20 @@ object QueueRecoveryUi {
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(R.string.queue_recovery_restore) { _, _ ->
                             if (valid()) {
-                                val intent = NavigationHelper.getPlayerIntent(
-                                    activity,
-                                    PlayerService::class.java,
-                                    snapshots[index].queue(),
-                                    PlayerIntentType.AllOthers
-                                ).putExtra(QueueRecovery.RESTORE_EXTRA, true)
-                                ContextCompat.startForegroundService(activity, intent)
+                                QueueRecovery.restore(activity.applicationContext, owner, snapshots[index]) { queue ->
+                                    if (!valid()) return@restore
+                                    if (queue == null) {
+                                        Toast.makeText(activity, R.string.queue_recovery_empty, Toast.LENGTH_LONG).show()
+                                        return@restore
+                                    }
+                                    val intent = NavigationHelper.getPlayerIntent(
+                                        activity,
+                                        PlayerService::class.java,
+                                        queue,
+                                        PlayerIntentType.AllOthers
+                                    ).putExtra(QueueRecovery.RESTORE_EXTRA, true)
+                                    ContextCompat.startForegroundService(activity, intent)
+                                }
                             }
                         }.show()
                 }

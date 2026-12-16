@@ -58,6 +58,9 @@ class QuickPlaybackActivity : Activity() {
         QueueRecovery.load(applicationContext, owner.profileId) { snapshots ->
             if (!valid(owner)) return@load
             val snapshot = snapshots.firstOrNull() ?: return@load unavailable()
+            // A windowed History selection can include services outside its loaded page.
+            // Until every future page is visibility-qualified, use the in-app recovery UI.
+            if (snapshot.history != null) return@load unavailable()
             val allowedServices = ServiceVisibility.visibleServices(this).mapTo(hashSetOf()) { it.serviceId }
             if (snapshot.entries.any { !it.local && it.service !in allowedServices }) return@load unavailable()
             val playback = NavigationHelper.getPlayerIntent(this, PlayerService::class.java, snapshot.queue(), PlayerIntentType.AllOthers)
