@@ -672,6 +672,10 @@ public abstract class PlayQueue implements Serializable {
         if (other == null) {
             return false;
         }
+        if ((this instanceof HistoryPlayQueue || other instanceof HistoryPlayQueue)
+                && !HistoryPlayQueue.sameSelection(this, other)) {
+            return false;
+        }
         if (!Objects.equals(learningPlaylistContext, other.learningPlaylistContext)) {
             return false;
         }
@@ -705,6 +709,28 @@ public abstract class PlayQueue implements Serializable {
 
     public boolean isDisposed() {
         return disposed;
+    }
+
+    // Keep the existing serialized PlayQueue fields and method signatures unchanged.
+    static final class HistoryPages {
+        private HistoryPages() { }
+
+        static void prepend(final PlayQueue queue, final List<PlayQueueItem> page) {
+            synchronized (queue) {
+                final int oldIndex = queue.getIndex();
+                if (queue.backup != null) {
+                    queue.backup.addAll(0, page);
+                    final List<PlayQueueItem> shuffled = new ArrayList<>(page);
+                    Collections.shuffle(shuffled);
+                    queue.streams.addAll(shuffled);
+                    queue.broadcast(new AppendEvent(page.size()));
+                } else {
+                    queue.streams.addAll(0, page);
+                    queue.queueIndex.addAndGet(page.size());
+                    queue.broadcast(new ReorderEvent(oldIndex, queue.getIndex()));
+                }
+            }
+        }
     }
     /*//////////////////////////////////////////////////////////////////////////
     // Rx Broadcast

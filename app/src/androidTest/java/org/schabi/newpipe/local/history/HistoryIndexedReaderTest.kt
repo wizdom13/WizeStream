@@ -2,6 +2,7 @@
 package org.schabi.newpipe.local.history
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -16,6 +17,7 @@ import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
+import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.testUtil.TestDatabase
 
 @RunWith(AndroidJUnit4::class)
@@ -61,6 +63,58 @@ class HistoryIndexedReaderTest {
         assertEquals(1, selection.size)
         assertEquals(radio, selection.idAt(0))
         assertEquals(listOf(radio), reader.readWindow(selection, 0, 100).blockingGet().map { it.streamId })
+    }
+
+    @Test
+    fun startupAndBidirectionalPagingPreserveSelectionAndRejectStaleMembership() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val profile = ProfileManager.getActiveProfileId(instrumentation.targetContext)
+        val dao = database.streamHistoryDAO()
+        val start = OffsetDateTime.parse("2026-11-01T10:00:00Z")
+        val ids = (0 until 450).map { row ->
+            val id = database.streamDAO().insert(
+                StreamEntity(
+                    serviceId = 0,
+                    url = "https://example.org/history/$row",
+                    title = "Item $row",
+                    streamType = StreamType.VIDEO_STREAM,
+                    duration = 100,
+                    uploader = "Fixture"
+                )
+            )
+            dao.insert(StreamHistoryEntity(id, start.minusSeconds(row.toLong()), 1, profile))
+            id
+        }
+        val reader = HistoryIndexedReader(dao, profile)
+        val all = HistorySelectionCriteria("", "", Long.MIN_VALUE, Long.MAX_VALUE)
+        val index = reader.readIndex(all, "LAST_PLAYED").blockingGet()
+        val queue = reader.startQueue(index, 225).blockingGet()
+        assertEquals(200, queue.size())
+        assertEquals(100, queue.index)
+        assertEquals("https://example.org/history/225", queue.item!!.url)
+        queue.init()
+        try {
+            val prefix = queue.broadcastReceiver!!.skip(1).filter { queue.size() == 325 }.take(1).test()
+            instrumentation.runOnMainSync { queue.index = 1 }
+            prefix.awaitDone(10, TimeUnit.SECONDS).assertValueCount(1)
+            assertEquals(126, queue.index)
+            assertEquals("https://example.org/history/126", queue.item!!.url)
+            val tail = queue.broadcastReceiver!!.skip(1).take(1).test()
+            instrumentation.runOnMainSync {
+                queue.fetch()
+                queue.fetch()
+            }
+            tail.awaitDone(10, TimeUnit.SECONDS).assertValueCount(1)
+            assertTrue(queue.isComplete)
+            assertEquals(ids.indices.map { "https://example.org/history/$it" }, queue.streams.map { it.url })
+        } finally {
+            queue.dispose()
+        }
+        database.openHelper.writableDatabase.execSQL("DELETE FROM stream_history WHERE stream_id = ?", arrayOf(ids.last()))
+        val changed = reader.startQueue(index, 0).blockingGet()
+        assertEquals(200, changed.size())
+        reader.startQueue(index, 449).test().awaitDone(10, TimeUnit.SECONDS).assertError(IllegalStateException::class.java)
+        changed.dispose()
     }
 
     @Test

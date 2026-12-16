@@ -245,6 +245,8 @@ public class MediaSourceManager {
                 playlist.move(moveEvent.getFromIndex(), moveEvent.getToIndex());
                 break;
             case REORDER:
+                // A backward History page shifts the selected item into a larger timeline.
+                populateSources();
                 // Need to move to ensure the playing index from play queue matches that of
                 // the source timeline, and then window correction can take care of the rest
                 final ReorderEvent reorderEvent = (ReorderEvent) event;

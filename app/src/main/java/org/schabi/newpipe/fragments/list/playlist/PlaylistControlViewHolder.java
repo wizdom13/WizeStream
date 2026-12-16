@@ -18,4 +18,8 @@ public interface PlaylistControlViewHolder {
     default void requestPlayQueue(final Consumer<PlayQueue> callback) {
         callback.accept(getPlayQueue());
     }
+
+    default void requestQueueForAppend(final Consumer<PlayQueue> callback) {
+        requestPlayQueue(callback);
+    }
 }
