@@ -51,10 +51,17 @@ class VideoScreenshotDialog : DialogFragment() {
     }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK || result.data?.data == null) {
-            setBusy(false)
+            finishUnsuccessful()
         } else {
             save(result.data?.data)
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Direct actions need the fragment for its result registry and export lifecycle,
+        // not a dialog window. A recreated capture never displays a blank preview.
+        setShowsDialog(image != null && options?.action == "preview")
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -82,9 +89,10 @@ class VideoScreenshotDialog : DialogFragment() {
             return
         }
         dialog?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val alert = dialog as? AlertDialog ?: return
-        alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { begin(false) }
-        alert.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { begin(true) }
+        (dialog as? AlertDialog)?.let { alert ->
+            alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { begin(false) }
+            alert.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { begin(true) }
+        }
         prefs = PreferenceManager.getDefaultSharedPreferences(context).also {
             it.registerOnSharedPreferenceChangeListener(privacyListener)
         }
@@ -110,6 +118,17 @@ class VideoScreenshotDialog : DialogFragment() {
         super.onDestroyView()
     }
 
+    override fun onDestroy() {
+        // A headless fragment has no preview view to release.
+        image = null
+        super.onDestroy()
+    }
+
+    private fun finishUnsuccessful() {
+        setBusy(false)
+        if (!getShowsDialog()) dismissAllowingStateLoss()
+    }
+
     private fun current(context: Context): Boolean = IncognitoMode.isPublicSessionCurrent(context, ticket) &&
         ProfileManager.getActiveProfileId(context) == profile
 
@@ -125,7 +144,11 @@ class VideoScreenshotDialog : DialogFragment() {
 
     private fun begin(share: Boolean) {
         val config = options ?: return
-        if (busy || !current(requireContext())) return
+        if (busy) return
+        if (!current(requireContext())) {
+            dismissAllowingStateLoss()
+            return
+        }
         shareAfterSave = share
         setBusy(true)
         if (config.ask || Build.VERSION.SDK_INT < 29) {
@@ -138,8 +161,8 @@ class VideoScreenshotDialog : DialogFragment() {
                     }
                 )
             } catch (_: android.content.ActivityNotFoundException) {
-                setBusy(false)
                 message(R.string.video_screenshot_save_failed)
+                finishUnsuccessful()
             }
         } else {
             save(null)
@@ -162,6 +185,7 @@ class VideoScreenshotDialog : DialogFragment() {
             setBusy(false)
             if (result == null) {
                 message(R.string.video_screenshot_save_failed)
+                finishUnsuccessful()
             } else {
                 message(R.string.video_screenshot_saved)
                 if (share) {
