@@ -7,8 +7,10 @@ package org.schabi.newpipe.player.recovery
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.playqueue.HistoryPlayQueue
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -73,19 +75,54 @@ internal data class QueueEntry(
     }
 }
 
-internal data class QueueSnapshot(val session: String, val savedAt: Long, val entries: List<QueueEntry>, val index: Int, val position: Long) {
-    fun queue(): PlayQueue = LocalMediaPlayQueue(entries.map(QueueEntry::item), index, true).also {
-        val type = StreamType.valueOf(entries[index].type)
-        if (type == StreamType.VIDEO_STREAM || type == StreamType.AUDIO_STREAM) it.setRecovery(index, position)
+internal data class QueueSnapshot(
+    val session: String,
+    val savedAt: Long,
+    val entries: List<QueueEntry>,
+    val index: Int,
+    val position: Long,
+    val history: HistoryRecoveryState? = null
+) {
+    val displayIndex: Int get() = history?.index ?: index
+    val displaySize: Int get() = history?.selection?.size ?: entries.size
+
+    fun queue(): PlayQueue {
+        check(history == null) { "History recovery requires a profile database" }
+        return LocalMediaPlayQueue(entries.map(QueueEntry::item), index, true).also(::applyRecovery)
+    }
+
+    fun restore(dao: StreamHistoryDAO, owner: String): PlayQueue {
+        val state = history ?: return queue()
+        val restored = state.selection.restore(dao, owner, state.index).blockingGet()
+        val current = checkNotNull(restored.item)
+        val expected = entries[index]
+        check(
+            !current.isRadio && !current.isLiveTv && current.serviceId == expected.service &&
+                current.url == expected.url && current.isLocalMedia == expected.local
+        ) { "History selection changed" }
+        applyRecovery(restored)
+        return restored
+    }
+
+    private fun applyRecovery(queue: PlayQueue) {
+        val type = queue.item?.streamType
+        if (type == StreamType.VIDEO_STREAM || type == StreamType.AUDIO_STREAM) queue.setRecovery(queue.index, position)
     }
 
     fun json(): JSONObject = JSONObject().put("session", session).put("savedAt", savedAt)
         .put("index", index).put("position", position)
         .put("entries", JSONArray().also { list -> entries.forEach { list.put(it.json()) } })
+        .also { json -> history?.let { json.put("history", it.selection.json(it.index)) } }
 
     companion object {
         const val MAX_ITEMS = 1000
         fun capture(queue: PlayQueue, session: String, position: Long, now: Long): QueueSnapshot? {
+            if (queue is HistoryPlayQueue) {
+                val state = queue.recoveryState() ?: return null
+                val selected = queue.item ?: return null
+                if (selected.isRadio || selected.isLiveTv) return null
+                return QueueSnapshot(session, now, listOf(QueueEntry.from(selected)), 0, position.coerceAtLeast(0), state)
+            }
             val size = queue.size()
             val index = queue.index
             // Oversized queues are not recoverable by this format; do not hydrate them first.
@@ -102,7 +139,9 @@ internal data class QueueSnapshot(val session: String, val savedAt: Long, val en
             val entries = (0 until array.length()).map { QueueEntry.parse(array.getJSONObject(it)) }
             val index = json.getInt("index")
             require(index in entries.indices)
-            return QueueSnapshot(json.getString("session"), json.getLong("savedAt"), entries, index, json.getLong("position").coerceAtLeast(0))
+            val history = if (json.has("history")) HistoryRecoverySelection.parse(json.getJSONObject("history")) else null
+            if (history != null) require(entries.size == 1 && index == 0)
+            return QueueSnapshot(json.getString("session"), json.getLong("savedAt"), entries, index, json.getLong("position").coerceAtLeast(0), history)
         }
     }
 }
