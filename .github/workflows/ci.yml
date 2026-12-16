@@ -238,7 +238,7 @@ jobs:
             # Use a fresh AVD and disable snapshot I/O while retaining the full API 29 suite.
             cold-boot: true
             extra-emulator-options: -no-snapshot
-            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.views.DetailPanelRenderingDeviceTest,org.schabi.newpipe.fragments.detail.RadioDetailPresentationTest,org.schabi.newpipe.player.video.VideoAdjustmentLifecycleTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest
+            test-options: -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.views.DetailPanelRenderingDeviceTest,org.schabi.newpipe.fragments.detail.RadioDetailPresentationTest,org.schabi.newpipe.player.video.VideoAdjustmentLifecycleTest,org.schabi.newpipe.player.ui.PlayerCaptionControlsLifecycleTest,us.shandian.giga.get.YoutubeAndroidTenMediaTest
           - api-level: 35
             target: default
             arch: x86_64
