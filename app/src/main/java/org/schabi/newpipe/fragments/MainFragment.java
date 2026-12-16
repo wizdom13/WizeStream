@@ -1004,11 +1004,10 @@ public class MainFragment extends BaseFragment
             final MenuItem item = menu.add(Menu.NONE, getBottomNavigationItemId(i), i,
                     customLabel == null
                             ? getBottomNavigationDisplayLabel(tab, tabName) : customLabel);
-            if (getNavigationPresentationMode() != HomeTabPresentation.DisplayMode.TEXT_ONLY) {
-                item.setIcon(getSafeTabIconRes(tab));
-            }
+            final int iconRes = getNavigationPresentationMode()
+                    == HomeTabPresentation.DisplayMode.TEXT_ONLY ? 0 : getSafeTabIconRes(tab);
             HomeTabAccentBinder.bindNavigationItem(bottomNavigation, item,
-                    homeTabPresentation.getColors().get(i));
+                    homeTabPresentation.getColors().get(i), iconRes);
             item.setCheckable(true);
             MenuItemCompat.setContentDescription(item,
                     customLabel == null ? tabName : customLabel);
