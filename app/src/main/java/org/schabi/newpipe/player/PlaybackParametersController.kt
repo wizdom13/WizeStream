@@ -6,12 +6,14 @@
 package org.schabi.newpipe.player
 
 import androidx.media3.common.PlaybackParameters
+import java.lang.ref.WeakReference
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.helper.ChannelPlaybackProfileManager
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.mediaitem.MediaItemTag
+import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.util.StreamTypeUtil
 
@@ -20,6 +22,7 @@ internal class PlaybackParametersController(private val player: Player) {
     private var streamType: StreamType? = null
     private var streamUrl: String? = null
     private val liveCatchup = LiveCatchupController(player)
+    private var temporarySkipSilence: Pair<WeakReference<PlayQueue>, Boolean>? = null
 
     val skipSilenceAvailable: Boolean
         get() {
@@ -45,10 +48,15 @@ internal class PlaybackParametersController(private val player: Player) {
     fun clearLiveCatchup() = liveCatchup.clear()
 
     private val preferredSkipSilence: Boolean
-        get() = player.prefs.getBoolean(
-            player.context.getString(R.string.playback_skip_silence_key),
-            false
-        )
+        get() {
+            val temporary = temporarySkipSilence
+            val owner = temporary?.first?.get()
+            if (player.isPlaybackHistoryPrivate() && owner != null && owner === player.playQueue) {
+                return checkNotNull(temporary).second
+            }
+            temporarySkipSilence = null
+            return player.prefs.getBoolean(player.context.getString(R.string.playback_skip_silence_key), false)
+        }
 
     val parameters: PlaybackParameters
         get() {
@@ -98,6 +106,12 @@ internal class PlaybackParametersController(private val player: Player) {
         // remain user-controlled, including when playing behind the live edge.
         val requestedSkipSilence = if (skipSilenceAvailable) skipSilence else preferredSkipSilence
 
+        if (player.isPlaybackHistoryPrivate()) {
+            temporarySkipSilence = player.playQueue?.let { WeakReference(it) to requestedSkipSilence }
+            applyParameters(roundedSpeed, roundedPitch, requestedSkipSilence)
+            return
+        }
+        temporarySkipSilence = null
         if (
             ChannelPlaybackProfileManager.saveSpeed(
                 player.context,

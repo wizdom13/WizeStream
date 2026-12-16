@@ -166,7 +166,7 @@ internal class PlayerStreamController(
         popupQualityTransition.beforeQualityReload()
         player.saveStreamProgressState()
         player.setRecovery()
-        if (quality != null) {
+        if (quality != null && !player.isPlaybackHistoryPrivate()) {
             ChannelPlaybackProfileManager.saveQuality(
                 context,
                 player.currentStreamInfo.orElse(null),
