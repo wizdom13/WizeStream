@@ -4,6 +4,30 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.66.2 (`1066002`)
+
+### Playback and downloads
+
+- Complete the autoplay controls with mode and duration settings, a dismissible recommendation preview, and music recommendations focused on related tracks. Use local interests within the active privacy session.
+- Improve buffering recovery for repeated ranges and restart the loading deadline after a same-item live DVR seek. Preserve the last confirmed position when the player timeline detaches and refresh screenshot availability as video tracks become ready.
+- Preserve the YouTube retry after a metadata-only reload response, improve Related video dates, and use published video stills in lists. Live YouTube playback and downloads on the reported Android 10 device still need verification.
+- Support manual downloads from completed, unencrypted SoundCloud HLS playlists and retain usable BiliBili DASH tracks when audio metadata is incomplete. Show per-item status and byte-weighted progress in grouped download notifications.
+- Reject empty or incomplete decoded audio before replacing an MP3 download. Java LAME remains the default encoder. The native MP3 and HTTP/3 candidates gained checks for decoded channel output and QUIC range responses.
+
+### History, privacy and Device Sync
+
+- Reduce History queue memory by bounding decoded metadata and avoiding item creation during queue comparisons, edits and scrolling. Add large-queue disk measurements in Android CI.
+- Keep private lists and pending playlist selections out of disk state and retire obsolete thumbnail, translation and Quick Settings playback work across privacy transitions.
+- Keep private playback status and commands out of paired-device controls (#2560). Retire interrupted History exchanges across privacy changes and support valid private hotspot addresses in pairing invitations.
+- Offer an opt-in isolated plugin browser on Android 11 and later for approved installed plugins. The preview supports browsing and playback inside that screen.
+
+### Discovery and interface
+
+- Expand native Tags browsing across supported providers, including eligible plugins. Preserve provider pages and selections when navigating between screens.
+- Preserve subscription group membership when remote playlist pages fail and show membership counts during group transfers. Keep upcoming stream cards free of feed retention timestamps.
+- Improve Radio and TV station selection and fragmented playlist checks, recognize forced and default local subtitle sidecars, and prevent stale local metadata from resurfacing after refresh.
+- Restore Home page opacity when motion is disabled, restore original Liquid Glass surfaces when changing styles, improve localized settings search, and ignore blocked-keyword rules that contain only formatting.
+
 ## WizeStream 1.66.1 (`1066001`)
 
 ### Downloads and playback
