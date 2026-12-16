@@ -111,8 +111,18 @@ public final class PlayQueueActivity extends AppCompatActivity
         super.onWindowFocusChanged(hasFocus);
     }
 
+    private final org.schabi.newpipe.local.history.ActivityStatePrivacy activityPrivacy =
+            new org.schabi.newpipe.local.history.ActivityStatePrivacy();
+
+    @SuppressWarnings("deprecation")
     @Override
-    protected void onCreate(final Bundle savedInstanceState) {
+    public Object onRetainCustomNonConfigurationInstance() {
+        return activityPrivacy.retain();
+    }
+
+    @Override
+    protected void onCreate(final Bundle incomingState) {
+        final Bundle savedInstanceState = activityPrivacy.restore(this, incomingState);
         super.onCreate(savedInstanceState);
         ThemeHelper.setTheme(this, ServiceHelper.getSelectedServiceId(this));
         EdgeToEdgeHelper.enable(this);
@@ -149,6 +159,7 @@ public final class PlayQueueActivity extends AppCompatActivity
     protected void onSaveInstanceState(@NonNull final Bundle outState) {
         outState.putBoolean(STATE_VISUALIZER_VISIBLE, visualizerVisible);
         super.onSaveInstanceState(outState);
+        activityPrivacy.seal(this, outState);
     }
 
     @Override
