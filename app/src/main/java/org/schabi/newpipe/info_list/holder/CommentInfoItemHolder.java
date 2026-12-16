@@ -6,7 +6,6 @@ import static org.schabi.newpipe.util.text.TouchUtils.getOffsetForHorizontalLine
 import android.text.Spanned;
 import android.text.method.LinkMovementMethod;
 import android.text.style.ClickableSpan;
-import android.text.style.URLSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -404,9 +403,9 @@ public class CommentInfoItemHolder extends InfoItemHolder {
             return false;
         }
 
-        final URLSpan[] urls = itemContentView.getUrls();
-
-        return urls != null && urls.length != 0;
+        final CharSequence text = itemContentView.getText();
+        return text instanceof Spanned buffer
+                && buffer.getSpans(0, buffer.length(), ClickableSpan.class).length != 0;
     }
 
     private void determineMovementMethod() {

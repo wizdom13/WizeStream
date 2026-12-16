@@ -115,7 +115,8 @@ public final class TextLinkifier {
                                 @NonNull final CompositeDisposable disposables,
                                 @Nullable final Consumer<TextView> onCompletion) {
         changeLinkIntents(
-                textView, HtmlCompat.fromHtml(htmlBlock, htmlCompatFlag), relatedInfoService,
+                textView, HtmlWebLinks.addMissingWebLinks(
+                        HtmlCompat.fromHtml(htmlBlock, htmlCompatFlag)), relatedInfoService,
                 relatedStreamUrl, disposables, onCompletion);
     }
 
@@ -147,9 +148,11 @@ public final class TextLinkifier {
                                      @Nullable final String relatedStreamUrl,
                                      @NonNull final CompositeDisposable disposables,
                                      @Nullable final Consumer<TextView> onCompletion) {
-        textView.setAutoLinkMask(Linkify.WEB_URLS);
-        textView.setText(plainTextBlock, TextView.BufferType.SPANNABLE);
-        changeLinkIntents(textView, textView.getText(), relatedInfoService,
+        final SpannableStringBuilder linked = new SpannableStringBuilder(plainTextBlock);
+        Linkify.addLinks(linked, Linkify.WEB_URLS);
+        textView.setAutoLinkMask(0);
+        textView.setText(linked, TextView.BufferType.SPANNABLE);
+        changeLinkIntents(textView, linked, relatedInfoService,
                 relatedStreamUrl, disposables, onCompletion);
     }
 
@@ -229,6 +232,8 @@ public final class TextLinkifier {
                                           @Nullable final String relatedStreamUrl,
                                           @NonNull final CompositeDisposable disposables,
                                           @Nullable final Consumer<TextView> onCompletion) {
+        // Do not let TextView auto-link the final custom spans a second time.
+        textView.setAutoLinkMask(0);
         disposables.add(Single.fromCallable(() -> {
                     final Context context = textView.getContext();
 
