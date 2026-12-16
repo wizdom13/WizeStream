@@ -1,0 +1,1 @@
+Improve autoplay controls, live DVR recovery, History queue memory, native Tags browsing, and grouped download progress. Add an opt-in isolated plugin browser and SoundCloud HLS downloads for completed, unencrypted playlists. Improve hotspot pairing and keep private playback out of paired-device controls.
