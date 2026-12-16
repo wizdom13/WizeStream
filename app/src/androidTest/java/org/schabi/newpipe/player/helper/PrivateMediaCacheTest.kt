@@ -15,10 +15,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.local.history.IncognitoMode
@@ -82,6 +84,63 @@ class PrivateMediaCacheTest {
             assertArrayEquals(byteArrayOf(1, 2, 3), read(factory.createDataSource()))
             assertEquals(4, upstreamOpens)
             assertEquals(3L, cache.cacheSpace)
+        } finally {
+            IncognitoMode.setEnabled(context, previous)
+            cache.release()
+            SimpleCache.delete(directory, provider)
+            provider.close()
+        }
+    }
+
+    @Test
+    fun openedPublicCacheCannotContinueReadingAfterPrivacyTransition() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previous = IncognitoMode.isEnabled(context)
+        val provider = StandaloneDatabaseProvider(context)
+        val directory = File(context.cacheDir, "privacy-${UUID.randomUUID()}")
+        val cache = SimpleCache(directory, NoOpCacheEvictor(), provider)
+        var payload = byteArrayOf(1, 2, 3)
+        var upstreamOpens = 0
+        val factory = CacheFactory(
+            context,
+            null,
+            cache,
+            DataSource.Factory {
+                ByteArrayDataSource {
+                    upstreamOpens++
+                    payload
+                }
+            }
+        )
+        val buffer = ByteArray(8)
+        try {
+            IncognitoMode.setEnabled(context, false)
+            val populate = factory.createDataSource()
+            populate.open(spec)
+            while (populate.read(buffer, 0, buffer.size) >= 0) { }
+            populate.close()
+            assertEquals(3L, cache.cacheSpace)
+
+            val source = factory.createDataSource()
+            try {
+                source.open(spec)
+                assertEquals(1, source.read(buffer, 0, 1))
+                assertEquals(1, buffer[0].toInt())
+                assertEquals(1, upstreamOpens)
+                IncognitoMode.setEnabled(context, true)
+                assertThrows(IOException::class.java) { source.read(buffer, 0, 1) }
+                IncognitoMode.setEnabled(context, false)
+                assertThrows(IOException::class.java) { source.read(buffer, 0, 1) }
+                source.close()
+                payload = byteArrayOf(4, 5, 6)
+                source.open(spec.subrange(1))
+                assertEquals(2, source.read(buffer, 0, buffer.size))
+                assertEquals(5, buffer[0].toInt())
+                assertEquals(2, upstreamOpens)
+                assertEquals(3L, cache.cacheSpace)
+            } finally {
+                source.close()
+            }
         } finally {
             IncognitoMode.setEnabled(context, previous)
             cache.release()
