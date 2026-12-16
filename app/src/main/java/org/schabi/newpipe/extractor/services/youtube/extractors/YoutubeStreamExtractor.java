@@ -1397,14 +1397,16 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         CancellableCall webPageCall = YoutubeParsingHelper.getWebPlayerResponse(
                 localization, contentCountry, videoId, this);
 
+        // Preserve the service's watch-next language independently of playback negotiation.
+        final Localization watchNextLocalization = YoutubeWatchNextDates.requestLocale(this);
         final byte[] body = JsonWriter.string(
-                prepareDesktopJsonBuilder(localization, contentCountry)
+                prepareDesktopJsonBuilder(watchNextLocalization, contentCountry)
                         .value(VIDEO_ID, videoId)
                         .value(CONTENT_CHECK_OK, true)
                         .value(RACY_CHECK_OK, true)
                         .done())
                 .getBytes(StandardCharsets.UTF_8);
-       CancellableCall nextDataCall = getJsonPostResponseAsync(NEXT, body, localization, new Downloader.AsyncCallback() {
+       CancellableCall nextDataCall = getJsonPostResponseAsync(NEXT, body, watchNextLocalization, new Downloader.AsyncCallback() {
             @Override
             public void onSuccess(Response response) throws ExtractionException {
                 try {
