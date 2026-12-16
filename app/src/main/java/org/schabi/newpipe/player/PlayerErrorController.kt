@@ -5,6 +5,7 @@
 
 package org.schabi.newpipe.player
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -39,6 +40,7 @@ import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousMediaOrigins
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.player.autoplay.AutoplaySession
 import org.schabi.newpipe.player.datasource.InvidiousMediaResponse
 import org.schabi.newpipe.player.helper.PlayerDataSource
@@ -712,11 +714,20 @@ internal class PlayerErrorController(
             return false
         }
 
-        if (!VideoPlaybackResolver.hasAlternativeCodecFamily(
+        val retryLowerLegacyAvc = isLegacyAvcInputBufferFailure(
+            error,
+            rendererType,
+            stream
+        )
+        val hasAlternative = if (retryLowerLegacyAvc) {
+            quality.sortedVideoStreams.any { candidate -> candidate.itag != stream.itag }
+        } else {
+            VideoPlaybackResolver.hasAlternativeCodecFamily(
                 quality.sortedVideoStreams,
                 stream.codec
             )
-        ) {
+        }
+        if (!hasAlternative) {
             return false
         }
 
@@ -725,18 +736,46 @@ internal class PlayerErrorController(
             return false
         }
 
-        Log.w(
-            Player.TAG,
+        val recoveryMessage = if (retryLowerLegacyAvc) {
+            "Retrying YouTube playback after a legacy AVC decoder failure " +
+                "with a different representation"
+        } else {
             "Retrying YouTube playback after video decoder failure " +
                 "with a different codec family"
-        )
+        }
+        Log.w(Player.TAG, recoveryMessage)
         player.setRecovery()
         player.onBuffering()
         cancelPendingMediaUrlRecovery()
-        videoResolver.rejectVideoCodecFamilyForStream(item.url, stream.codec)
+        if (retryLowerLegacyAvc) {
+            videoResolver.rejectVideoStreamForCurrentItem(item.url, stream.itag)
+        } else {
+            videoResolver.rejectVideoCodecFamilyForStream(item.url, stream.codec)
+        }
         PlayerDataSource.invalidateYoutubeManifestCaches()
         player.reloadPlayQueueManager()
         return true
+    }
+
+    private fun isLegacyAvcInputBufferFailure(
+        error: PlaybackException,
+        rendererType: Int,
+        stream: VideoStream
+    ): Boolean {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.N_MR1 ||
+            error.errorCode != PlaybackException.ERROR_CODE_DECODING_FAILED ||
+            rendererType != C.TRACK_TYPE_VIDEO ||
+            !stream.codec.orEmpty().startsWith("avc1", ignoreCase = true)
+        ) {
+            return false
+        }
+
+        return generateSequence<Throwable>(error) { it.cause }.any { cause ->
+            cause is IllegalStateException && cause.stackTrace.any { frame ->
+                frame.className == "android.media.MediaCodec" &&
+                    frame.methodName == "dequeueInputBuffer"
+            }
+        }
     }
     private fun tryRecoverFromMediaUrlFailure(error: PlaybackException): Boolean {
         val queue = player.playQueue ?: return false
