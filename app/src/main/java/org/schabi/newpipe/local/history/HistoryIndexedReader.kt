@@ -13,6 +13,7 @@ import org.schabi.newpipe.database.history.dao.StreamHistoryDAO
 import org.schabi.newpipe.database.history.model.HistoryChronologicalRow
 import org.schabi.newpipe.database.history.model.HistoryIndexRow
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
+import org.schabi.newpipe.player.playqueue.HistoryPlayQueue
 import org.schabi.newpipe.player.playqueue.LazyQueueItems
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -24,6 +25,7 @@ internal class HistorySelectionIndex private constructor(
 ) {
     val size: Int get() = ids.size
     fun idAt(position: Int): Long = ids[position]
+    fun playbackIds(): LongArray = ids.copyOf()
     fun positionOf(streamId: Long): Int = ids.indexOf(streamId)
     fun dateAt(position: Int): LocalDate = Instant.ofEpochMilli(dates[position]).atOffset(ZoneOffset.UTC).toLocalDate()
 
@@ -251,6 +253,14 @@ internal class HistoryIndexedReader(
     }
 
     fun queueWindows(index: HistorySelectionIndex): HistoryQueueWindows = HistoryQueueWindows(dao, profileId, index)
+
+    fun startQueue(index: HistorySelectionIndex, start: Int): Single<PlayQueue> {
+        require(start in 0 until index.size)
+        if (index.size <= HistoryQueueWindows.PAGE_SIZE) return readQueue(index, start)
+        return Single.fromCallable { index.playbackIds() }
+            .subscribeOn(Schedulers.io())
+            .flatMap { ids -> HistoryPlayQueue.start(dao, profileId, ids, start) }
+    }
 
     /** Snapshot ordered playback metadata on IO; materialize item objects only on demand. */
     fun readQueue(index: HistorySelectionIndex, start: Int): Single<PlayQueue> {

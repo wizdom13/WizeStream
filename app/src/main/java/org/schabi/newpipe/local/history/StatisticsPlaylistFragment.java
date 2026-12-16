@@ -1257,10 +1257,24 @@ public class StatisticsPlaylistFragment
     }
 
     private void requestIndexedQueue(final int index, final Consumer<PlayQueue> callback) {
+        requestIndexedQueue(index, false, callback);
+    }
+
+    @Override
+    public void requestQueueForAppend(final Consumer<PlayQueue> callback) {
+        if (historyDisplay == null) {
+            requestPlayQueue(callback);
+        } else {
+            requestIndexedQueue(0, true, callback);
+        }
+    }
+
+    private void requestIndexedQueue(final int index, final boolean enqueue,
+                                     final Consumer<PlayQueue> callback) {
         if (historyDisplay == null || !displayedHistoryComplete || !isCurrentIndexedProfile()) {
             return;
         }
-        historyDisplay.requestQueue(index, queue -> {
+        historyDisplay.requestQueue(index, enqueue, queue -> {
             if (isResumed() && isCurrentIndexedProfile()) {
                 callback.accept(queue);
             }

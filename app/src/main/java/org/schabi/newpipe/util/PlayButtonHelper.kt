@@ -60,15 +60,15 @@ object PlayButtonHelper {
 
         // long click listener
         playlistControlBinding.playlistCtrlPlayAllButton.setOnLongClickListener {
-            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.MAIN) }
+            fragment.requestQueueForAppend { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.MAIN) }
             true
         }
         playlistControlBinding.playlistCtrlPlayPopupButton.setOnLongClickListener {
-            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.POPUP) }
+            fragment.requestQueueForAppend { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.POPUP) }
             true
         }
         playlistControlBinding.playlistCtrlPlayBgButton.setOnLongClickListener {
-            fragment.requestPlayQueue { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.AUDIO) }
+            fragment.requestQueueForAppend { queue -> NavigationHelper.enqueueOnPlayer(activity, queue, PlayerType.AUDIO) }
             true
         }
     }
