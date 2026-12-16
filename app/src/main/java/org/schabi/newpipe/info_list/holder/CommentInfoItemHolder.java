@@ -27,6 +27,7 @@ import org.schabi.newpipe.extractor.comments.CommentPictures;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.info_list.InfoItemBuilder;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
+import org.schabi.newpipe.util.CommentExpansionPreference;
 import org.schabi.newpipe.util.CommentTextSizeHelper;
 import org.schabi.newpipe.util.CommentTranslationProvider;
 import org.schabi.newpipe.util.image.CommentImageViewerDialog;
@@ -356,8 +357,8 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     }
 
     private void showCommentText(final Description description) {
-        textEllipsizer.setContent(description);
-        textEllipsizer.ellipsize();
+        CommentExpansionPreference.show(itemBuilder.getContext(),
+                boundComment.getServiceId(), textEllipsizer, description);
     }
 
     private void showTranslationFailure(
