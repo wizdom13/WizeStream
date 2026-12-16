@@ -5,6 +5,7 @@ import androidx.annotation.WorkerThread
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -100,6 +101,19 @@ internal class PluginSandboxStreamSession(
             }
             checkCurrent()
             return if (sources.size == 1) sources.single() else MergingMediaSource(*sources.toTypedArray())
+        }
+
+        /**
+         * Brokered transfer primitive for an eventual transactional download destination.
+         * A successful return is required before the host may publish any staged file.
+         */
+        @WorkerThread
+        fun copyProgressive(index: Int, output: OutputStream, limit: Long, cancelled: () -> Boolean): Long {
+            checkCurrent()
+            require(info.ageLimit == 0 && !info.requiresMembership())
+            require(info.streamType == StreamType.VIDEO_STREAM || info.streamType == StreamType.AUDIO_STREAM)
+            val chosen = media(index)
+            return playback().copyProgressive(chosen, output, limit) { isCurrent() && !cancelled() }
         }
 
         @WorkerThread
