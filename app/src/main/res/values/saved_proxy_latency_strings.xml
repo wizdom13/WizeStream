@@ -4,4 +4,8 @@
     <string name="saved_proxy_latency_explanation">Measure a TCP connection to this saved proxy only. No credentials or media requests are sent. DNS time is excluded from the displayed result. This is not an authentication or streaming-speed test.</string>
     <string name="saved_proxy_latency_ms">%1$d ms (TCP)</string>
     <string name="saved_proxy_latency_unavailable">Connection unavailable</string>
+    <string name="active_proxy_test_title">Test active proxy connection</string>
+    <string name="active_proxy_test_summary">Check TCP latency to the active proxy endpoint only. No credentials or media requests are sent; this does not test proxy authentication or streaming.</string>
+    <string name="active_proxy_not_configured">No valid active proxy is configured.</string>
+    <string name="active_proxy_socks_require_vpn">The active SOCKS5 proxy cannot be bound to WizeStream’s Require VPN route. No test connection was made. Use an HTTP proxy with this setting, or use Android’s Always-on VPN and Block connections without VPN for system-level enforcement before using SOCKS5 with the app’s Require VPN setting off.</string>
 </resources>
