@@ -766,7 +766,8 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         }
         if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(context, key)) {
             updateFlags |= LIST_MODE_UPDATE_FLAG;
-        } else if (context.getString(R.string.comment_text_size_key).equals(key)) {
+        } else if (context.getString(R.string.comment_text_size_key).equals(key)
+                || context.getString(R.string.comment_auto_expand_key).equals(key)) {
             commentTextSizeUpdatePending = true;
             if (isResumed()) {
                 applyPendingCommentTextSizeUpdate();

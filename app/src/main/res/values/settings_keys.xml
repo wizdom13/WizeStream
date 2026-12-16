@@ -1672,6 +1672,7 @@
     </string-array>
     <string name="show_full_grid_titles_key">show_full_grid_titles</string>
     <string name="compact_large_screen_navigation_key">compact_large_screen_navigation</string>
+    <string name="comment_auto_expand_key">comment_auto_expand</string>
     <string name="comment_text_size_key">comment_text_size</string>
     <string name="comment_text_size_small_key">12</string>
     <string name="comment_text_size_medium_key">14</string>

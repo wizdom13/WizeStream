@@ -1178,6 +1178,8 @@
     <string name="grid_columns_seven">7 columns</string>
     <string name="show_full_grid_titles_title">Show full video titles</string>
     <string name="show_full_grid_titles_summary">Display complete titles in grids and while watching videos</string>
+    <string name="comment_auto_expand_title">Automatically expand comments</string>
+    <string name="comment_auto_expand_summary">Show the full text of loaded YouTube comments by default</string>
     <string name="comment_text_size_title">Comment text size</string>
     <string name="comment_text_size_small">Small (12 sp)</string>
     <string name="comment_text_size_medium">Medium (14 sp)</string>

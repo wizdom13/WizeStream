@@ -245,6 +245,13 @@
         app:iconSpaceReserved="false"
         app:useSimpleSummaryProvider="true" />
 
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="@string/comment_auto_expand_key"
+        android:title="@string/comment_auto_expand_title"
+        android:summary="@string/comment_auto_expand_summary"
+        app:iconSpaceReserved="false" />
+
     <ListPreference
         android:defaultValue="100"
         android:entries="@array/media_text_size_description"
