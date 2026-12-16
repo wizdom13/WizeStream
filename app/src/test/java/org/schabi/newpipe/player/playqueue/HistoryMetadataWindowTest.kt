@@ -61,6 +61,26 @@ class HistoryMetadataWindowTest {
     }
 
     @Test
+    fun progressiveHistoryPagesShareOneBoundedDecompressionCache() {
+        val window = HistoryMetadataWindow()
+        val items = LazyQueueItems.fromPackedSeeds(emptyList(), window)
+        repeat(500) { page ->
+            val from = page * 200
+            val fetched = LazyQueueItems.fromPackedSeeds(List(200) { seed(from + it) }, window)
+            LazyQueueItems.appendQueueItems(items, fetched)
+            assertEquals("🎶 موسيقى $from", LazyQueueItems.bindRow(items, from).preview.title)
+            assertTrue(window.retainedBytes() in 1..(HistoryMetadataWindow.MAX_PAGES * HistoryMetadataWindow.PAGE_BYTES))
+        }
+        assertEquals(100_000, items.size)
+        assertEquals(0, items.materializedCount())
+        for (index in listOf(0, 67_000, 99_999, 200)) {
+            assertEquals("🎶 موسيقى $index", LazyQueueItems.bindRow(items, index).preview.title)
+            assertTrue(window.retainedBytes() <= HistoryMetadataWindow.MAX_PAGES * HistoryMetadataWindow.PAGE_BYTES)
+        }
+        assertEquals(0, items.materializedCount())
+    }
+
+    @Test
     fun compactCopyRebuildsWindowAndDiskStateKeepsLegacyList() {
         val builder = LazyQueueItems.SeedBuilder(1_000)
         repeat(5) { page -> builder.addPage(List(200) { seed(page * 200 + it) }) }
