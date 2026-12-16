@@ -15,6 +15,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.PlayerIntentType
 import org.schabi.newpipe.player.PlayerService
@@ -28,6 +29,7 @@ import org.schabi.newpipe.util.NavigationHelper
  */
 internal object RemotePlaybackReceiver {
     fun isEnabled(context: Context): Boolean {
+        if (IncognitoMode.isEnabled(context)) return false
         return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(
             context.getString(R.string.device_sync_remote_playback_key),
             false
@@ -35,11 +37,12 @@ internal object RemotePlaybackReceiver {
     }
 
     fun handle(context: Context, request: RemotePlaybackRequest): RemotePlaybackResponse {
-        if (!isEnabled(context)) {
+        val ticket = IncognitoMode.capturePublicSession(context)
+        if (ticket < 0 || !isEnabled(context)) {
             return reject(request, "Remote playback is disabled on this device")
         }
         val task = FutureTask {
-            runCatching { execute(context, request) }
+            runCatching { execute(context, request, ticket) }
                 .getOrElse { reject(request, "Could not carry out the playback command") }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -47,14 +50,18 @@ internal object RemotePlaybackReceiver {
         } else {
             Handler(Looper.getMainLooper()).post(task)
         }
-        return runCatching { task.get(6, TimeUnit.SECONDS) }
-            .getOrElse { reject(request, "The remote player did not respond") }
+        val result = runCatching { task.get(6, TimeUnit.SECONDS) }.getOrElse {
+            task.cancel(false)
+            return reject(request, "The remote player did not respond")
+        }
+        return if (IncognitoMode.isPublicSessionCurrent(context, ticket)) result else reject(request, "Remote playback is disabled")
     }
 
-    private fun execute(context: Context, request: RemotePlaybackRequest): RemotePlaybackResponse {
-        if (!isEnabled(context)) return reject(request, "Remote playback is disabled")
+    private fun execute(context: Context, request: RemotePlaybackRequest, ticket: Long): RemotePlaybackResponse {
+        if (!isEnabled(context) || !IncognitoMode.isPublicSessionCurrent(context, ticket)) return reject(request, "Remote playback is disabled")
         RemotePlaybackValidation.validateRequest(request)
         val player = PlayerHolder.getInstance().player.orElse(null)
+        if (player?.playQueue != null && player.isPlaybackHistoryPrivate()) return reject(request, "Remote playback is disabled")
         when (request.action) {
             RemotePlaybackAction.OPEN -> {
                 val url = requireNotNull(request.url)
@@ -103,7 +110,9 @@ internal object RemotePlaybackReceiver {
                 positionMillis = request.positionMillis ?: 0
             )
         } else {
-            playerStatus(PlayerHolder.getInstance().player.orElse(null))
+            val active = PlayerHolder.getInstance().player.orElse(null)
+            if (active?.playQueue != null && active.isPlaybackHistoryPrivate()) return reject(request, "Remote playback is disabled")
+            playerStatus(active)
         }
         return RemotePlaybackResponse(
             accepted = true,
