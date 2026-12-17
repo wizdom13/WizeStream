@@ -53,22 +53,7 @@ object PortraitPlayerActionsDialog {
                 (context.resources.displayMetrics.heightPixels * 0.55f).toInt()
             )
         }
-        val drag = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
-            0
-        ) {
-            override fun onMove(
-                recyclerView: RecyclerView,
-                source: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean {
-                return adapter.move(source.bindingAdapterPosition, target.bindingAdapterPosition)
-            }
-
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
-        })
-        drag.attachToRecyclerView(list)
-        adapter.startDrag = drag::startDrag
+        attachDrag(list, adapter)
 
         val content = LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
@@ -97,11 +82,31 @@ object PortraitPlayerActionsDialog {
             .show()
     }
 
+    internal fun attachDrag(list: RecyclerView, adapter: ActionAdapter) {
+        val drag = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0
+        ) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                source: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                return adapter.move(source.bindingAdapterPosition, target.bindingAdapterPosition)
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+        })
+        drag.attachToRecyclerView(list)
+        adapter.startDrag = drag::startDrag
+    }
+
     internal class ActionAdapter(
         private val context: Context,
         private val keys: MutableList<String>,
         private val onMoved: (List<String>) -> Unit
     ) : RecyclerView.Adapter<ActionAdapter.Holder>() {
+        var canHide: (String) -> Boolean = UnifiedPlayerActions::canHide
         var startDrag: (RecyclerView.ViewHolder) -> Unit = {}
         var hidden: MutableSet<String>? = null
 
@@ -144,11 +149,11 @@ object PortraitPlayerActionsDialog {
             holder.itemView.contentDescription = label
             holder.toggle.setOnCheckedChangeListener(null)
             val draft = hidden
-            holder.toggle.visibility = if (draft != null && UnifiedPlayerActions.canHide(key)) View.VISIBLE else View.GONE
+            holder.toggle.visibility = if (draft != null && canHide(key)) View.VISIBLE else View.GONE
             holder.toggle.contentDescription = label
             holder.toggle.isChecked = key !in draft.orEmpty()
             holder.toggle.setOnCheckedChangeListener { _, checked ->
-                if (draft != null && UnifiedPlayerActions.canHide(key)) {
+                if (draft != null && canHide(key)) {
                     if (checked) draft.remove(key) else draft.add(key)
                     onMoved(keys)
                 }
