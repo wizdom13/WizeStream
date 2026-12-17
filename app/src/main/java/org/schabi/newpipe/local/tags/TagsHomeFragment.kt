@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,6 +31,7 @@ import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ContentBlockingHelper
+import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
 
 /** The home catalog is provider-published only; never read the observation database here. */
@@ -51,6 +51,7 @@ class TagsHomeFragment : Fragment() {
         val favorites: ChipGroup,
         val title: TextView,
         val status: TextView,
+        val search: MaterialButton,
         val catalog: ChipGroup,
         val scroll: ScrollView,
         val previous: MaterialButton,
@@ -113,41 +114,15 @@ class TagsHomeFragment : Fragment() {
             addView(label(title))
             addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        fun row(vararg buttons: MaterialButton) = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            buttons.forEach {
-                it.minWidth = 0
-                it.minimumWidth = 0
-                it.setPaddingRelative(dp(8), it.paddingTop, dp(8), it.paddingBottom)
-                addView(
-                    it,
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        marginEnd = dp(4)
-                    }
-                )
-            }
-        }
-
         val service = label().also { root.addView(it) }
         val follow = button(R.string.tags_provider_follow) { chooseCombination(false) }
         val favorite = button(R.string.tags_provider_favorites, ::saveFavorites)
         val related = button(R.string.tags_provider_related) { chooseCombination(true) }
         val refresh = button(R.string.tags_provider_refresh, ::refresh)
-        root.addView(
-            HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(row(follow, favorite, related, refresh))
-            }
-        )
+        root.addView(tagActionRow(dp(4), dp(4), follow, favorite, related, refresh))
         val filter = button(R.string.tags_provider_filter, ::showFilters)
         val sort = button(R.string.tags_provider_sort, ::showSort)
-        root.addView(
-            LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(filter, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
-                addView(sort, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            }
-        )
+        root.addView(tagActionRow(dp(4), dp(8), filter, sort))
 
         val selected = group()
         val selectedPanel = panel(R.string.tags_provider_selected, selected)
@@ -155,6 +130,7 @@ class TagsHomeFragment : Fragment() {
         val favoritesPanel = panel(R.string.tags_favorites, favoriteChips)
         val title = label(R.string.tags_provider_general)
         val status = label().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val search = button(R.string.tags_provider_search, ::searchTags).apply { visibility = View.GONE }
         val catalog = group()
         val previous = button(R.string.tags_provider_previous) { navigatePage(false) }
         val next = button(R.string.tags_provider_next) { navigatePage(true) }
@@ -167,13 +143,14 @@ class TagsHomeFragment : Fragment() {
                     addView(favoritesPanel)
                     addView(title)
                     addView(status)
+                    addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     addView(catalog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                    addView(row(previous, next))
+                    addView(tagActionRow(dp(4), dp(8), previous, next))
                 }
             )
         }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, catalog, scroll, previous, next)
+        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, search, catalog, scroll, previous, next)
         return root
     }
 
@@ -380,14 +357,25 @@ class TagsHomeFragment : Fragment() {
         view.favoritesPanel.visibility = if (favorites.isEmpty()) View.GONE else View.VISIBLE
         chips(view.favorites, ProviderTagOrder.AZ.arrange(favorites), true)
         chips(view.catalog, order.arrange(unfavoritedProviderTags(entries, favorites)), false)
-        view.title.setText(if (relatedMode) R.string.tags_provider_related_title else R.string.tags_provider_general)
-        controls()
+        val mode = searchMode()
+        view.title.visibility = if (mode == TagSearchMode.SERVICE || mode == TagSearchMode.EXACT && entries.isEmpty()) View.GONE else View.VISIBLE
+        view.title.setText(
+            when {
+                relatedMode -> R.string.tags_provider_related_title
+                mode == TagSearchMode.EXACT -> R.string.tags_provider_lookup_source
+                else -> R.string.tags_provider_general
+            }
+        )
+        controls(mode)
     }
 
-    private fun controls() {
+    private fun controls(mode: TagSearchMode = searchMode()) {
         val view = ui ?: return
         val available = current() && !busy
         val selected = selection.entries.isNotEmpty()
+        view.search.visibility = if (mode == TagSearchMode.NONE) View.GONE else View.VISIBLE
+        view.search.isEnabled = !busy && mode != TagSearchMode.NONE
+        view.search.setText(if (mode == TagSearchMode.SERVICE) R.string.tags_search_service else R.string.tags_provider_search)
         view.follow.isEnabled = available && selected && capabilities?.supportsTagContent == true
         view.related.isEnabled = available && selected && capabilities?.supportsRelatedTags == true
         view.favorite.isEnabled = available && selected
@@ -512,6 +500,43 @@ class TagsHomeFragment : Fragment() {
             builder.setNeutralButton(R.string.tags_provider_next) { _, _ -> if (owns(active)) loadContent(content, next, false) }
         }
         dialog = builder.show()
+    }
+
+    private fun searchMode(): TagSearchMode {
+        val owner = scope ?: return TagSearchMode.NONE
+        val context = context ?: return TagSearchMode.NONE
+        if (!started || !owner.isCurrent(context) || ServiceHelper.getSelectedServiceId(context) != owner.serviceId) {
+            return TagSearchMode.NONE
+        }
+        val active = browser
+        if (active != null && !active.current()) return TagSearchMode.NONE
+        return tagSearchMode(active != null, capabilities?.supportsCatalog, BuiltInTagProviders.isLookupOnly(owner.serviceId))
+    }
+
+    private fun searchTags() {
+        if (busy) return
+        when (searchMode()) {
+            TagSearchMode.EXACT -> editQuery(R.string.tags_provider_search, query) {
+                query = it
+                reloadCatalog()
+            }
+
+            TagSearchMode.SERVICE -> {
+                val owner = scope ?: return
+                val ticket = IncognitoMode.capturePublicSession(requireContext())
+                if (ticket < 0) return
+                showQueryDialog(R.string.tags_search_service, "") { value ->
+                    val context = context ?: return@showQueryDialog
+                    if (scope === owner && searchMode() == TagSearchMode.SERVICE &&
+                        IncognitoMode.isPublicSessionCurrent(context, ticket)
+                    ) {
+                        TagText.label(value)?.let { NavigationHelper.openSearch(context, owner.serviceId, it) }
+                    }
+                }
+            }
+
+            TagSearchMode.NONE -> Unit
+        }
     }
 
     private fun showFilters() {
@@ -648,6 +673,10 @@ class TagsHomeFragment : Fragment() {
 
     private fun editQuery(title: Int, initial: String, action: (String) -> Unit) {
         val active = browser ?: return
+        showQueryDialog(title, initial) { if (owns(active)) action(it) }
+    }
+
+    private fun showQueryDialog(title: Int, initial: String, action: (String) -> Unit) {
         val input = EditText(requireContext()).apply {
             isSingleLine = true
             filters = arrayOf(InputFilter.LengthFilter(128))
@@ -659,8 +688,34 @@ class TagsHomeFragment : Fragment() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.ok) { _, _ ->
                 val value = input.text.toString().trim()
-                if (owns(active) && value.none(Char::isISOControl)) action(value)
+                if (value.none(Char::isISOControl)) action(value)
             }
             .show()
+    }
+}
+
+internal enum class TagSearchMode { NONE, EXACT, SERVICE }
+
+internal fun tagSearchMode(hasBrowser: Boolean, catalog: Boolean?, lookupOnly: Boolean): TagSearchMode = when {
+    !hasBrowser || catalog == false -> TagSearchMode.SERVICE
+    lookupOnly -> TagSearchMode.EXACT
+    else -> TagSearchMode.NONE
+}
+
+internal fun tagActionRow(gap: Int, padding: Int, vararg buttons: MaterialButton): LinearLayout {
+    return LinearLayout(buttons.first().context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        buttons.forEachIndexed { index, button ->
+            button.minWidth = 0
+            button.minimumWidth = 0
+            button.setPaddingRelative(padding, button.paddingTop, padding, button.paddingBottom)
+            addView(
+                button,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (index > 0) marginStart = gap
+                }
+            )
+        }
     }
 }
