@@ -31,20 +31,25 @@ public class LongPressLinkMovementMethod extends LinkMovementMethod {
                                 @NonNull final MotionEvent event) {
         final int action = event.getAction();
 
-        if (action == MotionEvent.ACTION_CANCEL && longClickHandler != null) {
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL) {
+            if (longClickHandler != null) {
+                longClickHandler.removeCallbacksAndMessages(null);
+            }
+            isLongPressed = false;
+        }
+
+        if (action == MotionEvent.ACTION_UP && longClickHandler != null) {
             longClickHandler.removeCallbacksAndMessages(null);
         }
 
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_DOWN) {
+        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_DOWN)
+                && widget.getLayout() != null) {
             final int offset = getOffsetForHorizontalLine(widget, event);
             final LongPressClickableSpan[] link = buffer.getSpans(offset, offset,
                     LongPressClickableSpan.class);
 
             if (link.length != 0) {
                 if (action == MotionEvent.ACTION_UP) {
-                    if (longClickHandler != null) {
-                        longClickHandler.removeCallbacksAndMessages(null);
-                    }
                     if (!isLongPressed) {
                         link[0].onClick(widget);
                     }
