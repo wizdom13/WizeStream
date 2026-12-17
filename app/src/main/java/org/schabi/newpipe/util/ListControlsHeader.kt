@@ -5,6 +5,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.CompoundButton
+import android.widget.LinearLayout
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.children
@@ -69,20 +70,17 @@ class ListControlsHeader @JvmOverloads constructor(
             org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.sortButton)
         }
 
-        /** Feed keeps the existing sort action beside the quick-filter switch, not in a second row. */
+        /** Give the feed sort label the full width independently of filter expansion. */
         @JvmStatic
-        fun placeSortInFilterRow(binding: ListControlsHeaderBinding) {
-            if (binding.sortButton.parent === binding.historyQuickFiltersPanel) return
+        fun placeFeedSortAboveFilters(binding: ListControlsHeaderBinding) {
+            if (binding.sortButton.parent === binding.root) return
             binding.listControlsActions.removeView(binding.sortButton)
-            binding.historyQuickFiltersPanel.addView(binding.sortButton, 0)
-            binding.sortButton.setPaddingRelative(
+            binding.root.addView(
+                binding.sortButton,
                 0,
-                binding.sortButton.paddingTop,
-                binding.sortButton.paddingEnd,
-                binding.sortButton.paddingBottom
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             )
-            binding.sortButtonText.maxLines = 3
-            // Both controls retain their weights, so long labels cannot consume the entire row.
+            binding.sortButtonText.maxLines = 1
             binding.historyQuickFiltersEnabled.apply {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 setSingleLine(false)
