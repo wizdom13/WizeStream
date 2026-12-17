@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.channel.ChannelExternalLink;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
@@ -19,6 +20,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.extractor.localization.TimeAgoParser;
 import org.schabi.newpipe.extractor.search.filter.Filter;
 import org.schabi.newpipe.extractor.search.filter.FilterItem;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeChannelHandleFallback;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeChannelHelper;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeChannelLinkHandlerFactory;
@@ -119,7 +121,18 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
     @Override
     public void onFetchPage(@Nonnull final Downloader downloader) throws IOException, ExtractionException {
         final String channelPath = super.getId();
-        final String id = resolveChannelId(channelPath);
+        String resolvedId;
+        try {
+            resolvedId = resolveChannelId(channelPath);
+        } catch (final ContentNotAvailableException originalError) {
+            final String fallbackId = YoutubeChannelHandleFallback.resolve(
+                    downloader, channelPath, getExtractorLocalization());
+            if (fallbackId == null) {
+                throw originalError;
+            }
+            resolvedId = fallbackId;
+        }
+        final String id = resolvedId;
 
         final byte[] body = JsonWriter.string(prepareDesktopJsonBuilder(
                         getExtractorLocalization(), getExtractorContentCountry())
