@@ -1295,6 +1295,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void onPlaybackSpeedClicked() {
         getParentActivity().ifPresent(activity ->
+                QuickSpeedSheet.show(activity, player, this::showAdvancedSpeed));
+    }
+
+    private void showAdvancedSpeed() {
+        getParentActivity().ifPresent(activity ->
                 PlaybackParameterDialog.newInstance(player.getPlaybackSpeed(),
                                 player.getPlaybackPitch(), player.getPlaybackSkipSilence(),
                                 player.getPlaybackSkipSilenceAvailable(),
