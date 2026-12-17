@@ -180,18 +180,24 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                                 .channel(serviceId, url, name));
 
                 final MenuItem searchItem = menu.findItem(R.id.menu_item_search_content);
+                final ChannelSearchRestore restore = new ChannelSearchRestore(
+                        channelSearchExpanded, channelSearchQuery);
                 ExpandableSearchViewHelper.configure(
                         searchItem,
                         getString(R.string.contextual_search_hint, name),
                         channelSearchQuery,
-                        channelSearchExpanded,
+                        false,
                         query -> {
+                            if (restore.isRestoring()) {
+                                return;
+                            }
                             channelSearchQuery = ContextualSearchHelper.normalizeQuery(query);
                             applySearchToCurrentTab();
                         },
                         query -> ChannelSearchResults.open(
                                 ChannelFragment.this, currentInfo, query),
                         expanded -> channelSearchExpanded = expanded);
+                restore.applyTo(searchItem);
 
                 if (DEBUG) {
                     Log.d(TAG, "onCreateOptionsMenu() called with: "
