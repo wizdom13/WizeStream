@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1066003">WizeStream 1.66.3 (2026-12-17)</a></li>
 <li><a href="#release-1066002">WizeStream 1.66.2 (2026-12-15)</a></li>
 <li><a href="#release-1066001">WizeStream 1.66.1 (2026-12-14)</a></li>
 <li><a href="#release-1066000">WizeStream 1.66.0 (2026-12-13)</a></li>
@@ -143,6 +144,28 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1066003" data-version="1.66.3" data-version-code="1066003">
+<h2>WizeStream 1.66.3 (<time datetime="2026-12-17">2026-12-17</time>)</h2>
+<div class="release-notes">
+<h3>Browsing and appearance</h3>
+<ul>
+<li>Give the four Tags actions equal space. Search for exact tags directly on YouTube and other lookup-only providers. When a native catalog is unavailable, use a separate service keyword search.</li>
+<li>Apply the selected accent color to the last navigation tab and align list sort icons and labels together.</li>
+<li>Add an optional Appearance setting to expand loaded YouTube comments automatically. Restore the preferred language for related video titles independently of playback.</li>
+</ul>
+<h3>Playback, History and privacy</h3>
+<ul>
+<li>Skip the preview window when saving a screenshot directly and confirm successful saves with a brief message.</li>
+<li>Restore the original selection and position for unmodified History queues of up to 100,000 entries. Limit the decoded metadata retained as more pages load.</li>
+<li>Stop reading the public media cache when switching to private playback and keep private playback choices out of saved preferences.</li>
+</ul>
+<h3>Plugins and connectivity</h3>
+<ul>
+<li>Add a bounded transfer mechanism for isolated plugins. Integration with the main player, download manager and Cast remains pending.</li>
+<li>Test the active proxy endpoint and display TCP latency. Explain when SOCKS5 conflicts with Require VPN. The test does not verify authentication or streaming.</li>
+</ul>
+</div>
+</section>
 <section id="release-1066002" data-version="1.66.2" data-version-code="1066002">
 <h2>WizeStream 1.66.2 (<time datetime="2026-12-15">2026-12-15</time>)</h2>
 <div class="release-notes">
