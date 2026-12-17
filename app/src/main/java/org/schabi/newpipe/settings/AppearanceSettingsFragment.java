@@ -34,11 +34,13 @@ public class AppearanceSettingsFragment extends BasePreferenceFragment {
         final String themeKey = getString(R.string.theme_key);
         final ListPreference themes = findPreference(themeKey);
         final CharSequence[] entries = java.util.Arrays.copyOf(themes.getEntries(),
-                themes.getEntries().length + 1);
+                themes.getEntries().length + 2);
         final CharSequence[] values = java.util.Arrays.copyOf(themes.getEntryValues(),
-                themes.getEntryValues().length + 1);
-        entries[entries.length - 1] = getString(R.string.eye_comfort_theme_title);
-        values[values.length - 1] = getString(R.string.eye_comfort_theme_key);
+                themes.getEntryValues().length + 2);
+        entries[entries.length - 2] = getString(R.string.eye_comfort_theme_title);
+        values[values.length - 2] = getString(R.string.eye_comfort_theme_key);
+        entries[entries.length - 1] = getString(R.string.monochrome_theme_title);
+        values[values.length - 1] = getString(R.string.monochrome_theme_key);
         themes.setEntries(entries);
         themes.setEntryValues(values);
         // the key of the active theme when settings were opened (or recreated after theme change)
@@ -75,12 +77,14 @@ public class AppearanceSettingsFragment extends BasePreferenceFragment {
         }
 
         final String themeColorKey = getString(R.string.theme_color_key);
-        if (ThemeHelper.isEyeComfortSelected(requireContext())) {
+        if (ThemeHelper.isEyeComfortSelected(requireContext())
+                || ThemeHelper.isMonochromeSelected(requireContext())) {
             final Preference themeColor = findPreference(themeColorKey);
             themeColor.setEnabled(false);
             // ListPreference rejects a fixed summary while its simple provider is installed.
             themeColor.setSummaryProvider(null);
-            themeColor.setSummary(R.string.eye_comfort_theme_summary);
+            themeColor.setSummary(ThemeHelper.isMonochromeSelected(requireContext())
+                    ? R.string.monochrome_theme_summary : R.string.eye_comfort_theme_summary);
         }
         final String startThemeColorKey = defaultPreferences
                 .getString(themeColorKey, getString(R.string.default_theme_color_value));
@@ -115,10 +119,12 @@ public class AppearanceSettingsFragment extends BasePreferenceFragment {
             applyThemeColorChange(startThemeColorKey, themeColorKey, preference, newValue);
             return false;
         });
-        if (ThemeHelper.isEyeComfortSelected(requireContext())) {
+        if (ThemeHelper.isEyeComfortSelected(requireContext())
+                || ThemeHelper.isMonochromeSelected(requireContext())) {
             customThemeColor.setEnabled(false);
             customThemeColor.setSummaryProvider(null);
-            customThemeColor.setSummary(R.string.eye_comfort_theme_summary);
+            customThemeColor.setSummary(ThemeHelper.isMonochromeSelected(requireContext())
+                    ? R.string.monochrome_theme_summary : R.string.eye_comfort_theme_summary);
         }
 
         if (org.schabi.newpipe.themes.ThemePacks.active(requireContext()) != null) {
