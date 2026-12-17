@@ -7,7 +7,10 @@ Ordinary stream extraction no longer automatically populates that index.
 Existing observations and saved local topics remain intact.
 
 The screen uses wrapping Material chips. The first action row contains Follow,
-Favorites, Related and Refresh; the second separates Filter and Sort.
+Favorites, Related and Refresh in four equal-width slots. The second separates Filter and Sort.
+Exact-lookup services expose Search provider tags directly. Where no native catalog is
+available, Search service for this tag opens ordinary keyword search on the active
+service. It cannot create provider IDs, favorites, or related tags.
 Selection is by opaque provider identifier, with up to eight selected tags.
 The selected panel is hidden when empty. Provider favorites are separately
 persisted per existing profile/service/instance scope and appear before the
