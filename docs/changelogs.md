@@ -4,6 +4,25 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.66.3 (`1066003`)
+
+### Browsing and appearance
+
+- Give the four Tags actions equal space. Search for exact tags directly on YouTube and other lookup-only providers. When a native catalog is unavailable, use a separate service keyword search.
+- Apply the selected accent color to the last navigation tab and align list sort icons and labels together.
+- Add an optional Appearance setting to expand loaded YouTube comments automatically. Restore the preferred language for related video titles independently of playback.
+
+### Playback, History and privacy
+
+- Skip the preview window when saving a screenshot directly and confirm successful saves with a brief message.
+- Restore the original selection and position for unmodified History queues of up to 100,000 entries. Limit the decoded metadata retained as more pages load.
+- Stop reading the public media cache when switching to private playback and keep private playback choices out of saved preferences.
+
+### Plugins and connectivity
+
+- Add a bounded transfer mechanism for isolated plugins. Integration with the main player, download manager and Cast remains pending.
+- Test the active proxy endpoint and display TCP latency. Explain when SOCKS5 conflicts with Require VPN. The test does not verify authentication or streaming.
+
 ## WizeStream 1.66.2 (`1066002`)
 
 ### Playback and downloads

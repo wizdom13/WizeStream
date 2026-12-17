@@ -1,0 +1,1 @@
+Search for exact tags directly on supported services and use keyword search when a tag catalog is unavailable. Save screenshots without a preview, optionally expand YouTube comments, and restore large History queues. Improve private playback, navigation colors and related video localization. Add an active proxy connection test.
