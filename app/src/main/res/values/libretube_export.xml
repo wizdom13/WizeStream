@@ -1,0 +1,11 @@
+<resources>
+    <item name="libretube_export_status" type="id" />
+    <item name="libretube_export_button" type="id" />
+    <string name="libretube_export_title">Export to LibreTube</string>
+    <string name="libretube_export_summary">Save YouTube subscriptions, channel groups, local playlists and playlist bookmarks as an advanced JSON backup.</string>
+    <string name="libretube_export_profile">Export from %1$s</string>
+    <string name="libretube_export_notice">Only supported YouTube entries are included. The file is unencrypted. Keep it private and back up LibreTube before restoring.</string>
+    <string name="libretube_export_blocked">Leave incognito mode before exporting.</string>
+    <string name="libretube_export_saved">LibreTube backup saved.</string>
+    <string name="libretube_export_failed">Export interrupted. Discard any incomplete file and try again.</string>
+</resources>

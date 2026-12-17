@@ -157,7 +157,7 @@ internal object LibreTubeBackupParser {
         return LibreTubeBackup(subscriptions, groups, history, positions, playlists, bookmarks, skipped)
     }
 
-    private fun identifier(value: String?, kind: String): String? {
+    internal fun identifier(value: String?, kind: String): String? {
         val text = value?.trim() ?: return null
         val pattern = when (kind) {
             "video" -> videoPattern
