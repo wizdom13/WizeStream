@@ -80,7 +80,8 @@ class PluginUpdateWorker(context: Context, parameters: WorkerParameters) : Worke
             val request = OneTimeWorkRequestBuilder<PluginUpdateWorker>()
                 .setId(id)
                 .setInputData(workDataOf(MANUAL to manual))
-                .setConstraints(constraints())
+                // User-initiated checks should report network failures instead of waiting offline.
+                .apply { if (!manual) setConstraints(constraints()) }
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
                 .build()
             return WorkManager.getInstance(context).enqueueUniqueWork(if (manual) "$MANUAL_WORK-$id" else LAUNCH_WORK, ExistingWorkPolicy.KEEP, request)
