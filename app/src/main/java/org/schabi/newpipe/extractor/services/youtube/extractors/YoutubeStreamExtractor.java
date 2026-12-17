@@ -37,7 +37,6 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeChannelL
 import org.schabi.newpipe.extractor.stream.*;
 import org.schabi.newpipe.extractor.utils.JsonUtils;
 import org.schabi.newpipe.extractor.utils.Pair;
-import org.schabi.newpipe.extractor.utils.Parser;
 import org.schabi.newpipe.extractor.utils.SubtitleDeduplicator;
 import org.schabi.newpipe.extractor.utils.Utils;
 
@@ -1358,8 +1357,6 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     private static final String STREAMING_DATA = "streamingData";
     private static final String PLAYER = "player";
     private static final String NEXT = "next";
-    private static final String SIGNATURE_CIPHER = "signatureCipher";
-    private static final String CIPHER = "cipher";
 
 
 
@@ -1628,7 +1625,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
         for (int i = 0; i < formats.size(); i++) {
             final JsonObject format = formats.getObject(i);
-            if (format.has("url") || format.has(SIGNATURE_CIPHER) || format.has(CIPHER)) {
+            if (YoutubeFormatSource.from(format) != null) {
                 return true;
             }
         }
@@ -2440,20 +2437,12 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             @Nonnull final ItagItem itagItem,
             @Nonnull final ItagItem.ItagType itagType,
             @Nonnull final String contentPlaybackNonce) throws IOException, ExtractionException {
-        String streamUrl;
-        String obfuscatedSignature = null;
-
-        if (formatData.has("url")) {
-            streamUrl = formatData.getString("url");
-        } else if (formatData.has(SIGNATURE_CIPHER) || formatData.has(CIPHER)) {
-            final String cipherString = formatData.getString(CIPHER,
-                    formatData.getString(SIGNATURE_CIPHER));
-            final Map<String, String> cipher = Parser.compatParseMap(cipherString);
-            obfuscatedSignature = cipher.getOrDefault("s", "");
-            streamUrl = cipher.get("url") + "&" + cipher.get("sp") + "=SIGNATURE_PLACEHOLDER";
-        } else {
+        final YoutubeFormatSource source = YoutubeFormatSource.from(formatData);
+        if (source == null) {
             return null;
         }
+        String streamUrl = source.getUrl();
+        final String obfuscatedSignature = source.getSignature();
 
         // Add the content playback nonce to the stream URL
         streamUrl += "&" + CPN + "=" + contentPlaybackNonce;

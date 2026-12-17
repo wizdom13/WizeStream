@@ -139,6 +139,7 @@ public final class YoutubeDiagnosticStreamExtractor
                 .append(",formats=").append(formats == null ? 0 : formats.size())
                 .append(",adaptiveFormats=")
                 .append(adaptiveFormats == null ? 0 : adaptiveFormats.size())
+                .append(YoutubeFormatSource.describe(formats, adaptiveFormats))
                 .append(",hls=").append(hasValue(streamingData, "hlsManifestUrl"))
                 .append(",dash=").append(hasValue(streamingData, "dashManifestUrl"))
                 .append(",sabr=").append(hasValue(streamingData, "serverAbrStreamingUrl"))
