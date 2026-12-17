@@ -75,7 +75,7 @@ class ListControlsHeaderTest {
             ListControlsHeader.setSortLabel(binding, "Newest", "Sort: Newest")
             if (index == 1) {
                 ListControlsHeader.of(binding).update(true, false, true)
-                ListControlsHeader.placeSortInFilterRow(binding)
+                ListControlsHeader.placeFeedSortAboveFilters(binding)
             }
             if (index == 2) ListControlsHeader.setDateJumpVisible(binding, true)
             val width = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)

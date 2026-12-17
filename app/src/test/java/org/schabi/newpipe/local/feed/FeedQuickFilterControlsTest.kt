@@ -141,7 +141,7 @@ class FeedQuickFilterControlsTest {
     }
 
     @Test
-    fun sortSharesTheFilterRowAndRemainsIndependentOfTheSwitchAndCollapse() {
+    fun sortUsesOneFullWidthLineAndRemainsIndependentOfTheSwitchAndCollapse() {
         val binding = binding()
         val controls = binding.listControls
         val state = FeedQuickFilterState(preferences, profile, -1)
@@ -153,11 +153,17 @@ class FeedQuickFilterControlsTest {
         StreamFilterControls.bind(controls.streamFilterChips, selection, true) { }
         FeedQuickFilterControls.bind(binding, state) { filterChanges++ }
 
-        assertSame(controls.historyQuickFiltersPanel, controls.sortButton.parent)
-        assertSame(controls.sortButton, controls.historyQuickFiltersPanel.getChildAt(0))
-        assertSame(controls.historyQuickFiltersEnabled, controls.historyQuickFiltersPanel.getChildAt(1))
-        assertSame(controls.historyQuickFiltersExpand, controls.historyQuickFiltersPanel.getChildAt(2))
-        assertEquals(1f, (controls.sortButton.layoutParams as LinearLayout.LayoutParams).weight, 0f)
+        assertSame(controls.root, controls.sortButton.parent)
+        assertSame(controls.sortButton, controls.root.getChildAt(0))
+        assertSame(controls.historyQuickFiltersEnabled, controls.historyQuickFiltersPanel.getChildAt(0))
+        assertSame(controls.historyQuickFiltersExpand, controls.historyQuickFiltersPanel.getChildAt(1))
+        assertEquals(1, controls.sortButtonText.maxLines)
+        val width = (360 * context.resources.displayMetrics.density).toInt()
+        controls.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        controls.root.layout(0, 0, width, controls.root.measuredHeight)
+        assertEquals(width, controls.sortButton.width)
+        assertEquals(1, controls.sortButtonText.lineCount)
+        assertEquals(0, controls.sortButtonText.layout.getEllipsisCount(0))
         assertEquals(1f, (controls.historyQuickFiltersEnabled.layoutParams as LinearLayout.LayoutParams).weight, 0f)
         assertEquals(context.getString(R.string.feed_quick_filters), controls.historyQuickFiltersEnabled.text.toString())
         assertEquals("Publication date (newest first)", controls.sortButtonText.text.toString())
@@ -185,7 +191,7 @@ class FeedQuickFilterControlsTest {
         assertTrue(controls.sortButton.isVisible)
 
         FeedQuickFilterControls.bind(binding, state) { filterChanges++ }
-        assertEquals(3, controls.historyQuickFiltersPanel.childCount)
+        assertEquals(2, controls.historyQuickFiltersPanel.childCount)
         assertFalse(controls.listControlsActions.isVisible)
     }
 
