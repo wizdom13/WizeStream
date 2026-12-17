@@ -5,6 +5,8 @@
 
 package org.schabi.newpipe.player
 
+import androidx.media3.common.C
+
 /** Bounds early URL refreshes when a live media segment is repeatedly rejected. */
 internal class LiveMedia403RecoveryPolicy {
     private data class Failure(
@@ -37,7 +39,19 @@ internal class LiveMedia403RecoveryPolicy {
             previous.copy(lastAtMs = nowMs, count = previous.count + 1)
         }
         failures[trackType] = failure
-        if (failure.count < MIN_ERRORS || nowMs - failure.firstAtMs < MIN_ERROR_SPAN_MS ||
+        // Both tracks failing their first retry for the same segment is a stronger
+        // signal than one transient rejection. Start refreshing while still buffered.
+        val otherTrack = when (trackType) {
+            C.TRACK_TYPE_AUDIO -> C.TRACK_TYPE_VIDEO
+            C.TRACK_TYPE_VIDEO -> C.TRACK_TYPE_AUDIO
+            else -> null
+        }
+        val other = otherTrack?.let { failures[it] }
+        val paired = failure.count >= 2 && other != null && other.count >= 2 &&
+            other.mediaStartMs == mediaStartMs && nowMs >= other.lastAtMs &&
+            nowMs - other.firstAtMs <= ERROR_WINDOW_MS
+        val repeated = failure.count >= MIN_ERRORS && nowMs - failure.firstAtMs >= MIN_ERROR_SPAN_MS
+        if ((!paired && !repeated) ||
             refreshesWithoutStablePlayback >= MAX_EARLY_REFRESHES ||
             (lastRefreshAtMs != Long.MIN_VALUE && nowMs - lastRefreshAtMs < REFRESH_COOLDOWN_MS)
         ) {

@@ -71,6 +71,31 @@ class LiveMedia403RecoveryPolicyTest {
         assertTrue(policy.onRejectedSegment("youtube:live-two", C.TRACK_TYPE_AUDIO, 0, 1_900))
     }
 
+    @Test
+    fun pairedFailuresRefreshOnTheSecondRoundAndRespectCooldown() {
+        val start = 59_627_242L
+        assertFalse(reject(C.TRACK_TYPE_VIDEO, start, 0))
+        assertFalse(reject(C.TRACK_TYPE_AUDIO, start, 5))
+        assertFalse(reject(C.TRACK_TYPE_AUDIO, start, 181))
+        assertTrue(reject(C.TRACK_TYPE_VIDEO, start, 189))
+        for (time in listOf(1_333L, 3_400L)) {
+            assertFalse(reject(C.TRACK_TYPE_AUDIO, start, time))
+            assertFalse(reject(C.TRACK_TYPE_VIDEO, start, time + 1))
+        }
+    }
+
+    @Test
+    fun differentSegmentsAndRecoveredTracksCannotCombine() {
+        for (time in listOf(0L, 180L)) {
+            assertFalse(reject(C.TRACK_TYPE_AUDIO, 100, time))
+            assertFalse(reject(C.TRACK_TYPE_VIDEO, 200, time + 1))
+        }
+        policy.onLoadedSegment(key, C.TRACK_TYPE_AUDIO, 100, 200)
+        assertFalse(reject(C.TRACK_TYPE_VIDEO, 100, 210))
+        assertFalse(reject(C.TRACK_TYPE_VIDEO, 100, 350))
+        assertFalse(reject(C.TRACK_TYPE_AUDIO, 100, 360))
+    }
+
     private fun reject(trackType: Int, mediaStartMs: Long, nowMs: Long): Boolean {
         return policy.onRejectedSegment(key, trackType, mediaStartMs, nowMs)
     }
