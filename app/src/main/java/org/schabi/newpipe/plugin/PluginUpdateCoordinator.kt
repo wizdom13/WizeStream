@@ -210,7 +210,6 @@ object PluginUpdateCoordinator {
                 session!!
             }
             val work = WorkManager.getInstance(context).getWorkInfoByIdLiveData(UUID.fromString(id))
-            var enqueued = false
             lateinit var watch: ManualCheckWatch
             fun isCurrent(): Boolean = synchronized(lock) { sessionContext === context && watchedManualChecks[id] === watch }
             fun remove() {
@@ -230,26 +229,6 @@ object PluginUpdateCoordinator {
                 } else if (currentSession.pendingManualCheck() != id || info?.state?.isFinished == true) {
                     currentSession.completeManualCheck(id)
                     remove()
-                } else if (info == null && !enqueued) {
-                    enqueued = true
-                    try {
-                        val completion = PluginUpdateWorker.enqueueCheck(context, true, UUID.fromString(id)).result
-                        completion.addListener(
-                            {
-                                try {
-                                    // The listener runs only after completion; get never waits
-                                    // on the UI thread or on WorkManager's executor here.
-                                    completion.get()
-                                } catch (error: Exception) {
-                                    val cause = if (error is ExecutionException) error.cause as? Exception ?: error else error
-                                    handler.post { failed(cause) }
-                                }
-                            },
-                            { it.run() }
-                        )
-                    } catch (error: Exception) {
-                        failed(error)
-                    }
                 }
             }
             watch = ManualCheckWatch(work, observer)
@@ -258,6 +237,43 @@ object PluginUpdateCoordinator {
                 watchedManualChecks[id] = watch
             }
             work.observeForever(observer)
+            if (!isCurrent()) return@post
+            // A missing WorkSpec may never emit an initial null through LiveData.
+            // Query explicitly so both fresh requests and interrupted scheduling recover.
+            try {
+                val lookup = WorkManager.getInstance(context).getWorkInfoById(UUID.fromString(id))
+                lookup.addListener(
+                    {
+                        handler.post lookupResult@{
+                            if (!isCurrent()) return@lookupResult
+                            try {
+                                val existing = lookup.get()
+                                if (existing != null || currentSession.pendingManualCheck() != id) {
+                                    observer.onChanged(existing)
+                                    return@lookupResult
+                                }
+                                val completion = PluginUpdateWorker.enqueueCheck(context, true, UUID.fromString(id)).result
+                                completion.addListener(
+                                    {
+                                        try {
+                                            completion.get()
+                                        } catch (error: Exception) {
+                                            val cause = if (error is ExecutionException) error.cause as? Exception ?: error else error
+                                            handler.post { failed(cause) }
+                                        }
+                                    },
+                                    { it.run() }
+                                )
+                            } catch (error: Exception) {
+                                failed(error)
+                            }
+                        }
+                    },
+                    { it.run() }
+                )
+            } catch (error: Exception) {
+                failed(error)
+            }
         }
     }
 
