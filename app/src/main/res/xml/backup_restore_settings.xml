@@ -55,6 +55,14 @@
     </PreferenceCategory>
 
     <Preference
+        android:key="libretube_export"
+        android:title="@string/libretube_export_title"
+        android:summary="@string/libretube_export_summary"
+        android:fragment="org.schabi.newpipe.settings.export.LibreTubeExportFragment"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
         android:key="@string/libretube_import_key"
         android:title="@string/libretube_import_title"
         android:summary="@string/libretube_import_summary"
