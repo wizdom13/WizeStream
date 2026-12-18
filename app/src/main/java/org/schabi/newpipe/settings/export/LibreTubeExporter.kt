@@ -23,7 +23,7 @@ internal class LibreTubeExporter(
         }
     }
 
-    fun write(output: Writer) {
+    fun write(output: Writer, includeHistory: Boolean = false, includePositions: Boolean = false) {
         checkSession()
         val json = JsonWriter(output)
         json.beginObject()
@@ -33,6 +33,8 @@ internal class LibreTubeExporter(
         json.name("preferences").nullValue()
         subscriptions(json)
         playlists(json)
+        if (includeHistory) history(json)
+        if (includePositions) positions(json)
         checkSession()
         json.endObject()
         json.flush()
@@ -95,10 +97,35 @@ internal class LibreTubeExporter(
         json.endArray()
     }
 
-    private fun video(json: JsonWriter, row: Cursor) {
+    private fun history(json: JsonWriter) {
+        // LibreTube displays descending insertion order and stores one row per video.
+        val sql = "SELECT s.url, s.title, s.uploader, s.duration, s.is_short_form_content FROM streams s " +
+            "JOIN stream_history h ON h.stream_id = s.uid WHERE h.profile_id = ? AND s.service_id = 0 " +
+            "GROUP BY s.uid ORDER BY MAX(h.access_date), s.uid"
+        json.name("watchHistory").beginArray()
+        rows(sql) { row -> video(json, row, row.getInt(4) != 0) }
+        json.endArray()
+    }
+
+    private fun positions(json: JsonWriter) {
+        val sql = "SELECT s.url, p.progress_time FROM stream_state p JOIN streams s ON s.uid = p.stream_id " +
+            "WHERE p.profile_id = ? AND s.service_id = 0 AND p.progress_time >= 0 ORDER BY p.stream_id"
+        json.name("watchPositions").beginArray()
+        rows(sql) { row ->
+            val id = LibreTubeBackupParser.identifier(row.getString(0), "video") ?: return@rows
+            json.beginObject()
+            json.name("videoId").value(id)
+            json.name("position").value(row.getLong(1))
+            json.endObject()
+        }
+        json.endArray()
+    }
+
+    private fun video(json: JsonWriter, row: Cursor, short: Boolean? = null) {
         val id = LibreTubeBackupParser.identifier(row.getString(0), "video") ?: return
         json.beginObject()
         json.name("videoId").value(id)
+        if (short != null) json.name("isShort").value(short)
         json.name("title").value(row.getString(1))
         json.name("uploader").value(row.getString(2))
         json.name("duration").value(row.getLong(3))

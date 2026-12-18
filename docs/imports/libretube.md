@@ -38,9 +38,16 @@ This importer reads version 1 JSON exports with LibreTube's documented backup fi
 and 32 levels of JSON nesting. ZIP files and raw SQLite databases are not supported.
 No network requests are needed for importing; only validated YouTube identifiers are stored.
 Settings, credentials, accounts, custom instances, downloads and search history are ignored.
-Export back to LibreTube is not included.
 
 Format references:
 - https://github.com/libre-tube/LibreTube/blob/master/app/src/main/java/com/github/libretube/obj/BackupFile.kt
 - https://github.com/libre-tube/LibreTube/blob/master/app/src/main/java/com/github/libretube/db/obj/WatchHistoryItem.kt
 - https://github.com/libre-tube/LibreTube/blob/master/app/src/main/java/com/github/libretube/db/obj/WatchPosition.kt
+
+## Exporting from WizeStream
+
+In Settings → Backup and restore → Export to LibreTube, confirm the active profile. Select watch history and playback positions separately if desired, then choose the destination. Keep the export screen open until it confirms completion.
+
+The unencrypted JSON contains supported YouTube channel subscriptions and groups, local playlists with ordered videos, and remote playlist bookmarks. Other services and unresolved channel handles are omitted. A playlist with no supported videos may be empty. History uses one entry per video in viewing order, without individual watch timestamps or repeat counts. Positions are milliseconds. WizeStream settings, cookies and credentials are excluded.
+
+Back up LibreTube first. Use its advanced restore option. Repeated imports can duplicate local playlists. The exporter writes an explicit null preferences field so compatible LibreTube versions leave settings alone.
