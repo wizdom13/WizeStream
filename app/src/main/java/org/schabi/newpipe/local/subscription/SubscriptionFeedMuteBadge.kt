@@ -1,5 +1,9 @@
 package org.schabi.newpipe.local.subscription
 
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.DrawableCompat
@@ -9,14 +13,24 @@ import org.schabi.newpipe.R
 
 /** A compact feed state beside the channel name, independent of audio and notification settings. */
 internal object SubscriptionFeedMuteBadge {
+    private val grayscale = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+
+    fun styleCard(root: View, muted: Boolean?) {
+        root.alpha = if (muted == true) 0.72f else 1f
+        val avatar = root.findViewById<ImageView>(R.id.itemThumbnailView)
+        if (muted == true) avatar.colorFilter = grayscale else avatar.clearColorFilter()
+    }
+
     fun bind(label: TextView, muted: Boolean?) {
-        val drawable = muted?.let {
-            AppCompatResources.getDrawable(label.context, if (it) R.drawable.ic_feed_muted else R.drawable.ic_rss_feed)
+        val drawable = if (muted == true) {
+            AppCompatResources.getDrawable(label.context, R.drawable.ic_feed_muted)
                 ?.mutate()?.apply {
                     DrawableCompat.setTint(this, MaterialColors.getColor(label, com.google.android.material.R.attr.colorOnSurfaceVariant))
                     val size = (18 * label.resources.displayMetrics.density).toInt()
                     setBounds(0, 0, size, size)
                 }
+        } else {
+            null
         }
         label.setCompoundDrawablesRelative(null, null, drawable, null)
         label.compoundDrawablePadding = if (drawable == null) 0 else (6 * label.resources.displayMetrics.density).toInt()

@@ -53,6 +53,7 @@ class ChannelItem(
 
         CoilHelper.loadAvatar(itemThumbnailView, ExtractorImageCompat.thumbnailImages(infoItem))
 
+        SubscriptionFeedMuteBadge.styleCard(viewHolder.root, feedMuted)
         gesturesListener?.run {
             viewHolder.root.setOnClickListener { selected(infoItem) }
             viewHolder.root.setOnLongClickListener {
@@ -64,6 +65,7 @@ class ChannelItem(
 
     override fun unbind(viewHolder: GroupieViewHolder) {
         SubscriptionFeedMuteBadge.bind(viewHolder.root.findViewById(R.id.itemTitleView), null)
+        SubscriptionFeedMuteBadge.styleCard(viewHolder.root, null)
         SubscriptionNameScrolling.unbind(viewHolder.root.findViewById(R.id.itemTitleView))
         super.unbind(viewHolder)
     }
