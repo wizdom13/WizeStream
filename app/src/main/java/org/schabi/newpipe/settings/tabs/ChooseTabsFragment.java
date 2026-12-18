@@ -151,33 +151,11 @@ public class ChooseTabsFragment extends Fragment {
             HomeTabPresentation.showDisplayDialog(requireContext());
             return true;
         });
-        menu.findItem(R.id.menu_item_startup_tab).setOnMenuItemClickListener(item -> {
-            chooseStartupTab();
-            return true;
-        });
     }
 
     /*//////////////////////////////////////////////////////////////////////////
     // Utils
     //////////////////////////////////////////////////////////////////////////*/
-
-    private void chooseStartupTab() {
-        final String[] names = new String[tabList.size() + 1];
-        names[0] = getString(R.string.home_startup_tab_first);
-        for (int i = 0; i < tabList.size(); i++) {
-            names[i + 1] = tabList.get(i).getTabName(requireContext());
-        }
-        final int selected = HomeStartupTab.preferredIndex(requireContext(), tabList) + 1;
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.home_startup_tab_title)
-                .setSingleChoiceItems(names, selected, (dialog, which) -> {
-                    HomeStartupTab.save(requireContext(),
-                            which == 0 ? null : tabList.get(which - 1));
-                    dialog.dismiss();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
 
     private void updateTabList() {
         tabList.clear();
@@ -454,13 +432,7 @@ public class ChooseTabsFragment extends Fragment {
                 if (position == RecyclerView.NO_POSITION) {
                     return;
                 }
-                tabList.remove(position);
-                selectedTabsAdapter.notifyItemRemoved(position);
-
-                if (tabList.isEmpty()) {
-                    tabList.add(Tab.Type.BLANK.getTab());
-                    selectedTabsAdapter.notifyItemInserted(0);
-                }
+                selectedTabsAdapter.removeItem(position);
             }
         };
     }
@@ -483,17 +455,26 @@ public class ChooseTabsFragment extends Fragment {
             final Tab moved = tabList.remove(fromPosition);
             tabList.add(toPosition, moved);
             notifyItemMoved(fromPosition, toPosition);
+            if (fromPosition == 0 || toPosition == 0) {
+                notifyItemChanged(0);
+                notifyItemChanged(toPosition == 0 ? 1 : toPosition);
+            }
         }
 
         private void removeItem(final int position) {
             if (position == RecyclerView.NO_POSITION) {
                 return;
             }
+            if (HomeStartupTab.preferredIndex(requireContext(), tabList) == position) {
+                HomeStartupTab.save(requireContext(), null);
+            }
             tabList.remove(position);
             notifyItemRemoved(position);
             if (tabList.isEmpty()) {
                 tabList.add(Tab.Type.BLANK.getTab());
                 notifyItemInserted(0);
+            } else {
+                notifyItemChanged(0);
             }
         }
 
@@ -549,6 +530,9 @@ public class ChooseTabsFragment extends Fragment {
 
                 final String customLabel = HomeTabPresentation.customLabel(requireContext(), tab);
                 tabNameView.setText(customLabel == null ? getTabName(type, tab) : customLabel);
+                HomeStartupTab.bind(itemView.findViewById(R.id.home_tab_start_button),
+                        tabList, position, tabNameView.getText(), this::getBindingAdapterPosition,
+                        () -> selectedTabsAdapter.notifyItemRangeChanged(0, tabList.size()));
                 tabNameView.setContentDescription(getString(R.string.home_tab_rename_description,
                         tabNameView.getText()));
                 tabNameView.setOnClickListener(v -> HomeTabPresentation.showLabelDialog(

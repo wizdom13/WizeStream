@@ -1,0 +1,5 @@
+<resources>
+    <string name="home_tab_pin_action">Set %1$s as the home tab</string>
+    <string name="home_tab_unpin_action">%1$s is pinned as home. Tap to follow the first tab instead.</string>
+    <string name="home_tab_first_action">%1$s is first. Tap to keep it as home when reordered.</string>
+</resources>

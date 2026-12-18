@@ -1,10 +1,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/menu_item_startup_tab"
-        android:title="@string/home_startup_tab_title"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/menu_item_home_tab_display"
         android:title="@string/home_tab_display_title"
         app:showAsAction="never" />

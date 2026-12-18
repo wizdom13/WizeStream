@@ -79,6 +79,18 @@ class HomeStartupTabTest {
     }
 
     @Test
+    fun rowTapPinsTheFirstTabAndATapOnThePinnedTabRestoresAutomaticSelection() {
+        val context = RuntimeEnvironment.getApplication()
+        val tabs = listOf(Tab.BookmarksTab(), Tab.FeedTab())
+        HomeStartupTab.save(context, null)
+        HomeStartupTab.toggle(context, tabs, 0)
+        assertEquals(1, HomeStartupTab.startupIndex(context, tabs.reversed()))
+        HomeStartupTab.toggle(context, tabs.reversed(), 1)
+        assertEquals(-1, HomeStartupTab.preferredIndex(context, tabs))
+        assertEquals(0, HomeStartupTab.startupIndex(context, tabs.reversed()))
+    }
+
+    @Test
     fun followsSelectedTabAcrossReorderingAndFallsBackIfRemoved() {
         val context = RuntimeEnvironment.getApplication()
         val tabs = listOf(Tab.BookmarksTab(), Tab.FeedTab(), Tab.SubscriptionsTab())
