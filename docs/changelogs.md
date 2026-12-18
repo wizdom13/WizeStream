@@ -4,6 +4,28 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.67.0 (`1067000`)
+
+### Home, subscriptions and appearance
+
+- Set the startup tab directly from any row in the Home sections editor. The selection follows the tab when you reorder the list.
+- Add a monochrome AMOLED theme and matching launcher icon. Keep compact feed sorting beside Quick filters, distinguish muted subscriptions from active RSS badges, and restore channel search without reopening the keyboard.
+
+### YouTube and playback
+
+- Preserve upcoming broadcasts when merging feed results and show the local scheduled time and countdown on stream cards when a start time is available. The original reporter’s channel and device case remains unverified.
+- Improve YouTube channel-handle recovery after resolver errors and check whether fallback responses contain usable media URLs before selecting them.
+- Customize the main player layout from the expanded controls, adjust playback speed from a simpler sheet, and access SponsorBlock segment creation from the player and video details.
+
+### Downloads and library transfer
+
+- Open an uploader’s channel from Downloads. Older downloads can resolve the channel when you tap the uploader.
+- Export YouTube subscriptions, groups, local playlists and bookmarked playlists to LibreTube. Watch history and playback positions are separate opt-in options.
+
+### Testing
+
+- Add an opt-in Android instrumentation leak audit for list views and playback lifecycles.
+
 ## WizeStream 1.66.3 (`1066003`)
 
 ### Browsing and appearance

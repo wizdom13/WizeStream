@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1067000">WizeStream 1.67.0 (2026-12-19)</a></li>
 <li><a href="#release-1066003">WizeStream 1.66.3 (2026-12-17)</a></li>
 <li><a href="#release-1066002">WizeStream 1.66.2 (2026-12-15)</a></li>
 <li><a href="#release-1066001">WizeStream 1.66.1 (2026-12-14)</a></li>
@@ -144,6 +145,31 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1067000" data-version="1.67.0" data-version-code="1067000">
+<h2>WizeStream 1.67.0 (<time datetime="2026-12-19">2026-12-19</time>)</h2>
+<div class="release-notes">
+<h3>Home, subscriptions and appearance</h3>
+<ul>
+<li>Set the startup tab directly from any row in the Home sections editor. The selection follows the tab when you reorder the list.</li>
+<li>Add a monochrome AMOLED theme and matching launcher icon. Keep compact feed sorting beside Quick filters, distinguish muted subscriptions from active RSS badges, and restore channel search without reopening the keyboard.</li>
+</ul>
+<h3>YouTube and playback</h3>
+<ul>
+<li>Preserve upcoming broadcasts when merging feed results and show the local scheduled time and countdown on stream cards when a start time is available. The original reporter’s channel and device case remains unverified.</li>
+<li>Improve YouTube channel-handle recovery after resolver errors and check whether fallback responses contain usable media URLs before selecting them.</li>
+<li>Customize the main player layout from the expanded controls, adjust playback speed from a simpler sheet, and access SponsorBlock segment creation from the player and video details.</li>
+</ul>
+<h3>Downloads and library transfer</h3>
+<ul>
+<li>Open an uploader’s channel from Downloads. Older downloads can resolve the channel when you tap the uploader.</li>
+<li>Export YouTube subscriptions, groups, local playlists and bookmarked playlists to LibreTube. Watch history and playback positions are separate opt-in options.</li>
+</ul>
+<h3>Testing</h3>
+<ul>
+<li>Add an opt-in Android instrumentation leak audit for list views and playback lifecycles.</li>
+</ul>
+</div>
+</section>
 <section id="release-1066003" data-version="1.66.3" data-version-code="1066003">
 <h2>WizeStream 1.66.3 (<time datetime="2026-12-17">2026-12-17</time>)</h2>
 <div class="release-notes">
