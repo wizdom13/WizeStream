@@ -3,6 +3,8 @@ package org.schabi.newpipe.settings.export
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.StringWriter
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -34,6 +36,27 @@ class LibreTubeImporterTest {
             block(db)
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun exportKeepsMembershipAndPlaylistOrderWithoutExportingSettingsOrHistory() {
+        withDatabase { db ->
+            LibreTubeImporter(db, profile).import(backup(), LibreTubeCategory.entries.toSet(), 1700000000000)
+            val output = StringWriter()
+            LibreTubeExporter(db, profile) {}.write(output)
+            val json = JSONObject(output.toString())
+            assertTrue(json.has("preferences") && json.isNull("preferences"))
+            assertTrue(!json.has("watchHistory") && !json.has("watchPositions"))
+            val restored = LibreTubeBackupParser.parse(output.toString())
+            assertEquals(channel.id, restored.subscriptions.single().id)
+            assertEquals(listOf(channel.id), restored.groups.single().channels)
+            assertEquals(listOf(second.id, first.id, second.id), restored.playlists.single().videos.map { it.id })
+            assertEquals("PLabcdefghijk", restored.bookmarks.single().id)
+            val other = StringWriter()
+            LibreTubeExporter(db, "another-profile") {}.write(other)
+            val empty = LibreTubeBackupParser.parse(other.toString())
+            assertTrue(empty.subscriptions.isEmpty() && empty.groups.isEmpty() && empty.playlists.isEmpty() && empty.bookmarks.isEmpty())
         }
     }
 
