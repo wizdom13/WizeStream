@@ -128,7 +128,13 @@ public class StreamMiniInfoItemHolder extends InfoItemHolder {
 
         StreamUploaderBinding.bind(itemView, item, itemBuilder.getOnChannelSelectedListener());
 
-        if (item.getDuration() > 0) {
+        if (Boolean.TRUE.equals(item.getUpcomingStatus())) {
+            itemDurationView.setText(R.string.scheduled_card_badge);
+            itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
+                    R.color.duration_background_color));
+            itemDurationView.setVisibility(View.VISIBLE);
+            itemProgressView.setVisibility(View.GONE);
+        } else if (item.getDuration() > 0) {
             itemDurationView.setText(Localization.getDurationString(item.getDuration()));
             itemDurationView.setBackgroundColor(ContextCompat.getColor(itemBuilder.getContext(),
                     R.color.duration_background_color));

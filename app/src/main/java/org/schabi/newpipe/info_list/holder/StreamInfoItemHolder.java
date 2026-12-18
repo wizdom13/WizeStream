@@ -59,7 +59,8 @@ public class StreamInfoItemHolder extends StreamMiniInfoItemHolder {
         }
         final StreamInfoItem item = (StreamInfoItem) infoItem;
 
-        itemAdditionalDetails.setText(getStreamInfoDetailLine(item));
+        org.schabi.newpipe.util.UpcomingStreamCountdown.bind(
+                itemAdditionalDetails, item, getStreamInfoDetailLine(item));
     }
 
     private String getStreamInfoDetailLine(final StreamInfoItem infoItem) {
@@ -77,11 +78,6 @@ public class StreamInfoItemHolder extends StreamMiniInfoItemHolder {
             }
         }
 
-        final String upcoming = org.schabi.newpipe.util.UpcomingStreamCountdown
-                .label(itemBuilder.getContext(), infoItem);
-        if (upcoming != null) {
-            return upcoming;
-        }
         final String uploadDate = Localization.relativeTimeOrTextual(itemBuilder.getContext(),
                 infoItem.getUploadDate(),
                 infoItem.getTextualUploadDate());

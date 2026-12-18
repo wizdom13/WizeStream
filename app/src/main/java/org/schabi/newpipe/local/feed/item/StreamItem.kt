@@ -38,6 +38,7 @@ import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.ShortsThumbnailPolicy
 import org.schabi.newpipe.util.StreamTypeUtil
 import org.schabi.newpipe.util.ThemeHelper.resolveDrawable
+import org.schabi.newpipe.util.UpcomingStreamCountdown
 import org.schabi.newpipe.util.image.CoilHelper
 import org.schabi.newpipe.util.image.ImageStrategy
 
@@ -84,6 +85,7 @@ data class StreamItem(
 
     override fun unbind(viewHolder: GroupieViewHolder<ListStreamItemBinding>) {
         org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(viewHolder.binding.itemThumbnailView)
+        UpcomingStreamCountdown.clear(viewHolder.binding.itemAdditionalDetails)
         StreamUploaderBinding.clear(viewHolder.itemView)
         super.unbind(viewHolder)
     }
@@ -91,8 +93,7 @@ data class StreamItem(
     override fun bind(viewBinding: ListStreamItemBinding, position: Int, payloads: MutableList<Any>) {
         if (payloads.contains(UPDATE_RELATIVE_TIME)) {
             if (itemVersion != ItemVersion.MINI) {
-                viewBinding.itemAdditionalDetails.text =
-                    getStreamInfoDetailLine(viewBinding.itemAdditionalDetails.context)
+                bindDetails(viewBinding)
             }
             return
         }
@@ -113,7 +114,12 @@ data class StreamItem(
         }
         bindUploader(viewBinding)
 
-        if (stream.duration > 0) {
+        if (stream.upcomingStatus == true) {
+            viewBinding.itemDurationView.setText(R.string.scheduled_card_badge)
+            viewBinding.itemDurationView.setBackgroundColor(ContextCompat.getColor(viewBinding.root.context, R.color.duration_background_color))
+            viewBinding.itemDurationView.visibility = View.VISIBLE
+            viewBinding.itemProgressView.visibility = View.GONE
+        } else if (stream.duration > 0) {
             viewBinding.itemDurationView.text = Localization.getDurationString(stream.duration)
             viewBinding.itemDurationView.setBackgroundColor(
                 ContextCompat.getColor(
@@ -156,8 +162,7 @@ data class StreamItem(
         DownloadedBadgeBinder.bind(viewBinding.itemThumbnailView, stream.serviceId, stream.url)
 
         if (itemVersion != ItemVersion.MINI) {
-            viewBinding.itemAdditionalDetails.text =
-                getStreamInfoDetailLine(viewBinding.itemAdditionalDetails.context)
+            bindDetails(viewBinding)
         }
 
         noteBadges?.bindStream(viewBinding.root, stream)
@@ -226,6 +231,12 @@ data class StreamItem(
     override fun isLongClickable() = when (stream.streamType) {
         AUDIO_STREAM, VIDEO_STREAM, LIVE_STREAM, AUDIO_LIVE_STREAM, POST_LIVE_STREAM, POST_LIVE_AUDIO_STREAM -> true
         else -> false
+    }
+
+    private fun bindDetails(binding: ListStreamItemBinding) {
+        val details = binding.itemAdditionalDetails
+        val scheduled = if (stream.upcomingStatus == true) stream.toStreamInfoItem() else null
+        UpcomingStreamCountdown.bind(details, scheduled, getStreamInfoDetailLine(details.context))
     }
 
     private fun getStreamInfoDetailLine(context: Context): String {

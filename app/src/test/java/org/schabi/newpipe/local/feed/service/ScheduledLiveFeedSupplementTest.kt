@@ -98,6 +98,14 @@ class ScheduledLiveFeedSupplementTest {
         assertTrue(errors.isEmpty())
     }
 
+    @Test
+    fun canonicalSubscriptionBacksUpAnRssHandleWithoutReplacingAValidFeedId() {
+        val canonical = "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"
+        val handle = "https://www.youtube.com/@example"
+        assertEquals(canonical, ScheduledLiveFeedSupplement.channelUrl(handle, canonical))
+        assertEquals(canonical, ScheduledLiveFeedSupplement.channelUrl(canonical, handle))
+    }
+
     private fun item(id: String, upcoming: Boolean? = null, type: StreamType = StreamType.VIDEO_STREAM) = StreamInfoItem(0, "https://www.youtube.com/watch?v=$id", id, type).apply {
         upcomingStatus = upcoming
     }

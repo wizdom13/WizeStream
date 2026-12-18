@@ -113,7 +113,10 @@ object YoutubeUpcomingMetadata {
             .getObject("metadata").getObject("contentMetadataViewModel").getArray("metadataRows")
         for (row in rows.filterIsInstance<JsonObject>().take(8)) {
             for (part in row.getArray("metadataParts").filterIsInstance<JsonObject>().take(16)) {
-                part.getObject("text").getString("content")?.let(::add)
+                val partText = part.getObject("text")
+                partText.getString("content")?.let(::add)
+                partText.getString("accessibilityLabel")?.let(::add)
+                partText.getObject("accessibility").getObject("accessibilityData").getString("label")?.let(::add)
                 part.getString("accessibilityLabel")?.let(::add)
             }
         }
