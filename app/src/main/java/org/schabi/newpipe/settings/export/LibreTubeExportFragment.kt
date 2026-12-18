@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.textview.MaterialTextView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,8 @@ import org.schabi.newpipe.profiles.ProfileManager
 class LibreTubeExportFragment : Fragment() {
     private var pendingProfile: String? = null
     private var ticket = -1L
+    private var includeHistory = false
+    private var includePositions = false
     private val picker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val profile = pendingProfile
         pendingProfile = null
@@ -35,11 +38,15 @@ class LibreTubeExportFragment : Fragment() {
         super.onSaveInstanceState(outState)
         outState.putString("profile", pendingProfile)
         outState.putLong("session", ticket)
+        outState.putBoolean("history", includeHistory)
+        outState.putBoolean("positions", includePositions)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingProfile = savedInstanceState?.getString("profile")
+        includeHistory = savedInstanceState?.getBoolean("history") == true
+        includePositions = savedInstanceState?.getBoolean("positions") == true
         ticket = savedInstanceState?.getLong("session", -1L) ?: -1L
     }
 
@@ -60,6 +67,14 @@ class LibreTubeExportFragment : Fragment() {
             id = R.id.libretube_export_status
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        val history = MaterialCheckBox(context).apply {
+            id = R.id.libretube_history_option
+            setText(R.string.libretube_export_history)
+        }
+        val positions = MaterialCheckBox(context).apply {
+            id = R.id.libretube_positions_option
+            setText(R.string.libretube_export_positions)
+        }
         val button = MaterialButton(context).apply {
             id = R.id.libretube_export_button
             text = getString(R.string.libretube_export_profile, profile.name)
@@ -71,12 +86,16 @@ class LibreTubeExportFragment : Fragment() {
                     status.setText(R.string.libretube_export_failed)
                 } else {
                     status.text = ""
+                    includeHistory = history.isChecked
+                    includePositions = positions.isChecked
                     pendingProfile = profile.id
                     picker.launch("WizeStream-LibreTube.json")
                 }
             }
         }
         body.addView(summary)
+        body.addView(history)
+        body.addView(positions)
         body.addView(notice)
         body.addView(button)
         body.addView(status)
@@ -99,7 +118,9 @@ class LibreTubeExportFragment : Fragment() {
                     }
                     checkSession()
                     val exporter = LibreTubeExporter(NewPipeDatabase.getInstance(context), profile, ::checkSession)
-                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { exporter.write(it) }
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use {
+                        exporter.write(it, includeHistory, includePositions)
+                    }
                 }
                 status.setText(R.string.libretube_export_saved)
             } catch (cancelled: CancellationException) {

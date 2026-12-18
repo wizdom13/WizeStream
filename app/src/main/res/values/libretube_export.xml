@@ -1,4 +1,8 @@
 <resources>
+    <item name="libretube_history_option" type="id" />
+    <item name="libretube_positions_option" type="id" />
+    <string name="libretube_export_history">Include watch history</string>
+    <string name="libretube_export_positions">Include playback positions</string>
     <item name="libretube_export_status" type="id" />
     <item name="libretube_export_button" type="id" />
     <string name="libretube_export_title">Export to LibreTube</string>

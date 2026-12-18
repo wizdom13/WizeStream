@@ -60,6 +60,26 @@ class LibreTubeImporterTest {
         }
     }
 
+    @Test
+    fun historyAndMillisecondPositionsRequireSeparateOptIns() {
+        withDatabase { db ->
+            LibreTubeImporter(db, profile).import(backup(), LibreTubeCategory.entries.toSet(), 1700000000000)
+            fun export(target: String, history: Boolean, positions: Boolean): LibreTubeBackup {
+                val output = StringWriter()
+                LibreTubeExporter(db, target) {}.write(output, history, positions)
+                return LibreTubeBackupParser.parse(output.toString())
+            }
+            val watched = export(profile, true, false)
+            assertEquals(first.id, watched.history.single().id)
+            assertTrue(watched.positions.isEmpty())
+            val progress = export(profile, false, true)
+            assertTrue(progress.history.isEmpty())
+            assertEquals(mapOf(first.id to 12000L), progress.positions)
+            val other = export("another-profile", true, true)
+            assertTrue(other.history.isEmpty() && other.positions.isEmpty())
+        }
+    }
+
     @Test fun allCategoriesAreIdempotentAndKeepExistingDataAndPlaylistOccurrences() {
         withDatabase { db ->
             db.subscriptionDAO().insert(SubscriptionEntity(serviceId = 0, url = channel.url, name = "My custom name", notificationMode = 1, profileId = profile))
