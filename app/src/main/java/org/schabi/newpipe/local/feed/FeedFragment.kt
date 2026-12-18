@@ -544,7 +544,13 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 FeedSortMode.VIEWS_DESC -> R.string.feed_sort_views
             }
         )
-        ListControlsHeader.setSortLabel(controls, label, getString(R.string.playlist_sort_content_description, label))
+        val compact = when (viewModel.getSortMode()) {
+            FeedSortMode.PUBLICATION -> R.string.feed_sort_short_publication
+            FeedSortMode.DISCOVERY -> R.string.feed_sort_short_discovery
+            FeedSortMode.RELEVANCE -> R.string.feed_sort_short_relevance
+            FeedSortMode.VIEWS_DESC -> R.string.feed_sort_short_popularity
+        }
+        ListControlsHeader.setSortLabel(controls, getString(compact), getString(R.string.playlist_sort_content_description, label))
     }
 
     private fun bindStreamFilters() {

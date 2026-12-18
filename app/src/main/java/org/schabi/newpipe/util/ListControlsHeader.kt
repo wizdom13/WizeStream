@@ -70,16 +70,18 @@ class ListControlsHeader @JvmOverloads constructor(
             org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.sortButton)
         }
 
-        /** Give the feed sort label the full width independently of filter expansion. */
+        /** Keep the feed sort action at the start of the filter row. */
         @JvmStatic
-        fun placeFeedSortAboveFilters(binding: ListControlsHeaderBinding) {
-            if (binding.sortButton.parent === binding.root) return
+        fun placeFeedSortBesideFilters(binding: ListControlsHeaderBinding) {
+            if (binding.sortButton.parent === binding.historyQuickFiltersPanel) return
             binding.listControlsActions.removeView(binding.sortButton)
-            binding.root.addView(
+            binding.historyQuickFiltersPanel.addView(
                 binding.sortButton,
                 0,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f)
             )
+            binding.sortButton.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            binding.sortButton.setPaddingRelative(0, 0, 0, 0)
             binding.sortButtonText.maxLines = 1
             binding.historyQuickFiltersEnabled.apply {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL

@@ -7,5 +7,9 @@
     <string name="feed_sort_discovery">First discovered (newest first)</string>
     <string name="feed_sort_relevance">Relevance (Your Taste)</string>
     <string name="feed_sort_views">Most viewed first</string>
+    <string name="feed_sort_short_publication">Publication</string>
+    <string name="feed_sort_short_discovery">Discovery</string>
+    <string name="feed_sort_short_relevance">Relevance</string>
+    <string name="feed_sort_short_popularity">Popularity</string>
 </resources>
 
