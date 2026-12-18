@@ -44,7 +44,7 @@ internal class ChapterOverlayControls(private val binding: PlayerBinding, privat
 
     fun update() {
         val targets = currentTargets()
-        val hidden = UnifiedPlayerActions.chapterHidden(binding.root.context)
+        val hidden = PlayerLayoutEditor.session(binding.secondaryControls)?.hidden ?: UnifiedPlayerActions.chapterHidden(binding.root.context)
         fun bind(view: View, position: Long?, key: String) {
             val visible = targets != null && key !in hidden
             if (!visible && view.hasFocus()) binding.playPauseButton.requestFocus()

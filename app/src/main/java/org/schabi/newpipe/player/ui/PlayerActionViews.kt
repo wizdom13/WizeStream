@@ -20,6 +20,10 @@ open class PlayerActionImageButton @JvmOverloads constructor(
     private val actionVisibility: PlayerActionVisibilityDelegate? =
         PlayerActionVisibilityDelegate(this) { super.setVisibility(it) }.also { it.refresh() }
 
+    internal fun useSession(hidden: Set<String>?) {
+        actionVisibility?.sessionHidden = hidden
+    }
+
     override fun setVisibility(visibility: Int) {
         actionVisibility?.setVisibility(visibility) ?: super.setVisibility(visibility)
     }
@@ -59,6 +63,10 @@ open class PlayerActionTextView @JvmOverloads constructor(
 ) : NewPipeTextView(context, attrs, defStyleAttr) {
     private val actionVisibility: PlayerActionVisibilityDelegate? =
         PlayerActionVisibilityDelegate(this) { super.setVisibility(it) }.also { it.refresh() }
+
+    internal fun useSession(hidden: Set<String>?) {
+        actionVisibility?.sessionHidden = hidden
+    }
 
     override fun setVisibility(visibility: Int) {
         actionVisibility?.setVisibility(visibility) ?: super.setVisibility(visibility)

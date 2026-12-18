@@ -1,0 +1,15 @@
+<resources>
+    <item name="player_layout_session" type="id" />
+    <item name="customize_player_button" type="id" />
+    <string name="player_layout_edit">Customize player</string>
+    <string name="player_layout_top">Top bar</string>
+    <string name="player_layout_more">Expanded menu</string>
+    <string name="player_layout_bottom">Bottom bar</string>
+    <string name="player_layout_session_only">This session</string>
+    <string name="player_layout_mute">Move mute to the bottom bar</string>
+    <string name="player_layout_expand">Show fullscreen button</string>
+    <string name="player_layout_seek">Show progress bar</string>
+    <string name="player_layout_exit">The exit button stays available in fullscreen.</string>
+    <string name="player_layout_quality">Quality</string>
+    <string name="player_layout_speed">Speed</string>
+</resources>

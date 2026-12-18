@@ -15,6 +15,13 @@ import org.schabi.newpipe.R
 /** Stable presentation shared by the visibility chooser and portrait order editor. */
 internal object PlayerActionIcons {
     private val icons = mapOf(
+        "audio_track" to R.drawable.ic_player_audio_track,
+        "quality" to R.drawable.ic_smart_display,
+        "speed" to R.drawable.ic_play_arrow,
+        "queue" to R.drawable.ic_play_queue,
+        "comments" to R.drawable.ic_comment,
+        "notes" to R.drawable.ic_video_note,
+        "segments" to R.drawable.ic_list,
         "resize" to R.drawable.ic_aspect_ratio,
         "projection" to R.drawable.ic_public,
         "danmaku" to R.drawable.ic_danmaku_enabled,
