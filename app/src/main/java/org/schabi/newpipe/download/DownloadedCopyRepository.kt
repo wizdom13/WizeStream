@@ -77,7 +77,8 @@ object DownloadedCopyRepository {
         val info = DownloadedStreamInfo(uri, service, url, displayTitle)
         info.streamType = if (mission.kind == 'v') StreamType.VIDEO_STREAM else StreamType.AUDIO_STREAM
         info.uploaderName = mission.uploader?.takeIf { it.isNotBlank() } ?: item?.uploader.orEmpty()
-        info.uploaderUrl = item?.uploaderUrl.orEmpty()
+        info.uploaderUrl = mission.channelUrl?.takeIf { it.isNotBlank() && mission.channelServiceId == service }
+            ?: item?.uploaderUrl.orEmpty()
         info.thumbnails = mission.thumbnailUrl?.takeIf { it.isNotBlank() }
             ?.let { listOf(Image(it, Image.HEIGHT_UNKNOWN, Image.WIDTH_UNKNOWN, Image.ResolutionLevel.UNKNOWN)) }
             ?: item?.thumbnails.orEmpty()

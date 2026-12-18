@@ -15,6 +15,10 @@ public abstract class Mission implements Serializable {
      */
     public String source;
 
+    // Nullable for pending missions serialized before channel navigation was added.
+    public String channelUrl;
+    public Integer channelServiceId;
+
     /**
      * Length of the current resource
      */

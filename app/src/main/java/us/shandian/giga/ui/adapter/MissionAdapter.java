@@ -172,6 +172,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
         if (view instanceof ViewHolderHeader) return;
         ViewHolderItem h = (ViewHolderItem) view;
 
+        h.channel.clear();
         org.schabi.newpipe.util.image.VideoFrameThumbnails.clear(h.icon);
 
         if (h.item.mission instanceof DownloadMission) {
@@ -210,6 +211,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
 
         ViewHolderItem h = (ViewHolderItem) view;
         h.item = item;
+        h.channel.bind(item.mission, compositeDisposable);
 
         Utility.FileType type = Utility.getFileType(item.mission.kind, item.mission.storage.getName());
         String title = null;
@@ -271,7 +273,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             String length = Utility.formatBytes(mission.getLength());
             if (mission.running && !mission.isPsRunning()) length += " --.- kB/s";
 
-            h.size.setText(formatMetadataSummary(mission, length));
+            h.size.setText(length);
             h.pause.setTitle(mission.unknownLength ? R.string.stop : R.string.pause);
             updateProgress(h);
             mPendingDownloadsItems.add(h);
@@ -281,7 +283,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             h.progress.setMarquee(false);
             h.status.setText(R.string.download_remote_status);
             h.progress.setProgress(0.0f);
-            h.size.setText(formatMetadataSummary(item.mission, Utility.formatBytes(item.mission.length)));
+            h.size.setText(Utility.formatBytes(item.mission.length));
 
             DateFormat dateFormat = DateFormat.getDateInstance(
                     DateFormat.MEDIUM,
@@ -293,25 +295,12 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             h.progress.setMarquee(false);
             h.status.setText("100%");
             h.progress.setProgress(1.0f);
-            h.size.setText(formatMetadataSummary(
-                    item.mission,
-                    Utility.formatBytes(item.mission.length)
-            ));
+            h.size.setText(Utility.formatBytes(item.mission.length));
 
             DateFormat dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault());
             Date date = new Date(item.mission.timestamp);
             h.date.setText(dateFormat.format(date));
         }
-    }
-
-    private String formatMetadataSummary(@NonNull Mission mission, @NonNull String size) {
-        String uploader = null;
-        if (mission instanceof DownloadMission) {
-            uploader = ((DownloadMission) mission).uploader;
-        } else if (mission instanceof FinishedMission) {
-            uploader = ((FinishedMission) mission).uploader;
-        }
-        return uploader == null || uploader.isEmpty() ? size : uploader + " • " + size;
     }
 
     @Override
@@ -1021,6 +1010,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
         ImageView.ScaleType iconScaleType;
         TextView name;
         TextView size;
+        final DownloadChannelLink channel;
         TextView date;
         TextView captionBadge;
         TextView chatBadge;
@@ -1060,6 +1050,7 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             iconTint = ImageViewCompat.getImageTintList(icon);
             iconPadding = icon.getPaddingLeft();
             iconScaleType = icon.getScaleType();
+            channel = new DownloadChannelLink(itemView.findViewById(R.id.download_channel_link));
             size = itemView.findViewById(R.id.item_size);
             date = itemView.findViewById(R.id.item_date);
             captionBadge = itemView.findViewById(R.id.item_caption_badge);
