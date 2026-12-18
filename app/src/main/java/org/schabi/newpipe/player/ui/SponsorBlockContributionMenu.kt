@@ -40,6 +40,20 @@ object SponsorBlockContributionMenu {
         button.setOnClickListener(if (available) View.OnClickListener { show(button, player) } else null)
     }
 
+    @JvmStatic
+    fun bindDetails(button: View, player: Player?, info: StreamInfo?) {
+        val playing = player?.currentStreamInfo?.orElse(null)
+        if (player == null || info == null || playing == null || info.serviceId != playing.serviceId ||
+            info.url != playing.url || !SponsorBlockContributions.eligible(button.context, playing)
+        ) {
+            button.visibility = View.GONE
+            button.setOnClickListener(null)
+            (inlineHost(button)?.tag as? InlineSession)?.close?.invoke()
+            return
+        }
+        bind(button, player)
+    }
+
     private fun show(anchor: View, player: Player) {
         val info = player.currentStreamInfo.orElse(null) ?: return
         if (!SponsorBlockContributions.eligible(anchor.context, info)) return
@@ -74,7 +88,10 @@ object SponsorBlockContributionMenu {
                 playing.url == info.url && SponsorBlockContributions.eligible(anchor.context, playing)
         }
         if (!current()) return
-        val host = inlineHost(anchor)?.takeIf { (it.parent as? View)?.isShown == true }
+        // The fullscreen player may still be attached to an off-screen detail panel.
+        val host = inlineHost(anchor)?.takeIf {
+            anchor.id == R.id.detail_controls_sponsor && (it.parent as? View)?.isShown == true
+        }
         val builder = MaterialAlertDialogBuilder(PlayerPopupMenu.dialogContext(anchor))
         val context = host?.context ?: builder.context
         val content = LinearLayout(context).apply {

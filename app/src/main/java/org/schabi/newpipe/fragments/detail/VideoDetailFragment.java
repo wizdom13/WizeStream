@@ -382,6 +382,7 @@ public final class VideoDetailFragment
         }
         playerDismissed = false;
         player = connectedPlayer;
+        updateSponsorAction();
         updateDirectStreamDetails();
         if (previousPlayback != null) {
             previousPlayback.bindPlayer(player);
@@ -417,6 +418,7 @@ public final class VideoDetailFragment
     @Override
     public void onPlayerDisconnected() {
         player = null;
+        updateSponsorAction();
         refreshNativePipParams();
         stack.trim(null);
         updateDirectStreamDetails();
@@ -1165,6 +1167,13 @@ public final class VideoDetailFragment
         return timestamped == null ? info.getUrl() : timestamped;
     }
 
+    private void updateSponsorAction() {
+        if (binding != null) {
+            org.schabi.newpipe.player.ui.SponsorBlockContributionMenu.bindDetails(
+                    binding.detailControlsSponsor, player, currentInfo);
+        }
+    }
+
     private void showShareActions(final StreamInfo info) {
         final Runnable share = () -> ShareUtils.shareText(requireContext(), info.getName(),
                 info.getUrl(), ExtractorImageCompat.thumbnailImages(info));
@@ -1685,6 +1694,7 @@ public final class VideoDetailFragment
         }
         isLoading.set(false);
         currentInfo = null;
+        updateSponsorAction();
         org.schabi.newpipe.local.playlist.LocalDownloadLikes.bind(binding, item);
         currentLocalItem = item;
         serviceId = item.getServiceId();
@@ -1752,6 +1762,7 @@ public final class VideoDetailFragment
                 ? View.GONE : View.VISIBLE);
         binding.detailControlsDownload.setVisibility(View.GONE);
         binding.detailControlsShare.setVisibility(View.GONE);
+        binding.detailControlsSponsor.setVisibility(View.GONE);
         binding.detailControlsOpenInBrowser.setVisibility(View.GONE);
         binding.detailControlsCast.setVisibility(View.GONE);
         binding.detailControlsPlayWithKodi.setVisibility(View.GONE);
@@ -1781,6 +1792,7 @@ public final class VideoDetailFragment
         }
         setInitialData(item.getServiceId(), item.getUrl(), item.getTitle(), playQueue);
         currentInfo = null;
+        updateSponsorAction();
         binding.detailLocalLikes.bind(null);
         currentLocalItem = item;
         isLoading.set(false);
@@ -1802,6 +1814,7 @@ public final class VideoDetailFragment
         }
         setInitialData(item.getServiceId(), item.getUrl(), item.getTitle(), playQueue);
         currentInfo = null;
+        updateSponsorAction();
         binding.detailLocalLikes.bind(null);
         currentLocalItem = item;
         isLoading.set(false);
@@ -1895,6 +1908,7 @@ public final class VideoDetailFragment
 
         initTabs();
         currentInfo = null;
+        updateSponsorAction();
         binding.detailLocalLikes.bind(null);
         if (currentWorker != null) {
             currentWorker.dispose();
@@ -1912,6 +1926,7 @@ public final class VideoDetailFragment
 
         initTabs();
         currentInfo = null;
+        updateSponsorAction();
         binding.detailLocalLikes.bind(null);
         if (currentWorker != null) {
             currentWorker.dispose();
@@ -3110,6 +3125,7 @@ public final class VideoDetailFragment
         super.handleResult(info);
 
         currentInfo = info;
+        updateSponsorAction();
         binding.detailLocalLikes.bind(info);
         setInitialData(info.getServiceId(), info.getOriginalUrl(), info.getName(), playQueue);
 
@@ -3536,6 +3552,7 @@ public final class VideoDetailFragment
         }
 
         currentInfo = info;
+        updateSponsorAction();
         setInitialData(info.getServiceId(), info.getUrl(), info.getName(), queue);
         setAutoPlay(false);
         // Delay execution just because it freezes the main thread, and while playing
@@ -4246,6 +4263,7 @@ public final class VideoDetailFragment
         }
         setInitialData(0, null, "", null);
         currentInfo = null;
+        updateSponsorAction();
         playerHolder.stopService();
         updateOverlayData(null, null, List.of());
     }

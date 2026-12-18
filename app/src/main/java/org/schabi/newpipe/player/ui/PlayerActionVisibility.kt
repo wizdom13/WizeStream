@@ -33,7 +33,7 @@ object PlayerActionVisibility {
         Action("previous_playback", R.string.return_to_previous_playback, R.id.previousPlayback, R.id.detail_previous_playback),
         Action("replay_peak", R.string.next_replay_peak, R.id.nextReplayPeak),
         Action("sleep", R.string.sleep_timer, R.id.sleepTimerButton),
-        Action("sponsor", R.string.sb_contribute_title, R.id.sponsorBlockContributeButton),
+        Action("sponsor", R.string.sb_contribute_title, R.id.sponsorBlockContributeButton, R.id.detail_controls_sponsor),
         Action("equalizer", R.string.equalizer, R.id.equalizerButton),
         Action("boost", R.string.volume_boost, R.id.volumeBoostButton),
         Action("adjust", R.string.video_adjustments, R.id.videoAdjustmentsButton),
