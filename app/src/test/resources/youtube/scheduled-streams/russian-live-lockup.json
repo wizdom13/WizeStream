@@ -1,0 +1,49 @@
+{
+  "contentId": "abcdefghijk",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "contentImage": {
+    "thumbnailViewModel": {
+      "image": {
+        "sources": [
+          { "url": "https://example.com/thumbnail.jpg", "width": 320, "height": 180 }
+        ]
+      },
+      "overlays": [
+        {
+          "thumbnailOverlayBadgeViewModel": {
+            "thumbnailBadges": [
+              {
+                "thumbnailBadgeViewModel": {
+                  "text": "Скоро",
+                  "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "lockupMetadataViewModel": {
+      "title": { "content": "Scheduled broadcast" },
+      "metadata": {
+        "contentMetadataViewModel": {
+          "metadataRows": [
+            {
+              "metadataParts": [
+                {
+                  "text": { "content": "Зрителей, ожидающих начала трансляции:\u00a02" },
+                  "accessibilityLabel": "Зрителей, ожидающих начала трансляции:\u00a02"
+                },
+                {
+                  "text": { "content": "Планируемая дата публикации: 19.12.2026, 01:05" }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

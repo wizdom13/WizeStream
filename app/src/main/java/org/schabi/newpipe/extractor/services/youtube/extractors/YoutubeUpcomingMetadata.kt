@@ -27,7 +27,8 @@ object YoutubeUpcomingMetadata {
         "scheduled for", "scheduled to start", "premieres", "premiere on",
         "starts at", "starts on", "starts in", "live in",
         "трансляция запланирована на", "начало трансляции", "премьера",
-        "запланировано на", "трансляция начнётся", "трансляция начнется"
+        "запланировано на", "трансляция начнётся", "трансляция начнется",
+        "планируемая дата публикации"
     )
     private val upcomingLabels = setOf(
         "upcoming",

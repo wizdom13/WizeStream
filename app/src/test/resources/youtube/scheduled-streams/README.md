@@ -12,3 +12,9 @@ that the old month/day/two-digit-year parser could not read. It is representativ
 provider evidence, not a capture from the reporter's channel.
 
 Source: TeamNewPipe/NewPipeExtractor contributors, GPL-3.0-or-later.
+
+`russian-live-lockup.json` retains the schedule and badge fields from a Russian
+[Живой Гвоздь Live card](https://www.youtube.com/@zhivoygvozd/streams?hl=ru)
+collected on 19 December 2026 for [issue #2607](https://github.com/wizdom13/WizeStream/issues/2607).
+The ID, thumbnail, and title are placeholders. The default badge has no structured
+scheduled status, so the card depends on the localized schedule label.
