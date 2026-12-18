@@ -1,0 +1,4 @@
+<resources>
+    <string name="download_open_uploader">Open channel for %1$s</string>
+    <string name="download_channel_unavailable">Could not open this channel. Check your connection or try again later.</string>
+</resources>

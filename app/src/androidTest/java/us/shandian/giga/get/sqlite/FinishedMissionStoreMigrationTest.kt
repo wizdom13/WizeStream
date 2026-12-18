@@ -71,7 +71,7 @@ class FinishedMissionStoreMigrationTest {
         val store = FinishedMissionStore(context)
         try {
             val database = store.writableDatabase
-            assertEquals(6, database.version)
+            assertEquals(7, database.version)
             database.query(
                 "finished_missions",
                 arrayOf(
@@ -84,7 +84,9 @@ class FinishedMissionStoreMigrationTest {
                     "upload_date",
                     "duration",
                     "tags",
-                    "thumbnail_url"
+                    "thumbnail_url",
+                    "channel_url",
+                    "channel_service_id"
                 ),
                 null,
                 null,
@@ -103,6 +105,8 @@ class FinishedMissionStoreMigrationTest {
                 assertEquals(-1L, cursor.getLong(7))
                 assertEquals("", cursor.getString(8))
                 assertEquals("", cursor.getString(9))
+                assertTrue(cursor.isNull(10))
+                assertTrue(cursor.isNull(11))
             }
 
             val metadata = store.loadCompletedDownloadMetadata().single()
@@ -118,6 +122,40 @@ class FinishedMissionStoreMigrationTest {
             assertEquals(metadata.syncId, UUID.fromString(metadata.syncId).toString())
         } finally {
             store.close()
+        }
+    }
+
+    @Test
+    fun versionSixPreservesExistingUploaderAndSupportsChannelIdentity() {
+        context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL(
+                """
+                CREATE TABLE finished_missions (
+                    path TEXT NOT NULL, url TEXT NOT NULL, bytes_downloaded INTEGER NOT NULL,
+                    timestamp INTEGER NOT NULL, kind TEXT NOT NULL, sync_id TEXT, display_name TEXT,
+                    mime_type TEXT, title TEXT, uploader TEXT, description TEXT, upload_date TEXT,
+                    duration INTEGER, tags TEXT, thumbnail_url TEXT, UNIQUE(timestamp, path)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT INTO finished_missions (path, url, bytes_downloaded, timestamp, kind, uploader) VALUES (?, ?, 1, 1, 'v', 'Channel')",
+                arrayOf(LOCAL_PATH, SOURCE_URL)
+            )
+            db.version = 6
+        }
+        FinishedMissionStore(context).use { store ->
+            val db = store.writableDatabase
+            assertEquals(7, db.version)
+            db.rawQuery("SELECT uploader, channel_url, channel_service_id FROM finished_missions", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Channel", it.getString(0))
+                assertTrue(it.isNull(1) && it.isNull(2))
+            }
+            db.execSQL("UPDATE finished_missions SET channel_url = 'https://example.com/channel', channel_service_id = 0")
+            val mission = requireNotNull(store.findByStorageUri(LOCAL_PATH))
+            assertEquals("https://example.com/channel", mission.channelUrl)
+            assertEquals(0, mission.channelServiceId ?: -1)
         }
     }
 
@@ -157,7 +195,7 @@ class FinishedMissionStoreMigrationTest {
 
         val store = FinishedMissionStore(context)
         try {
-            assertEquals(6, store.writableDatabase.version)
+            assertEquals(7, store.writableDatabase.version)
 
             val metadata = store.loadCompletedDownloadMetadata().single()
             assertEquals(SOURCE_URL, metadata.source)

@@ -29,7 +29,7 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
     // TODO: use NewPipeSQLiteHelper ('s constants) when playlist branch is merged (?)
     private static final String DATABASE_NAME = "downloads.db";
 
-    private static final int DATABASE_VERSION = 6;
+    private static final int DATABASE_VERSION = 7;
 
     /**
      * The table name of download missions (old)
@@ -67,6 +67,8 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
     private static final String KEY_TITLE = "title";
 
     private static final String KEY_UPLOADER = "uploader";
+    private static final String KEY_CHANNEL_URL = "channel_url";
+    private static final String KEY_CHANNEL_SERVICE = "channel_service_id";
 
     private static final String KEY_DESCRIPTION = "description";
 
@@ -94,6 +96,8 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
                     StoredFileHelper.DEFAULT_MIME + "', " +
                     KEY_TITLE + " TEXT NOT NULL DEFAULT '', " +
                     KEY_UPLOADER + " TEXT NOT NULL DEFAULT '', " +
+                    KEY_CHANNEL_URL + " TEXT, " +
+                    KEY_CHANNEL_SERVICE + " INTEGER, " +
                     KEY_DESCRIPTION + " TEXT NOT NULL DEFAULT '', " +
                     KEY_UPLOAD_DATE + " TEXT NOT NULL DEFAULT '', " +
                     KEY_DURATION + " INTEGER NOT NULL DEFAULT -1, " +
@@ -192,6 +196,14 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
                     KEY_TAGS + " TEXT NOT NULL DEFAULT '';");
             db.execSQL("ALTER TABLE " + FINISHED_TABLE_NAME + " ADD COLUMN " +
                     KEY_THUMBNAIL_URL + " TEXT NOT NULL DEFAULT '';");
+            oldVersion++;
+        }
+
+        if (oldVersion == 6) {
+            db.execSQL("ALTER TABLE " + FINISHED_TABLE_NAME + " ADD COLUMN " +
+                    KEY_CHANNEL_URL + " TEXT;");
+            db.execSQL("ALTER TABLE " + FINISHED_TABLE_NAME + " ADD COLUMN " +
+                    KEY_CHANNEL_SERVICE + " INTEGER;");
         }
     }
 
@@ -215,6 +227,8 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
             values.put(KEY_MIME_TYPE, mission.mimeType);
             values.put(KEY_TITLE, mission.title == null ? "" : mission.title);
             values.put(KEY_UPLOADER, mission.uploader == null ? "" : mission.uploader);
+            values.put(KEY_CHANNEL_URL, mission.channelUrl);
+            values.put(KEY_CHANNEL_SERVICE, mission.channelServiceId);
             values.put(KEY_DESCRIPTION, mission.description == null ? "" : mission.description);
             values.put(KEY_UPLOAD_DATE, mission.uploadDate == null ? "" : mission.uploadDate);
             values.put(KEY_DURATION, mission.duration);
@@ -242,6 +256,9 @@ public class FinishedMissionStore extends SQLiteOpenHelper {
         mission.mimeType = cursor.getString(cursor.getColumnIndexOrThrow(KEY_MIME_TYPE));
         mission.title = cursor.getString(cursor.getColumnIndexOrThrow(KEY_TITLE));
         mission.uploader = cursor.getString(cursor.getColumnIndexOrThrow(KEY_UPLOADER));
+        mission.channelUrl = cursor.getString(cursor.getColumnIndexOrThrow(KEY_CHANNEL_URL));
+        final int serviceColumn = cursor.getColumnIndexOrThrow(KEY_CHANNEL_SERVICE);
+        mission.channelServiceId = cursor.isNull(serviceColumn) ? null : cursor.getInt(serviceColumn);
         mission.description = cursor.getString(cursor.getColumnIndexOrThrow(KEY_DESCRIPTION));
         mission.uploadDate = cursor.getString(cursor.getColumnIndexOrThrow(KEY_UPLOAD_DATE));
         mission.duration = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_DURATION));

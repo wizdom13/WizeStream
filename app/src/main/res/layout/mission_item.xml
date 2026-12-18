@@ -103,10 +103,25 @@
             android:textStyle="bold" />
 
         <org.schabi.newpipe.views.NewPipeTextView
+            android:id="@+id/download_channel_link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/item_name"
+            android:background="?attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="48dp"
+            android:paddingHorizontal="6dp"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <org.schabi.newpipe.views.NewPipeTextView
             android:id="@+id/item_size"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_below="@id/item_name"
+            android:layout_below="@id/download_channel_link"
             android:padding="6dp"
             android:text="100.00MB"
             android:textColor="?attr/colorOnSurfaceVariant"

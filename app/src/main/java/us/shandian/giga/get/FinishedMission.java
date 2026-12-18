@@ -25,6 +25,8 @@ public class FinishedMission extends Mission {
     public FinishedMission(@NonNull DownloadMission mission) {
         syncId = UUID.randomUUID().toString();
         source = mission.source;
+        channelUrl = mission.channelUrl;
+        channelServiceId = mission.channelServiceId;
         length = mission.length;
         timestamp = mission.timestamp;
         kind = mission.kind;
