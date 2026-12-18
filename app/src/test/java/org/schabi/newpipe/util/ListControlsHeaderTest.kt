@@ -62,7 +62,7 @@ class ListControlsHeaderTest {
     }
 
     @Test
-    fun sortContentUsesTheEndOfItsSlotWithAndWithoutDateJump() {
+    fun feedSortStartsTheRowAndPlaylistSortStaysAtTheEnd() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.DarkTheme)
         val inflater = LayoutInflater.from(context)
         val headers = listOf(
@@ -75,15 +75,19 @@ class ListControlsHeaderTest {
             ListControlsHeader.setSortLabel(binding, "Newest", "Sort: Newest")
             if (index == 1) {
                 ListControlsHeader.of(binding).update(true, false, true)
-                ListControlsHeader.placeFeedSortAboveFilters(binding)
+                ListControlsHeader.placeFeedSortBesideFilters(binding)
             }
             if (index == 2) ListControlsHeader.setDateJumpVisible(binding, true)
             val width = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
             val height = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             binding.root.measure(width, height)
             binding.root.layout(0, 0, binding.root.measuredWidth, binding.root.measuredHeight)
-            assertEquals(binding.sortButton.width - binding.sortButton.paddingEnd, binding.sortButtonText.right)
-            assertTrue(binding.sortButtonIcon.left > binding.sortButton.paddingStart)
+            if (index == 1) {
+                assertEquals(binding.sortButton.paddingStart, binding.sortButtonIcon.left)
+            } else {
+                assertEquals(binding.sortButton.width - binding.sortButton.paddingEnd, binding.sortButtonText.right)
+                assertTrue(binding.sortButtonIcon.left > binding.sortButton.paddingStart)
+            }
         }
     }
 
