@@ -13,3 +13,9 @@ Run the targeted regression with:
 The source set and instrumentation dependency are excluded from the minified plugin-compatibility test configuration. Release app dependencies are unchanged.
 
 A passing synthetic adapter regression does not establish that every screen or the original reported device is leak-free. Repeat Search and Home navigation on a disposable debug device and inspect the retention trace before closing #2377.
+
+## Optional instrumentation audit
+
+Run Instrumentation leak audit manually. Start with smoke, then use full for the entire debug suite on API 35. Normal CI is unchanged. The listener checks successful tests only and respects SkipLeakDetection. The dedicated retired adapter regression keeps its own blocking rule.
+
+Compare per-test durations and repeat assertion findings on a disposable device before adding blocking checks. An analysis error requires investigation and does not establish a leak. Ordinary test failures still fail the run. The seven-day summary includes test names, result types and elapsed time only. Never attach raw heaps or device logs.
