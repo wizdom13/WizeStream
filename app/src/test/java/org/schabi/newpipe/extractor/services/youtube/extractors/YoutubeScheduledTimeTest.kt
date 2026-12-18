@@ -194,6 +194,18 @@ class YoutubeScheduledTimeTest {
         assertNull(YoutubeScheduledTime.parse("Scheduled for December 14, 2026 at 1:05 PM PST", american))
     }
 
+    @Test
+    fun nestedAccessibleScheduleSuppliesAnExactStartForAWaitingCard() {
+        val card = fixture()
+        val part = schedulePart(card).getObject("text")
+        part["content"] = "Waiting"
+        part["accessibilityLabel"] = "Scheduled for 18 December 2026 at 5:30 PM"
+        for (item in collected(card, british)) {
+            assertEquals(true, item.upcomingStatus)
+            assertEquals(OffsetDateTime.parse("2026-12-18T17:30:00Z").toInstant(), item.uploadDate!!.offsetDateTime().toInstant())
+        }
+    }
+
     private fun collected(card: JsonObject, locale: Localization?): List<StreamInfoItem> {
         val parser = locale?.let(TimeAgoPatternsManager::getTimeAgoParserFor)
         return listOf<StreamInfoItemExtractor>(

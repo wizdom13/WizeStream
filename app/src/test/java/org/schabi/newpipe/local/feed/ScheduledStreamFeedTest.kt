@@ -2,6 +2,7 @@
 package org.schabi.newpipe.local.feed
 
 import android.app.Application
+import android.text.format.DateUtils
 import androidx.room.Room
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
@@ -69,9 +70,16 @@ class ScheduledStreamFeedTest {
         assertEquals(true, restored.upcomingStatus)
         assertEquals(OffsetDateTime.parse("2025-08-14T13:00:00Z"), restored.uploadDate!!.offsetDateTime())
         assertEquals(false, restored.uploadDate!!.isApproximation)
+        val start = OffsetDateTime.parse("2025-08-14T13:00:00Z").toInstant().toEpochMilli()
+        val localStart = DateUtils.formatDateTime(
+            context,
+            start,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME
+        )
         assertEquals(
-            "starts in 1 hour",
-            UpcomingStreamCountdown.label(context, restored, OffsetDateTime.parse("2025-08-14T12:00:00Z").toInstant().toEpochMilli())?.lowercase(Locale.ROOT)
+            "${localStart.lowercase(Locale.ROOT)} · starts in 1 hour",
+            UpcomingStreamCountdown.label(context, restored, start - DateUtils.HOUR_IN_MILLIS)
+                ?.lowercase(Locale.ROOT)
         )
         assertNull(UpcomingStreamCountdown.label(context, restored, OffsetDateTime.parse("2025-08-14T14:00:00Z").toInstant().toEpochMilli()))
     }

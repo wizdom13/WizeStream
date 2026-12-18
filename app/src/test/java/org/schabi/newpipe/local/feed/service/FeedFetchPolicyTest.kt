@@ -109,6 +109,20 @@ class FeedFetchPolicyTest {
         assertFalse(policy.reachedBoundary(listOf(old), recent + item("scheduled", null).apply { upcomingStatus = true }))
     }
 
+    @Test
+    fun liveTabScheduleWinsOverSparseCopiesBeforeFilteringButNeverOverConfirmedLive() {
+        val sparse = item("event", now.minusDays(20))
+        val scheduled = item("event", now.plusHours(2)).apply { upcomingStatus = true }
+        val delayed = item("event", now.plusHours(6)).apply { upcomingStatus = true }
+        val active = item("event", null, StreamType.LIVE_STREAM)
+        val ended = item("event", now, StreamType.POST_LIVE_STREAM)
+        val policy = FeedFetchPolicy(FeedFetchMode.TODAY, now, zone)
+        assertSame(scheduled, policy.select(listOf(sparse, scheduled)).single())
+        assertSame(delayed, FeedFetchPolicy.preferSchedules(listOf(scheduled, delayed, sparse)).single())
+        assertSame(active, FeedFetchPolicy.preferSchedules(listOf(active, scheduled)).single())
+        assertSame(ended, FeedFetchPolicy.preferSchedules(listOf(scheduled, ended)).single())
+    }
+
     private fun item(id: String, date: OffsetDateTime?, type: StreamType = StreamType.VIDEO_STREAM, service: Int = 0) = StreamInfoItem(service, id, id, type).apply {
         uploadDate = date?.let(::DateWrapper)
     }

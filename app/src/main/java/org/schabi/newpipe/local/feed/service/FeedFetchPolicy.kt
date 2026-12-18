@@ -79,7 +79,7 @@ internal class FeedFetchPolicy(
 
     fun select(items: List<StreamInfoItem>): List<StreamInfoItem> {
         if (mode == FeedFetchMode.EXISTING) return items
-        val unique = items.distinctBy(::identity).filter { withinRetention(it, retentionCutoff) }
+        val unique = preferSchedules(items).distinctBy(::identity).filter { withinRetention(it, retentionCutoff) }
         val lowerBound = cutoff
         if (lowerBound != null) {
             return unique.filter { isLiveOrUpcoming(it) || sourceDate(it)?.isBefore(lowerBound) != true }
@@ -120,6 +120,37 @@ internal class FeedFetchPolicy(
     }
 
     companion object {
+        /** Resolve conflicting copies from the Videos and Live tabs before applying limits. */
+        fun preferSchedules(items: List<StreamInfoItem>): List<StreamInfoItem> {
+            if (items.none { it.upcomingStatus == true }) return items
+            val scheduled = items.filter { it.upcomingStatus == true }.mapTo(hashSetOf(), ::identity)
+            val result = ArrayList<StreamInfoItem>(items.size)
+            val positions = hashMapOf<Pair<Int, String>, Int>()
+            for (item in items) {
+                val key = identity(item)
+                if (key !in scheduled) {
+                    result.add(item)
+                    continue
+                }
+                val index = positions[key]
+                if (index == null) {
+                    positions[key] = result.size
+                    result.add(item)
+                } else if (scheduleRank(item) >= scheduleRank(result[index])) {
+                    result[index] = item
+                }
+            }
+            return result
+        }
+
+        private fun scheduleRank(item: StreamInfoItem): Int = when {
+            item.streamType == StreamType.POST_LIVE_STREAM || item.streamType == StreamType.POST_LIVE_AUDIO_STREAM -> 4
+            item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM -> 3
+            item.upcomingStatus != true -> 0
+            item.uploadDate?.isApproximation == false -> 2
+            else -> 1
+        }
+
         fun identity(item: StreamInfoItem): Pair<Int, String> = item.serviceId to item.url
 
         fun sourceDate(item: StreamInfoItem): OffsetDateTime? = item.uploadDate?.takeUnless {

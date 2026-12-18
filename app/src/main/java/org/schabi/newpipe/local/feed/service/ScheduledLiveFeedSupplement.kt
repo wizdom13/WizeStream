@@ -14,6 +14,13 @@ internal object ScheduledLiveFeedSupplement {
     private val canonicalChannel = Regex("https://(?:www\\.|m\\.)?youtube\\.com/channel/(UC[A-Za-z0-9_-]{22})/?")
     private const val MAX_ITEMS = 100
 
+    // A feed can advertise a handle while the subscription still has the canonical ID.
+    fun channelUrl(feed: String, subscription: String): String = when {
+        canonicalChannel.matches(feed) -> feed
+        canonicalChannel.matches(subscription) -> subscription
+        else -> feed
+    }
+
     fun enabled(serviceId: Int, mode: Int, showUpcoming: Boolean, liveTabEnabled: Boolean): Boolean = serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID &&
         mode == SubscriptionEntity.YOUTUBE_MODE_REGULAR && showUpcoming && liveTabEnabled
 

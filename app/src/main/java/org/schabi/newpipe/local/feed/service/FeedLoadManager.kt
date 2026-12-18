@@ -411,7 +411,7 @@ class FeedLoadManager @JvmOverloads constructor(
                     }
                     streams = ScheduledLiveFeedSupplement.load(
                         rss = feedInfo.relatedItems,
-                        channelUrl = feedInfo.url,
+                        channelUrl = ScheduledLiveFeedSupplement.channelUrl(feedInfo.url, subscriptionEntity.url.orEmpty()),
                         stillEligible = stillEligible,
                         errors = errors,
                         fetch = { tab -> getChannelTab(subscriptionEntity.serviceId, tab, true).blockingGet() }
@@ -445,7 +445,7 @@ class FeedLoadManager @JvmOverloads constructor(
                     maximumContinuationPages = FeedExtractionPlanner.continuationLimit(fetchOptions.extendedHistory),
                     policy = policy
                 )
-                streams = loaded.items.filterIsInstance<StreamInfoItem>()
+                streams = FeedFetchPolicy.preferSchedules(loaded.items.filterIsInstance<StreamInfoItem>())
                 complete = loaded.complete
                 fetchedTabs = loaded.tabs
             }

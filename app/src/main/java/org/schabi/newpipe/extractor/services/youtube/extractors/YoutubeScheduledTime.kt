@@ -95,7 +95,7 @@ object YoutubeScheduledTime {
         // Only try explicit full calendar date/clock patterns, never relative labels.
         if (date.none(Char::isLetter) || date.count { it.isDigit() } < 7 || ':' !in date) return null
         val locales = listOfNotNull(localization?.asLocale(), Locale.ENGLISH).distinct()
-        val patterns = listOf("MMM d, uuuu, h:mm a", "MMM d, uuuu, H:mm", "MMMM d, uuuu, h:mm a", "MMMM d, uuuu, H:mm", "d MMM uuuu, H:mm", "d MMMM uuuu H:mm")
+        val patterns = listOf("MMM d, uuuu, h:mm a", "MMM d, uuuu, H:mm", "MMMM d, uuuu, h:mm a", "MMMM d, uuuu, H:mm", "d MMM uuuu, H:mm", "d MMMM uuuu H:mm", "d MMMM uuuu, H:mm", "d MMM uuuu, h:mm a", "d MMMM uuuu, h:mm a")
         for (locale in locales) {
             for (pattern in patterns) {
                 val parsed = runCatching {

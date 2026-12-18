@@ -2,6 +2,8 @@ package org.schabi.newpipe.util
 
 import android.content.Context
 import android.text.format.DateUtils
+import android.view.View
+import android.widget.TextView
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -16,12 +18,60 @@ object UpcomingStreamCountdown {
         nowMillis: Long = System.currentTimeMillis()
     ): String? {
         val futureStart = futureStartMillis(stream, nowMillis) ?: return null
+        return describe(context, futureStart, nowMillis)
+    }
+
+    private fun describe(context: Context, futureStart: Long, nowMillis: Long): String {
         val relative = DateUtils.getRelativeTimeSpanString(
             futureStart,
             nowMillis,
             DateUtils.MINUTE_IN_MILLIS
         ).toString()
-        return context.getString(R.string.upcoming_stream_starts, relative)
+        val local = DateUtils.formatDateTime(context, futureStart, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        return context.getString(R.string.scheduled_card_time, local, context.getString(R.string.upcoming_stream_starts, relative))
+    }
+
+    @JvmStatic
+    fun bind(view: TextView, stream: StreamInfoItem?, fallback: String) {
+        clear(view)
+        val now = System.currentTimeMillis()
+        val start = stream?.let { futureStartMillis(it, now) }
+        if (start == null) {
+            if (stream?.upcomingStatus == true) view.setText(R.string.scheduled_card_badge) else view.text = fallback
+            return
+        }
+        val clock = Clock(view, start)
+        view.setTag(R.id.scheduled_card_clock, clock)
+        view.addOnAttachStateChangeListener(clock)
+        clock.run()
+    }
+
+    fun clear(view: TextView) {
+        val clock = view.getTag(R.id.scheduled_card_clock) as? Clock ?: return
+        view.removeCallbacks(clock)
+        view.removeOnAttachStateChangeListener(clock)
+        view.setTag(R.id.scheduled_card_clock, null)
+    }
+
+    private class Clock(private val view: TextView, private val start: Long) : Runnable, View.OnAttachStateChangeListener {
+        override fun run() {
+            view.removeCallbacks(this)
+            val now = System.currentTimeMillis()
+            if (now >= start) {
+                // Only a new provider response can establish that the broadcast started.
+                view.setText(R.string.scheduled_card_badge)
+                clear(view)
+                return
+            }
+            view.text = describe(view.context, start, now)
+            if (view.isAttachedToWindow) view.postDelayed(this, minOf(start - now, DateUtils.MINUTE_IN_MILLIS))
+        }
+
+        override fun onViewAttachedToWindow(v: View) = run()
+
+        override fun onViewDetachedFromWindow(v: View) {
+            v.removeCallbacks(this)
+        }
     }
 
     internal fun futureStartMillis(stream: StreamInfoItem, nowMillis: Long): Long? {
