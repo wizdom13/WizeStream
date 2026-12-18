@@ -122,19 +122,15 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest published release is
-[**WizeStream 1.64.0 (8 December 2026)**](https://github.com/wizdom13/WizeStream/releases/tag/v1.64.0),
-tagged at [`2808cc57`](https://github.com/wizdom13/WizeStream/tree/2808cc57481470de1dd95ff9965115eeaa534db8),
-with Android version code **1064000**. See the
-[numbered release notes](docs/changelogs.md#wizestream-1640-1064000)
-and [published releases](https://github.com/wizdom13/WizeStream/releases) for version-specific details.
+The latest published release is **WizeStream 1.66.3 (17 December 2026)**, with Android
+version code `1066003`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.66.3)
+· [Release notes](docs/changelogs.md#wizestream-1663-1066003)
 
-The existing comparison below remains pinned to its reviewed 1.59.0 snapshot. Changes
-merged to `pipe` after the 1.64.0 tag are development changes, not yet part of that release.
+**WizeStream 1.67.0 (`1067000`)** is in preparation. It adds a Home startup tab selector,
+customizable player controls, scheduled broadcast times, uploader links in Downloads and
+LibreTube export. [1.67.0 changelog](docs/changelogs.md#wizestream-1670-1067000)
 
-The current source is being prepared as **WizeStream 1.65.0 (`1065000`)**, with
-[numbered release notes](docs/changelogs.md#wizestream-1650-1065000) dated 10 December 2026.
-**1.64.0 remains the latest published release.**
+The comparison below uses the reviewed 1.59.0 snapshot.
 
 Recent releases add completed-HLS downloads, muted and single-channel feed refresh, retained alerts,
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
@@ -180,7 +176,7 @@ refresh, faster local playlists, radio song history actions, cached Android Auto
 and further artwork, restoration, live-chat and memory improvements. Local radio artwork and
 saved proxy storage are foundations, not complete user-facing features.
 
-**Prepared for 1.64.0 (unreleased):** profile-scoped Home and subscription customization,
+**Included in 1.64.0:** profile-scoped Home and subscription customization,
 collapsible list controls, bulk watched actions with guarded undo, more efficient History
 and playlist loading, bounded image disk caching, portrait fullscreen reconciliation,
 radio and subtitle metadata improvements, and additional Device Sync and incognito protections.
