@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
@@ -171,13 +172,18 @@ class SubscriptionFeedMuteActionsTest {
                 root.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(label.compoundDrawablesRelative[2])
+                val avatar = root.findViewById<ImageView>(R.id.itemThumbnailView)
+                assertNotNull(avatar.colorFilter)
+                assertTrue(root.alpha < 1f)
                 assertTrue(label.width >= label.compoundPaddingLeft + label.compoundPaddingRight)
                 assertEquals(context.getString(R.string.feed_muted_state), ViewCompat.getStateDescription(label))
                 assertTrue(root.performClick())
                 assertEquals(channel.url, selected?.url)
 
                 ChannelItem(channel.toChannelInfoItem(), channel.uid, version, feedMuted = false).bind(holder, 0)
-                assertNotNull(label.compoundDrawablesRelative[2])
+                assertNull(label.compoundDrawablesRelative[2])
+                assertNull(avatar.colorFilter)
+                assertEquals(1f, root.alpha, 0f)
                 assertEquals(context.getString(R.string.feed_unmuted_state), ViewCompat.getStateDescription(label))
                 item.unbind(holder)
                 assertNull(ViewCompat.getStateDescription(label))
