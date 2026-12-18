@@ -58,7 +58,7 @@ object PortraitPlayerActions {
 
     fun label(context: Context, key: String): String = actions.firstOrNull {
         it.key == key
-    }?.let { context.getString(it.titleId) } ?: key
+    }?.let { context.getString(it.titleId) } ?: PlayerLayoutOptions.label(context, key)
 
     fun save(context: Context, order: List<String>) {
         PreferenceManager.getDefaultSharedPreferences(context).edit().putString(
@@ -85,8 +85,10 @@ object PortraitPlayerActions {
         }.toMap()
         if (byKey.isEmpty()) return
 
-        val wanted = keys(controls.context)
-        val sorted = wanted.mapNotNull(byKey::get) + original.filterNot(byKey.values::contains)
+        val wanted = PlayerLayoutEditor.session(controls)?.expanded ?: keys(controls.context)
+        val extras = original.filterNot(byKey.values::contains)
+        val sorted = extras.filter { it.id == R.id.customize_player_button } +
+            wanted.mapNotNull(byKey::get) + extras.filterNot { it.id == R.id.customize_player_button }
         if (sorted == original) return
 
         val parameters = sorted.map { view -> view to view.layoutParams }

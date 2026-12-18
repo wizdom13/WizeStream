@@ -834,6 +834,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         animate(binding.playerBottomShadow, show, duration, AnimationType.ALPHA, 0, null);
     }
 
+    protected void refreshChapterActions() {
+        chapterOverlay.update();
+    }
+
     protected void showOrHideButtons() {
         if (this instanceof MainPlayerUi) {
             PortraitPlayerActions.apply(binding.secondaryControls);

@@ -105,6 +105,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private static final int DETAIL_TITLE_TEXT_SIZE_TABLET = 15; // sp
 
     private boolean isFullscreen = false;
+    private final PlayerLayoutEditor layoutEditor;
     private final PlayerAmbientMode ambientMode;
     private boolean touchLocked;
     private FullscreenOrientationPolicy.VideoContentOrientation videoContentOrientation =
@@ -142,6 +143,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                         @NonNull final PlayerBinding playerBinding) {
         super(player, playerBinding);
         ambientMode = new PlayerAmbientMode(binding);
+        layoutEditor = new PlayerLayoutEditor(binding,
+                () -> getParentActivity().ifPresent(activity -> openLayoutEditor(activity)),
+                this::refreshPlayerLayout);
         binding.touchLockButton.setOnClickListener(view -> setTouchLocked(true));
         binding.touchUnlockButton.setOnClickListener(view -> {
             setTouchLocked(false);
@@ -405,6 +409,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     @Override
     public void destroy() {
+        layoutEditor.close();
         stopChapterUpdates();
         if (chapterNavigation != null) {
             chapterNavigation.clear();
@@ -1492,8 +1497,18 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                 }));
     }
 
+    private void openLayoutEditor(final android.content.Context activity) {
+        layoutEditor.show(activity);
+    }
+
+    private void refreshPlayerLayout() {
+        setupScreenRotationButton();
+        refreshChapterActions();
+    }
+
     private void setupScreenRotationButton() {
-        binding.screenRotationButton.setVisibility(View.VISIBLE);
+        binding.screenRotationButton.setVisibility(isFullscreen || layoutEditor == null
+                || layoutEditor.showExpand() ? View.VISIBLE : View.GONE);
         binding.screenRotationButton.setImageDrawable(AppCompatResources.getDrawable(context,
                 isFullscreen ? R.drawable.ic_fullscreen_exit
                         : R.drawable.ic_fullscreen));
