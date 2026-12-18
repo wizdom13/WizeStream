@@ -10,7 +10,7 @@ import org.schabi.newpipe.R
 
 /** The launcher component state is authoritative; backup/profile preferences never change it. */
 object LauncherIcons {
-    internal val variants = listOf("default", "blue", "green", "purple")
+    internal val variants = listOf("default", "blue", "green", "purple", "monochrome")
     private const val PREFIX = "org.schabi.newpipe.launcher."
 
     internal fun component(context: Context, variant: String) = ComponentName(context.packageName, PREFIX + variant)

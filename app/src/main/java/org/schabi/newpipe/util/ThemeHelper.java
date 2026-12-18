@@ -44,6 +44,10 @@ public final class ThemeHelper {
 
     public static void applyThemeColor(final Context context) {
         AppFonts.prepareContext(context);
+        if (isMonochromeSelected(context)) {
+            context.getTheme().applyStyle(R.style.MonochromeTheme, true);
+            return;
+        }
         if (isEyeComfortSelected(context)) {
             context.getTheme().applyStyle(R.style.EyeComfortTheme, true);
             org.schabi.newpipe.themes.LiquidThemeOverlay.apply(context);
@@ -72,18 +76,19 @@ public final class ThemeHelper {
     }
 
     public static boolean isFollowSystemThemeColor(final Context context) {
-        return !isEyeComfortSelected(context)
+        return !isMonochromeSelected(context) && !isEyeComfortSelected(context)
                 && isThemeColor(context, R.string.theme_color_follow_system_value, "follow_system");
     }
 
     public static boolean shouldApplyDynamicColors(final Context context) {
-        return !isEyeComfortSelected(context) && context instanceof Activity
+        return !isMonochromeSelected(context) && !isEyeComfortSelected(context)
+                && context instanceof Activity
                 && (isFollowSystemThemeColor(context) || getCustomThemeColor(context) != null);
     }
 
     @Nullable
     public static Integer getCustomThemeColor(final Context context) {
-        return CustomAccentColors.seed(context);
+        return isMonochromeSelected(context) ? null : CustomAccentColors.seed(context);
     }
 
     private static void applyBlackSurfaceOverlay(final Context context) {
@@ -93,6 +98,10 @@ public final class ThemeHelper {
     }
 
     public static void applyThemeColorOverlay(final Context context) {
+        if (isMonochromeSelected(context)) {
+            context.getTheme().applyStyle(R.style.MonochromeTheme, true);
+            return;
+        }
         if (isEyeComfortSelected(context)) {
             context.getTheme().applyStyle(R.style.EyeComfortTheme, true);
             return;
@@ -129,6 +138,11 @@ public final class ThemeHelper {
         return 0;
     }
 
+    public static boolean isMonochromeSelected(final Context context) {
+        return context.getString(R.string.monochrome_theme_key)
+                .equals(getSelectedThemeKey(context));
+    }
+
     public static boolean isEyeComfortSelected(final Context context) {
         return context.getString(R.string.eye_comfort_theme_key)
                 .equals(getSelectedThemeKey(context));
@@ -146,7 +160,7 @@ public final class ThemeHelper {
         final String selectedThemeKey = getSelectedThemeKey(context);
         final Resources res = context.getResources();
         final String blackThemeKey = res.getString(R.string.black_theme_key);
-        return selectedThemeKey.equals(blackThemeKey)
+        return isMonochromeSelected(context) || selectedThemeKey.equals(blackThemeKey)
                 || (selectedThemeKey.equals(res.getString(R.string.auto_device_theme_key))
                 && isDeviceDarkThemeEnabled(context)
                 && getSelectedNightThemeKey(context).equals(blackThemeKey));
@@ -186,6 +200,9 @@ public final class ThemeHelper {
 
     @StyleRes
     public static int getThemeForService(final Context context, final int serviceId) {
+        if (isMonochromeSelected(context)) {
+            return R.style.MonochromeTheme;
+        }
         if (isEyeComfortSelected(context)) {
             return R.style.EyeComfortTheme;
         }
@@ -229,6 +246,9 @@ public final class ThemeHelper {
 
     @StyleRes
     public static int getSettingsThemeStyle(final Context context) {
+        if (isMonochromeSelected(context)) {
+            return R.style.MonochromeSettingsTheme;
+        }
         if (isEyeComfortSelected(context)) {
             return R.style.EyeComfortSettingsTheme;
         }
@@ -332,7 +352,8 @@ public final class ThemeHelper {
         final Resources res = context.getResources();
         if (selectedThemeKey.equals(res.getString(R.string.light_theme_key))) {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
-        } else if (selectedThemeKey.equals(res.getString(R.string.eye_comfort_theme_key))
+        } else if (selectedThemeKey.equals(res.getString(R.string.monochrome_theme_key))
+                || selectedThemeKey.equals(res.getString(R.string.eye_comfort_theme_key))
                 || selectedThemeKey.equals(res.getString(R.string.dark_theme_key))
                 || selectedThemeKey.equals(res.getString(R.string.black_theme_key))) {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
