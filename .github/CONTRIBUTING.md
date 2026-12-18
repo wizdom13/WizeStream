@@ -37,7 +37,7 @@ This repository is maintained by Wisso.
 
 All contributions are reviewed according to the goals of WizeStream. The maintainer may accept, request changes, delay, or reject contributions based on project direction, quality, risk, maintainability, or release timing.
 
-Please do not treat an opened issue or pull request as approval to implement broad changes. Large changes should be discussed first.
+Please do not treat an opened issue as approval to implement broad changes. Large changes should be discussed first.
 
 ---
 
@@ -81,11 +81,30 @@ These areas are sensitive and require dedicated QA.
 
 ---
 
-## Pull request rules
+## Proposing changes
 
-Please keep pull requests focused.
+Open an issue to discuss a change. Include reproduction steps, test evidence and, if
+available, a link to a commit in your fork. Maintainers integrate reviewed changes
+on repository branches. Keep each change focused.
 
-A good pull request should:
+### Maintainer workflow
+
+1. Start from the current `pipe` tip. Use a temporary `work-<topic>` branch with
+   lowercase letters, digits and hyphens. Reserve this prefix for automatic cleanup.
+2. Push one commit with a descriptive, title-only message. Share the comparison
+   against `pipe` and the Actions results for review. Debug APKs are in the CI run.
+3. Verify `branch-validation` and every applicable specialist workflow on the
+   exact commit. Check the full diff against the workflow path filters after
+   amendments. If a required run is missing, push the complete change to a fresh
+   branch or run the workflow manually where supported.
+4. Obtain maintainer approval. Verify the commit has just one parent and it is
+   still the tip of `pipe`. If the base moved, rebase, retest and renew approval.
+5. Fast-forward `pipe` to the tested commit with a normal push. Never force-push
+   `pipe`. After successful CI there, cleanup removes only a unique temporary
+   branch still pointing to the integrated commit. Review ambiguous matches manually.
+6. Verify the integration checks before marking the issue resolved.
+
+A good change should:
 
 * Solve one clear problem
 * Explain the root cause or polish reason
@@ -97,16 +116,16 @@ A good pull request should:
 * Include screenshots for UI changes when possible
 * Include test results
 
-Do not bundle unrelated changes into one pull request.
+Do not bundle unrelated changes into one commit.
 
-Examples of good PR scope:
+Examples of good change scope:
 
 * “Polish settings row colors”
 * “Fix README repository links”
 * “Add release signing validation”
 * “Retheme one dialog surface safely”
 
-Examples of poor PR scope:
+Examples of poor change scope:
 
 * “Modernize everything”
 * “Refactor app UI”
@@ -135,7 +154,7 @@ Player overlays, queue overlays, notification templates, and file-picker surface
 WizeStream is broader than a visual or identity redesign, but every behavior change must solve a
 clear, approved problem and remain focused, testable, and maintainable.
 
-Do not change behavior incidentally. A pull request that changes behavior must identify that
+Do not change behavior incidentally. A change that changes behavior must identify that
 behavior explicitly and explain the intended user impact.
 
 Behavior-sensitive areas include:
@@ -160,7 +179,7 @@ When behavior changes are necessary, explain why and provide testing details.
 
 ## Testing requirements
 
-Before opening a pull request, run:
+Run these checks before submitting a change.
 
 ```bash
 git diff --check

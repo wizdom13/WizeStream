@@ -1,12 +1,8 @@
 name: PHP community reviews
 
 on:
-  pull_request:
-    paths:
-      - 'web/**'
-      - '.github/workflows/reviews.yml'
   push:
-    branches: [pipe]
+    branches: ['**', '!release-pre-*']
     paths:
       - 'web/**'
       - '.github/workflows/reviews.yml'

@@ -33,5 +33,5 @@ there and complies with that project's reporting rules.
 ## Maintenance rule
 
 When upstream changes are imported, record the upstream tag, commit, or pull request in the
-WizeStream commit or pull request. Update this file when the application baseline changes. This
+WizeStream commit. Update this file when the application baseline changes. This
 tracking is internal development metadata and does not change WizeStream's semantic version.

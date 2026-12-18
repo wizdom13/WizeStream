@@ -2,96 +2,59 @@ name: CI
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - dev
-      - master
-      - refactor
-      - release**
-      - material
-      - pipe
-      # Validate stacked PRs against their feature or fix base branch.
-      - feature-**
-      - fix-**
-      - isolated-plugin-**
-      - radio-tv-details
-      # Qualify each dependent autoplay stage against its parent branch.
-      - bounded-autoplay-recovery
-      - regular-buffering-watchdog
-      - contextual-autoplay-ranking
-      - personalized-autoplay-ranking
-      - music-autoplay-relevance
-      - advanced-autoplay-settings
-      # Qualify the dependent appearance PRs before retargeting them to pipe.
-      - liquid-glass-foundation
-      - liquid-bubble-motion
-      - liquid-glass-integration
-      # Existing universal Tags stack uses these exact base branch names.
-      - universal-tag-catalog-contract
-      - collected-tag-index
-      - collected-tag-admission
-      - tags-home-section
-      - tags-paged-chips
-      - tags-search-facets
-      - tags-content-navigation
-      - native-tag-adapters
-      - saved-tag-topics
-      - tags-privacy-qualification
-      - plugin-native-tags
-      - provider-tags-home-redesign
-      - builtin-provider-tags
-      - odysee-native-provider-tags
-      - niconico-native-provider-tags
-      - bitchute-native-provider-tags
-      - soundcloud-native-provider-tags
-      - youtube-native-provider-tags
-      - vimeo-mediaccc-native-tags
-      - thumbnail-incognito-ownership
-    paths-ignore:
-      - 'README.md'
-      # Keep the changelog and other existing docs covered by CI.
-      - 'docs/android10-detail-rendering.md'
-      - 'docs/imports/**'
-      - 'docs/invidious-media-servers.md'
-      - 'docs/launcher-icons.md'
-      - 'docs/progressive-subscription-refresh.md'
-      - 'docs/themes/**'
-      - 'docs/tubebeam.md'
-      - 'docs/yt-fifo.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
   push:
-    branches:
-      - dev
-      - master
-      - material
-      - pipe
-    paths-ignore:
-      - 'README.md'
-      # Keep the changelog and other existing docs covered by CI.
-      - 'docs/android10-detail-rendering.md'
-      - 'docs/imports/**'
-      - 'docs/invidious-media-servers.md'
-      - 'docs/launcher-icons.md'
-      - 'docs/progressive-subscription-refresh.md'
-      - 'docs/themes/**'
-      - 'docs/tubebeam.md'
-      - 'docs/yt-fifo.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
+    branches: ['**', '!release-pre-*']
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  validate-change:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.scope.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - name: Verify Room schema bumps app version and select checks
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=HEAD^
+          build=false
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            build=true
+          elif [[ "$GITHUB_REF_NAME" == pipe ]]; then
+            if [[ "$BEFORE" =~ ^0+$ ]]; then
+              build=true
+            else
+              base="$BEFORE"
+              git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
+            fi
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/pipe:refs/remotes/origin/pipe
+            base=origin/pipe
+          fi
+          python3 scripts/check-database-version-bump.py "$base"
+          git diff --no-renames --name-only -z "$base" HEAD > "$RUNNER_TEMP/changed-files"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              README.md|docs/android10-detail-rendering.md|docs/imports/*|docs/invidious-media-servers.md|docs/launcher-icons.md|docs/progressive-subscription-refresh.md|docs/themes/*|docs/tubebeam.md|docs/yt-fifo.md|fastlane/*|assets/*|.github/*.md|.github/FUNDING.yml|.github/ISSUE_TEMPLATE/*) continue ;;
+              *) build=true; break ;;
+            esac
+          done < "$RUNNER_TEMP/changed-files"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build-and-test-jvm:
+    needs: validate-change
+    if: needs.validate-change.outputs.build == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -115,14 +78,6 @@ jobs:
 
       - name: Verify source-inspection tests do not grow
         run: python3 scripts/check-source-inspection-tests.py "$(git rev-parse HEAD^)"
-
-      - name: Verify Room schema bumps app version
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-          python3 scripts/check-database-version-bump.py "origin/$BASE_REF"
 
       - name: Verify bundled changelog
         run: python3 scripts/generate-changelog.py --check
@@ -459,3 +414,46 @@ jobs:
             app/build/outputs/androidTest-results/connected/**
             app/build/outputs/plugin-compatibility-diagnostics/**
           if-no-files-found: ignore
+
+  branch-validation:
+    if: always() && !github.event.deleted
+    needs: [validate-change, build-and-test-jvm, test-android, test-plugin-compatibility]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require all applicable CI jobs to pass
+        env:
+          SCOPE: ${{ needs.validate-change.result }}
+          BUILD: ${{ needs.validate-change.outputs.build }}
+          JVM: ${{ needs.build-and-test-jvm.result }}
+          ANDROID: ${{ needs.test-android.result }}
+          PLUGINS: ${{ needs.test-plugin-compatibility.result }}
+        run: |
+          set -eu
+          [[ "$SCOPE" == success ]]
+          case "$BUILD" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          [[ "$JVM" == "$expected" && "$ANDROID" == "$expected" && "$PLUGINS" == "$expected" ]]
+
+  cleanup-integrated-branch:
+    needs: branch-validation
+    if: always() && needs.branch-validation.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/pipe' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/workflows
+      - name: Remove a single matching temporary branch after fast-forward
+        run: |
+          set -euo pipefail
+          git ls-remote --heads origin 'refs/heads/work-*' > "$RUNNER_TEMP/work-refs"
+          mapfile -t refs < <(awk -v sha="$GITHUB_SHA" '$1 == sha && $2 ~ /^refs\/heads\/work-[a-z0-9-]+$/ { print $2 }' "$RUNNER_TEMP/work-refs")
+          if (( ${#refs[@]} == 1 )); then
+            ref="${refs[0]}"
+            git push --force-with-lease="$ref:$GITHUB_SHA" origin ":$ref"
+          fi

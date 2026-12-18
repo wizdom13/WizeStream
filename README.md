@@ -140,9 +140,9 @@ Recent releases add completed-HLS downloads, muted and single-channel feed refre
 plugin installation from projects/files and reviewed updates, richer playlist filters, channel activity,
 radio song information, TV quality selection and Material 3 dialogs. The sections below describe them.
 
-**Included in 1.57.0:** [RSS/Atom podcasts and OPML transfer (#1842)](https://github.com/wizdom13/WizeStream/pull/1842),
-[inline caption export (#1855)](https://github.com/wizdom13/WizeStream/pull/1855), and
-[plugin startup diagnostics (#1854)](https://github.com/wizdom13/WizeStream/pull/1854), together
+**Included in 1.57.0:** [RSS/Atom podcasts and OPML transfer](https://github.com/wizdom13/WizeStream/commit/90fab9c8a475f08ce4846cb525f98492c5272f2e),
+[inline caption export](https://github.com/wizdom13/WizeStream/commit/1963b99fe741118663b4b1996e29f2988ff8c7cf), and
+[plugin startup diagnostics](https://github.com/wizdom13/WizeStream/commit/cfb843c93db76cc1e3ab473e4ee7a735bb835761), together
 with per-profile service visibility, Live TV watch history, feed filter presentation controls,
 and legacy plugin token-setting compatibility.
 
@@ -1150,8 +1150,7 @@ include Material 3 Expressive polish, playback reliability, local-first features
 compatibility, and release readiness.
 
 The [feature overview](#features) describes implemented capabilities. Follow
-[open issues](https://github.com/wizdom13/WizeStream/issues),
-[pull requests](https://github.com/wizdom13/WizeStream/pulls), and the
+[open issues](https://github.com/wizdom13/WizeStream/issues) and the
 [release history](docs/changelogs.md) for ongoing work and availability.
 
 ---
@@ -1163,7 +1162,7 @@ local-first improvements, QA findings, documentation, and release-readiness work
 
 Please keep changes focused and testable. For UI work, include before-and-after screenshots where possible and verify Light, Dark, Black, Follow system, and at least one manual theme color preset.
 
-Special thanks to [@FabianOvrWrt](https://github.com/FabianOvrWrt) (Fabián PS) for designing and contributing WizeStream's logo graphics in [PR #97](https://github.com/wizdom13/WizeStream/pull/97).
+Special thanks to [@FabianOvrWrt](https://github.com/FabianOvrWrt) (Fabián PS) for designing and contributing WizeStream's logo graphics in [this contribution](https://github.com/wizdom13/WizeStream/commit/49631f15df0492ad82c0a0f3e1e352148fe1f5c9).
 
 Special thanks to [IzzySoft](https://github.com/IzzySoft) for the independent reproducible-build
 testing, precise diagnostics, and patient guidance that helped make WizeStream releases portable

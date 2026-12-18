@@ -2,15 +2,8 @@ name: Fastlane metadata
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - pipe
-    paths:
-      - 'fastlane/metadata/android/**/full_description.txt'
-      - '.github/workflows/fastlane-metadata.yml'
   push:
-    branches:
-      - pipe
+    branches: ['**', '!release-pre-*']
     paths:
       - 'fastlane/metadata/android/**/full_description.txt'
       - '.github/workflows/fastlane-metadata.yml'

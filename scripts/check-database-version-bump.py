@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require an app-version bump when a pull request changes the Room schema version."""
+"""Require an app-version bump when a commit changes the Room schema version."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def main() -> int:
         )
         print(
             "Bump WIZESTREAM_VERSION_MAJOR/MINOR/PATCH in ProjectConfig.kt "
-            "in the same PR as the schema migration.",
+            "in the same commit as the schema migration.",
             file=sys.stderr,
         )
         return 1

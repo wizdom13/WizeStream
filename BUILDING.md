@@ -157,7 +157,7 @@ Every published WizeStream APK must be built from the exact commit referenced by
 That commit includes the integrated extractor source under `app/src/main/java`. An APK must not be
 replaced with one built from a newer untagged commit; publish a new version and tag instead.
 
-Pull-request CI builds the release APK twice and fails when the SHA-256 hashes differ. Build-tool
-changes also run this check in stacked pull requests targeting `feature-*` or `fix-*` branches. The release
+On branch pushes that touch build inputs, CI builds the release APK twice and fails
+when the SHA-256 hashes differ. The release
 workflow applies the same check to both the signed ARM and x86_64 APKs before either asset can be
 published.

@@ -2,8 +2,8 @@ name: Native MP3 installable test APK
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [pipe]
+  push:
+    branches: ['**', '!release-pre-*']
     paths:
       - '.github/workflows/mp3-native-tester.yml'
       - 'app/build.gradle.kts'

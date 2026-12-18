@@ -2,8 +2,8 @@ name: Plugin APK upgrade
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [pipe]
+  push:
+    branches: ['**', '!release-pre-*']
     paths:
       - '.github/workflows/plugin-apk-upgrade.yml'
       - 'scripts/test-plugin-apk-upgrade.sh'

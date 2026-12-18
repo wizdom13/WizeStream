@@ -2,8 +2,8 @@ name: Android native MP3 benchmark
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [pipe]
+  push:
+    branches: ['**', '!release-pre-*']
     paths:
       - '.github/workflows/mp3-android-benchmark.yml'
       - 'scripts/build-native-mp3-probe.sh'

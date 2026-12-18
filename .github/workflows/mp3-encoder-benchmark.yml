@@ -2,8 +2,8 @@ name: MP3 encoder benchmark
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [pipe]
+  push:
+    branches: ['**', '!release-pre-*']
     paths:
       - '.github/workflows/mp3-encoder-benchmark.yml'
       - 'app/src/main/java/us/shandian/giga/postprocessing/JavaLamePcmEncoder.java'

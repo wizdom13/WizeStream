@@ -4,29 +4,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 1"
-  pull_request:
-    branches:
-      - pipe
-      - feature-**
-      - fix-**
-      - radio-tv-details
-    paths:
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/release.yml"
-      - ".github/workflows/reproducibility.yml"
-      - "scripts/**"
-      - "buildSrc/**"
-      - "gradle/**"
-      - "gradlew"
-      - "gradlew.bat"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle.properties"
-      - "app/build.gradle.kts"
-      - "app/proguard-rules.pro"
   push:
-    branches:
-      - pipe
+    branches: ['**', '!release-pre-*']
     paths:
       - ".github/workflows/ci.yml"
       - ".github/workflows/release.yml"
@@ -56,12 +35,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-
-      - name: Create and checkout branch
-        if: github.event_name == 'pull_request'
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: git checkout -B "$BRANCH"
 
       - uses: gradle/actions/wrapper-validation@v6
 

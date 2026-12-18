@@ -2,8 +2,8 @@ name: Native MP3 application candidate
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [pipe]
+  push:
+    branches: ['**', '!release-pre-*']
     paths:
       - '.github/workflows/mp3-native-candidate.yml'
       - 'scripts/build-native-mp3-probe.sh'
