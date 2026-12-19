@@ -448,7 +448,8 @@ internal class PlayerErrorController(
                 "${item.serviceId}:${item.url}",
                 trackType,
                 mediaStartMs,
-                SystemClock.elapsedRealtime()
+                SystemClock.elapsedRealtime(),
+                if (videoResolver.isDvrRequiredForLiveStream(item.url)) engine.totalBufferedDuration else C.TIME_UNSET
             )
         ) {
             return
