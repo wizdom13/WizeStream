@@ -123,6 +123,7 @@ public class StreamInfoItemsCollector
         }
         try {
             resultItem.setRequiresMembership(extractor.requiresMembership());
+            resultItem.setSoundCloudGoPlus(extractor.isSoundCloudGoPlus());
         } catch (final Exception e) {
             addError(e);
         }

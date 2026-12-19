@@ -185,4 +185,8 @@ public interface StreamInfoItemExtractor extends InfoItemExtractor {
     default ContentAvailability getContentAvailability() throws ParsingException {
         return ContentAvailability.UNKNOWN;
     }
+
+    default boolean isSoundCloudGoPlus() {
+        return false;
+    }
 }

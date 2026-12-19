@@ -233,4 +233,14 @@ public class StreamInfoItem extends InfoItem {
     public long getStartAt() {
         return startAt;
     }
+
+    private boolean soundCloudGoPlus;
+
+    public boolean isSoundCloudGoPlus() {
+        return soundCloudGoPlus;
+    }
+
+    public void setSoundCloudGoPlus(final boolean restricted) {
+        soundCloudGoPlus = restricted;
+    }
 }
