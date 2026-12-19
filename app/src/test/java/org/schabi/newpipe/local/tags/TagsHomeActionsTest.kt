@@ -4,6 +4,7 @@ package org.schabi.newpipe.local.tags
 import android.app.Application
 import android.view.ContextThemeWrapper
 import android.view.View
+import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +37,21 @@ class TagsHomeActionsTest {
             assertEquals(0, buttons.first().left)
             assertEquals(width, buttons.last().right)
             buttons.zipWithNext().forEach { (left, right) -> assertEquals(4, right.left - left.right) }
+        }
+    }
+
+    @Test
+    fun collectedPagingReadsTheConfiguredSizeAndDefaultsToOneHundred() {
+        val context = RuntimeEnvironment.getApplication()
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val key = context.getString(R.string.collected_tags_page_size_key)
+        assertEquals(100, context.resources.getInteger(R.integer.collected_tags_default_page_size))
+        assertEquals(100, CollectedTagPaging.read(context))
+        preferences.edit().putInt(key, 75).apply()
+        try {
+            assertEquals(75, CollectedTagPaging.read(context))
+        } finally {
+            preferences.edit().remove(key).apply()
         }
     }
 

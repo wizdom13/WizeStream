@@ -1,10 +1,18 @@
 # Provider Tags home
 
-The Tags home reads only the catalog capability declared by the active native
-plugin. It never queries the local observation index or derives provider tag
-identifiers from subscriptions, What's New, playback, or keyword searches.
-Ordinary stream extraction no longer automatically populates that index.
-Existing observations and saved local topics remain intact.
+The YouTube Tags home opens the active profile's collected tags. Users can opt
+in to recording tags from public videos during normal extraction. Collection
+reuses the metadata already received for the video and adds no network requests.
+The local index stays outside sync and backup, and existing privacy restrictions
+apply to collection and browsing.
+
+Scrolling loads more collected or related tags in batches. The default is 100
+tags per page, adjustable under **Settings → Content → Tags per page**. Related
+tags are ranked by the number of locally observed videos that share them.
+Opening a related tag starts another level and Back restores the previous list.
+
+Provider catalogs use provider-issued IDs and capabilities. YouTube's exact
+hashtag lookup remains available separately from the local list.
 
 The screen uses wrapping Material chips. The first action row contains Follow,
 Favorites, Related and Refresh in four equal-width slots. The second separates Filter and Sort.

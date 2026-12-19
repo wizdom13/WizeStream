@@ -8,16 +8,20 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.plugin.TagBrowseRequest
 import org.schabi.newpipe.extractor.plugin.TagCapabilities
 import org.schabi.newpipe.extractor.plugin.TagCatalogEntry
@@ -34,7 +38,7 @@ import org.schabi.newpipe.util.ContentBlockingHelper
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
 
-/** The home catalog is provider-published only; never read the observation database here. */
+/** Provider discovery and the profile's local YouTube tags have independent sources. */
 class TagsHomeFragment : Fragment() {
     private data class Ui(
         val root: LinearLayout,
@@ -52,6 +56,7 @@ class TagsHomeFragment : Fragment() {
         val title: TextView,
         val status: TextView,
         val search: MaterialButton,
+        val collected: MaterialButton,
         val catalog: ChipGroup,
         val scroll: ScrollView,
         val previous: MaterialButton,
@@ -59,6 +64,15 @@ class TagsHomeFragment : Fragment() {
     )
 
     private var ui: Ui? = null
+    private var collectedTags: CollectedTagsPanel? = null
+    private var collectedVisible = false
+    private var providerMode = false
+    private var presentationScope: TagScope? = null
+    private val backNavigation = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (collectedVisible) collectedTags?.goBack() else showCollected()
+        }
+    }
     private var prefs: SharedPreferences? = null
     private var started = false
     private var scope: TagScope? = null
@@ -79,14 +93,15 @@ class TagsHomeFragment : Fragment() {
     private val entries get() = pages.entries
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         val context = context
-        if (context != null && (
-                key == IncognitoMode.KEY ||
-                    key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
-                    key == context.getString(R.string.current_service_key) ||
-                    ContentBlockingHelper.isPreferenceKey(context, key)
-                )
-        ) {
-            ui?.root?.post { if (started) reset() }
+        if (context != null) {
+            val sizeChanged = key == context.getString(R.string.collected_tags_page_size_key)
+            if (sizeChanged && collectedVisible || key == IncognitoMode.KEY ||
+                key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
+                key == context.getString(R.string.current_service_key) ||
+                ContentBlockingHelper.isPreferenceKey(context, key)
+            ) {
+                ui?.root?.post { if (started) reset() }
+            }
         }
     }
 
@@ -131,6 +146,7 @@ class TagsHomeFragment : Fragment() {
         val title = label(R.string.tags_provider_general)
         val status = label().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val search = button(R.string.tags_provider_search, ::searchTags).apply { visibility = View.GONE }
+        val collected = button(R.string.tags_collected_title, ::showCollected).apply { visibility = View.GONE }
         val catalog = group()
         val previous = button(R.string.tags_provider_previous) { navigatePage(false) }
         val next = button(R.string.tags_provider_next) { navigatePage(true) }
@@ -144,14 +160,58 @@ class TagsHomeFragment : Fragment() {
                     addView(title)
                     addView(status)
                     addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    addView(collected, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     addView(catalog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     addView(tagActionRow(dp(4), dp(8), previous, next))
                 }
             )
         }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, search, catalog, scroll, previous, next)
-        return root
+        ui = Ui(root, service, follow, favorite, related, refresh, filter, sort, selectedPanel, selected, favoritesPanel, favoriteChips, title, status, search, collected, catalog, scroll, previous, next)
+        return FrameLayout(context).apply { addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val panel = CollectedTagsPanel(
+            view.context,
+            viewLifecycleOwner.lifecycleScope,
+            ::openYouTubeProvider,
+            { owner, item ->
+                NavigationHelper.openVideoDetailFragment(
+                    requireContext(),
+                    requireActivity().supportFragmentManager,
+                    owner.serviceId,
+                    item.contentUrl,
+                    item.title,
+                    null,
+                    false
+                )
+            },
+            ::updateBackNavigation
+        )
+        collectedTags = panel
+        (view as FrameLayout).addView(panel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backNavigation)
+    }
+
+    private fun updateBackNavigation() {
+        backNavigation.isEnabled = isResumed && if (collectedVisible) {
+            collectedTags?.canGoBack == true
+        } else {
+            providerMode && scope?.serviceId == ServiceList.YouTube.serviceId
+        }
+    }
+
+    private fun openYouTubeProvider() {
+        providerMode = true
+        reset(loadProviderCatalog = false)
+        searchTags()
+    }
+
+    private fun showCollected() {
+        providerMode = false
+        reset()
     }
 
     private fun dp(value: Int): Int = (resources.displayMetrics.density * value + 0.5f).toInt()
@@ -163,7 +223,9 @@ class TagsHomeFragment : Fragment() {
             it.registerOnSharedPreferenceChangeListener(listener)
         }
         val owner = scope
-        if (owner == null || !current()) {
+        if (collectedVisible && owner != null && owner.isCurrent(requireContext())) {
+            collectedTags?.start(owner)
+        } else if (owner == null || !current()) {
             reset()
         } else {
             val context = requireContext()
@@ -183,6 +245,12 @@ class TagsHomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         if (started && (browser?.current() == false || scope?.isCurrent(requireContext()) == false)) reset()
+        updateBackNavigation()
+    }
+
+    override fun onPause() {
+        backNavigation.isEnabled = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -192,11 +260,19 @@ class TagsHomeFragment : Fragment() {
         dialog?.dismiss()
         dialog = null
         scrollPosition = ui?.scroll?.scrollY ?: 0
-        if (busy || browser?.current() != true) retire()
+        if (collectedVisible) {
+            collectedTags?.pause()
+        } else if (busy || browser?.current() != true) {
+            retire()
+        }
         super.onStop()
     }
 
     override fun onDestroyView() {
+        collectedTags?.clear()
+        collectedTags = null
+        collectedVisible = false
+        backNavigation.isEnabled = false
         ui = null
         super.onDestroyView()
     }
@@ -207,6 +283,10 @@ class TagsHomeFragment : Fragment() {
     }
 
     private fun retire() {
+        collectedTags?.clear()
+        collectedVisible = false
+        ui?.root?.visibility = View.VISIBLE
+        ui?.collected?.visibility = View.GONE
         browser?.close()
         browser = null
         dialog?.dismiss()
@@ -225,9 +305,10 @@ class TagsHomeFragment : Fragment() {
         favorites = emptyList()
         pages.restart(false)
         render()
+        updateBackNavigation()
     }
 
-    private fun reset() {
+    private fun reset(loadProviderCatalog: Boolean = true) {
         retire()
         val context = context ?: return
         ui?.service?.text = getString(R.string.tags_home_service, ServiceHelper.getSelectedServiceName(context))
@@ -244,7 +325,17 @@ class TagsHomeFragment : Fragment() {
             message(R.string.tags_service_unavailable)
             return
         }
+        if (presentationScope != owner) providerMode = false
+        presentationScope = owner
         scope = owner
+        if (owner.serviceId == ServiceList.YouTube.serviceId && !providerMode) {
+            collectedVisible = true
+            ui?.root?.visibility = View.GONE
+            collectedTags?.start(owner)
+            return
+        }
+        ui?.collected?.visibility = if (owner.serviceId == ServiceList.YouTube.serviceId) View.VISIBLE else View.GONE
+        updateBackNavigation()
         favorites = TagSavedStore.providerFavorites(context, owner)
         browser = NativePluginTagBrowser.create(this, owner)
         if (browser == null) {
@@ -258,7 +349,12 @@ class TagsHomeFragment : Fragment() {
             render()
             return
         }
-        reloadCatalog()
+        if (loadProviderCatalog) {
+            reloadCatalog()
+        } else {
+            message(R.string.tags_provider_lookup_prompt)
+            render()
+        }
     }
 
     private fun current(): Boolean = started && browser?.current() == true

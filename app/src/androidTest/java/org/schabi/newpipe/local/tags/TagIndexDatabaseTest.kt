@@ -112,6 +112,29 @@ class TagIndexDatabaseTest {
     }
 
     @Test
+    fun collectedAndRelatedTagsPageAtTheRequestedSizeWithoutDuplicatesOrAncestors() {
+        val scope = TagScope("a", 0, "youtube", "main")
+        val tags = (0 until 60).map { "tag-%02d".format(it) }
+        dao.insert(tags.map { row("a", it, "shared") } + row("a", "topic", "shared") + row("b", "foreign", "shared"))
+        dao.insert(listOf(row("a", "topic", "popular"), row("a", tags.last(), "popular")))
+
+        val spec = TagBrowseSpec()
+        val first = dao.filteredPage(TagQueries.page(scope, spec, null, 25))
+        val second = dao.filteredPage(TagQueries.page(scope, spec, first.last(), 25))
+        assertEquals(tags.take(50), (first + second).map { it.tagKey })
+
+        val selection = LocalTagSelection(setOf("topic"))
+        val trail = listOf(tags.first(), "topic")
+        val related = dao.filteredPage(TagContentQueries.related(scope, spec, selection, limit = 25, trail = trail))
+        val more = dao.filteredPage(TagContentQueries.related(scope, spec, selection, related.last(), 25, trail))
+        val tail = dao.filteredPage(TagContentQueries.related(scope, spec, selection, more.last(), 25, trail))
+        assertEquals(25, related.size)
+        assertEquals(25, more.size)
+        assertEquals(9, tail.size)
+        assertEquals(listOf(tags.last()) + tags.drop(1).dropLast(1), (related + more + tail).map { it.tagKey })
+    }
+
+    @Test
     fun largeCatalogRetainsOnlyBoundedHydratedPagesAndUsesStableCursors() {
         val scope = TagScope("large", 0, "youtube", "main")
         for (batch in (0 until 50_000).chunked(100)) {

@@ -2,23 +2,41 @@
 package org.schabi.newpipe.local.tags
 
 /** Logical list with bounded hydrated pages. A changed anchor requires a new generation. */
-internal class TagPageWindow(private val sort: TagSort = TagSort.ALPHABETICAL) {
+internal class TagPageWindow(
+    private val sort: TagSort = TagSort.ALPHABETICAL,
+    val pageSize: Int = PAGE
+) {
+    init {
+        require(pageSize in CollectedTagPaging.MIN..CollectedTagPaging.MAX)
+    }
+
     private data class Anchor(val first: CollectedTag, val last: CollectedTag, val size: Int)
     private val anchors = ArrayList<Anchor>()
     private val pages = LinkedHashMap<Int, List<CollectedTag>>(4, 0.75f, true)
     var exhausted = false
         private set
 
-    val size: Int get() = if (anchors.isEmpty()) 0 else (anchors.size - 1) * PAGE + anchors.last().size
+    val size: Int get() = if (anchors.isEmpty()) 0 else (anchors.size - 1) * pageSize + anchors.last().size
     val nextPage: Int get() = anchors.size
     val retainedPages: Int get() = pages.size
 
     fun after(page: Int): CollectedTag? = if (page == 0) null else anchors[page - 1].last
     fun hasPage(page: Int): Boolean = pages.containsKey(page)
-    fun item(position: Int): CollectedTag? = pages[position / PAGE]?.getOrNull(position % PAGE)
+    fun item(position: Int): CollectedTag? = pages[position / pageSize]?.getOrNull(position % pageSize)
+
+    fun releasePages() = pages.clear()
+
+    fun pageToLoad(firstVisible: Int, lastVisible: Int): Int? {
+        if (size == 0) return if (exhausted) null else nextPage
+        if (firstVisible < 0 || lastVisible < firstVisible) return null
+        val firstPage = firstVisible / pageSize
+        val lastPage = minOf(lastVisible / pageSize, firstPage + MAX_RETAINED - 1, nextPage - 1)
+        (firstPage..lastPage).firstOrNull { !hasPage(it) }?.let { return it }
+        return if (!exhausted && lastVisible >= size - 1 - minOf(15, pageSize / 2)) nextPage else null
+    }
 
     fun accept(page: Int, rows: List<CollectedTag>): Boolean {
-        require(page in 0..anchors.size && rows.size <= PAGE)
+        require(page in 0..anchors.size && rows.size <= pageSize)
         if (rows.zipWithNext().any { (a, b) -> sort.compare(a, b) >= 0 } ||
             rows.firstOrNull()?.let { first -> after(page)?.let { sort.compare(it, first) >= 0 } } == true
         ) {
@@ -31,7 +49,7 @@ internal class TagPageWindow(private val sort: TagSort = TagSort.ALPHABETICAL) {
                 return true
             }
             anchors.add(Anchor(rows.first(), rows.last(), rows.size))
-            if (rows.size < PAGE || size >= TagObservationDao.MAX_OBSERVATIONS) exhausted = true
+            if (rows.size < pageSize || size >= TagObservationDao.MAX_OBSERVATIONS) exhausted = true
         } else {
             if (rows.isEmpty() || anchors[page] != Anchor(rows.first(), rows.last(), rows.size)) return false
         }

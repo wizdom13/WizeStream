@@ -59,6 +59,7 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfo;
 import org.schabi.newpipe.extractor.search.SearchInfo;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.local.history.ExtractionPrivacyScope;
+import org.schabi.newpipe.local.tags.TagCollector;
 import org.schabi.newpipe.profiles.KidsMode;
 import org.schabi.newpipe.extractor.search.filter.Filter;
 import org.schabi.newpipe.extractor.search.filter.FilterGroup;
@@ -252,9 +253,17 @@ public final class ExtractorHelper {
                                                    final boolean forceLoad) {
         checkServiceId(serviceId);
         final ExtractionPrivacyScope scope = ExtractionPrivacyScope.capture();
+        final TagCollector.Admission tagAdmission = scope != null
+                && serviceId == ServiceList.YouTube.getServiceId()
+                ? TagCollector.capture(App.getInstance(), serviceId) : null;
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.STREAM,
                 Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
-                        .scopedCall(serviceId, () -> getStreamInfoFromNetwork(serviceId, url))))
+                        .scopedCall(serviceId, () -> getStreamInfoFromNetwork(serviceId, url)))
+                        .doOnSuccess(info -> {
+                            if (tagAdmission != null && ExtractionPrivacyScope.current(scope)) {
+                                TagCollector.remember(App.getInstance(), tagAdmission, info);
+                            }
+                        }))
                 .doOnSuccess(info -> org.schabi.newpipe.local.feed.FeedDurationCache.remember(
                         info, scope));
     }

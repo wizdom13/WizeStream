@@ -64,6 +64,17 @@
         app:singleLineTitle="false"
         app:iconSpaceReserved="false" />
 
+    <androidx.preference.SeekBarPreference
+        android:key="@string/collected_tags_page_size_key"
+        android:title="@string/collected_tags_page_size_title"
+        android:summary="@string/collected_tags_page_size_summary"
+        android:defaultValue="@integer/collected_tags_default_page_size"
+        android:max="@integer/collected_tags_max_page_size"
+        app:min="@integer/collected_tags_min_page_size"
+        app:showSeekBarValue="true"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
     <MultiSelectListPreference
         android:key="@string/show_channel_tabs_key"
         android:summary="@string/show_channel_tabs_summary"

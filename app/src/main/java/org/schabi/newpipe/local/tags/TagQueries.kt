@@ -123,7 +123,8 @@ internal object TagQueries {
         return clauses.joinToString(" AND ")
     }
 
-    fun page(scope: TagScope, spec: TagBrowseSpec, after: CollectedTag?): SupportSQLiteQuery {
+    fun page(scope: TagScope, spec: TagBrowseSpec, after: CollectedTag?, limit: Int = TagObservationDao.PAGE_SIZE): SupportSQLiteQuery {
+        require(limit in 1..CollectedTagPaging.MAX)
         val args = mutableListOf<Any?>()
         val where = where(scope, spec, args)
         val sort = spec.sort
@@ -139,9 +140,10 @@ internal object TagQueries {
             " HAVING (${sort.expression} < ? OR (${sort.expression} = ? AND tagKey > ?))"
         }
         val order = if (isName) "tagKey ${if (sort.ascending) "ASC" else "DESC"}" else "${sort.expression} DESC, tagKey ASC"
+        args.add(limit)
         return SimpleSQLiteQuery(
             "SELECT tagKey, MIN(label) AS label, COUNT(*) AS occurrences, MIN(firstSeen) AS firstSeen, " +
-                "MAX(lastSeen) AS lastSeen FROM tag_observations WHERE $where GROUP BY tagKey$having ORDER BY $order LIMIT 100",
+                "MAX(lastSeen) AS lastSeen FROM tag_observations WHERE $where GROUP BY tagKey$having ORDER BY $order LIMIT ?",
             args.toTypedArray()
         )
     }
