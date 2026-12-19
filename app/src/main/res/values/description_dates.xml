@@ -1,0 +1,5 @@
+<resources>
+    <string name="description_scheduled_date">Scheduled for %1$s</string>
+    <string name="description_live_date">Live since %1$s</string>
+    <string name="description_broadcast_date">Broadcast date · %1$s</string>
+</resources>
