@@ -470,7 +470,10 @@ dependencies {
     implementation(libs.jsoup)
 
     // End-to-end encrypted peer-to-peer device synchronization
+    // Use the same upstream Noise release as libp2p 1.2.2 via its archived source tag.
+    implementation(libs.noise.java)
     implementation(libs.jvm.libp2p) {
+        exclude(group = "tech.pegasys", module = "noise-java")
         exclude(group = "io.netty", module = "netty-codec-native-quic")
         exclude(group = "io.netty", module = "netty-tcnative-boringssl-static")
     }

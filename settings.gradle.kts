@@ -48,14 +48,21 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Resolve the two GitHub source builds directly, without probing Central first.
+        exclusiveContent {
+            forRepository { maven(url = "https://jitpack.io") { name = "SyncSources" } }
+            filter {
+                includeModule("com.github.libp2p", "jvm-libp2p")
+                includeModule("com.github.Consensys-inc-archive", "noise-java")
+                includeGroup("com.github.libp2p.jvm-libp2p")
+            }
+        }
         // Shared GitHub runner IPs can hit Maven Central's rate limit before compilation.
         // Use the same public Central mirror as the CI Robolectric SDK downloads.
         if (System.getenv("GITHUB_ACTIONS") == "true") {
             maven(url = "https://maven-central.storage-download.googleapis.com/maven2/")
         }
         mavenCentral()
-        maven(url = "https://dl.cloudsmith.io/public/consensys/maven/maven/")
-        maven(url = "https://dl.cloudsmith.io/public/libp2p/jvm-libp2p/maven/")
         maven(url = "https://jitpack.io")
         maven(url = "https://repo.clojars.org")
     }
