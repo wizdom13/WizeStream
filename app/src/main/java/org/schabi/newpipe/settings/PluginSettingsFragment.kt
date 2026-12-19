@@ -546,7 +546,7 @@ class PluginSettingsFragment : BasePreferenceFragment() {
         }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(entry.name)
-            .setMessage(getString(R.string.plugin_install_from, entry.name, repoUrl))
+            .setMessage(getString(R.string.plugins_direct_install_warning, entry.name, repoUrl))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.install) { _, _ -> install(repoUrl, entry) }
             .show()

@@ -121,6 +121,10 @@ class PluginUpdateDialogTest {
     fun reviewAcceptsOnlyCheckedOffersAndDoesNotInstallBeforeTheAcceptedWorkerRuns() {
         val dialog = showReview()
         val checkboxes = checkboxes(dialog)
+        val status = requireNotNull(dialog.findViewById<TextView>(R.id.plugin_update_status))
+        assertTrue(status.text.contains(context.getString(R.string.plugin_updates_prompt)))
+        assertTrue(status.text.contains("F-Droid"))
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
         assertEquals(2, checkboxes.size)
         assertTrue(checkboxes.all { it.isChecked })
         assertTrue(checkboxes.first().text.contains("First plugin"))
