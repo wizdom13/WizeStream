@@ -266,10 +266,8 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         rootView.findViewById(R.id.playlist_category_manage)
                 .setOnClickListener(view -> manageCategories());
         PlaylistCompactControls.update(rootView, editMode);
-        rootView.findViewById(R.id.playlist_edit_toggle).setOnClickListener(view -> {
-            editMode = !editMode;
-            updateEditMode();
-        });
+        rootView.findViewById(R.id.playlist_edit_toggle)
+                .setOnClickListener(view -> setEditMode(!editMode));
         rootView.findViewById(R.id.collection_select_move).setOnClickListener(view -> {
             if (!editMode || isPlaylistListFiltered() || separators == null) {
                 return;
@@ -505,28 +503,30 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             separators = new org.schabi.newpipe.local.ListSeparators(requireContext(),
                     categoryProfileId, "bookmarks");
         }
-        itemListAdapter.setSeparatorGestures(
-                (from, to) -> {
-                    separators.move(itemListAdapter.getItemsList(), from, to);
-                    if (debounceSaver != null) {
-                        debounceSaver.setHasChangesToSave();
-                    }
-                },
-                row -> separators.removeRow(itemListAdapter.getItemsList(), row),
-                row -> separators.insertRow(itemListAdapter.getItemsList(), row),
-                holder -> {
-                    if (editMode && itemTouchHelper != null) {
-                        itemTouchHelper.startDrag(holder);
-                    }
-                });
+        final boolean editable = isEditingCanonicalOrder();
+        if (editable) {
+            itemListAdapter.setSeparatorGestures(
+                    (from, to) -> {
+                        separators.move(itemListAdapter.getItemsList(), from, to);
+                        if (debounceSaver != null) {
+                            debounceSaver.setHasChangesToSave();
+                        }
+                    },
+                    row -> separators.removeRow(itemListAdapter.getItemsList(), row),
+                    row -> separators.insertRow(itemListAdapter.getItemsList(), row),
+                    holder -> {
+                        if (itemTouchHelper != null) {
+                            itemTouchHelper.startDrag(holder);
+                        }
+                    });
+        } else {
+            itemListAdapter.setSeparatorGestures(null, null, null, null);
+        }
         if (getView() != null) {
             getView().findViewById(R.id.collection_select_move)
                     .setEnabled(!isPlaylistListFiltered());
         }
-        itemListAdapter.setSeparators(isPlaylistListFiltered() ? null : separators::labels,
-                this::editSeparatorRow);
-        itemListAdapter.clearStreamItemList();
-        itemListAdapter.setItemHandleEnabled(editMode && !isPlaylistListFiltered());
+        itemListAdapter.setItemHandleEnabled(editable);
         setEmptyStateMessage(playlistServiceId != LibraryServiceScope.ALL_SERVICES
                 && !isContextualSearchActive() ? R.string.playlist_service_empty
                 : isPlaylistListFiltered() ? R.string.search_no_results
@@ -547,12 +547,19 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 .filter(item -> PlaylistServiceFilter.includes(item, playlistServiceId))
                 .collect(java.util.stream.Collectors.toList()));
 
+        if (editable) {
+            itemListAdapter.replaceItemsAndSeparators(results, separators::labels,
+                    this::editSeparatorRow);
+        } else {
+            final String userTitle = getString(R.string.bookmark_user_playlists);
+            final String remoteTitle = getString(R.string.bookmark_bookmarked_playlists);
+            itemListAdapter.replaceItemsAndSeparators(BookmarkPlaylistSections.order(results),
+                    items -> BookmarkPlaylistSections.labels(items, userTitle, remoteTitle), null);
+        }
         if (results.isEmpty()) {
             showEmptyState();
             return;
         }
-
-        itemListAdapter.addItems(results);
         if (itemsListState != null) {
             itemsList.getLayoutManager().onRestoreInstanceState(itemsListState);
             itemsListState = null;
@@ -576,7 +583,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     }
 
     private void captureCanonicalOrderFromAdapter() {
-        if (itemListAdapter == null || isPlaylistListFiltered()) {
+        if (itemListAdapter == null || !isEditingCanonicalOrder()) {
             return;
         }
         final List<PlaylistLocalItem> displayedOrder = new ArrayList<>();
@@ -634,12 +641,12 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             return;
         }
 
-        if (isPlaylistListFiltered()) {
+        if (!isEditingCanonicalOrder()) {
             disposables.add(localPlaylistManager.updatePlaylists(Collections.emptyList(),
                             Collections.singletonList(item.getUid()))
                     .observeOn(AndroidSchedulers.mainThread())
                     .subscribe(() -> { }, throwable -> showError(new ErrorInfo(throwable,
-                            UserAction.REQUESTED_BOOKMARK, "Deleting categorized playlist"))));
+                            UserAction.REQUESTED_BOOKMARK, "Deleting user playlist"))));
             return;
         }
 
@@ -680,7 +687,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
 
     @Override
     public void saveImmediate() {
-        if (itemListAdapter == null || isPlaylistListFiltered()) {
+        if (itemListAdapter == null || !isEditingCanonicalOrder()) {
             return;
         }
 
@@ -831,8 +838,13 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         }
     }
 
-    private void editSeparatorAt(final int index) {
+    private void editSeparatorAt(final PlaylistLocalItem item) {
+        if (isPlaylistListFiltered()) {
+            return;
+        }
+        enterPlaylistEditMode();
         if (separators != null && itemListAdapter != null) {
+            final int index = itemListAdapter.getItemsList().indexOf(item);
             separators.edit(requireContext(), itemListAdapter.getItemsList(), index,
                     () -> itemListAdapter.setSeparators(separators::labels,
                             this::editSeparatorRow));
@@ -903,7 +915,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                     if (selected.equals(getString(R.string.playlist_edit_mode))) {
                         enterPlaylistEditMode();
                     } else if (selected.equals(separator)) {
-                        editSeparatorAt(itemListAdapter.getItemsList().indexOf(item));
+                        editSeparatorAt(item);
                     } else if (selected.equals(moveToCategory)) {
                         chooseCategory(item);
                     } else if (selected.equals(delete)) {
@@ -949,7 +961,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             if (selected.equals(getString(R.string.playlist_edit_mode))) {
                 enterPlaylistEditMode();
             } else if (selected.equals(separator)) {
-                editSeparatorAt(itemListAdapter.getItemsList().indexOf(selectedItem));
+                editSeparatorAt(selectedItem);
             } else if (selected.equals(rename)) {
                 showRenameDialog(selectedItem);
             } else if (selected.equals(delete)) {
@@ -1051,8 +1063,20 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     }
 
     private void enterPlaylistEditMode() {
-        editMode = true;
+        setEditMode(true);
+    }
+
+    private void setEditMode(final boolean enabled) {
+        if (editMode == enabled) {
+            return;
+        }
+        if (editMode) {
+            captureCanonicalOrderFromAdapter();
+            saveImmediate();
+        }
+        editMode = enabled;
         updateEditMode();
+        showFilteredPlaylists();
     }
 
     private boolean isLearningPlaylist(final PlaylistLocalItem item) {
@@ -1104,6 +1128,10 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 },
                 error -> Toast.makeText(requireContext(), R.string.learning_content_update_error,
                         Toast.LENGTH_LONG).show()));
+    }
+
+    private boolean isEditingCanonicalOrder() {
+        return editMode && !isPlaylistListFiltered();
     }
 
     private boolean isPlaylistListFiltered() {
