@@ -89,4 +89,9 @@ public class SoundcloudStreamInfoItemExtractor implements StreamInfoItemExtracto
     public boolean isAd() {
         return false;
     }
+
+    @Override
+    public boolean isSoundCloudGoPlus() {
+        return "SNIP".equals(itemObject.getString("policy", EMPTY_STRING));
+    }
 }
