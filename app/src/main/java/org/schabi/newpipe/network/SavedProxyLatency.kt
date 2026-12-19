@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/** Explicit TCP reachability check of one saved endpoint, not a proxy authentication or traffic test. */
+/** Only the active proxy test may request a SOCKS connection through the selected endpoint. */
 internal object SavedProxyLatency {
     private const val TIMEOUT_MS = 4_000
     private val executor = ThreadPoolExecutor(
@@ -25,10 +25,15 @@ internal object SavedProxyLatency {
 
     sealed interface Result {
         data class Connected(val millis: Long) : Result
+        data class Socks(val millis: Long, val outcome: SocksConnectionProbe.Outcome) : Result
         data object Unavailable : Result
     }
 
-    fun measure(endpoint: SavedProxyEndpoint): Result {
+    fun measure(endpoint: SavedProxyEndpoint): Result = measure(endpoint, false)
+
+    fun measureActive(endpoint: SavedProxyEndpoint): Result = measure(endpoint, endpoint.protocol == SavedProxyEndpoint.Protocol.SOCKS5)
+
+    private fun measure(endpoint: SavedProxyEndpoint, socks: Boolean): Result {
         val cancelled = AtomicBoolean()
         val active = AtomicReference<Socket?>()
         val task = FutureTask<Result> {
@@ -52,11 +57,18 @@ internal object SavedProxyLatency {
                         active.set(socket)
                         lease.check()
                         if (cancelled.get()) return@FutureTask Result.Unavailable
+                        var outcome: SocksConnectionProbe.Outcome? = null
                         val result = elapsed {
                             socket.connect(InetSocketAddress(address, endpoint.port), TIMEOUT_MS)
+                            if (socks) {
+                                lease.check()
+                                socket.soTimeout = TIMEOUT_MS
+                                outcome = SocksConnectionProbe.check(socket.getInputStream(), socket.getOutputStream())
+                            }
                         }
                         lease.check()
-                        if (cancelled.get()) Result.Unavailable else result
+                        if (cancelled.get()) return@FutureTask Result.Unavailable
+                        outcome?.let { Result.Socks(result.millis, it) } ?: result
                     }
                 }
             } catch (_: Exception) {

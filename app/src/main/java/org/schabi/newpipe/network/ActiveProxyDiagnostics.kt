@@ -35,7 +35,7 @@ internal object ActiveProxyDiagnostics {
                 runCatching { SavedProxyEndpoint.new("Manual proxy", protocol, host, port) }.getOrNull()
             }
         }
-        return measure(endpoint, VpnNetworkPolicy.isRequired(), SavedProxyLatency::measure)
+        return measure(endpoint, VpnNetworkPolicy.isRequired(), SavedProxyLatency::measureActive)
     }
 
     internal fun measure(
