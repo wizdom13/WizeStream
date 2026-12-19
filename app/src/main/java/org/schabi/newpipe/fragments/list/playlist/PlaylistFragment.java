@@ -306,6 +306,10 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     @Override
     public void onPrepareOptionsMenu(@NonNull final Menu menu) {
         super.onPrepareOptionsMenu(menu);
+        final MenuItem cloneItem = menu.findItem(R.id.menu_item_clone_playlist);
+        if (cloneItem != null) {
+            cloneItem.setEnabled(currentInfo != null && playlistSaveController != null);
+        }
         menu.findItem(R.id.menu_item_learning_review).setVisible(
                 LearningDifficulty.isEnabled(requireContext())
                         && learningContentManager.isRemotePlaylistMarked(serviceId, url));
@@ -420,6 +424,10 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
                     ? List.of() : ExtractorImageCompat.thumbnailImages(currentInfo));
         } else if (itemId == R.id.menu_item_bookmark) {
             onBookmarkClicked();
+        } else if (itemId == R.id.menu_item_clone_playlist) {
+            if (currentInfo != null && playlistSaveController != null) {
+                playlistSaveController.clonePlaylist(currentInfo, unfilteredItems);
+            }
         } else if (itemId == R.id.menu_item_append_playlist) {
             if (currentInfo != null && playlistSaveController != null) {
                 playlistSaveController.start(currentInfo, unfilteredItems);
@@ -987,13 +995,15 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         }
 
         final int drawable = playlistEntity == null
-                ? R.drawable.ic_playlist_add : R.drawable.ic_playlist_add_check;
+                ? R.drawable.ic_bookmark_outline : R.drawable.ic_bookmark;
 
         final int titleRes = playlistEntity == null
                 ? R.string.bookmark_playlist : R.string.unbookmark_playlist;
 
         playlistBookmarkButton.setIcon(drawable);
         playlistBookmarkButton.setTitle(titleRes);
+        androidx.core.view.MenuItemCompat.setContentDescription(playlistBookmarkButton,
+                getString(titleRes));
         playlistBookmarkButton.setEnabled(BookmarkButtonState.isEnabled(
                 isBookmarkButtonReady != null && isBookmarkButtonReady.get(),
                 playlistEntity != null,

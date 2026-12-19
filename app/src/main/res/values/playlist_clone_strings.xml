@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clone_playlist">Clone playlist</string>
+    <string name="clone_playlist_loaded_items">This playlist can keep changing. The copy will contain the entries loaded so far.</string>
+    <string name="clone_playlist_profile_changed">The active profile changed. Open the playlist in the intended profile and try again.</string>
+</resources>

@@ -27,7 +27,9 @@ import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.local.dialog.PlaylistCreationDialog
 import org.schabi.newpipe.local.dialog.PlaylistDialog
+import org.schabi.newpipe.local.history.IncognitoSavingPolicy
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ExtractorHelper
 
@@ -60,8 +62,12 @@ class RemotePlaylistSaveController @JvmOverloads constructor(
         preferences.registerOnSharedPreferenceChangeListener(profileListener)
     }
 
-    fun start(info: PlaylistInfo, loaded: List<StreamInfoItem>) {
-        if (request != null || !canShowDialog()) return
+    fun start(info: PlaylistInfo, loaded: List<StreamInfoItem>) = collectForSave(info, loaded, clone = false)
+
+    fun clonePlaylist(info: PlaylistInfo, loaded: List<StreamInfoItem>) = collectForSave(info, loaded, clone = true)
+
+    private fun collectForSave(info: PlaylistInfo, loaded: List<StreamInfoItem>, clone: Boolean) {
+        if (request != null || !canShowDialog() || clone && !IncognitoSavingPolicy.allowUserSave(context)) return
         val pending = Request()
         request = pending
         val finite = info.playlistType == PlaylistInfo.PlaylistType.NORMAL
@@ -71,7 +77,7 @@ class RemotePlaylistSaveController @JvmOverloads constructor(
         val nextPage = if (finite) info.nextPage else null
         if (Page.isValid(nextPage)) {
             pending.dialog = MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.add_to_playlist)
+                .setTitle(if (clone) R.string.clone_playlist else R.string.add_to_playlist)
                 .setMessage(R.string.remote_playlist_loading_for_save)
                 .setNegativeButton(R.string.cancel) { _, _ -> cancel() }
                 .setOnCancelListener { cancel() }
@@ -88,6 +94,12 @@ class RemotePlaylistSaveController @JvmOverloads constructor(
                     if (streams.isEmpty()) {
                         cancel()
                         Toast.makeText(context, R.string.empty_list_message, Toast.LENGTH_SHORT).show()
+                    } else if (clone) {
+                        cancel()
+                        if (IncognitoSavingPolicy.allowUserSave(context)) {
+                            PlaylistCreationDialog.newCloneInstance(streams, info.name, profileId, finite)
+                                .show(dialogManager, SAVE_DIALOG_TAG)
+                        }
                     } else {
                         pending.disposables.add(
                             PlaylistDialog.createCorrespondingDialog(context, streams) { dialog ->

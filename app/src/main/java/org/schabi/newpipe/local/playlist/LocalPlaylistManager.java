@@ -18,6 +18,7 @@ import org.schabi.newpipe.profiles.ProfileManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Flowable;
@@ -46,6 +47,19 @@ public class LocalPlaylistManager {
     }
 
     public Maybe<List<Long>> createPlaylist(final String name, final List<StreamEntity> streams) {
+        return createPlaylist(name, streams, () -> true);
+    }
+
+    /**
+     * Evaluate the destination guard inside the transaction before creating any records.
+     *
+     * @param name the new playlist name
+     * @param streams the entries in source order
+     * @param mayWrite whether the destination still accepts this write
+     * @return inserted playlist-entry IDs, or an empty result when there is nothing to save
+     */
+    public Maybe<List<Long>> createPlaylist(final String name, final List<StreamEntity> streams,
+                                            final BooleanSupplier mayWrite) {
         // Disallow creation of empty playlists
         if (streams.isEmpty()) {
             return Maybe.empty();
@@ -55,6 +69,9 @@ public class LocalPlaylistManager {
         // Make sure the new playlist is always on the top of bookmark.
         // The index will be reassigned to non-negative number in BookmarkFragment.
         return Maybe.fromCallable(() -> database.runInTransaction(() -> {
+                    if (!mayWrite.getAsBoolean()) {
+                        return null;
+                    }
                     final List<Long> streamIds = streamTable.upsertAll(streams);
                     final PlaylistEntity newPlaylist = new PlaylistEntity(name, false,
                             streamIds.get(0), -1);
