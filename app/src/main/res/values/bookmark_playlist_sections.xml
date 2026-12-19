@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bookmark_user_playlists">User playlists</string>
+    <string name="bookmark_bookmarked_playlists">Bookmarked playlists</string>
+</resources>

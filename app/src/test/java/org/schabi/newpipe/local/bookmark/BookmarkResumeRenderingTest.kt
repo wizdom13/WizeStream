@@ -31,7 +31,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.playlist.PlaylistLocalItem
 import org.schabi.newpipe.database.playlist.PlaylistMetadataEntry
-import org.schabi.newpipe.error.ErrorPanelHelper
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.learning.LearningContentManager
 import org.schabi.newpipe.learning.LearningMode
 import org.schabi.newpipe.local.LibraryServiceScope
@@ -74,7 +74,6 @@ class BookmarkResumeRenderingTest {
         // deliberately disables reordering a subset.
         fragment.selectedLibraryService = LibraryServiceScope.ALL_SERVICES
         fragment.field("activity", activity)
-        fragment.field("errorPanelHelper", mock(ErrorPanelHelper::class.java))
         installAdapter(listOf(playlist(1, "First"), playlist(2, "Second")))
         fragment.onResume()
         invalidations = 0
@@ -90,9 +89,8 @@ class BookmarkResumeRenderingTest {
 
     @Test
     fun unchangedTabReturnsKeepRowsSelectionAndCurrentScrollWithoutAdapterInvalidation() {
-        adapter.swapItems(0, 1)
+        moveFirstPlaylistAfterSecond()
         adapter.setSelectionToggle { }
-        fragment.editMode = true
         invalidations = 0
 
         repeat(5) {
@@ -111,7 +109,7 @@ class BookmarkResumeRenderingTest {
 
     @Test
     fun learningUpdatesAfterReturningKeepTheUnfilteredDragOrder() {
-        adapter.swapItems(0, 1)
+        moveFirstPlaylistAfterSecond()
         fragment.onPause()
         fragment.onResume()
 
@@ -160,7 +158,7 @@ class BookmarkResumeRenderingTest {
 
     @Test
     fun searchStillUpdatesAndClearingItPreservesTheUnfilteredOrder() {
-        adapter.swapItems(0, 1)
+        moveFirstPlaylistAfterSecond()
         fragment.onPause()
         fragment.onResume()
         fragment.setContextualSearchQuery("First")
@@ -168,6 +166,30 @@ class BookmarkResumeRenderingTest {
 
         fragment.setContextualSearchQuery("")
         assertEquals(listOf(2L, 1L), displayed().map { it.uid })
+    }
+
+    @Test
+    fun switchingBetweenSectionsAndEditModePreservesTheMixedOrder() {
+        val bookmark = PlaylistRemoteEntity(
+            uid = 3,
+            serviceId = 0,
+            orderingName = "Bookmarked",
+            url = "https://example.com/playlist",
+            thumbnailUrl = null,
+            uploader = null,
+            streamCount = 1
+        )
+        fragment.handleResult(listOf(playlist(1, "First"), bookmark, playlist(2, "Second")))
+
+        assertEquals(listOf(1L, 2L, 3L), displayed().map { it.uid })
+        toggleEditMode()
+        assertEquals(listOf(1L, 3L, 2L), displayed().map { it.uid })
+        assertTrue(adapter.swapItems(adapter.getAdapterPositionForItemIndex(0), adapter.getAdapterPositionForItemIndex(2)))
+
+        toggleEditMode()
+        assertEquals(listOf(2L, 1L, 3L), displayed().map { it.uid })
+        toggleEditMode()
+        assertEquals(listOf(3L, 2L, 1L), displayed().map { it.uid })
     }
 
     @Test
@@ -189,7 +211,6 @@ class BookmarkResumeRenderingTest {
     fun recreatedViewRefreshesEvenWhenPreferencesAreUnchanged() {
         fragment.onDestroyView()
         installAdapter(listOf(playlist(1, "First")))
-        fragment.field("errorPanelHelper", mock(ErrorPanelHelper::class.java))
         invalidations = 0
 
         fragment.onResume()
@@ -217,20 +238,27 @@ class BookmarkResumeRenderingTest {
         // History sync uses AndroidKeyStore, which is unavailable in this JVM fixture.
         // Replace only that constructor dependency; keep the adapter and database real.
         val recorder = mock(HistorySyncRecorder::class.java)
-        adapter = mockStatic(HistorySyncRecorder::class.java) { recorder }.use {
-            LocalItemListAdapter(activityController.get())
+        mockStatic(HistorySyncRecorder::class.java) { recorder }.use {
+            fragment.initViews(root, null)
         }
+        val list = root.findViewById<RecyclerView>(R.id.items_list)
+        adapter = list.adapter as LocalItemListAdapter
         adapter.addItems(items)
         adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onChanged() {
                 invalidations++
             }
         })
-        val list = root.findViewById<RecyclerView>(R.id.items_list)
-        list.layoutManager = LinearLayoutManager(activityController.get())
-        fragment.field("itemsList", list)
-        fragment.field("itemListAdapter", adapter)
         fragment.field("completePlaylists", items)
+    }
+
+    private fun toggleEditMode() {
+        assertTrue(root.findViewById<View>(R.id.playlist_edit_toggle).performClick())
+    }
+
+    private fun moveFirstPlaylistAfterSecond() {
+        toggleEditMode()
+        assertTrue(adapter.swapItems(adapter.getAdapterPositionForItemIndex(0), adapter.getAdapterPositionForItemIndex(1)))
     }
 
     private fun displayed() = adapter.itemsList.filterIsInstance<PlaylistLocalItem>()
