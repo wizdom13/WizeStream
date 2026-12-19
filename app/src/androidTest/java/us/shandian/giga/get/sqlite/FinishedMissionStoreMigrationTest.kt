@@ -144,7 +144,8 @@ class FinishedMissionStoreMigrationTest {
             )
             db.version = 6
         }
-        FinishedMissionStore(context).use { store ->
+        val store = FinishedMissionStore(context)
+        try {
             val db = store.writableDatabase
             assertEquals(7, db.version)
             db.rawQuery("SELECT uploader, channel_url, channel_service_id FROM finished_missions", null).use {
@@ -156,6 +157,8 @@ class FinishedMissionStoreMigrationTest {
             val mission = requireNotNull(store.findByStorageUri(LOCAL_PATH))
             assertEquals("https://example.com/channel", mission.channelUrl)
             assertEquals(0, mission.channelServiceId ?: -1)
+        } finally {
+            store.close()
         }
     }
 
