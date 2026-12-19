@@ -22,7 +22,8 @@ internal data class LibreTubeBackup(
     val positions: Map<String, Long>,
     val playlists: List<LibreTubePlaylist>,
     val bookmarks: List<LibreTubeBookmark>,
-    val skipped: Int
+    val skipped: Int,
+    val ignoredChannels: Set<String>? = null
 )
 
 internal object LibreTubeBackupParser {
@@ -30,6 +31,17 @@ internal object LibreTubeBackupParser {
     private val videoPattern = Regex("[A-Za-z0-9_-]{11}")
     private val channelPattern = Regex("UC[A-Za-z0-9_-]{22}")
     private val playlistPattern = Regex("[A-Za-z0-9_-]{2,150}")
+
+    private fun ignoredChannels(root: JsonObject): Set<String>? {
+        val preferences = root["preferences"] as? JsonArray ?: return null
+        val item = preferences.asSequence().filterIsInstance<JsonObject>()
+            .singleOrNull { it["key"] == "ignored_notification_channels" } ?: return null
+        val value = item["value"] as? String ?: return null
+        if (value.length > 1_250_000 || value.count { it == ',' } > 50_000) return null
+        val ids = value.splitToSequence(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (value.isNotEmpty() && ids.isEmpty()) return null
+        return ids.takeIf { it.all(channelPattern::matches) }
+    }
 
     fun parse(input: InputStream): LibreTubeBackup {
         val bytes = input.readTakeoutBytes(MAX_BYTES)
@@ -154,7 +166,7 @@ internal object LibreTubeBackupParser {
                 LibreTubeBookmark(id, string(obj, "playlistName").ifEmpty { id }, ((obj["videos"] as? Number)?.toLong() ?: 0).coerceAtLeast(0))
             }
         }.distinctBy { it.id }
-        return LibreTubeBackup(subscriptions, groups, history, positions, playlists, bookmarks, skipped)
+        return LibreTubeBackup(subscriptions, groups, history, positions, playlists, bookmarks, skipped, ignoredChannels(root))
     }
 
     internal fun identifier(value: String?, kind: String): String? {
