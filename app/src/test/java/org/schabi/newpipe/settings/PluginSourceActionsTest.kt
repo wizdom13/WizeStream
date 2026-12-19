@@ -1036,7 +1036,10 @@ class PluginSourceActionsTest {
             shadowOf(Looper.getMainLooper()).idle()
             val dialog = latestDialog()
             assertRoundedMaterialDialog(dialog)
-            assertEquals(context.getString(R.string.plugin_install_from, "Fixture plugin", catalogUrl), message(dialog))
+            val warning = message(dialog)
+            assertEquals(context.getString(R.string.plugins_direct_install_warning, "Fixture plugin", catalogUrl), warning)
+            assertTrue(warning.contains("F-Droid"))
+            assertTrue(warning.contains(catalogUrl))
             assertEquals(View.LAYOUT_DIRECTION_RTL, dialog.context.resources.configuration.layoutDirection)
 
             val decor = requireNotNull(dialog.window).decorView
