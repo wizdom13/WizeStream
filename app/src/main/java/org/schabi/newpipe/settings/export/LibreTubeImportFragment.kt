@@ -84,6 +84,16 @@ class LibreTubeImportFragment : Fragment() {
                         LibreTubeCategory.PLAYLISTS to getString(R.string.libretube_import_playlists, data.playlists.size, data.playlists.sumOf { list -> list.videos.size }),
                         LibreTubeCategory.BOOKMARKS to getString(R.string.libretube_import_bookmarks, data.bookmarks.size)
                     )
+                    if (data.ignoredChannels != null) {
+                        choices.addView(
+                            MaterialCheckBox(context).apply {
+                                setText(R.string.libretube_import_notifications)
+                                isChecked = model.importNotifications
+                                isEnabled = !state.busy
+                                setOnCheckedChangeListener { _, checked -> model.importNotifications = checked }
+                            }
+                        )
+                    }
                     for ((category, label) in labels) {
                         choices.addView(
                             MaterialCheckBox(context).apply {
@@ -127,6 +137,7 @@ internal data class LibreTubeImportState(val busy: Boolean = false, val backup: 
 
 class LibreTubeImportModel(application: Application) : AndroidViewModel(application) {
     internal val state = MutableStateFlow(LibreTubeImportState())
+    internal var importNotifications = false
     internal val selected = LibreTubeCategory.entries.toMutableSet()
     private var profileId: String? = null
 
@@ -141,6 +152,7 @@ class LibreTubeImportModel(application: Application) : AndroidViewModel(applicat
                 val backup = withContext(Dispatchers.IO) {
                     requireNotNull(context.contentResolver.openInputStream(uri)).use(LibreTubeBackupParser::parse)
                 }
+                importNotifications = false
                 selected.clear()
                 selected.addAll(LibreTubeCategory.entries)
                 val name = requireNotNull(ProfileManager.getProfile(context, target)).name
@@ -155,7 +167,8 @@ class LibreTubeImportModel(application: Application) : AndroidViewModel(applicat
 
     fun commit() {
         val snapshot = state.value
-        val backup = snapshot.backup ?: return
+        val original = snapshot.backup ?: return
+        val backup = if (importNotifications) original else original.copy(ignoredChannels = null)
         val target = profileId ?: return
         if (snapshot.busy || selected.isEmpty()) return
         val categories = selected.toSet()

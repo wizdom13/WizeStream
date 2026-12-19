@@ -23,15 +23,24 @@ internal class LibreTubeExporter(
         }
     }
 
-    fun write(output: Writer, includeHistory: Boolean = false, includePositions: Boolean = false) {
+    fun write(output: Writer, includeHistory: Boolean = false, includePositions: Boolean = false, includeNotifications: Boolean = false) {
         checkSession()
         val json = JsonWriter(output)
         json.beginObject()
         json.name("format").value("Piped")
         json.name("version").value(1L)
-        // LibreTube clears existing preferences when given an empty list.
-        json.name("preferences").nullValue()
-        subscriptions(json)
+        // LibreTube resets preferences on any non-null preferences array.
+        val ignored = if (includeNotifications) linkedSetOf<String>() else null
+        subscriptions(json, ignored)
+        json.name("preferences")
+        if (ignored == null) {
+            json.nullValue()
+        } else {
+            json.beginArray().beginObject()
+            json.name("key").value("ignored_notification_channels")
+            json.name("value").value(ignored.joinToString(","))
+            json.endObject().endArray()
+        }
         playlists(json)
         if (includeHistory) history(json)
         if (includePositions) positions(json)
@@ -40,10 +49,12 @@ internal class LibreTubeExporter(
         json.flush()
     }
 
-    private fun subscriptions(json: JsonWriter) {
+    private fun subscriptions(json: JsonWriter, ignored: MutableSet<String>?) {
         json.name("subscriptions").beginArray()
-        rows("SELECT url, name FROM subscriptions WHERE profile_id = ? AND service_id = 0 ORDER BY uid") { row ->
+        rows("SELECT url, name, notification_mode FROM subscriptions WHERE profile_id = ? AND service_id = 0 ORDER BY uid") { row ->
             val id = LibreTubeBackupParser.identifier(row.getString(0), "channel") ?: return@rows
+            // A keyword-only subscription must not turn into all notifications.
+            if (row.getInt(2) != org.schabi.newpipe.database.subscription.NotificationMode.ENABLED) ignored?.add(id)
             json.beginObject()
             json.name("channelId").value(id)
             json.name("url").value("/channel/$id")

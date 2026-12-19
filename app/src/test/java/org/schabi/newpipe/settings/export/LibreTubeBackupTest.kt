@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibreTubeBackupTest {
+    @Test
+    fun ignoredChannelsDistinguishMissingMalformedAndExplicitlyEmptyLists() {
+        fun ignored(value: String) = LibreTubeBackupParser.parse(
+            """{"subscriptions":[],"preferences":[{"key":"ignored_notification_channels","value":"$value"}]}"""
+        ).ignoredChannels
+        assertEquals(null, LibreTubeBackupParser.parse("""{"subscriptions":[]}""").ignoredChannels)
+        assertEquals(null, ignored("invalid"))
+        assertEquals(emptySet<String>(), ignored(""))
+        assertEquals(setOf("UCabcdefghijklmnopqrstuv"), ignored(",UCabcdefghijklmnopqrstuv"))
+    }
+
     @Test fun readsLibreTubeAliasesAndPrefersRichPlaylistsWithoutDuplicatingThem() {
         val backup = LibreTubeBackupParser.parse(
             """{
