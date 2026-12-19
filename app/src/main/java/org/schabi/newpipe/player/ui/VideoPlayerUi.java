@@ -248,6 +248,12 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         playerGestureListener = buildGestureListener();
         gestureDetector = new GestureDetector(context, playerGestureListener);
         binding.getRoot().setOnTouchListener(playerGestureListener);
+        binding.secondaryControls.bindTimeout(controlsVisibilityHandler, () -> {
+            if (player.getCurrentState() == STATE_PLAYING && !isSomePopupMenuVisible
+                    && isControlsVisible()) {
+                scheduleControlsAutoHide(true);
+            }
+        });
         binding.repeatButton.setOnClickListener(v -> onRepeatClicked());
         binding.shuffleButton.setOnClickListener(v -> onShuffleClicked());
         binding.playPauseButton.setOnClickListener(makeOnClickListener(player::playPause));
@@ -336,6 +342,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackLiveSync.setOnClickListener(null);
         binding.playbackLiveSync.setOnLongClickListener(null);
         binding.getRoot().setOnTouchListener(null);
+        binding.secondaryControls.setOnInteractionChanged(null);
         playerGestureListener = null;
         gestureDetector = null;
         binding.repeatButton.setOnClickListener(null);
@@ -773,9 +780,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         tvDirectionalSeek = false;
         updateFullscreenOverlayInsets();
         applyPlayerSeekBarColor();
-        if (DEBUG) {
-            Log.d(TAG, "showControlsThenHide() called");
-        }
 
         showOrHideButtons();
         showSystemUIPartially();
@@ -792,9 +796,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         chapterOverlay.update();
         updateFullscreenOverlayInsets();
         applyPlayerSeekBarColor();
-        if (DEBUG) {
-            Log.d(TAG, "showControls() called");
-        }
         showOrHideButtons();
         showSystemUIPartially();
         controlsVisibilityHandler.removeCallbacksAndMessages(null);
@@ -803,7 +804,11 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     private void scheduleControlsAutoHide(final boolean touch) {
-        final long delay = PlayerControlsTimeout.delayMillis(context, player.getPrefs(), touch);
+        if (binding.secondaryControls.getInteracting()) {
+            return;
+        }
+        final long delay = PlayerControlsTimeout.delayMillis(context, player.getPrefs(), touch,
+                binding.secondaryControls.getVisibility() == View.VISIBLE);
         if (delay >= 0) {
             hideControls(DEFAULT_CONTROLS_DURATION, delay);
         } else {
@@ -812,10 +817,6 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     public void hideControls(final long duration, final long delay) {
-        if (DEBUG) {
-            Log.d(TAG, "hideControls() called with: duration = [" + duration
-                    + "], delay = [" + delay + "]");
-        }
 
         showOrHideButtons();
 
