@@ -92,6 +92,24 @@ class YoutubeSafariFallbackTest {
         assertFalse(report.contains("secret"))
     }
 
+    @Test
+    fun safariCandidatePreservesPaddedFieldsAndStartsAMissingQuery() {
+        candidate["signatureCipher"] = "url=https%3A%2F%2Fmedia.example%2Fvideo&sp=sig&s=opaque=="
+        assertTrue(select())
+        assertSame(safari, extractor.playerResponse)
+        val source = YoutubeFormatSource.from(candidate)
+        assertEquals("https://media.example/video?sig=SIGNATURE_PLACEHOLDER", source?.url)
+        assertEquals("opaque==", source?.signature)
+        assertFalse(diagnostics().contains("opaque"))
+    }
+
+    @Test
+    fun safariUrlWithAnExistingQueryPreservesEqualsSigns() {
+        candidate["cipher"] = "url=https%3A%2F%2Fmedia.example%2Fvideo%3Fid=abc=&sp=sig&s=test"
+        assertTrue(select())
+        assertEquals("https://media.example/video?id=abc=&sig=SIGNATURE_PLACEHOLDER", YoutubeFormatSource.from(candidate)?.url)
+    }
+
     private fun response(status: String, last: JsonObject? = null) = JsonObject().apply {
         put("videoDetails", JsonObject().apply { put("videoId", video) })
         put("playabilityStatus", JsonObject().apply { put("status", status) })
