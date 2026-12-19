@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tags_home_title">Tags</string>
+    <string name="collected_tags_page_size_key" translatable="false">collected_tags_page_size</string>
+    <string name="collected_tags_page_size_title">Tags per page</string>
+    <string name="collected_tags_page_size_summary">Number of collected or related tags loaded at a time.</string>
+    <integer name="collected_tags_default_page_size">100</integer>
+    <integer name="collected_tags_min_page_size">25</integer>
+    <integer name="collected_tags_max_page_size">200</integer>
+    <string name="tags_collected_title">Collected tags</string>
+    <string name="tags_local_related_title">Related tags for %1$s</string>
+    <string name="tags_local_related_empty">No related tags have been collected yet.</string>
+    <string name="tags_collection_manage">Tag collection</string>
+    <string name="tags_collection_pause">Pause collection</string>
+    <string name="tags_collection_clear">Clear collected tags</string>
+    <string name="tags_local_matches">Matching videos</string>
     <string name="tags_home_service">Active service: %1$s</string>
     <string name="tags_home_pending">Tag discovery is being prepared for this service.</string>
     <string name="tags_private_unavailable">Collected tags are unavailable in private or restricted sessions.</string>
