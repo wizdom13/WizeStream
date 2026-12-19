@@ -195,6 +195,50 @@ class RemotePlaylistSaveControllerTest {
     }
 
     @Test
+    fun cloneCreatesANewUserPlaylistAndPreservesSourceOrderAndDuplicates() {
+        LocalPlaylistManager(database, PROFILE).createPlaylist("Existing", listOf(StreamEntity(song(9)))).blockingGet()
+        response = { Single.just(InfoItemsPage(listOf(song(1), song(0)), null, emptyList())) }
+        val source = info(listOf(song(0)), continuation(1))
+        val fragment = menuFragment(source, listOf(song(9)))
+        `when`(menu.itemId).thenReturn(R.id.menu_item_clone_playlist)
+
+        assertTrue(fragment.onOptionsItemSelected(menu))
+        drain()
+
+        val clone = destination() as PlaylistCreationDialog
+        assertEquals(listOf(song(0).url, song(1).url, song(0).url), clone.streamEntities.map { it.url })
+        val dialog = clone.requireDialog() as AlertDialog
+        val name = requireNotNull(dialog.findViewById<EditText>(R.id.dialogEditText))
+        assertEquals("Source playlist", name.text.toString())
+        name.setText("Editable copy")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        drain()
+
+        val playlists = database.playlistDAO().getAllDirectForProfile(PROFILE).associateBy { it.name }
+        assertEquals(setOf("Existing", "Editable copy"), playlists.keys)
+        val copyId = playlists.getValue("Editable copy").uid
+        assertEquals(
+            listOf(song(0).url, song(1).url, song(0).url),
+            database.playlistStreamDAO().getOrderedStreamsDirectForProfile(PROFILE, copyId).map { it.url }
+        )
+        assertTrue(database.playlistRemoteDAO().getPlaylistForProfile(PROFILE, 0L, SOURCE_URL).blockingFirst().isEmpty())
+    }
+
+    @Test
+    fun cloneNameDialogCannotSaveIntoAChangedProfile() {
+        `when`(menu.itemId).thenReturn(R.id.menu_item_clone_playlist)
+        menuFragment(info(listOf(song(0)), null)).onOptionsItemSelected(menu)
+        drain()
+        val dialog = (destination() as PlaylistCreationDialog).requireDialog() as AlertDialog
+        val other = requireNotNull(ProfileManager.createProfile(context, "Other"))
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        drain()
+
+        assertTrue(database.playlistDAO().getAllDirectForProfile(PROFILE).isEmpty())
+        assertTrue(database.playlistDAO().getAllDirectForProfile(other.id).isEmpty())
+    }
+
+    @Test
     fun nestedPlaylistOpensItsDestinationOnTheRootFragmentManager() {
         controller.close()
         owner.requireView().id = View.generateViewId()
@@ -313,6 +357,7 @@ class RemotePlaylistSaveControllerTest {
     private fun info(items: List<StreamInfoItem>, next: Page?, type: PlaylistInfo.PlaylistType? = PlaylistInfo.PlaylistType.NORMAL): PlaylistInfo = mock(PlaylistInfo::class.java).also {
         `when`(it.serviceId).thenReturn(0)
         `when`(it.url).thenReturn(SOURCE_URL)
+        `when`(it.name).thenReturn("Source playlist")
         `when`(it.playlistType).thenReturn(type)
         `when`(it.relatedItems).thenReturn(items)
         `when`(it.nextPage).thenReturn(next)

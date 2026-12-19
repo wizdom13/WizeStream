@@ -4,14 +4,22 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <item
+        android:id="@id/action_incognito"
+        android:orderInCategory="0"
+        android:title="@string/incognito_start"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_item_share"
         android:icon="@drawable/ic_share"
+        android:orderInCategory="1"
         android:title="@string/share"
         app:showAsAction="ifRoom" />
 
     <item
         android:id="@+id/menu_item_search_content"
         android:icon="@drawable/ic_search"
+        android:orderInCategory="2"
         android:title="@string/search"
         app:actionViewClass="androidx.appcompat.widget.SearchView"
         app:showAsAction="always|collapseActionView"
@@ -19,47 +27,68 @@
 
     <item
         android:id="@+id/menu_item_bookmark"
-        android:icon="@drawable/ic_playlist_add"
+        android:icon="@drawable/ic_bookmark_outline"
+        android:orderInCategory="3"
         android:title="@string/bookmark_playlist"
-        android:visible="true"
-        app:showAsAction="ifRoom"
-        tools:visible="true" />
-
-    <item
-        android:id="@+id/action_settings"
-        android:orderInCategory="1"
-        android:title="@string/settings"
-        app:showAsAction="never" />
+        app:showAsAction="always"
+        tools:ignore="AlwaysShowAction" />
 
     <item
         android:id="@+id/menu_item_openInBrowser"
-        android:orderInCategory="2"
+        android:orderInCategory="20"
         android:title="@string/open_in_browser"
         app:showAsAction="never" />
 
     <item
+        android:id="@id/action_recover_queue"
+        android:orderInCategory="30"
+        android:title="@string/queue_recovery_title"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_item_clone_playlist"
+        android:orderInCategory="40"
+        android:title="@string/clone_playlist"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_item_append_playlist"
-        android:orderInCategory="3"
+        android:orderInCategory="50"
         android:title="@string/add_to_playlist"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_item_download_playlist"
         android:icon="@drawable/ic_file_download"
-        android:orderInCategory="4"
+        android:orderInCategory="60"
         android:title="@string/download_playlist"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_item_learning_content"
-        android:orderInCategory="5"
+        android:orderInCategory="61"
         android:title="@string/learning_mark_content"
         android:visible="false"
         app:showAsAction="never" />
-    <item android:id="@+id/menu_item_learning_review"
-        android:title="@string/learning_review_title" android:visible="false"
+
+    <item
+        android:id="@+id/menu_item_learning_review"
+        android:orderInCategory="62"
+        android:title="@string/learning_review_title"
+        android:visible="false"
         app:showAsAction="never" />
-    <item android:id="@+id/menu_item_learning_notes"
+
+    <item
+        android:id="@+id/menu_item_learning_notes"
+        android:orderInCategory="63"
         android:title="@string/learning_playlist_notes"
-        android:visible="false" app:showAsAction="never" />
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_settings"
+        android:orderInCategory="70"
+        android:title="@string/settings"
+        app:showAsAction="never" />
 </menu>
