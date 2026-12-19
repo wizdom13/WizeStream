@@ -85,6 +85,19 @@ class FeedQuickFilterControlsTest {
     }
 
     @Test
+    fun filtersRemainInteractiveWhenBoundDuringRefresh() {
+        val binding = binding()
+        binding.refreshProgressContainer.isVisible = true
+        val state = FeedQuickFilterState(preferences, profile, -1)
+        var changes = 0
+        FeedQuickFilterControls.bind(binding, state) { changes++ }
+        assertTrue(binding.listControls.root.isVisible)
+        binding.listControls.historyQuickFiltersEnabled.performClick()
+        assertEquals(1, changes)
+        assertTrue(binding.refreshProgressContainer.isVisible)
+    }
+
+    @Test
     fun refreshRestoresTheChosenPresentationWithoutReenablingBypassedFilters() {
         for (collapsed in listOf(false, true)) {
             val binding = binding()
@@ -97,8 +110,10 @@ class FeedQuickFilterControlsTest {
 
             binding.refreshProgressContainer.isVisible = true
             FeedQuickFilterControls.update(binding, state)
-            assertFalse(binding.listControls.root.isVisible)
-            assertFalse(binding.listControls.streamFilterChips.root.isVisible)
+            assertTrue(binding.listControls.root.isVisible)
+            assertEquals(!collapsed, binding.listControls.streamFilterChips.root.isVisible)
+            assertTrue(binding.listControls.streamFilterChips.filterDownloaded.isChecked)
+            assertFalse(binding.listControls.streamFilterChips.filterDownloaded.isEnabled)
             binding.refreshProgressContainer.isVisible = false
             FeedQuickFilterControls.update(binding, state)
 

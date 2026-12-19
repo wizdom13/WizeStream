@@ -111,88 +111,94 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:minHeight="48dp"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <LinearLayout
-                    android:id="@+id/refresh_progress_container"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:visibility="gone"
-                    android:orientation="vertical"
-                    tools:visibility="visible">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:id="@+id/refresh_progress_container"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:visibility="gone"
+                        android:orientation="vertical"
+                        tools:visibility="visible">
 
-                        <org.schabi.newpipe.views.NewPipeTextView
-                            android:id="@+id/loading_progress_text"
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            tools:text="38 / 100" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <org.schabi.newpipe.views.NewPipeTextView
-                            android:id="@+id/loading_channel_text"
-                            android:layout_width="0dp"
+                            <org.schabi.newpipe.views.NewPipeTextView
+                                android:id="@+id/loading_progress_text"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                tools:text="38 / 100" />
+
+                            <org.schabi.newpipe.views.NewPipeTextView
+                                android:id="@+id/loading_channel_text"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:gravity="end"
+                                android:maxLines="1"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                tools:text="Example Human" />
+                        </LinearLayout>
+
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/feed_refresh_progress_bar"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:gravity="end"
-                            android:maxLines="1"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            tools:text="Example Human" />
+                            android:layout_gravity="center_vertical"
+                            android:accessibilityLiveRegion="polite"
+                            android:indeterminate="false"
+                            android:max="1"
+                            android:progress="0"
+                            app:indicatorColor="?attr/colorPrimary"
+                            app:trackColor="?attr/colorSurfaceVariant"
+                            app:trackCornerRadius="2dp"
+                            app:trackThickness="4dp" />
+
+                        <org.schabi.newpipe.local.feed.ExpressiveRefreshIndicator
+                            android:id="@+id/feed_refresh_indeterminate_progress_bar"
+                            android:layout_width="30dp"
+                            android:layout_height="26dp"
+                            android:layout_gravity="center_horizontal"
+                            android:accessibilityLiveRegion="polite"
+                            android:visibility="gone" />
                     </LinearLayout>
 
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/feed_refresh_progress_bar"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_vertical"
-                        android:accessibilityLiveRegion="polite"
-                        android:indeterminate="false"
-                        android:max="1"
-                        android:progress="0"
-                        app:indicatorColor="?attr/colorPrimary"
-                        app:trackColor="?attr/colorSurfaceVariant"
-                        app:trackCornerRadius="2dp"
-                        app:trackThickness="4dp" />
-
-                    <org.schabi.newpipe.local.feed.ExpressiveRefreshIndicator
-                        android:id="@+id/feed_refresh_indeterminate_progress_bar"
-                        android:layout_width="30dp"
-                        android:layout_height="26dp"
-                        android:layout_gravity="center_horizontal"
-                        android:accessibilityLiveRegion="polite"
-                        android:visibility="gone" />
+                    <ImageButton
+                        android:id="@+id/cancel_refresh_button"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/cancel_refresh"
+                        android:padding="14dp"
+                        android:src="@drawable/ic_close"
+                        android:visibility="gone"
+                        app:tint="?attr/colorOnSurfaceVariant"
+                        tools:visibility="visible" />
                 </LinearLayout>
 
                 <include
                     android:id="@+id/list_controls"
                     layout="@layout/list_controls_header"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <ImageButton
-                    android:id="@+id/cancel_refresh_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/cancel_refresh"
-                    android:padding="14dp"
-                    android:src="@drawable/ic_close"
-                    android:visibility="gone"
-                    app:tint="?attr/colorOnSurfaceVariant"
-                    tools:visibility="visible" />
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>

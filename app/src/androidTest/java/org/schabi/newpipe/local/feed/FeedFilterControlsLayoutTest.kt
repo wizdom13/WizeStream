@@ -94,7 +94,7 @@ class FeedFilterControlsLayoutTest {
     }
 
     @Test
-    fun refreshProgressUsesACompactRowAndFiltersRestoreTheirHeight() {
+    fun refreshProgressAndFiltersOccupySeparateRows() {
         instrumentation.runOnMainSync {
             cases().forEach { case ->
                 val fixture = createFeed(case)
@@ -117,13 +117,14 @@ class FeedFilterControlsLayoutTest {
                 assertContained(binding.feedHeader, binding.feedControlsRow)
                 assertTextFits(binding.loadingProgressText)
                 assertTextFits(binding.loadingChannelText)
-                assertTrue("The refresh row must keep its 48dp target", binding.feedControlsRow.height >= dp(binding.root.context, 48))
-                assertTrue("Refresh must release the space used by the two filter rows", binding.feedControlsRow.height < filtersHeight)
-                assertEquals(
-                    "Refresh should only reserve space for its visible controls",
-                    maxOf(dp(binding.root.context, 48), binding.refreshProgressContainer.height, binding.cancelRefreshButton.height),
-                    binding.feedControlsRow.height
-                )
+                assertFilterRowsFit(fixture)
+                val cancel = bounds(binding.feedControlsRow, binding.cancelRefreshButton)
+                val progress = bounds(binding.feedControlsRow, binding.refreshProgressContainer)
+                val filters = bounds(binding.feedControlsRow, binding.listControls.root)
+                assertTrue(cancel.height() >= dp(binding.root.context, 48))
+                assertTrue(progress.bottom <= filters.top && cancel.bottom <= filters.top)
+                assertEquals(filtersHeight, filters.height())
+                assertTrue(binding.feedControlsRow.height >= filtersHeight + cancel.height())
 
                 binding.refreshProgressContainer.visibility = View.GONE
                 binding.cancelRefreshButton.visibility = View.GONE
@@ -157,7 +158,9 @@ class FeedFilterControlsLayoutTest {
                 binding.cancelRefreshButton.visibility = View.VISIBLE
                 FeedQuickFilterControls.update(binding, fixture.state)
                 measure(fixture)
-                assertEquals(View.GONE, binding.listControls.root.visibility)
+                assertEquals(View.VISIBLE, binding.listControls.root.visibility)
+                assertEquals(View.GONE, binding.listControls.streamFilterChips.root.visibility)
+                assertFilterHeaderFits(fixture)
                 binding.refreshProgressContainer.visibility = View.GONE
                 binding.cancelRefreshButton.visibility = View.GONE
                 FeedQuickFilterControls.update(binding, fixture.state)
