@@ -8,8 +8,10 @@ import android.view.View.OnTouchListener
 import android.widget.ProgressBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.isVisible
 import androidx.preference.PreferenceManager
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.round
@@ -79,6 +81,18 @@ class MainPlayerGestureListener(
             ) {
                 super.onTouch(v, event)
                 isDelegatingToBottomSheet = false
+                // If Material captured the drag we get CANCEL. A scrolled sibling can
+                // prevent capture, leaving the original video touch target with UP.
+                if (event.actionMasked == MotionEvent.ACTION_UP &&
+                    shouldDelegateDownwardSwipeToBottomSheet(
+                        playerUi.isFullscreen,
+                        isSwipeDownToMiniplayerEnabled(),
+                        event.x - initialTouchX,
+                        event.y - initialTouchY
+                    )
+                ) {
+                    collapseUnclaimedPlayerSwipe(v)
+                }
             }
             v.parent?.requestDisallowInterceptTouchEvent(false)
             return false
@@ -678,6 +692,21 @@ class MainPlayerGestureListener(
                 verticalMovement / pixelsPerStep * sanitizedStep
             return (round(rawSpeed / sanitizedStep) * sanitizedStep)
                 .coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
+        }
+
+        internal fun collapseUnclaimedPlayerSwipe(video: View) {
+            var current: View? = video
+            while (current != null) {
+                val params = current.layoutParams as? CoordinatorLayout.LayoutParams
+                val sheet = params?.behavior as? CustomBottomSheetBehavior
+                if (sheet != null) {
+                    if (sheet.isDraggable && sheet.state == BottomSheetBehavior.STATE_EXPANDED) {
+                        sheet.state = BottomSheetBehavior.STATE_COLLAPSED
+                    }
+                    return
+                }
+                current = current.parent as? View
+            }
         }
 
         @JvmStatic
