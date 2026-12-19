@@ -51,7 +51,7 @@ public class FeedRefreshControlsTest {
     }
 
     @Test
-    public void progressFiltersAndCancelShareOneCompactHeaderRow() throws Exception {
+    public void progressAndCancelShareARowAboveFullWidthFilters() throws Exception {
         final Document document = parseLayout();
         final Element controlsRow = findByAndroidId(
                 document, "@+id/feed_controls_row");
@@ -71,7 +71,7 @@ public class FeedRefreshControlsTest {
 
         assertNotNull(controlsRow);
         assertEquals("LinearLayout", controlsRow.getTagName());
-        assertEquals("horizontal",
+        assertEquals("vertical",
                 controlsRow.getAttributeNS(ANDROID_NAMESPACE, "orientation"));
 
         assertNotNull(progressContainer);
@@ -114,9 +114,9 @@ public class FeedRefreshControlsTest {
         assertEquals("include", filterPanel.getTagName());
         assertEquals("@layout/list_controls_header", filterPanel.getAttribute("layout"));
         assertEquals("@layout/list_stream_filter_chips", filters.getAttribute("layout"));
-        assertEquals("0dp",
+        assertEquals("match_parent",
                 filterPanel.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
-        assertEquals("1",
+        assertEquals("",
                 filterPanel.getAttributeNS(ANDROID_NAMESPACE, "layout_weight"));
 
         assertNotNull(cancel);
@@ -132,10 +132,16 @@ public class FeedRefreshControlsTest {
         assertEquals("@drawable/ic_close",
                 cancel.getAttributeNS(ANDROID_NAMESPACE, "src"));
 
-        assertTrue(progressContainer.getParentNode() == controlsRow);
+        final Element refreshRow = (Element) progressContainer.getParentNode();
+        assertEquals("LinearLayout", refreshRow.getTagName());
+        assertEquals("horizontal", refreshRow.getAttributeNS(ANDROID_NAMESPACE, "orientation"));
+        assertEquals("match_parent", refreshRow.getAttributeNS(ANDROID_NAMESPACE, "layout_width"));
+        assertTrue(refreshRow.getParentNode() == controlsRow);
+        assertTrue((refreshRow.compareDocumentPosition(filterPanel)
+                & org.w3c.dom.Node.DOCUMENT_POSITION_FOLLOWING) != 0);
         assertTrue(filters.getParentNode() == sharedHeader.getDocumentElement());
         assertTrue(filterPanel.getParentNode() == controlsRow);
-        assertTrue(cancel.getParentNode() == controlsRow);
+        assertTrue(cancel.getParentNode() == refreshRow);
     }
 
     @Test
