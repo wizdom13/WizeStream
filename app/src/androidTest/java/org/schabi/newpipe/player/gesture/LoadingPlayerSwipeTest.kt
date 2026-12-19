@@ -13,6 +13,38 @@ import org.schabi.newpipe.about.AboutActivity
 
 class LoadingPlayerSwipeTest {
     @Test
+    fun unclaimedVideoSwipeCollapsesOnlyAnEnabledPlayerSheet() {
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val video = View(activity)
+                val details = androidx.core.widget.NestedScrollView(activity).apply {
+                    addView(View(activity).apply { minimumHeight = 2000 }, FrameLayout.LayoutParams(300, 2000))
+                    measure(View.MeasureSpec.EXACTLY or 300, View.MeasureSpec.EXACTLY or 600)
+                    layout(0, 0, 300, 600)
+                    scrollTo(0, 350)
+                }
+                val playerBehavior = CustomBottomSheetBehavior(activity, null).apply {
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                    isDraggable = false
+                }
+                val sheet = FrameLayout(activity).apply {
+                    layoutParams = CoordinatorLayout.LayoutParams(-1, -1).apply { this.behavior = playerBehavior }
+                    addView(details)
+                    addView(video)
+                }
+                assertEquals(350, details.scrollY)
+                MainPlayerGestureListener.collapseUnclaimedPlayerSwipe(video)
+                assertEquals(BottomSheetBehavior.STATE_EXPANDED, playerBehavior.state)
+                playerBehavior.isDraggable = true
+                MainPlayerGestureListener.collapseUnclaimedPlayerSwipe(video)
+                assertEquals(BottomSheetBehavior.STATE_COLLAPSED, playerBehavior.state)
+                assertEquals(350, details.scrollY)
+                assertEquals(sheet, video.parent)
+            }
+        }
+    }
+
+    @Test
     fun loadingContentAllowsDragAndLoadedContentKeepsItsTouchEvents() {
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
