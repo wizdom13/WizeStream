@@ -5,7 +5,6 @@ import static org.schabi.newpipe.util.Localization.getAppLocale;
 
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -18,7 +17,6 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
-import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.image.ExtractorImageCompat;
 
 import java.util.List;
@@ -87,12 +85,7 @@ public class DescriptionFragment extends BaseDescriptionFragment {
     @Override
     protected void setupMetadata(final LayoutInflater inflater,
                                  final LinearLayout layout) {
-        if (streamInfo != null && streamInfo.getUploadDate() != null) {
-            binding.detailUploadDateView.setText(Localization
-                    .localizeUploadDate(activity, streamInfo.getUploadDate().offsetDateTime()));
-        } else {
-            binding.detailUploadDateView.setVisibility(View.GONE);
-        }
+        DescriptionDate.bind(binding.detailUploadDateView, streamInfo);
 
         if (streamInfo == null) {
             return;

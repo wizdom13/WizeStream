@@ -188,8 +188,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 getTextFromObject(getVideoPrimaryInfoRenderer().getObject("dateText"));
 
         if (videoPrimaryInfoRendererDateText != null) {
-            if (videoPrimaryInfoRendererDateText.startsWith("Premiered")) {
-                final String time = videoPrimaryInfoRendererDateText.substring(13);
+            if (videoPrimaryInfoRendererDateText.startsWith("Premiered ")) {
+                final String time = videoPrimaryInfoRendererDateText.substring("Premiered ".length()).replaceFirst("^on ", "");
 
                 try { // Premiered 20 hours ago
                     final TimeAgoParser timeAgoParser = TimeAgoPatternsManager.getTimeAgoParserFor(
@@ -221,7 +221,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                         DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH));
                 return DateTimeFormatter.ISO_LOCAL_DATE.format(localDate);
             } catch (final Exception e) {
-                throw new ParsingException("Could not get upload date", e);
+                // Preserve localized watch-next text when it cannot be normalized.
+                return videoPrimaryInfoRendererDateText;
             }
         }
 
