@@ -27,6 +27,7 @@ class LibreTubeExportFragment : Fragment() {
     private var pendingProfile: String? = null
     private var ticket = -1L
     private var includeHistory = false
+    private var includeNotifications = false
     private var includePositions = false
     private val picker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val profile = pendingProfile
@@ -39,6 +40,7 @@ class LibreTubeExportFragment : Fragment() {
         outState.putString("profile", pendingProfile)
         outState.putLong("session", ticket)
         outState.putBoolean("history", includeHistory)
+        outState.putBoolean("notifications", includeNotifications)
         outState.putBoolean("positions", includePositions)
     }
 
@@ -46,6 +48,7 @@ class LibreTubeExportFragment : Fragment() {
         super.onCreate(savedInstanceState)
         pendingProfile = savedInstanceState?.getString("profile")
         includeHistory = savedInstanceState?.getBoolean("history") == true
+        includeNotifications = savedInstanceState?.getBoolean("notifications") == true
         includePositions = savedInstanceState?.getBoolean("positions") == true
         ticket = savedInstanceState?.getLong("session", -1L) ?: -1L
     }
@@ -75,6 +78,9 @@ class LibreTubeExportFragment : Fragment() {
             id = R.id.libretube_positions_option
             setText(R.string.libretube_export_positions)
         }
+        val notifications = MaterialCheckBox(context).apply {
+            setText(R.string.libretube_export_notifications)
+        }
         val button = MaterialButton(context).apply {
             id = R.id.libretube_export_button
             text = getString(R.string.libretube_export_profile, profile.name)
@@ -88,6 +94,7 @@ class LibreTubeExportFragment : Fragment() {
                     status.text = ""
                     includeHistory = history.isChecked
                     includePositions = positions.isChecked
+                    includeNotifications = notifications.isChecked
                     pendingProfile = profile.id
                     picker.launch("WizeStream-LibreTube.json")
                 }
@@ -96,6 +103,7 @@ class LibreTubeExportFragment : Fragment() {
         body.addView(summary)
         body.addView(history)
         body.addView(positions)
+        body.addView(notifications)
         body.addView(notice)
         body.addView(button)
         body.addView(status)
@@ -119,7 +127,7 @@ class LibreTubeExportFragment : Fragment() {
                     checkSession()
                     val exporter = LibreTubeExporter(NewPipeDatabase.getInstance(context), profile, ::checkSession)
                     requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use {
-                        exporter.write(it, includeHistory, includePositions)
+                        exporter.write(it, includeHistory, includePositions, includeNotifications)
                     }
                 }
                 status.setText(R.string.libretube_export_saved)

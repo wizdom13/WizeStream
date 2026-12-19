@@ -19,6 +19,24 @@ class LibreTubeImporterTest {
     private val first = LibreTubeVideo("abcdefghijk", "First")
     private val second = LibreTubeVideo("lmnopqrstuv", "Second")
     private val channel = LibreTubeChannel("UCabcdefghijklmnopqrstuv", "Channel")
+
+    @Test
+    fun notificationsRoundTripOnlyForNewExplicitSubscriptions() {
+        withDatabase { db ->
+            val muted = LibreTubeChannel("UCabcdefghijklmnopqrstuw", "Muted")
+            val data = backup().copy(subscriptions = listOf(channel, muted), ignoredChannels = setOf(muted.id))
+            val categories = setOf(LibreTubeCategory.SUBSCRIPTIONS)
+            LibreTubeImporter(db, profile).import(data, categories, 1700000000000)
+            val output = StringWriter()
+            LibreTubeExporter(db, profile) {}.write(output, includeNotifications = true)
+            val parsed = LibreTubeBackupParser.parse(output.toString())
+            assertEquals(setOf(muted.id), parsed.ignoredChannels)
+            LibreTubeImporter(db, profile).import(parsed.copy(ignoredChannels = emptySet()), categories, 1700000000001)
+            assertEquals(0, db.subscriptionDAO().getSubscriptionDirectForProfile(profile, 0, muted.url)?.notificationMode)
+            assertEquals(1, db.subscriptionDAO().getSubscriptionDirectForProfile(profile, 0, channel.url)?.notificationMode)
+        }
+    }
+
     private fun backup() = LibreTubeBackup(
         listOf(channel),
         listOf(LibreTubeGroup("Science", listOf(channel.id), 0)),

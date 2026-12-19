@@ -11,6 +11,7 @@ import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
+import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
@@ -48,6 +49,7 @@ internal class LibreTubeImporter(
             if (LibreTubeCategory.SUBSCRIPTIONS in selected) {
                 val ids = mutableMapOf<String, Long>()
                 // Group-only exports still identify their subscribed channels.
+                val subscribed = data.subscriptions.mapTo(hashSetOf()) { it.id }
                 val channels = (data.subscriptions + data.groups.flatMap { group -> group.channels.map { LibreTubeChannel(it, it) } }).distinctBy { it.id }
                 for (channel in channels) {
                     checkActive()
@@ -58,6 +60,9 @@ internal class LibreTubeImporter(
                         continue
                     }
                     val entity = SubscriptionEntity(serviceId = 0, url = channel.url, name = channel.name, profileId = profileId)
+                    if (channel.id in subscribed && data.ignoredChannels?.contains(channel.id) == false) {
+                        entity.notificationMode = NotificationMode.ENABLED
+                    }
                     entity.uid = database.subscriptionDAO().insert(entity)
                     recordSubscription(entity)
                     ids[channel.id] = entity.uid
