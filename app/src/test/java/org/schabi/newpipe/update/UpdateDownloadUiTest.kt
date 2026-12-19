@@ -35,6 +35,15 @@ import org.schabi.newpipe.settings.UpdateSettingsFragment
 @Config(sdk = [28])
 class UpdateDownloadUiTest {
     @Test
+    fun directApkWarningIdentifiesStoreChecksBeforeDownload() {
+        val context = RuntimeEnvironment.getApplication()
+        val warning = context.getString(R.string.app_update_store_source_warning)
+        assertTrue(warning.contains("F-Droid"))
+        assertTrue(warning.contains("GitHub"))
+        assertTrue(context.getString(R.string.app_update_check_setting_description).contains("F-Droid"))
+    }
+
+    @Test
     fun cancelButtonAndDialogCancellationBothCancelTheWork() {
         listOf(false, true).forEach { cancelButton ->
             withDownload { manager, workId, _ ->
