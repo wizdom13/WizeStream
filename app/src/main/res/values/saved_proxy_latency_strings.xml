@@ -5,7 +5,11 @@
     <string name="saved_proxy_latency_ms">%1$d ms (TCP)</string>
     <string name="saved_proxy_latency_unavailable">Connection unavailable</string>
     <string name="active_proxy_test_title">Test active proxy connection</string>
-    <string name="active_proxy_test_summary">Check TCP latency to the active proxy endpoint only. No credentials or media requests are sent; this does not test proxy authentication or streaming.</string>
+    <string name="active_proxy_test_summary">Test HTTP proxy TCP latency or ask the active SOCKS5 proxy to connect to github.com on port 443. No credentials, web requests or media are sent.</string>
+    <string name="active_socks_connected">SOCKS5 connected in %1$d ms, including negotiation and the destination connection.</string>
+    <string name="active_socks_auth">SOCKS5 requires authentication. The test stopped before sending credentials.</string>
+    <string name="active_socks_rejected">The SOCKS5 proxy rejected the negotiation or destination connection.</string>
+    <string name="active_socks_invalid">The endpoint did not return a valid SOCKS5 reply.</string>
     <string name="active_proxy_not_configured">No valid active proxy is configured.</string>
     <string name="active_proxy_socks_require_vpn">The active SOCKS5 proxy cannot be bound to WizeStream’s Require VPN route. No test connection was made. Use an HTTP proxy with this setting, or use Android’s Always-on VPN and Block connections without VPN for system-level enforcement before using SOCKS5 with the app’s Require VPN setting off.</string>
 </resources>

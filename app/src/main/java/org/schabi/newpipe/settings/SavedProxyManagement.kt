@@ -19,6 +19,7 @@ import org.schabi.newpipe.network.SavedProxyActivation
 import org.schabi.newpipe.network.SavedProxyEndpoint
 import org.schabi.newpipe.network.SavedProxyEndpointStore
 import org.schabi.newpipe.network.SavedProxyLatency
+import org.schabi.newpipe.network.SocksConnectionProbe
 
 internal object SavedProxyManagement {
     @JvmStatic
@@ -183,6 +184,14 @@ internal object SavedProxyManagement {
 
     private fun latencyLabel(context: android.content.Context, result: SavedProxyLatency.Result): String = when (result) {
         is SavedProxyLatency.Result.Connected -> context.getString(R.string.saved_proxy_latency_ms, result.millis)
+
+        is SavedProxyLatency.Result.Socks -> when (result.outcome) {
+            SocksConnectionProbe.Outcome.CONNECTED -> context.getString(R.string.active_socks_connected, result.millis)
+            SocksConnectionProbe.Outcome.AUTH_REQUIRED -> context.getString(R.string.active_socks_auth)
+            SocksConnectionProbe.Outcome.REJECTED -> context.getString(R.string.active_socks_rejected)
+            SocksConnectionProbe.Outcome.INVALID_REPLY -> context.getString(R.string.active_socks_invalid)
+        }
+
         SavedProxyLatency.Result.Unavailable -> context.getString(R.string.saved_proxy_latency_unavailable)
     }
 
