@@ -9,6 +9,7 @@ import com.grack.nanojson.JsonParser
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,6 +32,9 @@ import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeLockupStr
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.feed.service.FeedFetchMode
+import org.schabi.newpipe.local.feed.service.FeedFetchPolicy
+import org.schabi.newpipe.local.feed.service.ScheduledLiveFeedSupplement
 import org.schabi.newpipe.util.UpcomingStreamCountdown
 
 /** Captured provider metadata passes through extraction, real Room storage and the list label. */
@@ -82,6 +86,36 @@ class ScheduledStreamFeedTest {
                 ?.lowercase(Locale.ROOT)
         )
         assertNull(UpcomingStreamCountdown.label(context, restored, OffsetDateTime.parse("2025-08-14T14:00:00Z").toInstant().toEpochMilli()))
+    }
+
+    @Test
+    fun russianLiveCardKeepsItsScheduleOnTheChannelAndThroughBothFeedRefreshPaths() {
+        val card = javaClass.getResourceAsStream("/youtube/scheduled-streams/russian-live-lockup.json")!!.use {
+            JsonParser.`object`().from(it)
+        }
+        val parser = TimeAgoPatternsManager.getTimeAgoParserFor(Localization("ru", "RU"))
+        val item = StreamInfoItemsCollector(0).apply { commit(YoutubeLockupStreamInfoItemExtractor(card, parser)) }.items.single()
+        val start = OffsetDateTime.parse("2026-12-19T01:05:00Z")
+        val now = start.minusHours(1)
+        val nowMillis = now.toInstant().toEpochMilli()
+        assertEquals(true, item.upcomingStatus)
+        assertEquals(start, item.uploadDate?.offsetDateTime())
+        val channelLabel = UpcomingStreamCountdown.label(context, item, nowMillis)
+        assertNotNull(channelLabel)
+
+        val livePage = listOf(item)
+        assertEquals(livePage, ScheduledLiveFeedSupplement.merge(emptyList(), livePage))
+        val sparseCopy = StreamInfoItem(item.serviceId, item.url, item.name, StreamType.VIDEO_STREAM).apply {
+            uploadDate = DateWrapper(now.minusDays(1))
+        }
+        val fullRefresh = FeedFetchPolicy(FeedFetchMode.TODAY, now, ZoneOffset.UTC).select(listOf(sparseCopy, item))
+        assertEquals(livePage, fullRefresh)
+
+        save(fullRefresh.single())
+        val restored = visible(true).single().stream.toStreamInfoItem()
+        assertEquals(start, restored.uploadDate?.offsetDateTime())
+        assertEquals(channelLabel, UpcomingStreamCountdown.label(context, restored, nowMillis))
+        assertEquals(emptyList<Any>(), visible(false))
     }
 
     @Test
