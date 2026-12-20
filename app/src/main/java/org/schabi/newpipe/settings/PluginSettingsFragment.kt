@@ -3,6 +3,7 @@
  */
 package org.schabi.newpipe.settings
 
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -193,6 +195,10 @@ class PluginSettingsFragment : BasePreferenceFragment() {
             screen.addPreference(info(getString(R.string.plugins_parent_access)))
             return
         }
+        populatePluginPreferences(screen, context)
+    }
+
+    private fun populatePluginPreferences(screen: PreferenceScreen, context: Context) {
         val installed = PluginManager.getInstalled(context)
         PluginManager.getStateError()?.let { error ->
             screen.addPreference(info(getString(R.string.plugin_state_failed, error)))
