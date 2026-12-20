@@ -83,7 +83,14 @@ These areas are sensitive and require dedicated QA.
 
 ## Pull request rules
 
-Please keep pull requests focused.
+Use public issues and discussions to propose changes, report bugs and share reproductions.
+Maintainers review changes through private pull requests. WizeStream remains open source.
+The reviewed source is published on the public `pipe` branch, where releases and nightly builds run.
+
+Keep each internal pull request to one commit based on the current `pipe` tip. Wait for all
+applicable checks and maintainer approval, then squash with a title only. Verify publication
+before merging the next change. If publication fails, reconcile the two branches without
+rewriting history and rerun the publication workflow.
 
 A good pull request should:
 

@@ -266,6 +266,10 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
     @Override
     public void onSharedPreferenceChanged(final SharedPreferences sharedPreferences,
                                           final String key) {
+        // A preference notification queued before unregistration can arrive after detach.
+        if (getContext() == null) {
+            return;
+        }
         if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(requireContext(), key)) {
             updateFlags |= LIST_MODE_UPDATE_FLAG;
         }

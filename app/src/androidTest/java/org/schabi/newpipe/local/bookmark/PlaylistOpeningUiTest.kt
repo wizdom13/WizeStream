@@ -168,10 +168,35 @@ class PlaylistOpeningUiTest {
             chooseFilter("Music")
             assertState(scenario, first, "music", "Music", listOf(firstRows[1]))
             onActivity(scenario) { it.supportFragmentManager.popBackStackImmediate() }
+            // The restored view can show its rows before onResume remembers its category.
+            awaitCondition({ "Restored bookmarks did not resume" }) {
+                var resumed = false
+                onActivity(scenario) { resumed = current(it).isResumed }
+                resumed
+            }
             assertState(scenario, first, "courses", "Courses", listOf(firstRows[0]))
             assertEquals("courses", PlaylistOpeningPreferences.getLastCategory(context, first))
             reopen(scenario)
             assertState(scenario, first, PlaylistCategories.ALL, R.string.playlist_categories_all, firstRows)
+        }
+    }
+
+    @Test
+    fun queuedCategoryChangeAfterDetachIsIgnored() {
+        withBookmarks { scenario ->
+            lateinit var previous: BookmarkFragment
+            onActivity(scenario) { previous = current(it) }
+            reopen(scenario)
+            awaitCondition({ "Previous bookmarks did not detach" }) {
+                var detached = false
+                onActivity(scenario) { detached = previous.context == null }
+                detached
+            }
+            onActivity(scenario) {
+                val selection = previous.selectedCategory
+                previous.onSharedPreferenceChanged(preferences, PlaylistCategories.preferenceKey(first))
+                assertEquals(selection, previous.selectedCategory)
+            }
         }
     }
 

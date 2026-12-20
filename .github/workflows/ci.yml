@@ -47,22 +47,7 @@ on:
       - youtube-native-provider-tags
       - vimeo-mediaccc-native-tags
       - thumbnail-incognito-ownership
-    paths-ignore:
-      - 'README.md'
-      # Keep the changelog and other existing docs covered by CI.
-      - 'docs/android10-detail-rendering.md'
-      - 'docs/imports/**'
-      - 'docs/invidious-media-servers.md'
-      - 'docs/launcher-icons.md'
-      - 'docs/progressive-subscription-refresh.md'
-      - 'docs/themes/**'
-      - 'docs/tubebeam.md'
-      - 'docs/yt-fifo.md'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**/*.md'
-      - '.github/FUNDING.yml'
-      - '.github/ISSUE_TEMPLATE/**'
+    # Every private PR needs a successful CI run before publication.
   push:
     branches:
       - dev
@@ -130,11 +115,23 @@ jobs:
       - name: Test build validation scripts
         run: python3 -B -m unittest discover -s scripts/tests -p 'test_*.py' -v
 
-      - name: Build debug APK and run JVM tests
+      - name: Build debug APK and plugin SDK
         run: >-
-          ./gradlew assembleDebug lintDebug testDebugUnitTest :app:pluginSdkJar --stacktrace -DskipFormatKtlint
-          --max-workers=2
+          ./gradlew assembleDebug :app:pluginSdkJar --stacktrace -DskipFormatKtlint
+          --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
           '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
+      - name: Run debug lint
+        run: >-
+          ./gradlew lintDebug --stacktrace -DskipFormatKtlint
+          --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
+      - name: Run JVM tests
+        run: >-
+          ./gradlew testDebugUnitTest --stacktrace -DskipFormatKtlint
+          --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process
+          '-Dorg.gradle.jvmargs=-Xmx3072M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
 
       - name: Verify generated Room schemas match the checked-out commit
         run: python3 scripts/check-room-schemas.py
@@ -143,6 +140,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: room-schemas
           path: app/schemas/**
           if-no-files-found: ignore
@@ -151,6 +149,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: failure()
         with:
+          retention-days: 1
           name: lint-report
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
@@ -174,6 +173,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: wizestream-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
@@ -186,18 +186,21 @@ jobs:
       - name: Upload plugin SDK
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: wizestream-plugin-sdk
           path: app/build/outputs/plugin-sdk/wizestream-plugin-api.jar
 
       - name: Upload native plugin test package
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: native-plugin-test-package
           path: plugin-template/build/repo/*
 
       - name: Upload generic plugin test packages
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: generic-plugin-test-packages
           path: app/build/generated/plugin-test-assets/*
           if-no-files-found: error
@@ -206,7 +209,7 @@ jobs:
     needs: build-and-test-jvm
     runs-on: ubuntu-24.04
     # API 35 runs the full suite; retain a bounded extra budget for setup and reports.
-    timeout-minutes: ${{ matrix.api-level == 35 && 40 || 30 }}
+    timeout-minutes: ${{ github.event.repository.private && 70 || matrix.api-level == 35 && 40 || 30 }}
     strategy:
       # Keep platform failures from cancelling coverage on the other Android versions.
       fail-fast: false
@@ -215,12 +218,16 @@ jobs:
           - api-level: 23
             target: default
             arch: x86
+            ram-size: 2048M
+            avd-cache-version: v2-2gb
             # Keep all tests while bounding accumulation in Android 6's 256 MB process.
             artifact-suffix: -shard-0
             test-options: -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0
           - api-level: 23
             target: default
             arch: x86
+            ram-size: 2048M
+            avd-cache-version: v2-2gb
             artifact-suffix: -shard-1
             test-options: -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1
           - api-level: 28
@@ -263,6 +270,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Free disk space for Android emulator images
+        if: github.event.repository.private && runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          sudo rm -rf -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+
       - uses: actions/checkout@v6
 
       - name: Set up JDK
@@ -303,6 +317,14 @@ jobs:
         with:
           name: generic-plugin-test-packages
           path: app/build/generated/plugin-test-assets
+
+      - name: Build instrumentation APKs before starting the emulator
+        if: github.event.repository.private
+        run: >-
+          ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace -DskipFormatKtlint
+          --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+          ${{ matrix.test-options }}
 
       - name: Cache Android emulator
         if: matrix.cold-boot != true
@@ -346,14 +368,24 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: player-layout-previews-api${{ matrix.api-level }}${{ matrix.artifact-suffix }}
           path: ${{ runner.temp }}/player-layout-previews/*.png
           if-no-files-found: ignore
+
+      - name: Show crash stack frames from the emulator log
+        if: failure()
+        run: |
+          log=app/build/reports/androidTests/connected/device-logcat.txt
+          if [[ -f "$log" ]]; then
+            grep -E ' E ACRA *: (ACRA caught a |[[:space:]]+at (org\.schabi\.newpipe|androidx\.fragment)\.)' "$log" | tail -80 || true
+          fi
 
       - name: Upload test report when tests fail
         uses: actions/upload-artifact@v7
         if: failure()
         with:
+          retention-days: 1
           name: android-test-report-api${{ matrix.api-level }}${{ matrix.artifact-suffix }}
           path: app/build/reports/androidTests/connected/**
 
@@ -361,6 +393,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: history-navigation-api${{ matrix.api-level }}${{ matrix.artifact-suffix }}
           path: app/build/reports/androidTests/connected/history-navigation/**
           if-no-files-found: ignore
@@ -369,6 +402,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: inline-playback-api${{ matrix.api-level }}${{ matrix.artifact-suffix }}
           path: app/build/reports/androidTests/connected/inline-playback/**
           if-no-files-found: ignore
@@ -376,7 +410,7 @@ jobs:
   test-plugin-compatibility:
     needs: build-and-test-jvm
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event.repository.private && 70 || 45 }}
     permissions:
       contents: read
     strategy:
@@ -389,6 +423,13 @@ jobs:
             ram-size: 3072M
             extra-emulator-options: -no-snapshot
     steps:
+      - name: Free disk space for Android emulator images
+        if: github.event.repository.private && runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          sudo rm -rf -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+
       - uses: actions/checkout@v6
 
       - name: Set up JDK
@@ -434,7 +475,7 @@ jobs:
           -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
           -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.PluginPackageCompatibilityTest
           -Pandroid.testInstrumentationRunnerArguments.requireNativePluginFixture=true
-          --stacktrace --info --max-workers=2
+          --stacktrace --info --max-workers=2 --no-daemon -Pkotlin.compiler.execution.strategy=in-process
           '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
 
       - name: Test generic plugin packages against the minified host
@@ -453,6 +494,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: plugin-compatibility-api${{ matrix.api-level }}
           path: |
             app/build/reports/androidTests/connected/**

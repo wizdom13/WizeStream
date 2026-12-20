@@ -229,6 +229,10 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     @Override
     public void onSharedPreferenceChanged(final SharedPreferences sharedPreferences,
                                           final String key) {
+        // A preference notification queued before unregistration can arrive after detach.
+        if (getContext() == null) {
+            return;
+        }
         super.onSharedPreferenceChanged(sharedPreferences, key);
         if (categoryProfileId != null && PlaylistOpeningPreferences.affectsCategories(
                 requireContext(), categoryProfileId, key)) {

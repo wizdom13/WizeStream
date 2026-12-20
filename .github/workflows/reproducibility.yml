@@ -96,5 +96,6 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: wizestream-reproducible-release
           path: ${{ runner.temp }}/reproducible-release/**
