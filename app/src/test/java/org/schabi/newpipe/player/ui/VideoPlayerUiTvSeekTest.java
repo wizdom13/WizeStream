@@ -39,6 +39,8 @@ public class VideoPlayerUiTvSeekTest {
         final VideoPlayerUi ui = mock(VideoPlayerUi.class, CALLS_REAL_METHODS);
         final PlayerBinding binding = mock(PlayerBinding.class);
         doReturn(mock(PlaybackDimmingLayout.class)).when(binding).getRoot();
+        setField(PlayerBinding.class, binding, "secondaryControls",
+                mock(ExpandedControlsScrollView.class));
         setField(PlayerUi.class, ui, "context", context);
         setField(PlayerUi.class, ui, "player", player);
         setField(VideoPlayerUi.class, ui, "binding", binding);
