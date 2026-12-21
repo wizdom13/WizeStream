@@ -4,6 +4,22 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.67.1 (`1067001`)
+
+### Home and library
+
+- Pull down to refresh For You using your local recommendations. The spinner stops when the refresh finishes or you leave the screen.
+- Keep unchanged Home navigation items in place when you return. Keep matching History pages visible and Quick filters available while subscriptions refresh.
+- Find bookmarked playlists separately from playlists you created. Bookmark a remote playlist or copy it into your library.
+- Transfer channel notification preferences with compatible LibreTube backups.
+
+### Playback and stability
+
+- Start a new selection from Android Auto even when the player is already open. Use the application context for player service checks so they do not retain a closed screen.
+- Keep expanded controls visible during touch and minimize the video with a downward swipe when no other gesture handles it.
+- Refresh rejected live audio segments earlier in Full mode and preserve query parameters in fallback YouTube URLs.
+- Identify SoundCloud Go+ tracks before playback and recognize more scheduled YouTube broadcasts in Russian.
+
 ## WizeStream 1.67.0 (`1067000`)
 
 ### Home, subscriptions and appearance

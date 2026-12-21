@@ -1,0 +1,1 @@
+Pull down to refresh For You, keep History visible during feed updates and switch tracks in Android Auto while the player is open. Home navigation stays steadier, bookmarked playlists are easier to find, and compatible LibreTube backups can carry channel notification preferences.
