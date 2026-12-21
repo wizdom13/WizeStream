@@ -362,7 +362,11 @@ jobs:
           pre-emulator-launch-script: ${{ matrix.pre-emulator-launch-script }}
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.extra-emulator-options }}
-          script: bash scripts/connected-tests-with-previews.sh ${{ matrix.test-options }}
+          # Android's first-use immersive tutorial can take focus and consume the
+          # single Back key sent by the fullscreen sidebar tests on a fresh API 35 AVD.
+          script: |
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell settings put secure immersive_mode_confirmations confirmed && adb shell settings get secure immersive_mode_confirmations | grep -Fx confirmed; fi
+            bash scripts/connected-tests-with-previews.sh ${{ matrix.test-options }}
 
       - name: Upload player layout previews
         uses: actions/upload-artifact@v7

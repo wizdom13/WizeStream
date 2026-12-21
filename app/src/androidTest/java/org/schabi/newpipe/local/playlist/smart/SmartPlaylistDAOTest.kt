@@ -21,7 +21,13 @@ import org.schabi.newpipe.extractor.stream.StreamType
 
 @RunWith(AndroidJUnit4::class)
 class SmartPlaylistDAOTest {
-    private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
+    // These are snapshot assertions. Finish Room's invalidation and observation work on
+    // the test thread so a queued requery cannot race the in-memory database close.
+    private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+        .allowMainThreadQueries()
+        .setQueryExecutor { it.run() }
+        .setTransactionExecutor { it.run() }
+        .build()
     private val owner = "00000000-0000-0000-0000-000000000000"
     private val other = "00000000-0000-0000-0000-000000000001"
 

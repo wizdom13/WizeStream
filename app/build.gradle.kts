@@ -187,6 +187,7 @@ configure<ApplicationExtension> {
         if (!pluginCompatibilityTest) {
             // Keep heap-analysis test code and dependencies out of the minified compatibility APK.
             getByName("androidTest").java.srcDir("src/leakTest/java")
+            getByName("androidTest").kotlin.directories += "src/leakTest/java"
         }
         if (pluginCompatibilityTest) {
             // Common Android test sources reference these theme fixtures during compilation.
