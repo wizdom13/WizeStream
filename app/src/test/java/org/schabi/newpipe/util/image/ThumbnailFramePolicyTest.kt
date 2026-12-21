@@ -61,6 +61,15 @@ class ThumbnailFramePolicyTest {
     }
 
     @Test
+    fun youtubeFeedVideosCanUsePublishedFramesWithoutDuration() {
+        assertTrue(ThumbnailFramePolicy.eligibleStoredVideo(StreamType.VIDEO_STREAM, -1, youtube = true))
+        assertFalse(ThumbnailFramePolicy.eligibleStoredVideo(StreamType.VIDEO_STREAM, -1, youtube = false))
+        assertFalse(ThumbnailFramePolicy.eligibleStoredVideo(StreamType.LIVE_STREAM, -1, youtube = true))
+        assertFalse(ThumbnailFramePolicy.eligibleStoredVideo(StreamType.AUDIO_STREAM, -1, youtube = true))
+        assertFalse(ThumbnailFramePolicy.eligibleStoredVideo(StreamType.VIDEO_STREAM, 0, youtube = true))
+    }
+
+    @Test
     fun liveAudioAndUnknownDurationRowsKeepOrdinaryArtwork() {
         assertTrue(ThumbnailFramePolicy.eligible(StreamType.VIDEO_STREAM, 30))
         assertTrue(ThumbnailFramePolicy.eligible(StreamType.POST_LIVE_STREAM, 30))

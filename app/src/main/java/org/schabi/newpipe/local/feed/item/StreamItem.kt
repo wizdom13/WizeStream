@@ -158,7 +158,7 @@ data class StreamItem(
             stream.url,
             stream.duration
         )
-        org.schabi.newpipe.util.image.VideoFrameThumbnails.load(viewBinding.itemThumbnailView, stream)
+        org.schabi.newpipe.util.image.VideoFrameThumbnails.loadFeed(viewBinding.itemThumbnailView, stream)
         DownloadedBadgeBinder.bind(viewBinding.itemThumbnailView, stream.serviceId, stream.url)
 
         if (itemVersion != ItemVersion.MINI) {

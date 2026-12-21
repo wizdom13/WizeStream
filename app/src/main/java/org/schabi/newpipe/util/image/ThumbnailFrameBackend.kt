@@ -35,7 +35,7 @@ import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
 import org.schabi.newpipe.profiles.ProfileManager
 
-internal data class ThumbnailFrameSource(val serviceId: Int, val url: String, val local: Boolean)
+internal data class ThumbnailFrameSource(val serviceId: Int, val url: String, val local: Boolean, val publishedOnly: Boolean = false)
 internal data class ThumbnailFrameKey(
     val profile: String,
     val source: ThumbnailFrameSource,
@@ -103,7 +103,12 @@ internal object DefaultThumbnailFrameBackend : ThumbnailFrameBackend {
                 try {
                     when {
                         key.source.local -> localFrame(context, key, ::active)
+
                         directYoutube -> youtubeFrame(context, key, allowNetwork, ::active)
+
+                        // RSS rows with no duration must not trigger an extractor page fetch.
+                        key.source.publishedOnly -> null
+
                         else -> storyboardFrame(context, key, allowNetwork, generation, ::active)
                     }
                 } catch (_: Exception) {

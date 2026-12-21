@@ -32,6 +32,9 @@ internal object ThumbnailFramePolicy {
 
     fun eligible(type: StreamType, durationSeconds: Long): Boolean = durationSeconds > 0 && (type == StreamType.VIDEO_STREAM || type == StreamType.POST_LIVE_STREAM)
 
+    // YouTube RSS has no duration. Its published frame URLs only need a video ID.
+    fun eligibleStoredVideo(type: StreamType, durationSeconds: Long, youtube: Boolean): Boolean = eligible(type, durationSeconds) || (youtube && type == StreamType.VIDEO_STREAM && durationSeconds == -1L)
+
     fun localUriAllowed(value: String): Boolean = runCatching {
         val uri = URI(value)
         when (uri.scheme?.lowercase()) {

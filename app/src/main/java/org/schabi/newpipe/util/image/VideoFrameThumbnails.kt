@@ -13,6 +13,7 @@ import androidx.preference.PreferenceManager
 import coil3.util.CoilUtils
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.history.IncognitoMode
@@ -32,15 +33,26 @@ object VideoFrameThumbnails {
     }
 
     @JvmStatic
-    fun load(target: ImageView, item: StreamEntity) {
+    fun load(target: ImageView, item: StreamEntity) = loadStored(target, item, false)
+
+    fun loadFeed(target: ImageView, item: StreamEntity) = loadStored(target, item, true)
+
+    private fun loadStored(target: ImageView, item: StreamEntity, feed: Boolean) {
+        bind(target, storedSource(item, feed)) { CoilHelper.loadThumbnail(target, item.thumbnailUrl) }
+    }
+
+    internal fun storedSource(item: StreamEntity, feed: Boolean): ThumbnailFrameSource? {
         val local = item.isLocalMedia && item.streamType == StreamType.VIDEO_STREAM && ThumbnailFramePolicy.localUriAllowed(item.url)
-        val source = when {
+        return when {
             local -> ThumbnailFrameSource(item.serviceId, item.url, true)
+
             item.isLocalMedia || item.isRadio || item.isLiveTv || item.upcomingStatus == true -> null
-            ThumbnailFramePolicy.eligible(item.streamType, item.duration) -> ThumbnailFrameSource(item.serviceId, item.url, false)
+
+            ThumbnailFramePolicy.eligibleStoredVideo(item.streamType, item.duration, feed && item.serviceId == ServiceList.YouTube.serviceId) ->
+                ThumbnailFrameSource(item.serviceId, item.url, false, publishedOnly = item.duration == -1L)
+
             else -> null
         }
-        bind(target, source) { CoilHelper.loadThumbnail(target, item.thumbnailUrl) }
     }
 
     /** Only callers that already resolved a local media item or a completed download use this. */

@@ -65,6 +65,27 @@ class ThumbnailFrameBindingTest {
     }
 
     @Test
+    fun unknownYoutubeDurationOnlyRequestsPublishedFramesInTheFeed() {
+        val item = org.schabi.newpipe.database.stream.model.StreamEntity(
+            serviceId = 0,
+            url = "https://www.youtube.com/watch?v=abcdefghijk",
+            title = "Feed",
+            streamType = org.schabi.newpipe.extractor.stream.StreamType.VIDEO_STREAM,
+            duration = -1,
+            uploader = "Channel"
+        )
+        assertTrue(VideoFrameThumbnails.storedSource(item, false) == null)
+        assertTrue(VideoFrameThumbnails.storedSource(item.copy(upcomingStatus = true), true) == null)
+        val feed = requireNotNull(VideoFrameThumbnails.storedSource(item, true))
+        assertTrue(feed.publishedOnly)
+        install(feed)
+        advance()
+        assertFalse(backend.requests.single().networkAllowed)
+        backend.requests.single().callback(null)
+        assertArtwork()
+    }
+
+    @Test
     fun rebindAndRecycleCancelWorkAndRejectItsLateResult() {
         install()
         advance()
