@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.player.mediasession
 
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.google.common.util.concurrent.Futures
@@ -11,13 +13,17 @@ import com.google.common.util.concurrent.ListenableFuture
 /** Publishes resolved now-playing metadata and its events without changing the playback source. */
 class MetadataSessionPlayer private constructor(
     private val delegate: SessionDelegate,
-    private val metadataResolver: MetadataResolver
+    private val metadataResolver: MetadataResolver,
+    private val browserPlayer: Player?
 ) : ForwardingSimpleBasePlayer(delegate), AutoCloseable {
     fun interface MetadataResolver {
         fun resolve(base: MediaMetadata): MediaMetadata
     }
 
-    constructor(player: Player, metadataResolver: MetadataResolver) : this(SessionDelegate(player), metadataResolver)
+    constructor(player: Player, metadataResolver: MetadataResolver) : this(SessionDelegate(player), metadataResolver, null)
+
+    constructor(player: Player, browserPlayer: Player, metadataResolver: MetadataResolver) :
+        this(SessionDelegate(player), metadataResolver, browserPlayer)
 
     private var closed = false
 
@@ -31,6 +37,25 @@ class MetadataSessionPlayer private constructor(
 
     fun refreshMetadata() {
         if (!closed) invalidateState()
+    }
+
+    override fun handleSetMediaItems(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long
+    ): ListenableFuture<*> {
+        // Only the browser preparer can resolve library IDs into playable queue entries.
+        val browser = browserPlayer
+        val librarySelection = mediaItems.isNotEmpty() && mediaItems.all {
+            it.localConfiguration == null &&
+                (it.mediaId.isNotBlank() || !it.requestMetadata.searchQuery.isNullOrBlank())
+        }
+        if (browser == null || !librarySelection) {
+            return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
+        }
+        browser.playWhenReady = true
+        browser.setMediaItems(mediaItems, if (startIndex == C.INDEX_UNSET) 0 else startIndex, startPositionMs)
+        return Futures.immediateVoidFuture()
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
