@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="selected_channel_notifications">Manage notifications</string>
+    <string name="selected_channel_notification_count">Notifications for selected channels (%1$d)</string>
+    <string name="channel_notification_state">Channel notifications, %1$s</string>
+    <string name="channel_notification_load_error">Could not load subscriptions. Tap to retry.</string>
+</resources>

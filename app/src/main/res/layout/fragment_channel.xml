@@ -133,6 +133,17 @@
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintTop_toTopOf="parent">
 
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/channel_notification_button"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_gravity="center_vertical"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/selected_channel_notifications"
+                            android:visibility="gone"
+                            app:srcCompat="@drawable/ic_notifications"
+                            app:tint="?attr/colorOnSurface" />
+
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/channel_subscribe_button"
                             style="@style/Widget.WizeStream.SubscribeButton"

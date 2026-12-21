@@ -200,25 +200,15 @@ class SubscriptionManager @JvmOverloads constructor(
     }
 
     /** Change every subscription in one profile-scoped database transaction. */
-    fun updateAllNotificationModes(@NotificationMode mode: Int): Completable = Completable.fromAction {
-        val (changed, firstEnabled) = database.runInTransaction<Pair<List<SubscriptionEntity>, List<SubscriptionEntity>>> {
-            val changed = subscriptionTable.getAllDirectForProfile(profileId)
-                .filter { it.notificationMode != mode }
-            val firstEnabled = changed.filter {
-                it.notificationMode == NotificationMode.DISABLED &&
-                    mode != NotificationMode.DISABLED
-            }
-            if (changed.isNotEmpty()) {
-                subscriptionTable.setNotificationModeForProfile(profileId, mode)
-                changed.forEach { it.notificationMode = mode }
-            }
-            changed to firstEnabled
-        }
-        try {
-            subscriptionSyncStore.recordLocalUpserts(changed)
-        } catch (error: Exception) {
-            Log.e(TAG, "Could not journal bulk notification changes", error)
-        }
+    fun updateAllNotificationModes(@NotificationMode mode: Int): Completable = updateModes(mode, null)
+
+    fun updateSelectedNotificationModes(ids: Set<Long>, @NotificationMode mode: Int): Completable {
+        return if (ids.isEmpty()) Completable.complete() else updateModes(mode, ids.toSet())
+    }
+
+    private fun updateModes(@NotificationMode mode: Int, ids: Set<Long>?): Completable = Completable.fromAction {
+        val store = subscriptionSyncStore
+        val firstEnabled = changeNotificationModes(database, profileId, ids, mode, store::recordLocalUpserts)
         // Preserve the old baseline rule without waiting for every channel's network request
         // before allowing the user to interact with the updated subscriptions list.
         if (firstEnabled.isNotEmpty()) {
@@ -535,4 +525,30 @@ class SubscriptionManager @JvmOverloads constructor(
     companion object {
         private const val TAG = "SubscriptionManager"
     }
+}
+
+internal fun SubscriptionEntity.hasNotificationIdentity(): Boolean = serviceId >= 0 &&
+    !url.isNullOrBlank() && url.orEmpty().length <= org.schabi.newpipe.sync.MAX_SUBSCRIPTION_URL_LENGTH
+
+/** Commit the exact selected rows and their sync records under one Room writer lock. */
+internal fun changeNotificationModes(
+    database: org.schabi.newpipe.database.AppDatabase,
+    profileId: String,
+    ids: Set<Long>?,
+    @NotificationMode mode: Int,
+    journal: (List<SubscriptionEntity>) -> Unit
+): List<SubscriptionEntity> = database.runInTransaction<List<SubscriptionEntity>> {
+    val dao = database.subscriptionDAO()
+    val changed = dao.getAllDirectForProfile(profileId).filter {
+        it.notificationMode != mode && (ids == null || it.uid in ids) && it.hasNotificationIdentity()
+    }
+    val firstEnabled = changed.filter { it.notificationMode == NotificationMode.DISABLED && mode != NotificationMode.DISABLED }
+    changed.map { it.uid }.chunked(900).forEach { batch ->
+        dao.setSelectedNotificationMode(profileId, batch, mode)
+    }
+    if (changed.isNotEmpty()) {
+        changed.forEach { it.notificationMode = mode }
+        journal(changed)
+    }
+    firstEnabled
 }

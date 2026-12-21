@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.schabi.newpipe.settings.notifications
+
+import android.app.Application
+import android.view.View
+import androidx.room.Room
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.subscription.NotificationMode
+import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.fragments.list.channel.ChannelNotificationBell
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class ChannelNotificationsTest {
+    private val context: Application get() = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun incompleteMetadataDoesNotHideTheRestOfTheList() {
+        val rows = notificationRows(
+            listOf(SubscriptionEntity(url = null), SubscriptionEntity(serviceId = 0, url = "fallback"), SubscriptionEntity(serviceId = 0, url = "url", name = "Title"))
+        )
+        assertEquals(listOf("fallback", "Title"), rows.map { it.title })
+    }
+
+    @Test
+    fun bellFollowsSubscriptionState() {
+        val bell = View(context)
+        ChannelNotificationBell.bind(bell, null)
+        assertEquals(View.GONE, bell.visibility)
+        ChannelNotificationBell.bind(bell, SubscriptionEntity(notificationMode = NotificationMode.KEYWORDS_ONLY))
+        assertEquals(View.VISIBLE, bell.visibility)
+    }
+
+    @Test
+    fun bulkChangesPreserveKeywordsAndRespectBothSelectionAndProfile() {
+        val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val dao = database.subscriptionDAO()
+            fun add(profile: String, url: String) = dao.insert(
+                SubscriptionEntity(profileId = profile, serviceId = 0, url = url, name = url, notificationKeywords = "news")
+            )
+            val owner = org.schabi.newpipe.profiles.ProfileManager.DEFAULT_PROFILE_ID
+            val selected = add(owner, "first")
+            add(owner, "second")
+            val foreign = add("b", "first")
+            val missing = dao.insert(SubscriptionEntity(profileId = owner, serviceId = 0, url = null))
+            val blank = add(owner, " ")
+            val ids = setOf(selected, foreign, missing, blank)
+            fun peerId() = org.schabi.newpipe.sync.DeviceIdentity(
+                io.libp2p.core.crypto.generateKeyPair(io.libp2p.core.crypto.KeyType.ED25519).first
+            ).peerId.toBase58()
+            val store = org.schabi.newpipe.sync.RoomSubscriptionSyncStore(database, peerId())
+            org.schabi.newpipe.local.subscription.changeNotificationModes(database, owner, ids, NotificationMode.ENABLED) {
+                assertEquals(listOf(selected), it.map { row -> row.uid })
+                assertEquals(true, database.inTransaction())
+                store.recordLocalUpserts(it)
+            }
+            assertEquals("first", store.getPendingChanges(peerId(), org.schabi.newpipe.sync.MAX_SUBSCRIPTION_CHANGES_PER_BATCH).changes.single().url)
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                org.schabi.newpipe.local.subscription.changeNotificationModes(database, owner, ids, NotificationMode.DISABLED) {
+                    error("Journal failed")
+                }
+            }
+            val channels = dao.getAllDirectForProfile(owner)
+            assertEquals(NotificationMode.ENABLED, channels.single { it.uid == selected }.notificationMode)
+            assertEquals("news", channels.single { it.uid == selected }.notificationKeywords)
+            assertEquals(true, channels.filter { it.uid != selected }.all { it.notificationMode == NotificationMode.DISABLED })
+            assertEquals(NotificationMode.DISABLED, dao.getAllDirectForProfile("b").single().notificationMode)
+        } finally {
+            database.close()
+        }
+    }
+}

@@ -10,6 +10,7 @@ import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.databinding.ItemNotificationConfigBinding
 import org.schabi.newpipe.local.feed.notifications.NotificationKeywordFilter
+import org.schabi.newpipe.local.subscription.hasNotificationIdentity
 import org.schabi.newpipe.settings.notifications.NotificationModeConfigAdapter.SubscriptionHolder
 
 /**
@@ -29,20 +30,6 @@ class NotificationModeConfigAdapter(
 
     override fun onBindViewHolder(holder: SubscriptionHolder, position: Int) {
         holder.bind(currentList[position])
-    }
-
-    fun update(newData: List<SubscriptionEntity>) {
-        val items = newData.map {
-            SubscriptionItem(
-                it.uid,
-                it.name!!,
-                it.notificationMode,
-                it.notificationKeywords,
-                it.serviceId,
-                it.url!!
-            )
-        }
-        submitList(items)
     }
 
     inner class SubscriptionHolder(
@@ -100,6 +87,21 @@ class NotificationModeConfigAdapter(
          * Triggered when the UI representation of a notification mode is changed.
          */
         fun onConfigure(item: SubscriptionItem)
+    }
+}
+
+internal fun notificationRows(channels: List<SubscriptionEntity>): List<SubscriptionItem> {
+    return channels.mapNotNull { channel ->
+        if (!channel.hasNotificationIdentity()) return@mapNotNull null
+        val url = requireNotNull(channel.url)
+        SubscriptionItem(
+            channel.uid,
+            channel.name?.takeIf { it.isNotBlank() } ?: url,
+            channel.notificationMode,
+            channel.notificationKeywords,
+            channel.serviceId,
+            url
+        )
     }
 }
 

@@ -32,9 +32,11 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity.Companion.GROUP_ALL_ID
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity.Companion.GROUP_UNGROUPED_ID
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity.Companion.isVirtualGroup
+import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.databinding.FeedItemCarouselBinding
 import org.schabi.newpipe.databinding.FragmentSubscriptionBinding
 import org.schabi.newpipe.error.ErrorInfo
+import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
@@ -100,6 +102,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     private var bulkUnsubscribeMenuItem: MenuItem? = null
     private var addToGroupsMenuItem: MenuItem? = null
     private var removeFromGroupsMenuItem: MenuItem? = null
+    private var notificationMenuItem: MenuItem? = null
+    private var notificationDialog: AlertDialog? = null
+    private var updatingNotifications = false
     private var muteFeedsMenuItem: MenuItem? = null
     private var unmuteFeedsMenuItem: MenuItem? = null
     private var pendingBrowseAnchor: SubscriptionScrollAnchor? = null
@@ -203,6 +208,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         channelActions.close()
         bulkActions.close()
         feedMuteActions.close()
+        notificationDialog?.dismiss()
+        notificationDialog = null
+        notificationMenuItem = null
         groupActions.close()
         groupMembershipActions.close()
         serviceFilterDialog?.dismiss()
@@ -251,6 +259,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             bulkUnsubscribeMenuItem = null
             addToGroupsMenuItem = null
             removeFromGroupsMenuItem = null
+            notificationMenuItem = null
             muteFeedsMenuItem = null
             unmuteFeedsMenuItem = null
             buildGridColumnsMenu(menu)
@@ -265,6 +274,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         }
         removeFromGroupsMenuItem = setClickListenerToMenuItem(menu.add(R.string.subscription_groups_remove)) {
             groupMembershipActions.showBulk(sortController?.selectedChannels().orEmpty(), add = false)
+        }
+        notificationMenuItem = setClickListenerToMenuItem(menu.add(R.string.selected_channel_notifications)) {
+            showNotificationActions()
         }
         muteFeedsMenuItem = setClickListenerToMenuItem(menu.add(R.string.feed_mute_selected)) {
             feedMuteActions.set(sortController?.selectedChannels().orEmpty(), muted = true)
@@ -500,10 +512,44 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         if (sortingEnabled) updateSortingVisibility()
     }
 
+    private fun showNotificationActions() {
+        if (!sortingEnabled || updatingNotifications || view == null) return
+        val ids = sortController?.selectedChannels().orEmpty()
+            .filter { it.profileId == activeProfileId }.map { it.uid }.toSet()
+        if (ids.isEmpty()) return
+        val context = requireContext().applicationContext
+        val choices = arrayOf(getString(R.string.notification_mode_all_uploads), getString(R.string.notification_mode_disabled))
+        notificationDialog?.dismiss()
+        notificationDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.selected_channel_notification_count, ids.size))
+            .setItems(choices) { _, index ->
+                if (view == null || updatingNotifications || ProfileManager.getActiveProfileId(context) != activeProfileId) return@setItems
+                val mode = if (index == 0) NotificationMode.ENABLED else NotificationMode.DISABLED
+                updatingNotifications = true
+                disposables.add(
+                    subscriptionManager.updateSelectedNotificationModes(ids, mode)
+                        .subscribeOn(Schedulers.io())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .doFinally { updatingNotifications = false }
+                        .subscribe({
+                            if (view != null && ProfileManager.getActiveProfileId(context) == activeProfileId) {
+                                Toast.makeText(context, choices[index], Toast.LENGTH_SHORT).show()
+                            }
+                        }, { error ->
+                            if (view != null) {
+                                ErrorUtil.showSnackbar(this, ErrorInfo(error, UserAction.SUBSCRIPTION_CHANGE, "Selected channel notifications"))
+                            }
+                        })
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun updateUnsubscribeAction() {
         val hasSelection = sortController?.selectedChannels()?.isNotEmpty() == true
         bulkUnsubscribeMenuItem?.isEnabled = !sortingEnabled || hasSelection
-        listOf(addToGroupsMenuItem, removeFromGroupsMenuItem, muteFeedsMenuItem, unmuteFeedsMenuItem).forEach { item ->
+        listOf(addToGroupsMenuItem, removeFromGroupsMenuItem, muteFeedsMenuItem, unmuteFeedsMenuItem, notificationMenuItem).forEach { item ->
             item?.isVisible = sortingEnabled
             item?.isEnabled = sortingEnabled && hasSelection
         }

@@ -414,6 +414,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         };
         binding.subChannelAvatarView.setOnClickListener(openSubChannel);
         binding.subChannelTitleView.setOnClickListener(openSubChannel);
+        binding.channelNotificationButton.setOnClickListener(v -> showNotificationConfigDialog());
         binding.channelGroupButton.setOnClickListener(v -> showChannelGroupsDialog());
         binding.viewPager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
             @Override
@@ -892,6 +893,9 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
     }
 
     private void updateNotifyButton(@Nullable final SubscriptionEntity subscription) {
+        if (binding != null) {
+            ChannelNotificationBell.bind(binding.channelNotificationButton, subscription);
+        }
         if (menuNotifyButton == null || menuNotificationKeywordsButton == null) {
             return;
         }
