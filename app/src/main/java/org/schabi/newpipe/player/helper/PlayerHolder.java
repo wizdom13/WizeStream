@@ -50,6 +50,7 @@ public final class PlayerHolder {
 
     private final PlayerServiceConnection serviceConnection = new PlayerServiceConnection();
     private boolean bound;
+    private boolean probeRegistered;
     @Nullable private PlayerService playerService;
 
     /**
@@ -275,11 +276,15 @@ public final class PlayerHolder {
     }
 
     public void tryBindIfNeeded(final Context context) {
-        if (!bound) {
-            // flags=0 means the service will not be started if it does not already exist. In this
-            // case the return value is not useful, as a value of "true" does not really indicate
-            // that the service is going to be bound.
-            bind(context, 0);
+        if (bound || probeRegistered) {
+            return;
+        }
+        // The holder outlives the caller. A zero-flag registration does not guarantee a
+        // connection and must not prevent startService from requesting BIND_AUTO_CREATE.
+        final Context owner = context.getApplicationContext();
+        probeRegistered = bind(owner, 0);
+        if (!probeRegistered) {
+            owner.unbindService(serviceConnection);
         }
     }
 
@@ -294,6 +299,10 @@ public final class PlayerHolder {
             Log.d(TAG, "unbind() called");
         }
 
+        if (probeRegistered) {
+            context.unbindService(serviceConnection);
+            probeRegistered = false;
+        }
         if (bound) {
             context.unbindService(serviceConnection);
             bound = false;
