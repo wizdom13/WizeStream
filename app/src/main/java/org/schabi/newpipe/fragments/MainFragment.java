@@ -33,7 +33,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.ActionBar;
 import androidx.core.graphics.Insets;
-import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -63,6 +62,7 @@ import org.schabi.newpipe.local.search.ContextualSearchable;
 import org.schabi.newpipe.local.subscription.SubscriptionActionsHost;
 import org.schabi.newpipe.local.subscription.SubscriptionNavigationActions;
 import org.schabi.newpipe.player.gesture.CustomBottomSheetBehavior;
+import org.schabi.newpipe.settings.tabs.HomeNavigationMenu;
 import org.schabi.newpipe.settings.tabs.HomeNavigationMode;
 import org.schabi.newpipe.settings.tabs.HomeNavigationModeResolver;
 import org.schabi.newpipe.settings.tabs.HomeStartupTab;
@@ -643,8 +643,7 @@ public class MainFragment extends BaseFragment
         }
         if (activity instanceof MainActivity mainActivity
                 && mainActivity.claimHomeNavigation(mainNavigationOwner)) {
-            // Both views are shared with the previous Home and Search. A new owner must
-            // populate its own menu and listeners even when the same bar is selected.
+            // Always replace listeners. Only an unchanged Home menu may survive ownership.
             clearMainNavigation(bottomNavigationView);
             clearMainNavigation(navigationRailView);
             bottomNavigation = null;
@@ -714,7 +713,7 @@ public class MainFragment extends BaseFragment
         LiquidMotion.clearNavigation(navigation);
         navigation.setOnItemSelectedListener(null);
         navigation.setOnItemReselectedListener(null);
-        navigation.getMenu().clear();
+        HomeNavigationMenu.clearForeignItems(navigation);
         navigation.setTag(Boolean.FALSE);
         navigation.setAlpha(1.0f);
         navigation.setTranslationX(0.0f);
@@ -990,28 +989,25 @@ public class MainFragment extends BaseFragment
             return;
         }
 
-        final Menu menu = bottomNavigation.getMenu();
-        menu.clear();
         if (homeTabPresentation == null || tabsList.size() > getNavigationItemLimit()) {
+            bottomNavigation.getMenu().clear();
             return;
         }
-        HomeTabAccentBinder.prepareNavigation(bottomNavigation, homeTabPresentation.getColors());
+        final List<HomeNavigationMenu.Entry> entries = new ArrayList<>();
 
         for (int i = 0; i < tabsList.size(); i++) {
             final Tab tab = tabsList.get(i);
             final String tabName = tab.getTabName(requireContext());
             final String customLabel = homeTabPresentation.getLabels().get(i);
-            final MenuItem item = menu.add(Menu.NONE, getBottomNavigationItemId(i), i,
-                    customLabel == null
-                            ? getBottomNavigationDisplayLabel(tab, tabName) : customLabel);
             final int iconRes = getNavigationPresentationMode()
                     == HomeTabPresentation.DisplayMode.TEXT_ONLY ? 0 : getSafeTabIconRes(tab);
-            HomeTabAccentBinder.bindNavigationItem(bottomNavigation, item,
-                    homeTabPresentation.getColors().get(i), iconRes);
-            item.setCheckable(true);
-            MenuItemCompat.setContentDescription(item,
-                    customLabel == null ? tabName : customLabel);
+            entries.add(new HomeNavigationMenu.Entry(getBottomNavigationItemId(i),
+                    customLabel == null ? getBottomNavigationDisplayLabel(tab, tabName)
+                            : customLabel,
+                    customLabel == null ? tabName : customLabel, iconRes,
+                    homeTabPresentation.getColors().get(i)));
         }
+        HomeNavigationMenu.render(bottomNavigation, entries);
 
         updateBottomNavigationSelection(binding.pager.getCurrentItem());
         scheduleBottomNavigationRemeasure();
