@@ -23,6 +23,7 @@ import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.fragments.list.BaseListFragment
+import org.schabi.newpipe.fragments.list.kiosk.KioskPullToRefresh
 import org.schabi.newpipe.local.actions.RecentActionsDialog
 import org.schabi.newpipe.local.feed.quickadd.FeedQuickAddController
 import org.schabi.newpipe.local.history.IncognitoMode
@@ -68,6 +69,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
 
     override fun initViews(rootView: View, savedInstanceState: Bundle?) {
         super.initViews(rootView, savedInstanceState)
+        KioskPullToRefresh.bind(rootView, itemsList, { isResumed && loadingRevision == null }, { reloadContent() })
         quickAdd = FeedQuickAddController(itemsList)
         infoListAdapter.setStreamRowListener(
             { row, item ->
@@ -152,14 +154,19 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         loadingDisposable = Single.fromCallable { LocalRecommendations.feedSnapshot(app, serviceId) }
             .subscribeOn(Schedulers.computation())
             .observeOn(AndroidSchedulers.mainThread())
+            .doFinally {
+                if (request == loadingRequest) {
+                    loadingRevision = null
+                    loadingDisposable = null
+                    KioskPullToRefresh.finish(view)
+                }
+            }
             .subscribe(
                 { snapshot ->
                     if (request == loadingRequest && view != null && isAdded &&
                         profile == ProfileManager.getActiveProfileId(app) &&
                         serviceId == ServiceHelper.getSelectedServiceId(app)
                     ) {
-                        loadingRevision = null
-                        loadingDisposable = null
                         visibleInterests = snapshot.interests
                         loadedRevision = revision
                         handleResult(snapshot.items)
@@ -171,8 +178,6 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
                         profile == ProfileManager.getActiveProfileId(app) &&
                         serviceId == ServiceHelper.getSelectedServiceId(app)
                     ) {
-                        loadingRevision = null
-                        loadingDisposable = null
                         loadedRevision = null
                         visibleInterests = emptyList()
                         handleResult(emptyList())
@@ -181,7 +186,13 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
             )
     }
 
+    override fun onPause() {
+        KioskPullToRefresh.finish(view)
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        KioskPullToRefresh.unbind(view)
         infoListAdapter.setStreamRowListener(null, null)
         quickAdd?.dispose()
         quickAdd = null
@@ -202,6 +213,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
     }
 
     override fun handleResult(result: List<StreamInfoItem>) {
+        KioskPullToRefresh.finish(view)
         super.handleResult(result)
         isLoading.set(false)
         setTitle(getString(R.string.local_recommendations_feed))
