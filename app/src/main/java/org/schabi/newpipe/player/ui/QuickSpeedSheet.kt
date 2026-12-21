@@ -3,8 +3,9 @@ package org.schabi.newpipe.player.ui
 import android.content.Context
 import android.view.Gravity
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
@@ -90,7 +91,16 @@ internal object QuickSpeedSheet {
             }
         }
         content.addView(more)
-        sheet.setContentView(ScrollView(context).apply { addView(content) })
+        installControls(sheet, content)
         sheet.show()
+    }
+
+    internal fun installControls(sheet: BottomSheetDialog, content: LinearLayout) {
+        // Material's automatic peek height can collapse to a narrow strip in landscape.
+        sheet.setContentView(NestedScrollView(sheet.context).apply { addView(content) })
+        sheet.behavior.apply {
+            skipCollapsed = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
     }
 }
