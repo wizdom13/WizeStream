@@ -4,6 +4,7 @@ package org.schabi.newpipe.local.history
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.disposables.SerialDisposable
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import org.schabi.newpipe.database.stream.StreamStatisticsEntry
@@ -42,19 +43,20 @@ internal class HistoryPagedDisplay(
         cancelPlayback()
         indexWork.set(null)
         val selection = ++selectionGeneration
+        invalidate()
         indexWork.set(
-            reader.changes().onBackpressureLatest().observeOn(main, false, 1)
-                .switchMapSingle {
-                    invalidate()
-                    val token = generation
-                    reader.readIndex(criteria, sortMode).map { index -> token to index }
-                }
-                .observeOn(main)
-                .subscribe({ (token, index) ->
-                    if (!closed && selection == selectionGeneration && token == generation) {
+            reader.changes()
+                .throttleLatest(500, TimeUnit.MILLISECONDS, true)
+                .onBackpressureLatest()
+                .concatMapSingle({ reader.readIndex(criteria, sortMode) }, 1)
+                .observeOn(main, false, 1)
+                .subscribe({ index ->
+                    if (!closed && selection == selectionGeneration) {
+                        if (valid) invalidate(index)
                         currentIndex = index
                         valid = true
                         onReady.run()
+                        loadNext()
                     }
                 }, { error ->
                     if (!closed && selection == selectionGeneration) onError.accept(error)
@@ -62,14 +64,22 @@ internal class HistoryPagedDisplay(
         )
     }
 
-    private fun invalidate() {
+    private fun invalidate(replacement: HistorySelectionIndex? = null) {
         onInvalidated.run()
         valid = false
         generation++
         windowWork.set(null)
         activeOffset = null
         pending.clear()
-        cache.clear()
+        // Keep matching pages visible while refreshing metadata. Explicit selections
+        // must drop all previous rows even if the filter happens to match the same IDs.
+        val previous = currentIndex
+        if (previous == null || replacement == null) {
+            cache.clear()
+        } else {
+            cache.keys.retainAll { matchesWindow(previous, replacement, it) }
+            pending.addAll(cache.keys)
+        }
     }
 
     override fun itemAt(position: Int): StreamStatisticsEntry? {
@@ -153,6 +163,11 @@ internal class HistoryPagedDisplay(
     private fun pageOffset(position: Int): Int = position / PAGE_SIZE * PAGE_SIZE
 
     companion object {
+        fun matchesWindow(previous: HistorySelectionIndex, next: HistorySelectionIndex, offset: Int): Boolean {
+            if (offset >= previous.size || offset >= next.size) return false
+            return previous.windowIds(offset, PAGE_SIZE) == next.windowIds(offset, PAGE_SIZE)
+        }
+
         const val PAGE_SIZE = 100
         const val MAX_WINDOWS = 3
         private const val MAX_PENDING_WINDOWS = 4
