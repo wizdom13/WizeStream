@@ -12,6 +12,8 @@
     <string name="libretube_export_blocked">Leave incognito mode before exporting.</string>
     <string name="libretube_export_saved">LibreTube backup saved.</string>
     <string name="libretube_export_failed">Export interrupted. Discard any incomplete file and try again.</string>
-    <string name="libretube_import_notifications">Restore channel notification choices for new subscriptions only</string>
+    <string name="libretube_import_notifications">Restore channel notification choices for new subscriptions</string>
+    <string name="libretube_update_existing_notifications">Also update existing channels, keeping keyword-only rules</string>
+    <string name="libretube_updated_notifications">Channel notification choices updated: %1$d.</string>
     <string name="libretube_export_notifications">Include channel notifications for a fresh LibreTube installation only. Restoring this option resets other LibreTube settings. Keyword-only channels will be muted.</string>
 </resources>

@@ -125,6 +125,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
             emptyMap()
         }
         val target = NewPipeDatabase.getInstance(context)
+        val enabledNotifications = mutableListOf<Long>()
         val settingsMigration = CompatibleSettingsMigration(context)
         val compatibleSettings = settingsMigration.prepare(sourcePreferences)
         val sponsorBlockSettings = if (schema.isPipePipe) {
@@ -191,6 +192,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
                             )
                             val insertedId = target.subscriptionDAO().insertIgnore(entity)
                             val targetId = if (insertedId != -1L) {
+                                if (notificationMode == NotificationMode.ENABLED) enabledNotifications.add(insertedId)
                                 subscriptions++
                                 insertedId
                             } else {
@@ -202,8 +204,10 @@ class NewPipeDataMigrationManager(private val context: Context) {
                                 // Re-import can repair flags omitted by earlier migrations without
                                 // replacing local channel metadata or notification keywords.
                                 if (existing != null && notificationMode != null &&
+                                    existing.notificationMode != NotificationMode.KEYWORDS_ONLY &&
                                     existing.notificationMode != notificationMode
                                 ) {
+                                    if (notificationMode == NotificationMode.ENABLED) enabledNotifications.add(existing.uid)
                                     target.subscriptionDAO().update(
                                         existing.copy(notificationMode = notificationMode)
                                     )
@@ -459,6 +463,12 @@ class NewPipeDataMigrationManager(private val context: Context) {
                     skippedItems,
                     channelGroups,
                     searchHistoryItems
+                )
+                org.schabi.newpipe.local.feed.notifications.ImportedNotificationBaseline.save(
+                    context,
+                    targetProfileId,
+                    enabledNotifications,
+                    System.currentTimeMillis()
                 )
             }
         } catch (error: Throwable) {

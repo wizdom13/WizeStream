@@ -17,7 +17,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
 
 internal enum class LibreTubeCategory { SUBSCRIPTIONS, HISTORY, POSITIONS, PLAYLISTS, BOOKMARKS }
-internal data class LibreTubeImportResult(val added: Int, val skipped: Int)
+internal data class LibreTubeImportResult(val added: Int, val skipped: Int, val updatedNotifications: Int = 0)
 
 internal class LibreTubeImporter(
     private val database: AppDatabase,
@@ -25,9 +25,18 @@ internal class LibreTubeImporter(
     private val recordWatch: (Long, Long) -> Unit = { _, _ -> },
     private val recordProgress: (Long, Long, Long) -> Unit = { _, _, _ -> },
     private val recordSubscription: (SubscriptionEntity) -> Unit = {},
+    private val onEnabled: (List<Long>, Long) -> Unit = { _, _ -> },
     private val checkActive: () -> Unit = {}
 ) {
-    fun import(data: LibreTubeBackup, selected: Set<LibreTubeCategory>, now: Long, sourceName: String = "LibreTube"): LibreTubeImportResult {
+    fun import(
+        data: LibreTubeBackup,
+        selected: Set<LibreTubeCategory>,
+        now: Long,
+        sourceName: String = "LibreTube",
+        updateExistingNotifications: Boolean = false
+    ): LibreTubeImportResult {
+        val enabled = mutableListOf<Long>()
+        var updated = 0
         var added = 0
         var skipped = data.skipped
         database.runInTransaction {
@@ -54,16 +63,28 @@ internal class LibreTubeImporter(
                 for (channel in channels) {
                     checkActive()
                     val existing = database.subscriptionDAO().getSubscriptionDirectForProfile(profileId, 0, channel.url)
+                    val mode = data.ignoredChannels?.takeIf { channel.id in subscribed }?.let { ignored ->
+                        if (channel.id in ignored) NotificationMode.DISABLED else NotificationMode.ENABLED
+                    }
                     if (existing != null) {
                         ids[channel.id] = existing.uid
-                        skipped++
+                        if (updateExistingNotifications && mode != null && existing.notificationMode != NotificationMode.KEYWORDS_ONLY &&
+                            existing.notificationMode != mode
+                        ) {
+                            if (mode == NotificationMode.ENABLED) enabled.add(existing.uid)
+                            existing.notificationMode = mode
+                            database.subscriptionDAO().setNotificationSettingsForProfile(profileId, existing.uid, mode, existing.notificationKeywords)
+                            recordSubscription(existing)
+                            updated++
+                        } else {
+                            skipped++
+                        }
                         continue
                     }
                     val entity = SubscriptionEntity(serviceId = 0, url = channel.url, name = channel.name, profileId = profileId)
-                    if (channel.id in subscribed && data.ignoredChannels?.contains(channel.id) == false) {
-                        entity.notificationMode = NotificationMode.ENABLED
-                    }
+                    entity.notificationMode = mode ?: NotificationMode.DISABLED
                     entity.uid = database.subscriptionDAO().insert(entity)
+                    if (mode == NotificationMode.ENABLED) enabled.add(entity.uid)
                     recordSubscription(entity)
                     ids[channel.id] = entity.uid
                     added++
@@ -168,7 +189,8 @@ internal class LibreTubeImporter(
                 }
             }
             checkActive()
+            if (enabled.isNotEmpty()) onEnabled(enabled, now)
         }
-        return LibreTubeImportResult(added, skipped)
+        return LibreTubeImportResult(added, skipped, updated)
     }
 }

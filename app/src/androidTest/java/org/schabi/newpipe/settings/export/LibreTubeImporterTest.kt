@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
+import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.profiles.ProfileManager
 
@@ -34,6 +35,43 @@ class LibreTubeImporterTest {
             LibreTubeImporter(db, profile).import(parsed.copy(ignoredChannels = emptySet()), categories, 1700000000001)
             assertEquals(0, db.subscriptionDAO().getSubscriptionDirectForProfile(profile, 0, muted.url)?.notificationMode)
             assertEquals(1, db.subscriptionDAO().getSubscriptionDirectForProfile(profile, 0, channel.url)?.notificationMode)
+        }
+    }
+
+    @Test
+    fun reimportCanRepairOnlyExplicitChannelFlagsInTheChosenProfile() {
+        withDatabase { db ->
+            val dao = db.subscriptionDAO()
+            val local = SubscriptionEntity(serviceId = 0, url = channel.url, name = "Local", profileId = profile, notificationKeywords = "news")
+            val id = dao.insert(local)
+            val other = dao.insert(local.copy(profileId = "other"))
+            val updates = mutableListOf<Long>()
+            val baselines = mutableListOf<Long>()
+            val importer = LibreTubeImporter(
+                db,
+                profile,
+                recordSubscription = { updates.add(it.uid) },
+                onEnabled = { ids, time ->
+                    assertEquals(1700000000000L, time)
+                    baselines.addAll(ids)
+                }
+            )
+
+            fun restore(data: LibreTubeBackup) = importer.import(data, setOf(LibreTubeCategory.SUBSCRIPTIONS), 1700000000000, updateExistingNotifications = true).updatedNotifications
+
+            val enabled = backup().copy(ignoredChannels = emptySet())
+            assertEquals(0, restore(backup()))
+            assertEquals(0, restore(enabled.copy(subscriptions = emptyList())))
+            assertEquals(1, restore(enabled))
+            assertEquals(local.copy(uid = id, notificationMode = NotificationMode.ENABLED), dao.getSubscription(id))
+            assertEquals(NotificationMode.DISABLED, dao.getSubscription(other).notificationMode)
+            assertEquals(0, restore(enabled))
+            assertEquals(1, restore(enabled.copy(ignoredChannels = setOf(channel.id))))
+            assertEquals(listOf(id, id), updates)
+            assertEquals(listOf(id), baselines)
+            dao.setNotificationSettingsForProfile(profile, id, NotificationMode.KEYWORDS_ONLY, "news")
+            assertEquals(0, restore(enabled))
+            assertEquals(NotificationMode.KEYWORDS_ONLY, dao.getSubscription(id).notificationMode)
         }
     }
 

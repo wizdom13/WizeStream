@@ -611,7 +611,7 @@ class FeedLoadManager @JvmOverloads constructor(
                                 emptyList()
                             }
 
-                            notification.value!!.newStreams = filterNewStreams(info.streams)
+                            notification.value!!.newStreams = filterNewStreams(info.streams, subscription)
                             if (manualRequest == null) {
                                 notificationCommitted = notificationRecorder?.invoke(feedDatabaseManager.database(), info, subscription)
                             }
@@ -694,10 +694,12 @@ class FeedLoadManager @JvmOverloads constructor(
             return if (discarded) Notification.createOnComplete() else notification
         }
 
-        private fun filterNewStreams(list: List<StreamInfoItem>): List<StreamInfoItem> {
+        private fun filterNewStreams(list: List<StreamInfoItem>, subscription: SubscriptionEntity): List<StreamInfoItem> {
+            val cutoff = org.schabi.newpipe.local.feed.notifications.ImportedNotificationBaseline.cutoff(context, subscription)
             return list.filter {
                 !feedDatabaseManager.doesStreamExist(it) &&
                     it.uploadDate != null &&
+                    it.uploadDate!!.offsetDateTime().toInstant().toEpochMilli() > cutoff &&
                     !StreamUploadDate.isSynthetic(it.serviceId, it.uploadDate?.isApproximation, it.textualUploadDate) &&
                     // Streams older than this date are automatically removed from the feed.
                     // Therefore, streams which are not in the database,

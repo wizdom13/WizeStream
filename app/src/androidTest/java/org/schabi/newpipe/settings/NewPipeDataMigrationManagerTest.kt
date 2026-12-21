@@ -278,6 +278,25 @@ class NewPipeDataMigrationManagerTest {
     }
 
     @Test
+    fun binaryNotificationFlagsDoNotReplaceAnExistingKeywordRule() {
+        addSourceNotificationModes()
+        val dao = NewPipeDatabase.getInstance(context).subscriptionDAO()
+        val local = SubscriptionEntity(
+            serviceId = SubscriptionEntity.YOUTUBE_SERVICE_ID,
+            url = "https://www.youtube.com/channel/existing",
+            name = "Local channel",
+            notificationMode = NotificationMode.KEYWORDS_ONLY,
+            notificationKeywords = "lessons"
+        )
+        val id = dao.insert(local)
+        NewPipeDataMigrationManager(context).importData(
+            sourcePath,
+            NewPipeDataMigrationManager.Selection(false, false, importSubscriptions = true)
+        )
+        assertEquals(local.copy(uid = id), dao.getSubscription(id))
+    }
+
+    @Test
     fun absentNotificationFlagsPreserveExistingModesWhenReimporting() {
         val dao = NewPipeDatabase.getInstance(context).subscriptionDAO()
         val local = SubscriptionEntity(

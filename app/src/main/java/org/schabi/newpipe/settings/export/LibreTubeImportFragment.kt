@@ -84,15 +84,26 @@ class LibreTubeImportFragment : Fragment() {
                         LibreTubeCategory.PLAYLISTS to getString(R.string.libretube_import_playlists, data.playlists.size, data.playlists.sumOf { list -> list.videos.size }),
                         LibreTubeCategory.BOOKMARKS to getString(R.string.libretube_import_bookmarks, data.bookmarks.size)
                     )
+                    val notifications = MaterialCheckBox(context)
+                    val existing = MaterialCheckBox(context)
+                    fun updateChoices() {
+                        notifications.isEnabled = !state.busy && LibreTubeCategory.SUBSCRIPTIONS in model.selected
+                        existing.isEnabled = notifications.isEnabled && model.importNotifications
+                    }
                     if (data.ignoredChannels != null) {
-                        choices.addView(
-                            MaterialCheckBox(context).apply {
-                                setText(R.string.libretube_import_notifications)
-                                isChecked = model.importNotifications
-                                isEnabled = !state.busy
-                                setOnCheckedChangeListener { _, checked -> model.importNotifications = checked }
-                            }
-                        )
+                        notifications.setText(R.string.libretube_import_notifications)
+                        notifications.isChecked = model.importNotifications
+                        existing.setText(R.string.libretube_update_existing_notifications)
+                        existing.isChecked = model.updateExistingNotifications
+                        existing.setOnCheckedChangeListener { _, checked -> model.updateExistingNotifications = checked }
+                        notifications.setOnCheckedChangeListener { _, checked ->
+                            model.importNotifications = checked
+                            if (!checked) existing.isChecked = false
+                            updateChoices()
+                        }
+                        updateChoices()
+                        choices.addView(notifications)
+                        choices.addView(existing)
                     }
                     for ((category, label) in labels) {
                         choices.addView(
@@ -102,6 +113,7 @@ class LibreTubeImportFragment : Fragment() {
                                 isEnabled = !state.busy
                                 setOnCheckedChangeListener { _, checked ->
                                     if (checked) model.selected.add(category) else model.selected.remove(category)
+                                    updateChoices()
                                     apply.isEnabled = !model.state.value.busy && model.selected.isNotEmpty()
                                 }
                             }
@@ -138,6 +150,7 @@ internal data class LibreTubeImportState(val busy: Boolean = false, val backup: 
 class LibreTubeImportModel(application: Application) : AndroidViewModel(application) {
     internal val state = MutableStateFlow(LibreTubeImportState())
     internal var importNotifications = false
+    internal var updateExistingNotifications = false
     internal val selected = LibreTubeCategory.entries.toMutableSet()
     private var profileId: String? = null
 
@@ -153,6 +166,7 @@ class LibreTubeImportModel(application: Application) : AndroidViewModel(applicat
                     requireNotNull(context.contentResolver.openInputStream(uri)).use(LibreTubeBackupParser::parse)
                 }
                 importNotifications = false
+                updateExistingNotifications = false
                 selected.clear()
                 selected.addAll(LibreTubeCategory.entries)
                 val name = requireNotNull(ProfileManager.getProfile(context, target)).name
@@ -172,6 +186,7 @@ class LibreTubeImportModel(application: Application) : AndroidViewModel(applicat
         val target = profileId ?: return
         if (snapshot.busy || selected.isEmpty()) return
         val categories = selected.toSet()
+        val updateExisting = importNotifications && updateExistingNotifications
         val context = getApplication<Application>()
         state.value = snapshot.copy(busy = true)
         viewModelScope.launch {
@@ -185,13 +200,22 @@ class LibreTubeImportModel(application: Application) : AndroidViewModel(applicat
                         recordWatch = { id, time -> history.recordWatchEventForProfile(target, id, time, 1) },
                         recordProgress = { id, position, time -> history.recordProgressForProfile(target, id, position, time) },
                         recordSubscription = RoomSubscriptionSyncStore.get(context)::recordLocalUpsert,
+                        onEnabled = { ids, time ->
+                            org.schabi.newpipe.local.feed.notifications.ImportedNotificationBaseline.save(context, target, ids, time)
+                        },
                         checkActive = {
                             scope.ensureActive()
                             check(ProfileManager.getProfile(context, target) != null) { "Profile removed" }
                         }
-                    ).import(backup, categories, System.currentTimeMillis())
+                    ).import(backup, categories, System.currentTimeMillis(), updateExistingNotifications = updateExisting)
                 }
-                state.value = LibreTubeImportState(message = context.getString(R.string.libretube_import_complete, result.added, result.skipped))
+                val summary = context.getString(R.string.libretube_import_complete, result.added, result.skipped)
+                val message = if (result.updatedNotifications == 0) {
+                    summary
+                } else {
+                    summary + " " + context.getString(R.string.libretube_updated_notifications, result.updatedNotifications)
+                }
+                state.value = LibreTubeImportState(message = message)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

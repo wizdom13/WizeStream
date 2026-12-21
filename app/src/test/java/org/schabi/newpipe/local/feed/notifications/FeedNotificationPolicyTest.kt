@@ -66,6 +66,15 @@ class FeedNotificationPolicyTest {
     }
 
     @Test
+    fun importedCutoffIsLimitedToTheEnabledSubscriptionInItsDestinationProfile() {
+        val now = System.currentTimeMillis()
+        ImportedNotificationBaseline.save(context, profile, listOf(subscription.uid), now)
+        assertEquals(now, ImportedNotificationBaseline.cutoff(context, subscription))
+        assertEquals(Long.MIN_VALUE, ImportedNotificationBaseline.cutoff(context, subscription.copy(profileId = "other")))
+        assertEquals(Long.MIN_VALUE, ImportedNotificationBaseline.cutoff(context, subscription.copy(uid = subscription.uid + 1)))
+    }
+
+    @Test
     fun muteAfterPersistenceSuppressesAnAlreadyCollectedUpdateWithoutChangingAlertSettings() {
         val update = update()
         assertTrue(policy.prepare(update))
