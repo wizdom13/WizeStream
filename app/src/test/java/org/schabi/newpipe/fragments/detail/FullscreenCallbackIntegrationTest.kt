@@ -78,6 +78,7 @@ import org.schabi.newpipe.player.ui.FullscreenOrientationPolicy.VideoContentOrie
 import org.schabi.newpipe.player.ui.MainPlayerUi
 import org.schabi.newpipe.player.ui.PlayerUi
 import org.schabi.newpipe.player.ui.PlayerUiList
+import org.schabi.newpipe.player.ui.StartFullscreenRequest
 import org.schabi.newpipe.player.ui.VideoPlayerUi
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.views.PlaybackDimmingLayout
@@ -196,6 +197,7 @@ class FullscreenCallbackIntegrationTest {
         val sheet = mock(BottomSheetBehavior::class.java) as BottomSheetBehavior<FrameLayout>
         bottomSheet = sheet
         `when`(bottomSheet.state).thenReturn(BottomSheetBehavior.STATE_EXPANDED)
+        setField(VideoDetailFragment::class.java, fragment, "startFullscreenRequest", startup)
         setField(BaseFragment::class.java, fragment, "activity", activity)
         setField(VideoDetailFragment::class.java, fragment, "binding", binding)
         setField(VideoDetailFragment::class.java, fragment, "player", player)
@@ -265,8 +267,50 @@ class FullscreenCallbackIntegrationTest {
         staticMocks.asReversed().forEach { it.close() }
     }
 
-    @Suppress("DEPRECATION")
+    private val startup = StartFullscreenRequest()
+
     @Test
+    fun startupUsesLandscapeSizeReceivedBeforeAttachment() {
+        cacheSizeBeforeMainUiAttachment(VideoSize(1920, 1080))
+        // The initial UI list exposes the UI before initPlayer restores its dimensions.
+        `when`(player.UIs()).thenReturn(PlayerUiList(ui))
+        assertEquals(UNKNOWN, ui.videoContentOrientation)
+        startup.request(player.currentItem)
+        startup.apply(ui) { fragment.onScreenRotationButtonClicked(true) }
+        assertTrue(ui.isFullscreen)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, requestedOrientation)
+        rotate(Configuration.ORIENTATION_LANDSCAPE)
+        ui.toggleFullscreenWithOrientation()
+        playbackUpdate()
+        assertFalse(ui.isFullscreen)
+    }
+
+    @Test
+    fun exitBeforePostedStartupPreventsPortraitReentry() {
+        player.onVideoSizeChanged(VideoSize(720, 1280))
+        ui.toggleFullscreenWithOrientation()
+        assertTrue(ui.isFullscreen)
+        startup.request(player.currentItem)
+        assertTrue(fragment.onBackPressed())
+        startup.apply(ui) { fragment.onScreenRotationButtonClicked(true) }
+        assertFalse(ui.isFullscreen)
+    }
+
+    @Test
+    fun lateLandscapeRotationCannotUndoExitDuringStartup() {
+        player.onVideoSizeChanged(VideoSize(1920, 1080))
+        startup.request(player.currentItem)
+        startup.apply(ui) { fragment.onScreenRotationButtonClicked(true) }
+        assertTrue(ui.isFullscreen)
+        ui.toggleFullscreenWithOrientation()
+        playbackUpdate()
+        rotate(Configuration.ORIENTATION_LANDSCAPE)
+        ui.onPlaying()
+        assertFalse(ui.isFullscreen)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
     fun reverseLandscapeRequestPassesThroughHolderAndKeepsFullscreen() {
         val windowManager = mock(WindowManager::class.java)
         val display = mock(Display::class.java)

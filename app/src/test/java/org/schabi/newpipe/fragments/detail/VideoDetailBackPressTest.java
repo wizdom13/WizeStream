@@ -31,6 +31,7 @@ import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.ui.MainPlayerUi;
 import org.schabi.newpipe.player.ui.PlayerUi;
 import org.schabi.newpipe.player.ui.PlayerUiList;
+import org.schabi.newpipe.player.ui.StartFullscreenRequest;
 import org.schabi.newpipe.util.DeviceUtils;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -69,6 +70,9 @@ public class VideoDetailBackPressTest {
         doReturn(activity).when(fragment).requireContext();
         setField(BaseFragment.class, fragment, "activity", activity);
         setField(VideoDetailFragment.class, fragment, "player", player);
+        // CALLS_REAL_METHODS bypasses the fragment constructor and its field initializers.
+        setField(VideoDetailFragment.class, fragment, "startFullscreenRequest",
+                new StartFullscreenRequest());
         setField(PlayerUi.class, playerUi, "player", player);
         setField(PlayerUi.class, playerUi, "context", activity);
 

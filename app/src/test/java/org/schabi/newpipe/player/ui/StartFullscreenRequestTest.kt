@@ -82,6 +82,7 @@ class StartFullscreenRequestTest {
         request.request(item)
         request.apply(ui, align)
         verify(ui, never()).setFullscreen(true)
+        request.cancelFor(previous)
         `when`(ui.getPlayer().currentItem).thenReturn(item)
         `when`(ui.isFullscreen).thenReturn(true)
         `when`(ui.videoContentOrientation).thenReturn(VideoContentOrientation.PORTRAIT)

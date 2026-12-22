@@ -8,8 +8,10 @@ package org.schabi.newpipe.sync
 import io.libp2p.core.Host
 import io.libp2p.core.crypto.KeyType
 import io.libp2p.core.crypto.generateKeyPair
+import io.libp2p.etc.util.netty.TotalTimeoutException
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -301,10 +303,17 @@ class Libp2pSyncNodeTest {
             tabletSubscriptions.add(0, TABLET_SUBSCRIPTION_URL)
             phoneSubscriptions.add(0, PHONE_SUBSCRIPTION_URL)
             tablet.start(allowEphemeralFallback = true)
-            val refreshed = phone.refreshPeerAddresses(trustedTablet) ?: trustedTablet
+            val refreshed = requireNotNull(phone.refreshPeerAddresses(trustedTablet))
             assertEquals(tabletId, refreshed.peerId)
-            assertEquals(tablet.advertisedAddresses().toSet(), refreshed.addresses.toSet())
-            phone.syncSubscriptions(refreshed)
+            assertEquals(trustedTablet.publicKey, refreshed.publicKey)
+            val advertised = tablet.advertisedAddresses()
+            // Discovery puts the active listener first and retains saved fallback addresses.
+            assertEquals((advertised + trustedTablet.addresses).distinct(), refreshed.addresses)
+            // Use the same bounded transport recovery as DeviceSyncManager after restart.
+            val resumed = DeviceSyncTransportRecovery.run(refreshed, phone::refreshPeerAddresses) {
+                phone.syncSubscriptions(it)
+            }
+            resumed.result.getOrThrow()
 
             assertEquals(setOf(TABLET_SUBSCRIPTION_URL, PHONE_SUBSCRIPTION_URL), tabletSubscriptions.subscriptionUrls)
             assertEquals(tabletSubscriptions.subscriptionUrls, phoneSubscriptions.subscriptionUrls)
@@ -712,6 +721,29 @@ class Libp2pSyncNodeTest {
                 PlaylistSyncException("The playlist synchronization response is malformed")
             )
         )
+    }
+
+    @Test
+    fun `wrapped libp2p timeout retries once with rediscovered addresses and propagates a second timeout`() {
+        val peer = TrustedPeer(
+            peerId = DeviceIdentity(generateKeyPair(KeyType.ED25519).first).peerId.toBase58(),
+            publicKey = "test",
+            deviceName = "Restarted tablet",
+            addresses = listOf("/ip4/127.0.0.1/tcp/4001"),
+            pairedAtEpochMillis = 0L
+        )
+        val refreshed = peer.copy(addresses = listOf("/ip4/127.0.0.1/tcp/4002"))
+        val attempts = mutableListOf<TrustedPeer>()
+        val failures = List(2) {
+            SubscriptionSyncException("Could not reach Restarted tablet", ExecutionException(TotalTimeoutException()))
+        }
+        val recovery = DeviceSyncTransportRecovery.run(peer, refreshPeer = { refreshed }) {
+            attempts.add(it)
+            throw failures[attempts.lastIndex]
+        }
+        assertEquals(listOf(peer, refreshed), attempts)
+        assertTrue(recovery.rediscovered)
+        assertEquals(failures.last(), recovery.result.exceptionOrNull())
     }
 
     @Test

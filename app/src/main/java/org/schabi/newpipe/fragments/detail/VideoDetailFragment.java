@@ -350,6 +350,7 @@ public final class VideoDetailFragment
     private boolean playerOwnsFullscreenOrientation;
     private boolean manualLandscapeDirection;
     private boolean userExitedFullscreenInLandscape;
+    private boolean cancelledLandscapeRequest;
 
     @Nullable
     private OneShotPreDrawListener resumeLayoutListener;
@@ -787,7 +788,11 @@ public final class VideoDetailFragment
     }
 
     private boolean suppressAutomaticFullscreenAfterUserExit(final int orientation) {
-        if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+        if (orientation == Configuration.ORIENTATION_LANDSCAPE && cancelledLandscapeRequest) {
+            // Android delivered the locked player's rotation after the user had already left.
+            userExitedFullscreenInLandscape = globalScreenOrientationLocked(activity);
+            cancelledLandscapeRequest = false;
+        } else if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
             userExitedFullscreenInLandscape = false;
         }
         return FullscreenOrientationPolicy.shouldSuppressFullscreenForManualExit(
@@ -2938,6 +2943,7 @@ public final class VideoDetailFragment
                                   @NonNull final String newTitle,
                                   @Nullable final PlayQueue newPlayQueue) {
         if (newServiceId != this.serviceId || !Objects.equals(newUrl, this.url)) {
+            cancelledLandscapeRequest = false;
             // A manual fullscreen exit is specific to the previously selected stream.
             userExitedFullscreenInLandscape = false;
         }
@@ -3772,6 +3778,9 @@ public final class VideoDetailFragment
         final boolean landscape = currentOrientation == Configuration.ORIENTATION_LANDSCAPE;
         pendingFullscreenItem = PendingFullscreenTransition.identity(
                 player == null ? null : player.getCurrentItem(), pendingFullscreenItem);
+        cancelledLandscapeRequest = !fullscreen && !landscape
+                && pendingFullscreenOrientation == Configuration.ORIENTATION_LANDSCAPE
+                && globalScreenOrientationLocked(activity);
         pendingFullscreenState = fullscreen
                 ? FullscreenOrientationPolicy.ENTER_FULLSCREEN
                 : FullscreenOrientationPolicy.EXIT_FULLSCREEN;
@@ -3786,6 +3795,7 @@ public final class VideoDetailFragment
             // Stop forcing portrait when the user leaves fullscreen on a landscape phone.
             // Releasing our sensor/landscape lock lets Android keep its current orientation
             // according to the user's system auto-rotate setting.
+            startFullscreenRequest.cancelFor(player == null ? null : player.getCurrentItem());
             userExitedFullscreenInLandscape = landscape;
             applyPendingFullscreenTransition(ui, currentOrientation);
             if (PendingFullscreenTransition.shouldReleaseOrientation(
