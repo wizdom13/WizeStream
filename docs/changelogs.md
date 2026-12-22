@@ -4,6 +4,27 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.68.0 (`1068000`)
+
+### Tags, subscriptions and sharing
+
+- Filter and sort collected tags across providers. Long-press a tag to remove it or pin it as a favorite. Scroll to load more tags and select one or more to see matching videos.
+- Manage notifications from a channel header or change them for several selected subscriptions at once. When importing a LibreTube backup, you can also update existing channels while keeping keyword-only rules.
+- Add a shortcut beside Share in the player and video details for the last app you used to share a link.
+- See playback time by service and channel in Your Taste. Totals stay on your device, exclude incognito playback and can be reset without clearing watch history.
+
+### Player and live chat
+
+- Hide the recording and menu buttons in the landscape live chat overlay. Adjust the background from transparent to fully opaque without fading messages. Both choices are saved.
+- Match fullscreen startup to video dimensions available before the player appears. Keep the player out of fullscreen when you exit with Back or the fullscreen button during startup or rotation.
+- Open playback speed controls fully expanded in landscape. Reduce mouse hover highlights on player buttons and keep the video free of hover tint.
+
+### Playback and reliability
+
+- Recover matching YouTube media during temporary reload failures and avoid delayed retries for rejected video ranges.
+- Apply the selected thumbnail frame to YouTube feed entries with no duration. Restore PeerTube thumbnails and previews.
+- Prevent a navigation crash in the Monochrome theme. Clear imported notification cutoffs when deleting a profile and exclude them from device backups and transfers.
+
 ## WizeStream 1.67.1 (`1067001`)
 
 ### Home and library

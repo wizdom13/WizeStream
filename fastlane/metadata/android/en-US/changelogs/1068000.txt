@@ -1,0 +1,1 @@
+Filter tags, pin favorites and find matching videos across providers. Manage notifications for several channels at once, see playback time in Your Taste and share with your last used app. Hide live chat buttons and adjust background opacity in landscape. Fullscreen startup and exit, YouTube playback, PeerTube previews and mouse hover feedback also improve.

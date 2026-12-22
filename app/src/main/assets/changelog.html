@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1068000">WizeStream 1.68.0 (2026-12-22)</a></li>
 <li><a href="#release-1067001">WizeStream 1.67.1 (2026-12-21)</a></li>
 <li><a href="#release-1067000">WizeStream 1.67.0 (2026-12-19)</a></li>
 <li><a href="#release-1066003">WizeStream 1.66.3 (2026-12-17)</a></li>
@@ -146,6 +147,30 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1068000" data-version="1.68.0" data-version-code="1068000">
+<h2>WizeStream 1.68.0 (<time datetime="2026-12-22">2026-12-22</time>)</h2>
+<div class="release-notes">
+<h3>Tags, subscriptions and sharing</h3>
+<ul>
+<li>Filter and sort collected tags across providers. Long-press a tag to remove it or pin it as a favorite. Scroll to load more tags and select one or more to see matching videos.</li>
+<li>Manage notifications from a channel header or change them for several selected subscriptions at once. When importing a LibreTube backup, you can also update existing channels while keeping keyword-only rules.</li>
+<li>Add a shortcut beside Share in the player and video details for the last app you used to share a link.</li>
+<li>See playback time by service and channel in Your Taste. Totals stay on your device, exclude incognito playback and can be reset without clearing watch history.</li>
+</ul>
+<h3>Player and live chat</h3>
+<ul>
+<li>Hide the recording and menu buttons in the landscape live chat overlay. Adjust the background from transparent to fully opaque without fading messages. Both choices are saved.</li>
+<li>Match fullscreen startup to video dimensions available before the player appears. Keep the player out of fullscreen when you exit with Back or the fullscreen button during startup or rotation.</li>
+<li>Open playback speed controls fully expanded in landscape. Reduce mouse hover highlights on player buttons and keep the video free of hover tint.</li>
+</ul>
+<h3>Playback and reliability</h3>
+<ul>
+<li>Recover matching YouTube media during temporary reload failures and avoid delayed retries for rejected video ranges.</li>
+<li>Apply the selected thumbnail frame to YouTube feed entries with no duration. Restore PeerTube thumbnails and previews.</li>
+<li>Prevent a navigation crash in the Monochrome theme. Clear imported notification cutoffs when deleting a profile and exclude them from device backups and transfers.</li>
+</ul>
+</div>
+</section>
 <section id="release-1067001" data-version="1.67.1" data-version-code="1067001">
 <h2>WizeStream 1.67.1 (<time datetime="2026-12-21">2026-12-21</time>)</h2>
 <div class="release-notes">
