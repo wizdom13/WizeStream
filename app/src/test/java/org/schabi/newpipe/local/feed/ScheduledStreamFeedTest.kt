@@ -25,6 +25,8 @@ import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.extractor.channel.ChannelTabInfo
+import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
 import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.localization.TimeAgoPatternsManager
@@ -128,6 +130,30 @@ class ScheduledStreamFeedTest {
         assertNotNull(shown.getValue(dated.url).stream.uploadDate)
         assertNull(shown.getValue(undated.url).stream.uploadDate)
         assertEquals(true, shown.getValue(undated.url).stream.upcomingStatus)
+        assertEquals(emptyList<Any>(), visible(false))
+    }
+
+    @Test
+    fun videosOnlyPremiereMissingFromRssSurvivesStorageAndRespectsUpcomingFilter() {
+        val scheduled = extract("abcdefghijk", "Premieres 14/08/2025, 13:00")
+        val channel = "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"
+        val errors = mutableListOf<Throwable>()
+        val items = ScheduledLiveFeedSupplement.load(
+            emptyList(),
+            channel,
+            { true },
+            errors,
+            setOf(ChannelTabs.VIDEOS)
+        ) { tab ->
+            assertEquals("$channel/videos", tab.url)
+            ChannelTabInfo(0, tab).apply { relatedItems = listOf(scheduled) }
+        }
+        assertEquals(emptyList<Throwable>(), errors)
+        save(*items.toTypedArray())
+        val stored = visible(true).single().stream
+        assertEquals(scheduled.url, stored.url)
+        assertEquals(true, stored.upcomingStatus)
+        assertEquals(scheduled.uploadDate!!.offsetDateTime(), stored.uploadDate)
         assertEquals(emptyList<Any>(), visible(false))
     }
 

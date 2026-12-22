@@ -9,19 +9,82 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.channel.ChannelTabInfo
+import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
 class ScheduledLiveFeedSupplementTest {
     @Test
-    fun onlyRegularYoutubeWithBothUpcomingAndLiveEnabledUsesTheSupplement() {
+    fun upcomingRespectsSelectedTabsAndKeepsBackgroundPollingBounded() {
         val regular = SubscriptionEntity.YOUTUBE_MODE_REGULAR
-        assertTrue(ScheduledLiveFeedSupplement.enabled(0, regular, true, true))
-        assertFalse(ScheduledLiveFeedSupplement.enabled(0, regular, false, true))
-        assertFalse(ScheduledLiveFeedSupplement.enabled(0, regular, true, false))
-        assertFalse(ScheduledLiveFeedSupplement.enabled(1, regular, true, true))
-        assertFalse(ScheduledLiveFeedSupplement.enabled(0, SubscriptionEntity.YOUTUBE_MODE_MUSIC, true, true))
-        assertFalse(ScheduledLiveFeedSupplement.enabled(0, SubscriptionEntity.YOUTUBE_MODE_ALL, true, true))
+        val both = setOf(ChannelTabs.LIVESTREAMS, ChannelTabs.VIDEOS)
+        val live = setOf(ChannelTabs.LIVESTREAMS)
+        val videos = setOf(ChannelTabs.VIDEOS)
+        fun tabs(enabled: Set<String>, screen: Boolean) = ScheduledLiveFeedSupplement.requestedTabs(0, regular, true, enabled, screen)
+        assertEquals(both, tabs(both, true))
+        assertEquals(live, tabs(both, false))
+        assertEquals(videos, tabs(videos, true))
+        assertEquals(live, tabs(live, true))
+        assertTrue(tabs(videos, false).isEmpty())
+        assertTrue(tabs(emptySet(), true).isEmpty())
+        assertTrue(ScheduledLiveFeedSupplement.requestedTabs(0, regular, false, both, true).isEmpty())
+        assertTrue(ScheduledLiveFeedSupplement.requestedTabs(1, regular, true, both, true).isEmpty())
+        for (mode in listOf(SubscriptionEntity.YOUTUBE_MODE_MUSIC, SubscriptionEntity.YOUTUBE_MODE_ALL)) {
+            assertTrue(ScheduledLiveFeedSupplement.requestedTabs(0, mode, true, both, true).isEmpty())
+        }
+    }
+
+    @Test
+    fun videosSupplementAddsOnlyPremieresAndKeepsStrongerLiveMetadata() {
+        val channel = "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"
+        val visited = mutableListOf<String>()
+        val live = item("active", false, StreamType.LIVE_STREAM)
+        val ended = item("ended", false, StreamType.POST_LIVE_STREAM)
+        val premiere = item("premiere", true)
+        val upcoming = item("upcoming", true)
+        val errors = mutableListOf<Throwable>()
+        val result = ScheduledLiveFeedSupplement.load(
+            listOf(item("premiere")),
+            channel,
+            { true },
+            errors,
+            setOf(ChannelTabs.LIVESTREAMS, ChannelTabs.VIDEOS)
+        ) { tab ->
+            visited += tab.url
+            ChannelTabInfo(0, tab).apply {
+                relatedItems = if (tab.url.endsWith("/streams")) {
+                    listOf(live, ended)
+                } else {
+                    listOf(premiere, item("ordinary", false), item("active", true), item("ended", true), upcoming)
+                }
+            }
+        }
+        assertEquals(listOf("$channel/streams", "$channel/videos"), visited)
+        assertEquals(listOf(premiere, live, ended, upcoming), result)
+        assertSame(premiere, result.first())
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun failureOfEitherTabPreservesRssAndTheOtherTab() {
+        val channel = "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"
+        val upload = item("upload")
+        val upcoming = item("upcoming", true)
+        for (failedPath in listOf("/streams", "/videos")) {
+            val errors = mutableListOf<Throwable>()
+            val result = ScheduledLiveFeedSupplement.load(
+                listOf(upload),
+                channel,
+                { true },
+                errors,
+                setOf(ChannelTabs.LIVESTREAMS, ChannelTabs.VIDEOS)
+            ) { tab ->
+                if (tab.url.endsWith(failedPath)) throw IOException("offline")
+                ChannelTabInfo(0, tab).apply { relatedItems = listOf(upcoming) }
+            }
+            assertEquals(listOf(upload, upcoming), result)
+            assertEquals(1, errors.size)
+        }
     }
 
     @Test

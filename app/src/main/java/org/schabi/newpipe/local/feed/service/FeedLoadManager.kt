@@ -284,12 +284,17 @@ class FeedLoadManager @JvmOverloads constructor(
             FeedLoadRequest(
                 subscriptionEntity,
                 feedExtractor = extractor,
-                supplementUpcoming = extractor != null && ScheduledLiveFeedSupplement.enabled(
-                    subscriptionEntity.serviceId,
-                    mode,
-                    showUpcoming,
-                    ChannelTabs.LIVESTREAMS in fetchOptions.tabs
-                )
+                upcomingTabs = if (extractor == null) {
+                    emptySet()
+                } else {
+                    ScheduledLiveFeedSupplement.requestedTabs(
+                        subscriptionEntity.serviceId,
+                        mode,
+                        showUpcoming,
+                        fetchOptions.tabs,
+                        fromFeedScreen = upcomingRequested == true
+                    )
+                }
             )
         } catch (error: Throwable) {
             FeedLoadRequest(subscriptionEntity, feedExtractorError = error)
@@ -413,6 +418,7 @@ class FeedLoadManager @JvmOverloads constructor(
                         rss = feedInfo.relatedItems,
                         channelUrl = ScheduledLiveFeedSupplement.channelUrl(feedInfo.url, subscriptionEntity.url.orEmpty()),
                         stillEligible = stillEligible,
+                        tabs = request.upcomingTabs,
                         errors = errors,
                         fetch = { tab -> getChannelTab(subscriptionEntity.serviceId, tab, true).blockingGet() }
                     )
@@ -732,8 +738,9 @@ private data class FeedLoadRequest(
     val subscriptionEntity: SubscriptionEntity,
     val feedExtractor: FeedExtractor? = null,
     val feedExtractorError: Throwable? = null,
-    val supplementUpcoming: Boolean = false
+    val upcomingTabs: Set<String> = emptySet()
 ) {
+    val supplementUpcoming: Boolean get() = upcomingTabs.isNotEmpty()
     val isFullYouTubeExtraction: Boolean
         get() = supplementUpcoming || FeedExtractionPlanner.isFullYouTubeExtraction(
             isYouTube = subscriptionEntity.serviceId == ServiceList.YouTube.serviceId,
