@@ -39,6 +39,7 @@ public class HistorySettingsFragment extends BasePreferenceFragment {
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
         addPreferencesFromResourceRegistry();
         org.schabi.newpipe.local.cleanup.ExitCleanupPreferences.bind(this);
+        org.schabi.newpipe.util.external_communication.ShareShortcut.bind(this);
 
         cacheWipeKey = getString(R.string.metadata_cache_wipe_key);
         viewsHistoryClearKey = getString(R.string.clear_views_history_key);

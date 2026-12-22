@@ -58,6 +58,14 @@
         android:summary="@string/local_recommendations_summary"
         app:iconSpaceReserved="false" />
 
+    <SwitchPreferenceCompat
+        android:key="@string/share_shortcut_key"
+        android:persistent="false"
+        android:summary="@string/share_shortcut_summary"
+        android:title="@string/share_shortcut_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
     <PreferenceCategory
         android:layout="@layout/settings_category_header_layout"
         android:title="@string/exit_cleanup_title"

@@ -284,6 +284,8 @@ class PlayerActionVisibilityViewsTest {
                 // A single saved order now applies to both orientations, even when tools are hidden.
                 assertEquals(R.id.castToPairedDevice, row.getChildAt(0).id)
                 assertEquals(R.id.share, row.getChildAt(1).id)
+                assertEquals(R.id.share_shortcut, row.getChildAt(2).id)
+                assertEquals(View.GONE, binding.shareShortcut.visibility)
                 val bottom = BottomPlayerControls(binding)
                 preferences.edit().putBoolean(bottomKey, true).commit()
                 repeat(2) {

@@ -263,6 +263,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 makeOnClickListener(() -> PlayerNavigationButtons.next(player)));
         binding.moreOptionsButton.setOnClickListener(
                 makeOnClickListener(this::onMoreOptionsClicked));
+        binding.shareShortcut.setOnClickListener(makeOnClickListener(
+                () -> binding.shareShortcut.shareCurrent(player)));
         binding.share.setOnClickListener(makeOnClickListener(this::onShareClicked));
         binding.share.setOnLongClickListener(v -> {
             if (player.getCurrentItem() == null) {
@@ -355,6 +357,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.moreOptionsButton.setOnClickListener(null);
         binding.sponsorBlockContributeButton.setOnClickListener(null);
         binding.moreOptionsButton.setOnLongClickListener(null);
+        binding.shareShortcut.setOnClickListener(null);
         binding.share.setOnClickListener(null);
         binding.share.setOnLongClickListener(null);
         binding.fullScreenButton.setOnClickListener(null);

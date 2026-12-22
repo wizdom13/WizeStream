@@ -87,8 +87,15 @@ object PortraitPlayerActions {
 
         val wanted = PlayerLayoutEditor.session(controls)?.expanded ?: keys(controls.context)
         val extras = original.filterNot(byKey.values::contains)
-        val sorted = extras.filter { it.id == R.id.customize_player_button } +
-            wanted.mapNotNull(byKey::get) + extras.filterNot { it.id == R.id.customize_player_button }
+        val sorted = extras.filter { it.id == R.id.customize_player_button }.toMutableList()
+        sorted.addAll(wanted.mapNotNull(byKey::get))
+        sorted.addAll(extras.filterNot { it.id == R.id.customize_player_button })
+        val share = byKey["share"]
+        val shortcut = extras.firstOrNull { it.id == R.id.share_shortcut }
+        if (share != null && shortcut != null && share in sorted) {
+            sorted.remove(shortcut)
+            sorted.add(sorted.indexOf(share) + 1, shortcut)
+        }
         if (sorted == original) return
 
         val parameters = sorted.map { view -> view to view.layoutParams }

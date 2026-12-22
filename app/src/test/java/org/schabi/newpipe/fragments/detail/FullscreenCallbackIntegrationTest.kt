@@ -218,7 +218,7 @@ class FullscreenCallbackIntegrationTest {
             "loadingPanel", "currentDisplaySeek", "playPauseButton", "touchLockButton", "touchLockOverlay",
             "commentsButton", "playbackControlRoot", "metadataView", "playerCloseButton", "qualityTextView",
             "titleTextView", "channelTextView", "channelAvatarView", "playWithKodi",
-            "openInBrowser", "learningNoteButton"
+            "openInBrowser", "learningNoteButton", "shareShortcut"
         ).forEach { mockField(PlayerBinding::class.java, playerBinding, it) }
         // Title binding now reads the optional title-restoration preference from the view context.
         `when`(playerBinding.titleTextView.context).thenReturn(activity)
@@ -308,6 +308,15 @@ class FullscreenCallbackIntegrationTest {
         assertTrue(ui.isFullscreen)
         assertNoPendingTransition()
         verify(fragment).onVideoContentOrientationChanged()
+    }
+
+    @Test
+    fun streamMetadataEnablesSharingAfterMainUiAttachment() {
+        val (info, uis) = cacheSizeBeforeMainUiAttachment(VideoSize(1280, 720))
+        uis.addAndPrepare(ui)
+        uis.call { it.onMetadataChanged(info) }
+        val binding = getField(VideoPlayerUi::class.java, ui, "binding") as PlayerBinding
+        verify(binding.shareShortcut).available = true
     }
 
     @Test

@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 
 XML = Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "res" / "xml"
 IDENTITY_PATHS = {
+    "share_shortcuts.xml",
+    "share_shortcuts.xml.bak",
     "sponsorblock-contribution-identity.xml",
     "sponsorblock-contribution-identity.xml.bak",
 }

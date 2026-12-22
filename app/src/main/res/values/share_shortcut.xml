@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_shortcut_key" translatable="false">share_shortcut_enabled</string>
+    <string name="share_shortcut_title">Show last used sharing app</string>
+    <string name="share_shortcut_summary">Show the last app you shared a link with beside Share in the player and video details. Saved only on this device for this profile. Turn off to forget it.</string>
+    <string name="share_shortcut_description">Share directly with %1$s</string>
+</resources>

@@ -37,6 +37,10 @@
         </intent>
         <!-- TubeBeam: "Send to TV" in the stream long-press menu -->
         <package android:name="dev.tubebeam" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
     </queries>
 
     <uses-feature
@@ -171,6 +175,10 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="false" />
+
+        <receiver
+            android:name=".util.external_communication.ShareChoiceReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".sync.DeviceSyncListenerBootReceiver"

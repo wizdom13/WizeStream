@@ -157,6 +157,7 @@ internal class PlayerLayoutEditor(
                 is PlayerActionTextView -> view.useSession(sessionDraft?.hidden)
             }
         }
+        binding.shareShortcut.useSession(sessionDraft?.hidden)
         PortraitPlayerActions.apply(binding.secondaryControls)
     }
 

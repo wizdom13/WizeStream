@@ -4,6 +4,8 @@
         <exclude domain="sharedpref" path="local_recommendations.xml" />
         <exclude domain="sharedpref" path="offline_library_ownership.xml" />
         <exclude domain="sharedpref" path="launcher_shortcuts.xml" />
+        <exclude domain="sharedpref" path="share_shortcuts.xml" />
+        <exclude domain="sharedpref" path="share_shortcuts.xml.bak" />
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml" />
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />
         <exclude domain="sharedpref" path="local_file_likes.xml" />
@@ -19,6 +21,8 @@
         <exclude domain="sharedpref" path="local_recommendations.xml" />
         <exclude domain="sharedpref" path="offline_library_ownership.xml" />
         <exclude domain="sharedpref" path="launcher_shortcuts.xml" />
+        <exclude domain="sharedpref" path="share_shortcuts.xml" />
+        <exclude domain="sharedpref" path="share_shortcuts.xml.bak" />
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml" />
         <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />
         <exclude domain="sharedpref" path="local_file_likes.xml" />

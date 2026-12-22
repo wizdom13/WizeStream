@@ -181,6 +181,10 @@ public final class ShareUtils {
             chooserIntent.putExtra(Intent.EXTRA_TITLE, context.getString(R.string.open_with));
         }
 
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            ShareShortcut.observeChoice(context, chooserIntent, intent);
+        }
+
         // Avoid opening in WizeStream
         // (Implementation note: if the URL is one for which WizeStream itself
         // is set as handler on Android >= 12, we actually remove the only eligible app
@@ -241,6 +245,12 @@ public final class ShareUtils {
                                  @NonNull final String title,
                                  final String content,
                                  final String imagePreviewUrl) {
+        final Intent send = textIntent(context, title, content, imagePreviewUrl);
+        openAppChooser(context, send, false);
+    }
+
+    static Intent textIntent(final Context context, final String title,
+                             final String content, final String imagePreviewUrl) {
         final Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
         shareIntent.putExtra(Intent.EXTRA_TEXT, PodcastExternalLinks.resolve(context, content));
@@ -264,7 +274,7 @@ public final class ShareUtils {
             }
         }
 
-        openAppChooser(context, shareIntent, false);
+        return shareIntent;
     }
 
     /**

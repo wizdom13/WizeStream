@@ -76,6 +76,12 @@ object ProfileManager {
         readProfile(prefs, profileId)
     }
 
+    /** Preference listeners must not initialize or repair the selection they are observing. */
+    internal fun activeProfileIdIfPresent(context: Context): String? = synchronized(lock) {
+        val prefs = preferences(context)
+        prefs.getString(ACTIVE_PROFILE_ID_PREFERENCE_KEY, null)?.takeIf { it in profileIds(prefs) }
+    }
+
     @JvmStatic
     fun getActiveProfileId(context: Context): String = synchronized(lock) {
         val prefs = preferences(context)
@@ -289,6 +295,7 @@ object ProfileManager {
     }
 
     private fun clearDeletedProfilePreferences(context: Context, profileId: String) {
+        org.schabi.newpipe.util.external_communication.ShareShortcut.forgetProfile(context, profileId)
         org.schabi.newpipe.shortcuts.LauncherShortcuts.forgetProfile(context, profileId)
         org.schabi.newpipe.local.subscription.PodcastEpisodeStorage.forgetProfile(context, profileId)
         org.schabi.newpipe.plugin.AndroidPluginPreferences.forgetProfile(context, profileId)

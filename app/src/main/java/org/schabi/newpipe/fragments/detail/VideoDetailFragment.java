@@ -1119,6 +1119,9 @@ public final class VideoDetailFragment
                 openDownloadDialog();
             }
         });
+        binding.shareShortcut.setOnClickListener(makeOnClickListener(info ->
+                binding.shareShortcut.share(info.getName(), info.getUrl(),
+                        ExtractorImageCompat.thumbnailImages(info))));
         binding.detailControlsShare.setOnClickListener(makeOnClickListener(this::showShareActions));
         binding.detailControlsOpenInBrowser.setOnClickListener(makeOnClickListener(info ->
                 ShareUtils.openUrlInBrowser(requireContext(), info.getUrl())));
@@ -1762,6 +1765,7 @@ public final class VideoDetailFragment
                 ? View.GONE : View.VISIBLE);
         binding.detailControlsDownload.setVisibility(View.GONE);
         binding.detailControlsShare.setVisibility(View.GONE);
+        binding.shareShortcut.setAvailable(false);
         binding.detailControlsSponsor.setVisibility(View.GONE);
         binding.detailControlsOpenInBrowser.setVisibility(View.GONE);
         binding.detailControlsCast.setVisibility(View.GONE);
@@ -3133,6 +3137,7 @@ public final class VideoDetailFragment
         binding.detailUploaderRootLayout.setClickable(true);
         binding.detailsPanel.setVisibility(View.VISIBLE);
         binding.detailControlsShare.setVisibility(View.VISIBLE);
+        binding.shareShortcut.setAvailable(true);
         binding.detailControlsOpenInBrowser.setVisibility(View.VISIBLE);
         binding.detailControlsCast.setVisibility(
                 FCastManager.canShowDevicePicker(requireContext(), info)

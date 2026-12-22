@@ -481,6 +481,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.moreOptionsButton.setImageDrawable(AppCompatResources.getDrawable(context,
                 R.drawable.ic_expand_more));
         binding.share.setVisibility(View.VISIBLE);
+        final PlayQueueItem shareItem = player.getCurrentItem();
+        binding.shareShortcut.setAvailable(shareItem != null && !shareItem.isDirectMedia());
         binding.openInBrowser.setVisibility(View.VISIBLE);
         binding.sleepTimerButton.setVisibility(View.VISIBLE);
         binding.equalizerButton.setVisibility(View.VISIBLE);
@@ -909,6 +911,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onMetadataChanged(@NonNull final StreamInfo info) {
         ambientMode.setThumbnail(null);
         super.onMetadataChanged(info);
+        binding.shareShortcut.setAvailable(true);
         if (videoAdjustmentControl != null) {
             videoAdjustmentControl.refresh();
         }
@@ -932,6 +935,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onMetadataChanged(@NonNull final MediaItemTag tag) {
         ambientMode.setThumbnail(null);
         super.onMetadataChanged(tag);
+        binding.shareShortcut.setAvailable(false);
         if (videoAdjustmentControl != null) {
             videoAdjustmentControl.refresh();
         }
