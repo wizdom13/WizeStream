@@ -142,6 +142,16 @@ internal class NativePluginTagBrowser private constructor(
     }
 
     companion object {
+        private fun plugin(scope: TagScope) = PluginManager.getLoadedManifest(scope.serviceId)?.takeIf {
+            it.host == WizeStreamPluginApi.HOST && WizeStreamPluginApi.TAG_CATALOG in it.requiredCapabilities &&
+                PluginManager.loadedProfileId == scope.profileId
+        }
+
+        fun available(scope: TagScope): Boolean {
+            val service = runCatching { NewPipe.getService(scope.serviceId) }.getOrNull() ?: return false
+            return BuiltInTagProviders.owns(service) || service is TagCatalogProvider && plugin(scope) != null
+        }
+
         fun create(fragment: Fragment, scope: TagScope): NativePluginTagBrowser? {
             val context = fragment.requireContext().applicationContext
             if (!scope.isCurrent(context)) return null
@@ -153,13 +163,7 @@ internal class NativePluginTagBrowser private constructor(
                 manifest = null
                 provider = builtIn
             } else {
-                manifest = PluginManager.getLoadedManifest(scope.serviceId) ?: return null
-                if (manifest.host != WizeStreamPluginApi.HOST ||
-                    WizeStreamPluginApi.TAG_CATALOG !in manifest.requiredCapabilities ||
-                    PluginManager.loadedProfileId != scope.profileId
-                ) {
-                    return null
-                }
+                manifest = plugin(scope) ?: return null
                 provider = service as? TagCatalogProvider ?: return null
             }
             val ticket = IncognitoMode.capturePublicSession(context)

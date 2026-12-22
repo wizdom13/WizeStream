@@ -58,6 +58,9 @@ data class CollectedTag(
 
 @Dao
 abstract class TagObservationDao {
+    @Query("DELETE FROM tag_observations WHERE profileId = :profile AND serviceKey = :service AND instanceKey = :instance AND tagKey = :tag")
+    abstract fun removeTag(profile: String, service: String, instance: String, tag: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract fun insert(rows: List<TagObservation>)
 

@@ -206,6 +206,20 @@ class VimeoStreamExtractor(service: StreamingService, linkHandler: LinkHandler) 
         return result
     }
 
+    override fun getTags(): List<String> {
+        // Only use metadata already returned for this video. Player and oEmbed can omit tags.
+        if (privacy != Privacy.PUBLIC) return emptyList()
+        return listOf(video, metadata).flatMap { source ->
+            (source["tags"] as? List<*>).orEmpty().mapNotNull { entry ->
+                when (entry) {
+                    is String -> entry
+                    is JsonObject -> entry.getString("name")
+                    else -> null
+                }?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        }.distinct()
+    }
+
     override fun getName(): String = video.getString("title", "").ifBlank {
         metadata.getString("title", "").ifBlank { throw ParsingException("Vimeo did not provide a video title") }
     }
@@ -272,7 +286,14 @@ class VimeoStreamExtractor(service: StreamingService, linkHandler: LinkHandler) 
         return seconds.takeIf { it <= Long.MAX_VALUE / 1000L } ?: 0L
     }
 
-    override fun getPrivacy(): Privacy = if (requestedEvent?.unlistedHash != null || video.getString("privacy", "") == "unlisted") Privacy.UNLISTED else Privacy.PUBLIC
+    override fun getPrivacy(): Privacy = if (
+        requestedVideo?.unlistedHash != null || requestedEvent?.unlistedHash != null ||
+        video.getString("privacy", "").equals("unlisted", ignoreCase = true)
+    ) {
+        Privacy.UNLISTED
+    } else {
+        Privacy.PUBLIC
+    }
 
     override fun getHost(): String = "vimeo.com"
 

@@ -38,6 +38,12 @@ class OdyseeStreamExtractor(
     private val channel: JsonObject?
         get() = claim["signing_channel"] as? JsonObject
 
+    override fun getTags(): List<String> = (value["tags"] as? List<*>).orEmpty()
+        .filterIsInstance<String>()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
     override fun getName(): String {
         return value.getString("title", "").ifBlank { claim.getString("name", "") }
             .ifBlank { throw ExtractionException("Odysee claim has no title or name") }

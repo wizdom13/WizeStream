@@ -2,17 +2,19 @@
 package org.schabi.newpipe.local.tags
 
 import android.content.Context
-import android.text.TextUtils
+import android.text.InputFilter
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,9 +22,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
-import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.info_list.InfoListAdapter
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.util.ContentBlockingHelper
+import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
 
 internal class CollectedTagsPanel(
@@ -32,15 +39,26 @@ internal class CollectedTagsPanel(
     private val openVideo: (TagScope, TagContentRow) -> Unit,
     private val navigationChanged: () -> Unit
 ) {
-    private class Level(val tag: CollectedTag?, pageSize: Int) {
-        val pages = TagPageWindow(if (tag == null) TagSort.ALPHABETICAL else TagSort.MOST_OBSERVED, pageSize)
+    private class Level(val tag: CollectedTag?, pageSize: Int, val spec: TagBrowseSpec, val only: Boolean) {
+        var favorites = emptyMap<String, String>()
+        var pages = TagPageWindow(spec.sort, pageSize)
         var position = 0
         var offset = 0
     }
 
     private val appContext = context.applicationContext
     private val levels = ArrayList<Level>()
-    private val grid = GridLayoutManager(context, 2)
+    private val selected = linkedSetOf<String>()
+    private val adapter = CollectedTagChips(
+        context,
+        { levels.lastOrNull()?.pages?.item(it) },
+        { levels.lastOrNull()?.pages?.size ?: 0 },
+        selected,
+        { levels.lastOrNull()?.favorites?.containsKey(it) == true },
+        ::toggle,
+        ::tagMenu
+    )
+    private val grid = adapter.grid
     private var owner: TagScope? = null
     private var ticket = -1L
     private var active = false
@@ -55,10 +73,50 @@ internal class CollectedTagsPanel(
     private val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val collection = button(R.string.tags_collection_manage, ::manageCollection)
     private val provider = button(R.string.tags_provider_search) { if (current()) openProvider() }
+    private val search = button(R.string.tags_search_service) {
+        val scope = owner ?: return@button
+        if (current(scope)) NavigationHelper.openSearch(context, scope.serviceId, selected.joinToString(" "))
+    }.apply { isVisible = false }
+    private val saveFilter = button(R.string.tags_add_favorite) {
+        val query = levels.last().spec.query
+        val key = TagText.key(query) ?: return@button
+        edit(CollectedTag(key, query, 0, 0, 0), pinned = false, remove = false)
+    }.apply { isVisible = false }
     private val back = button(R.string.back) { goBack() }
-    private val matches = button(R.string.tags_local_matches) { showMatches() }
+    private val matches = button(R.string.tags_local_matches, ::showMatches)
     private val navigation = tagActionRow(dp(4), dp(8), back, matches)
-    private val adapter = ChipsAdapter()
+    private val favorites = button(R.string.tags_provider_favorites) {
+        val level = levels.last()
+        selected.clear()
+        reload(level.spec, !level.only)
+    }.apply {
+        isCheckable = true
+        setIconResource(R.drawable.ic_material_switch_check)
+        iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+    }
+    private val filters = tagActionRow(dp(4), dp(4), button(R.string.tags_provider_filter, ::filter), button(R.string.tags_provider_sort, ::sort), favorites)
+    private val management = tagActionRow(dp(4), dp(8), collection, button(R.string.tags_provider_refresh, ::refresh))
+    private var showingMatches = false
+    private var afterVideo: String? = null
+    private var videosDone = false
+    private val rows = mutableMapOf<String, TagContentRow>()
+    private fun videoAdapter() = InfoListAdapter(context, ContentBlockingHelper.Target.SEARCH).apply {
+        setOnStreamSelectedListener { item ->
+            val scope = owner
+            val row = rows[item.url]
+            if (showingMatches && scope != null && row != null && current(scope) && TagCollector.safePage(row.contentUrl, row.contentKey)) {
+                openVideo(scope, row)
+            }
+        }
+    }
+    private val videoGrid = LinearLayoutManager(context)
+    private val results = RecyclerView(context).apply {
+        layoutManager = videoGrid
+        isVisible = false
+        addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = requestVideos()
+        })
+    }
     private val list = RecyclerView(context).apply {
         layoutManager = grid
         adapter = this@CollectedTagsPanel.adapter
@@ -67,56 +125,97 @@ internal class CollectedTagsPanel(
         })
     }
 
+    // Reserve space for the list in landscape and split screen. Keep navigation outside the scroll area.
+    private val header = object : ScrollView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val bounded = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+                heightMeasureSpec
+            } else {
+                val space = MeasureSpec.getSize(heightMeasureSpec)
+                val limit = if (space < dp(320)) space * 2 / 5 else space / 2
+                MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST)
+            }
+            super.onMeasure(widthMeasureSpec, bounded)
+        }
+    }
+
+    private val controls = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(service)
+        addView(management)
+        addView(provider)
+        addView(filters)
+        addView(title)
+        addView(status)
+        addView(saveFilter)
+        addView(search)
+    }
+
     val view = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(8), dp(12), dp(8))
-        addView(service)
-        addView(tagActionRow(dp(4), dp(8), collection, button(R.string.tags_provider_refresh, ::refresh)))
-        addView(provider)
+        header.addView(controls, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        addView(header, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         addView(navigation)
-        addView(title)
-        addView(status)
         addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         visibility = View.GONE
     }
 
-    val canGoBack: Boolean get() = active && levels.size > 1
+    val canGoBack: Boolean get() = active && (showingMatches || levels.size > 1)
 
     fun start(scope: TagScope) {
+        if (scope.serviceId != ServiceHelper.getSelectedServiceId(context)) {
+            clear()
+            return
+        }
         val nextSize = CollectedTagPaging.read(context)
         if (owner != scope || !IncognitoMode.isPublicSessionCurrent(context, ticket) || nextSize != pageSize) {
             clear()
             owner = scope
             ticket = IncognitoMode.capturePublicSession(context)
             pageSize = nextSize
-            levels.add(Level(null, pageSize))
+            levels.add(Level(null, pageSize, TagBrowseSpec(), false))
         }
         active = true
         service.text = context.getString(R.string.tags_home_service, ServiceHelper.getSelectedServiceName(context))
-        provider.setText(if (BuiltInTagProviders.owns(ServiceList.YouTube)) R.string.tags_provider_search else R.string.tags_search_service)
+        provider.setText(
+            when {
+                !NativePluginTagBrowser.available(scope) -> R.string.tags_search_service
+                BuiltInTagProviders.isLookupOnly(scope.serviceId) -> R.string.tags_provider_search
+                else -> R.string.tags_browse_provider
+            }
+        )
         view.isVisible = true
-        showLevel()
+        if (showingMatches) requestVideos() else showLevel()
     }
 
     fun pause() {
-        if (active) savePosition()
+        if (active && !showingMatches) savePosition()
         active = false
         cancelWork()
     }
 
     fun clear() {
         pause()
+        clearVideos()
+        selected.clear()
         levels.clear()
         owner = null
         ticket = -1
         view.isVisible = false
-        adapter.notifyDataSetChanged()
+        adapter.reset()
     }
 
     fun goBack(): Boolean {
         if (!canGoBack || !current()) return false
         cancelWork()
-        levels.removeAt(levels.lastIndex)
+        if (showingMatches) {
+            clearVideos()
+        } else {
+            selected.clear()
+            levels.removeAt(levels.lastIndex)
+        }
         showLevel()
         return true
     }
@@ -152,9 +251,17 @@ internal class CollectedTagsPanel(
 
     private fun refresh() {
         if (!current()) return
+        selected.clear()
+        reload(levels.last().spec, levels.last().only)
+    }
+
+    private fun reload(spec: TagBrowseSpec, only: Boolean) {
+        if (!current()) return
         cancelWork()
-        val old = levels.removeAt(levels.lastIndex)
-        levels.add(Level(old.tag, pageSize))
+        for (index in levels.indices) {
+            val old = levels[index]
+            levels[index] = if (index == levels.lastIndex) Level(old.tag, pageSize, spec, only) else Level(old.tag, pageSize, old.spec, old.only)
+        }
         showLevel()
     }
 
@@ -163,7 +270,8 @@ internal class CollectedTagsPanel(
         savePosition()
         cancelWork()
         levels.last().pages.releasePages()
-        levels.add(Level(tag, pageSize))
+        selected.clear()
+        levels.add(Level(tag, pageSize, TagBrowseSpec(sort = TagSort.MOST_OBSERVED), false))
         showLevel()
     }
 
@@ -172,8 +280,17 @@ internal class CollectedTagsPanel(
         failed = false
         title.text = level.tag?.let { context.getString(R.string.tags_local_related_title, it.label) }
             ?: context.getString(R.string.tags_collected_title)
-        navigation.isVisible = level.tag != null
-        adapter.notifyDataSetChanged()
+        management.isVisible = true
+        filters.isVisible = true
+        provider.isVisible = true
+        back.isVisible = level.tag != null
+        matches.isVisible = true
+        matches.isEnabled = selected.isNotEmpty()
+        favorites.isChecked = level.only
+        favorites.setIconResource(if (level.only) R.drawable.ic_material_switch_check else 0)
+        list.isVisible = true
+        if (level.spec.query.isNotEmpty()) title.append(" · " + level.spec.query)
+        adapter.reset()
         grid.scrollToPositionWithOffset(level.position, level.offset)
         updateStatus(level)
         navigationChanged()
@@ -191,16 +308,19 @@ internal class CollectedTagsPanel(
             failed -> R.string.tags_load_failed
             level.pages.size == 0 && !level.pages.exhausted -> R.string.tags_loading
             level.pages.size != 0 -> null
+            level.spec.query.isNotEmpty() -> R.string.tags_no_filtered
+            level.only -> R.string.tags_saved_empty
             level.tag != null -> R.string.tags_local_related_empty
             collectionEnabled -> R.string.tags_empty
             else -> R.string.tags_collection_explanation
         }
+        saveFilter.isVisible = level.tag == null && message == R.string.tags_no_filtered && TagText.key(level.spec.query) != null
         status.isVisible = message != null
         message?.let(status::setText)
     }
 
     private fun requestVisible() {
-        if (!current() || pageJob != null || failed) return
+        if (!active || showingMatches || pageJob != null || failed) return
         val level = levels.last()
         level.pages.pageToLoad(grid.findFirstVisibleItemPosition(), grid.findLastVisibleItemPosition())?.let { load(level, it) }
     }
@@ -215,15 +335,21 @@ internal class CollectedTagsPanel(
         val trail = levels.mapNotNull { it.tag?.tagKey }
         pageJob = lifecycle.launch {
             try {
-                val rows = withContext(Dispatchers.IO) {
-                    if (!eligible(appContext, scope, session)) return@withContext emptyList()
-                    val spec = TagBrowseSpec()
-                    val query = level.tag?.let {
-                        TagContentQueries.related(scope, spec, LocalTagSelection(setOf(it.tagKey)), after, limit, trail)
-                    } ?: TagQueries.page(scope, spec, after, limit)
-                    TagIndexDatabase.get(appContext).observations().filteredPage(query)
-                }
+                val (saved, rows) = withContext(Dispatchers.IO) {
+                    if (!eligible(appContext, scope, session)) return@withContext null
+                    val pinned = if (level.pages.size == 0) {
+                        TagSavedStore.read(appContext, scope).filter { it.favorite }.associate { it.key to it.label }
+                    } else {
+                        level.favorites
+                    }
+                    val query = TagQueries.page(scope, level.spec, after, limit, pinned, level.only, trail)
+                    pinned to TagIndexDatabase.get(appContext).observations().filteredPage(query)
+                } ?: return@launch
                 if (generation != expected || !current(scope, session) || levels.lastOrNull() !== level) return@launch
+                if (level.pages.size == 0) {
+                    level.favorites = saved
+                    level.pages = TagPageWindow(level.spec.sort, limit, saved.keys)
+                }
                 val previousSize = level.pages.size
                 if (level.pages.accept(page, rows)) {
                     val added = level.pages.size - previousSize
@@ -303,71 +429,187 @@ internal class CollectedTagsPanel(
             }.show()
     }
 
-    private fun showMatches(after: String? = null) {
+    private fun filter() {
+        if (!current()) return
+        val level = levels.last()
+        val input = EditText(context).apply {
+            setSingleLine()
+            filters = arrayOf(InputFilter.LengthFilter(160))
+            hint = context.getString(R.string.tags_search)
+            setText(level.spec.query)
+        }
+        fun applyQuery(query: String) {
+            selected.clear()
+            reload(level.spec.copy(query = query), level.only)
+        }
+        dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tags_provider_filter)
+            .setView(input)
+            .setPositiveButton(R.string.ok) { _, _ -> applyQuery(TagText.label(input.text.toString()).orEmpty()) }
+            .setNeutralButton(R.string.tags_reset_filters) { _, _ -> applyQuery("") }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun sort() {
+        if (!current()) return
+        val level = levels.last()
+        val choices = listOf(R.string.tags_sort_az, R.string.tags_sort_za, R.string.tags_sort_frequency, R.string.tags_sort_discovered, R.string.tags_sort_active)
+        dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tags_sort)
+            .setSingleChoiceItems(choices.map(context::getString).toTypedArray(), level.spec.sort.ordinal) { picker, index ->
+                picker.dismiss()
+                reload(level.spec.copy(sort = TagSort.entries[index]), level.only)
+            }
+            .show()
+    }
+
+    private fun toggle(tag: CollectedTag) {
+        if (!current()) return
+        if (!selected.remove(tag.tagKey)) {
+            if (selected.size == 8) {
+                Toast.makeText(context, R.string.tags_provider_selection_limit, Toast.LENGTH_SHORT).show()
+                return
+            }
+            selected.add(tag.tagKey)
+        }
+        matches.isEnabled = selected.isNotEmpty()
+    }
+
+    private fun tagMenu(tag: CollectedTag) {
+        if (!current() || actionJob != null) return
+        val pinned = tag.tagKey in levels.last().favorites
+        val favorite = if (pinned) R.string.tags_remove_favorite else R.string.tags_add_favorite
+        val options = listOf(favorite, R.string.tags_remove, R.string.tags_open_related)
+        dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(tag.label)
+            .setItems(options.map(context::getString).toTypedArray()) { _, index ->
+                if (index == 2) openTag(tag) else edit(tag, pinned, index == 1)
+            }.show()
+    }
+
+    private fun edit(tag: CollectedTag, pinned: Boolean, remove: Boolean) {
         val scope = owner ?: return
-        val level = levels.lastOrNull() ?: return
-        val tag = level.tag ?: return
-        val expected = generation
         val session = ticket
-        if (!current(scope, session) || actionJob != null) return
+        val expected = generation
+        if (!current() || actionJob != null) return
         actionJob = lifecycle.launch {
             try {
-                val rows = withContext(Dispatchers.IO) {
-                    if (!eligible(appContext, scope, session)) return@withContext emptyList()
-                    TagIndexDatabase.get(appContext).observations().contentPage(
-                        TagContentQueries.content(scope, TagBrowseSpec(), LocalTagSelection(setOf(tag.tagKey)), after)
-                    )
+                val saved = withContext(Dispatchers.IO) {
+                    if (!eligible(appContext, scope, session)) return@withContext false
+                    if ((!remove || pinned) && !TagSavedStore.toggle(appContext, scope, tag.label, true)) return@withContext false
+                    if (remove && eligible(appContext, scope, session)) {
+                        TagIndexDatabase.get(appContext).observations().removeTag(scope.profileId, scope.serviceKey, scope.instanceKey, tag.tagKey)
+                    }
+                    true
                 }
-                if (generation != expected || !current(scope, session) || levels.lastOrNull() !== level) return@launch
-                val builder = MaterialAlertDialogBuilder(context).setTitle(tag.label).setNegativeButton(R.string.cancel, null)
-                if (rows.isEmpty()) {
-                    builder.setMessage(R.string.tags_no_matching_content)
+                if (generation != expected || !current(scope, session)) return@launch
+                if (saved) {
+                    actionJob = null
+                    val level = levels.last()
+                    // Saved-only labels disappear from the main collection when unstarred.
+                    if (remove || pinned && (level.only || tag.occurrences == 0L)) selected.remove(tag.tagKey)
+                    reload(level.spec, level.only)
                 } else {
-                    builder.setItems(rows.map { it.title }.toTypedArray()) { _, index ->
-                        val result = rows[index]
-                        if (current(scope, session) && TagCollector.safePage(result.contentUrl, result.contentKey)) {
-                            openVideo(scope, result)
-                        }
-                    }
-                    if (rows.size == TagObservationDao.PAGE_SIZE) {
-                        builder.setPositiveButton(R.string.tags_next_page) { _, _ -> showMatches(rows.last().contentKey) }
-                    }
+                    Toast.makeText(context, R.string.tags_saved_limit, Toast.LENGTH_SHORT).show()
                 }
-                dialog = builder.show()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (generation == expected && current(scope, session)) {
+                if (generation == expected && current()) Toast.makeText(context, R.string.tags_load_failed, Toast.LENGTH_SHORT).show()
+            } finally {
+                if (generation == expected) actionJob = null
+            }
+        }
+    }
+
+    private fun clearVideos() {
+        showingMatches = false
+        search.isVisible = false
+        results.isVisible = false
+        rows.clear()
+        results.adapter = null
+        afterVideo = null
+        videosDone = false
+    }
+
+    private fun showMatches() {
+        if (!current() || selected.isEmpty()) return
+        savePosition()
+        cancelWork()
+        showingMatches = true
+        header.scrollTo(0, 0)
+        management.isVisible = false
+        filters.isVisible = false
+        provider.isVisible = false
+        matches.isVisible = false
+        back.isVisible = true
+        list.isVisible = false
+        results.adapter = videoAdapter()
+        results.isVisible = true
+        title.setText(R.string.tags_local_matches)
+        status.setText(R.string.tags_loading)
+        status.isVisible = true
+        navigationChanged()
+        requestVideos()
+    }
+
+    private fun requestVideos() {
+        if (!active || !showingMatches || videosDone || pageJob != null) return
+        val videos = results.adapter as? InfoListAdapter ?: return
+        if (videoGrid.findLastVisibleItemPosition() < videos.itemCount - 10 || !current()) return
+        val scope = owner ?: return
+        val expected = generation
+        val session = ticket
+        val selection = LocalTagSelection(selected.toSet())
+        val cursor = afterVideo
+        pageJob = lifecycle.launch {
+            try {
+                val (page, items) = withContext(Dispatchers.IO) {
+                    if (!eligible(appContext, scope, session)) return@withContext null
+                    val page = TagIndexDatabase.get(appContext).observations().contentPage(
+                        TagContentQueries.content(scope, TagBrowseSpec(), selection, cursor)
+                    )
+                    val streams = NewPipeDatabase.getInstance(appContext).streamDAO()
+                    val safe = page.filter { TagCollector.safePage(it.contentUrl, it.contentKey) }
+                    val cached = streams.getStreamsByUrls(scope.serviceId, safe.map { it.contentUrl }).associateBy { it.url }
+                    page to safe.map { row ->
+                        val type = when (row.contentType) {
+                            TagContentType.AUDIO.name -> StreamType.AUDIO_STREAM
+                            TagContentType.LIVE.name -> StreamType.LIVE_STREAM
+                            TagContentType.ENDED_LIVE.name -> StreamType.POST_LIVE_STREAM
+                            else -> StreamType.VIDEO_STREAM
+                        }
+                        cached[row.contentUrl]?.toStreamInfoItem()
+                            ?: StreamInfoItem(scope.serviceId, row.contentUrl, row.title, type).apply {
+                                duration = row.durationSeconds ?: -1L
+                            }
+                    }
+                } ?: return@launch
+                if (generation != expected || !current(scope, session)) return@launch
+                rows.putAll(page.associateBy { it.contentUrl })
+                videos.addInfoItemList(items)
+                afterVideo = page.lastOrNull()?.contentKey
+                videosDone = page.size < TagObservationDao.PAGE_SIZE
+                status.isVisible = videos.itemCount == 0
+                search.isVisible = status.isVisible && videosDone
+                if (videosDone) status.setText(R.string.tags_no_matching_content)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (generation == expected && current()) {
+                    videosDone = true
                     status.setText(R.string.tags_load_failed)
                     status.isVisible = true
                 }
             } finally {
-                if (generation == expected && current(scope, session) && levels.lastOrNull() === level) actionJob = null
+                if (generation == expected) {
+                    pageJob = null
+                    results.post { requestVideos() }
+                }
             }
         }
     }
-
-    private inner class ChipsAdapter : RecyclerView.Adapter<ChipHolder>() {
-        override fun getItemCount(): Int = levels.lastOrNull()?.pages?.size ?: 0
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChipHolder = ChipHolder(
-            Chip(parent.context).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                ensureAccessibleTouchTarget(dp(48))
-                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-        )
-
-        override fun onBindViewHolder(holder: ChipHolder, position: Int) {
-            val tag = levels.lastOrNull()?.pages?.item(position)
-            holder.chip.text = tag?.label
-            holder.chip.isEnabled = tag != null
-            holder.chip.setOnClickListener(if (tag == null) null else View.OnClickListener { openTag(tag) })
-        }
-    }
-
-    private class ChipHolder(val chip: Chip) : RecyclerView.ViewHolder(chip)
 
     private companion object {
         fun eligible(context: Context, scope: TagScope, ticket: Long): Boolean = IncognitoMode.isPublicSessionCurrent(context, ticket) && scope.isCurrent(context) &&

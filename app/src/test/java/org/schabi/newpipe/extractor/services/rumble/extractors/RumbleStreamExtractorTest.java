@@ -14,6 +14,17 @@ import java.util.List;
 class RumbleStreamExtractorTest {
 
     @Test
+    void collectsOnlyPageMetadataAndPreservesMultiwordTags() {
+        final Document page = Jsoup.parse("<head><meta property='video:tag' content='New York'>"
+                + "<meta property='og:video:tag' content='Science'>"
+                + "<meta name='keywords' content=' Science, , Art '></head>"
+                + "<body><a href='/tags/ignored'>Other videos</a></body>");
+        assertEquals(List.of("New York", "Science", "Art"),
+                RumbleStreamExtractor.extractTags(page));
+        assertTrue(RumbleStreamExtractor.extractTags(Jsoup.parse("No tags")).isEmpty());
+    }
+
+    @Test
     void returnsNoRelatedNodesWhenTheOptionalSectionIsMissing() {
         final Document document = Jsoup.parse(
                 "<html><body><main>Video metadata only</main></body></html>",

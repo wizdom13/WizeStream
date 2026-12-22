@@ -123,12 +123,25 @@ class VimeoStreamExtractorTest {
     }
 
     @Test
+    fun publicStreamReadsOptionalTagsFromPlayerAndOembed() {
+        val config = publicConfig().apply {
+            getObject("video").put("tags", listOf(" Animation ", 7, "", JsonObject().apply { put("name", "Film") }))
+        }
+        responses[playerUrl] = FixtureResponse(syntheticPage(config))
+        responses[oembedUrl(publicUrl)] = FixtureResponse("""{"video_id":35572051,"tags":["Film","Art"]}""")
+        val info = StreamInfo.getInfo(ServiceList.Vimeo, publicUrl)
+        assertEquals(listOf("Animation", "Film", "Art"), info.tags)
+        assertEquals(listOf(playerUrl, oembedUrl(publicUrl)), requests)
+    }
+
+    @Test
     fun sharedHashIsKeptInPlayerMetadataAndStoredIdentityWithoutProbingTheNumericUrl() {
         val hash = "8272103f6e"
         val canonical = "$publicUrl/$hash"
         val config = publicConfig().apply {
             getObject("video").put("privacy", "unlisted")
             getObject("video").put("unlisted_hash", hash)
+            getObject("video").put("tags", listOf("private label"))
         }
         responses["$playerUrl?h=$hash"] = FixtureResponse(syntheticPage(config))
         responses[oembedUrl(canonical)] = FixtureResponse(fixture("clear-progressive-oembed.json"))
@@ -138,6 +151,7 @@ class VimeoStreamExtractorTest {
         assertEquals(canonical, extractor.url)
         assertEquals(original, extractor.originalUrl)
         assertEquals(StreamExtractor.Privacy.UNLISTED, extractor.privacy)
+        assertTrue(extractor.tags.isEmpty())
         assertEquals(90L, extractor.timeStamp)
         assertEquals(listOf("$playerUrl?h=$hash", oembedUrl(canonical)), requests)
 

@@ -46,6 +46,20 @@ class TagPageWindowTest {
         assertNull(window.pageToLoad(75, 102))
     }
 
+    @Test fun savedOnlyFavoritesCanExtendTheListBeyondTheObservationBudget() {
+        val window = TagPageWindow(favorites = setOf("saved"))
+        val cap = TagObservationDao.MAX_OBSERVATIONS
+        val pinned = CollectedTag("saved", "Saved", 0, 0, 0)
+        assertTrue(window.accept(0, listOf(pinned) + rows(0, 99)))
+        for (page in 1 until cap / 100) {
+            assertTrue(window.accept(page, rows(page * 100 - 1)))
+        }
+        assertEquals(cap / 100, window.pageToLoad(cap - 5, cap - 1))
+        assertTrue(window.accept(cap / 100, rows(cap - 1, 1)))
+        assertEquals(cap + 1, window.size)
+        assertTrue(window.exhausted)
+    }
+
     @Test fun rejectsRepeatedAndReorderedPages() {
         val window = TagPageWindow()
         assertTrue(window.accept(0, rows(0)))

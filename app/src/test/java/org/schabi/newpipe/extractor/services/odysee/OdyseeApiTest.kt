@@ -93,7 +93,22 @@ class OdyseeApiTest {
         assertEquals("bizarre-new-kind-of-linux-malware", info.name)
         assertEquals("https://media.example.com/video.mp4", info.videoStreams.single().content)
         assertEquals("", info.uploaderName)
+        assertTrue(info.tags.isEmpty())
         assertFalse(info.errors.any { it is NullPointerException })
+        assertEquals(listOf("resolve", "get"), requests.map { it.getString("method") })
+    }
+
+    @Test
+    fun streamTagsComeFromTheResolvedClaimWithoutExtraRequests() {
+        streamFixture(
+            JsonObject().apply {
+                put("claim_id", "abc")
+                put("name", "video")
+                put("value", JsonObject().apply { put("tags", listOf(" Art ", "Art", 123, "", "News")) })
+            }
+        )
+        val info = StreamInfo.getInfo(ServiceList.Odysee, REPORTED_URL)
+        assertEquals(listOf("Art", "News"), info.tags)
         assertEquals(listOf("resolve", "get"), requests.map { it.getString("method") })
     }
 

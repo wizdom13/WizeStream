@@ -4,7 +4,8 @@ package org.schabi.newpipe.local.tags
 /** Logical list with bounded hydrated pages. A changed anchor requires a new generation. */
 internal class TagPageWindow(
     private val sort: TagSort = TagSort.ALPHABETICAL,
-    val pageSize: Int = PAGE
+    val pageSize: Int = PAGE,
+    private val favorites: Set<String> = emptySet()
 ) {
     init {
         require(pageSize in CollectedTagPaging.MIN..CollectedTagPaging.MAX)
@@ -35,10 +36,15 @@ internal class TagPageWindow(
         return if (!exhausted && lastVisible >= size - 1 - minOf(15, pageSize / 2)) nextPage else null
     }
 
+    private fun compare(a: CollectedTag, b: CollectedTag): Int {
+        val pinned = (b.tagKey in favorites).compareTo(a.tagKey in favorites)
+        return if (pinned == 0) sort.compare(a, b) else pinned
+    }
+
     fun accept(page: Int, rows: List<CollectedTag>): Boolean {
         require(page in 0..anchors.size && rows.size <= pageSize)
-        if (rows.zipWithNext().any { (a, b) -> sort.compare(a, b) >= 0 } ||
-            rows.firstOrNull()?.let { first -> after(page)?.let { sort.compare(it, first) >= 0 } } == true
+        if (rows.zipWithNext().any { (a, b) -> compare(a, b) >= 0 } ||
+            rows.firstOrNull()?.let { first -> after(page)?.let { compare(it, first) >= 0 } } == true
         ) {
             return false
         }
@@ -49,7 +55,8 @@ internal class TagPageWindow(
                 return true
             }
             anchors.add(Anchor(rows.first(), rows.last(), rows.size))
-            if (rows.size < pageSize || size >= TagObservationDao.MAX_OBSERVATIONS) exhausted = true
+            // A page can include favorites that no longer have an observation.
+            if (rows.size < pageSize) exhausted = true
         } else {
             if (rows.isEmpty() || anchors[page] != Anchor(rows.first(), rows.last(), rows.size)) return false
         }

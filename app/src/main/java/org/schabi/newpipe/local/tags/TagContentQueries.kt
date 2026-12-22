@@ -4,7 +4,7 @@ package org.schabi.newpipe.local.tags
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 
-internal data class TagContentRow(val contentKey: String, val title: String, val contentUrl: String)
+internal data class TagContentRow(val contentKey: String, val title: String, val contentUrl: String, val contentType: String? = null, val durationSeconds: Long? = null)
 
 internal data class LocalTagSelection(
     val include: Set<String>,
@@ -44,7 +44,8 @@ internal object TagContentQueries {
         } else {
             ""
         }
-        return "SELECT contentKey, MIN(title) AS title, MIN(contentUrl) AS contentUrl " +
+        return "SELECT contentKey, MIN(title) AS title, MIN(contentUrl) AS contentUrl, " +
+            "MIN(contentType) AS contentType, MAX(durationSeconds) AS durationSeconds " +
             "FROM tag_observations AS observed WHERE $filter AND $include$excluded GROUP BY contentKey$having"
     }
 
@@ -58,7 +59,7 @@ internal object TagContentQueries {
             " WHERE contentKey > ?"
         }
         return SimpleSQLiteQuery(
-            "WITH matched AS ($matched) SELECT contentKey, title, contentUrl FROM matched$cursor ORDER BY contentKey LIMIT 100",
+            "WITH matched AS ($matched) SELECT contentKey, title, contentUrl, contentType, durationSeconds FROM matched$cursor ORDER BY contentKey LIMIT 100",
             args.toTypedArray()
         )
     }

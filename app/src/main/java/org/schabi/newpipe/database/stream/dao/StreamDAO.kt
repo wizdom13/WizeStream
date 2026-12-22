@@ -31,6 +31,9 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
     @Query("SELECT * FROM streams WHERE url = :url AND service_id = :serviceId")
     abstract fun getStream(serviceId: Long, url: String): Flowable<List<StreamEntity>>
 
+    @Query("SELECT * FROM streams WHERE service_id = :serviceId AND url IN (:urls)")
+    abstract fun getStreamsByUrls(serviceId: Int, urls: List<String>): List<StreamEntity>
+
     @Query("SELECT * FROM streams WHERE uid = :streamId")
     abstract fun getStreamDirect(streamId: Long): StreamEntity?
 

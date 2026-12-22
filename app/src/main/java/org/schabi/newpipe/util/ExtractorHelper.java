@@ -254,7 +254,6 @@ public final class ExtractorHelper {
         checkServiceId(serviceId);
         final ExtractionPrivacyScope scope = ExtractionPrivacyScope.capture();
         final TagCollector.Admission tagAdmission = scope != null
-                && serviceId == ServiceList.YouTube.getServiceId()
                 ? TagCollector.capture(App.getInstance(), serviceId) : null;
         return checkCache(forceLoad, serviceId, url, InfoCache.Type.STREAM,
                 Single.fromCallable(org.schabi.newpipe.local.subscription.PodcastEpisodeStorage

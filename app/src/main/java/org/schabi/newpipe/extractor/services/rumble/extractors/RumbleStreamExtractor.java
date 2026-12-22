@@ -47,6 +47,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -661,7 +662,23 @@ public class RumbleStreamExtractor extends StreamExtractor {
     @Nonnull
     @Override
     public List<String> getTags() {
-        return Collections.emptyList();
+        return extractTags(doc);
+    }
+
+    static List<String> extractTags(final Document document) {
+        final Set<String> tags = new LinkedHashSet<>();
+        for (final Element meta : document.head().select(
+                "meta[property=video:tag], meta[property=og:video:tag], meta[name=keywords]")) {
+            final String content = meta.attr("content");
+            final String[] labels = "keywords".equalsIgnoreCase(meta.attr("name"))
+                    ? content.split(",") : new String[]{content};
+            for (final String label : labels) {
+                if (!label.trim().isEmpty()) {
+                    tags.add(label.trim());
+                }
+            }
+        }
+        return new ArrayList<>(tags);
     }
 
     @Nonnull

@@ -7,6 +7,7 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.local.history.IncognitoMode
@@ -138,7 +139,12 @@ object TagCollector {
             // Only persist the canonical page URL returned by the registered link factory,
             // never the original request, manifest, playback or authenticated media URLs.
             val service = NewPipe.getService(info.serviceId)
-            val canonical = service.streamLHFactory.fromId(contentId, service.baseUrl).url
+            val canonical = if (service === ServiceList.SoundCloud) {
+                // fromId resolves via the network. The extractor already resolved the public permalink.
+                info.url.takeIf { service.streamLHFactory.acceptUrl(it) } ?: return
+            } else {
+                service.streamLHFactory.fromId(contentId, service.baseUrl).url
+            }
             if (!safePage(canonical, contentId) || canonical != info.url) return
             val now = System.currentTimeMillis()
             val scope = admission.scope

@@ -123,27 +123,72 @@ internal object TagQueries {
         return clauses.joinToString(" AND ")
     }
 
-    fun page(scope: TagScope, spec: TagBrowseSpec, after: CollectedTag?, limit: Int = TagObservationDao.PAGE_SIZE): SupportSQLiteQuery {
+    fun page(
+        scope: TagScope,
+        spec: TagBrowseSpec,
+        after: CollectedTag?,
+        limit: Int = TagObservationDao.PAGE_SIZE,
+        favorites: Map<String, String> = emptyMap(),
+        favoritesOnly: Boolean = false,
+        relatedTrail: List<String> = emptyList()
+    ): SupportSQLiteQuery {
         require(limit in 1..CollectedTagPaging.MAX)
         val args = mutableListOf<Any?>()
-        val where = where(scope, spec, args)
-        val sort = spec.sort
-        val isName = sort == TagSort.ALPHABETICAL || sort == TagSort.REVERSE_ALPHABETICAL
-        val having = if (after == null) {
+        val filter = where(scope, spec, args)
+        val related = if (relatedTrail.isEmpty()) {
             ""
-        } else if (isName) {
-            args.add(after.tagKey)
-            " HAVING tagKey ${if (sort.ascending) ">" else "<"} ?"
         } else {
-            val value = sort.value(after)
-            args.addAll(listOf(value, value, after.tagKey))
-            " HAVING (${sort.expression} < ? OR (${sort.expression} = ? AND tagKey > ?))"
+            val sameScope = scopeWhere(scope, args)
+            args.add(relatedTrail.last())
+            args.add(relatedTrail.joinToString("\u001f", "\u001f", "\u001f"))
+            " AND contentKey IN (SELECT contentKey FROM tag_observations WHERE $sameScope AND tagKey = ?) " +
+                "AND instr(?, char(31) || tagKey || char(31)) = 0"
         }
-        val order = if (isName) "tagKey ${if (sort.ascending) "ASC" else "DESC"}" else "${sort.expression} DESC, tagKey ASC"
+        val observed = "SELECT tagKey, MIN(label) AS label, COUNT(*) AS occurrences, MIN(firstSeen) AS firstSeen, " +
+            "MAX(lastSeen) AS lastSeen FROM tag_observations WHERE $filter$related GROUP BY tagKey"
+        // Saved labels outlive their observations. Only synthesize them for the unscoped collection.
+        val saved = favorites.filterKeys { it.contains(TagText.key(spec.query).orEmpty()) }
+        val values = if (saved.isEmpty()) {
+            "SELECT NULL, NULL WHERE 0"
+        } else {
+            saved.forEach { (key, label) ->
+                args.add(key)
+                args.add(label)
+            }
+            "VALUES " + saved.keys.joinToString(",") { "(?, ?)" }
+        }
+        val missing = if (relatedTrail.isEmpty() && spec.copy(query = "", sort = TagSort.ALPHABETICAL) == TagBrowseSpec()) {
+            " UNION ALL SELECT tagKey, label, 0, 0, 0, 1 FROM saved WHERE tagKey NOT IN (SELECT tagKey FROM observed)"
+        } else {
+            ""
+        }
+        val sort = spec.sort
+        val metric = when (sort) {
+            TagSort.MOST_OBSERVED -> "occurrences"
+            TagSort.RECENTLY_DISCOVERED -> "firstSeen"
+            TagSort.RECENTLY_ACTIVE -> "lastSeen"
+            else -> null
+        }
+        val clauses = mutableListOf<String>()
+        if (favoritesOnly) clauses.add("pinned = 1")
+        if (after != null) {
+            val pinned = if (after.tagKey in saved) 1 else 0
+            val next = if (metric == null) {
+                args.add(after.tagKey)
+                "tagKey ${if (sort.ascending) ">" else "<"} ?"
+            } else {
+                args.addAll(listOf(sort.value(after), sort.value(after), after.tagKey))
+                "($metric < ? OR ($metric = ? AND tagKey > ?))"
+            }
+            clauses.add("(pinned < $pinned OR (pinned = $pinned AND $next))")
+        }
+        val cursor = if (clauses.isEmpty()) "" else clauses.joinToString(" AND ", " WHERE ")
+        val order = if (metric == null) "tagKey ${if (sort.ascending) "ASC" else "DESC"}" else "$metric DESC, tagKey ASC"
         args.add(limit)
         return SimpleSQLiteQuery(
-            "SELECT tagKey, MIN(label) AS label, COUNT(*) AS occurrences, MIN(firstSeen) AS firstSeen, " +
-                "MAX(lastSeen) AS lastSeen FROM tag_observations WHERE $where GROUP BY tagKey$having ORDER BY $order LIMIT ?",
+            "WITH observed AS ($observed), saved(tagKey, label) AS ($values), ranked AS (" +
+                "SELECT observed.*, tagKey IN (SELECT tagKey FROM saved) AS pinned FROM observed$missing) " +
+                "SELECT tagKey, label, occurrences, firstSeen, lastSeen FROM ranked$cursor ORDER BY pinned DESC, $order LIMIT ?",
             args.toTypedArray()
         )
     }

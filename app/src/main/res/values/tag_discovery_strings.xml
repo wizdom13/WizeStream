@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tags_remove">Remove</string>
+    <string name="tags_no_filtered">No tags match this filter.</string>
+    <string name="tags_browse_provider">Browse provider tags</string>
     <string name="tags_home_title">Tags</string>
     <string name="collected_tags_page_size_key" translatable="false">collected_tags_page_size</string>
     <string name="collected_tags_page_size_title">Tags per page</string>
@@ -22,7 +25,7 @@
     <string name="tags_enable_collection">Enable local tag collection</string>
     <string name="tags_refresh">Refresh tags</string>
     <string name="tags_loading">Loading tags…</string>
-    <string name="tags_empty">No collected tags yet. Open public content with tags, then refresh.</string>
+    <string name="tags_empty">No collected tags yet. Some services do not publish tags. Open public content and refresh, or use Filter to save a label and search the service.</string>
     <string name="tags_collected_source">Collected tags · local observations, not worldwide popularity</string>
     <string name="tags_load_failed">Could not load tags. Refresh to retry.</string>
     <string name="tags_local_occurrences">Observed in %1$d distinct content items.</string>

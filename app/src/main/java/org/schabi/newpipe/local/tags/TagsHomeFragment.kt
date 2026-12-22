@@ -21,7 +21,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.schabi.newpipe.R
-import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.plugin.TagBrowseRequest
 import org.schabi.newpipe.extractor.plugin.TagCapabilities
 import org.schabi.newpipe.extractor.plugin.TagCatalogEntry
@@ -38,7 +37,7 @@ import org.schabi.newpipe.util.ContentBlockingHelper
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
 
-/** Provider discovery and the profile's local YouTube tags have independent sources. */
+/** Provider discovery and the profile's local tags have independent sources. */
 class TagsHomeFragment : Fragment() {
     private data class Ui(
         val root: LinearLayout,
@@ -176,7 +175,7 @@ class TagsHomeFragment : Fragment() {
         val panel = CollectedTagsPanel(
             view.context,
             viewLifecycleOwner.lifecycleScope,
-            ::openYouTubeProvider,
+            ::openProvider,
             { owner, item ->
                 NavigationHelper.openVideoDetailFragment(
                     requireContext(),
@@ -199,14 +198,20 @@ class TagsHomeFragment : Fragment() {
         backNavigation.isEnabled = isResumed && if (collectedVisible) {
             collectedTags?.canGoBack == true
         } else {
-            providerMode && scope?.serviceId == ServiceList.YouTube.serviceId
+            providerMode && scope != null
         }
     }
 
-    private fun openYouTubeProvider() {
+    private fun openProvider() {
+        val owner = scope ?: return
+        if (!NativePluginTagBrowser.available(owner)) {
+            searchTags()
+            return
+        }
         providerMode = true
-        reset(loadProviderCatalog = false)
-        searchTags()
+        val lookup = BuiltInTagProviders.isLookupOnly(owner.serviceId)
+        reset(loadProviderCatalog = !lookup)
+        if (lookup) searchTags()
     }
 
     private fun showCollected() {
@@ -223,7 +228,9 @@ class TagsHomeFragment : Fragment() {
             it.registerOnSharedPreferenceChangeListener(listener)
         }
         val owner = scope
-        if (collectedVisible && owner != null && owner.isCurrent(requireContext())) {
+        if (collectedVisible && owner != null && owner.isCurrent(requireContext()) &&
+            owner.serviceId == ServiceHelper.getSelectedServiceId(requireContext())
+        ) {
             collectedTags?.start(owner)
         } else if (owner == null || !current()) {
             reset()
@@ -328,13 +335,13 @@ class TagsHomeFragment : Fragment() {
         if (presentationScope != owner) providerMode = false
         presentationScope = owner
         scope = owner
-        if (owner.serviceId == ServiceList.YouTube.serviceId && !providerMode) {
+        if (!providerMode) {
             collectedVisible = true
             ui?.root?.visibility = View.GONE
             collectedTags?.start(owner)
             return
         }
-        ui?.collected?.visibility = if (owner.serviceId == ServiceList.YouTube.serviceId) View.VISIBLE else View.GONE
+        ui?.collected?.visibility = View.VISIBLE
         updateBackNavigation()
         favorites = TagSavedStore.providerFavorites(context, owner)
         browser = NativePluginTagBrowser.create(this, owner)
@@ -606,6 +613,9 @@ class TagsHomeFragment : Fragment() {
         }
         val active = browser
         if (active != null && !active.current()) return TagSearchMode.NONE
+        if (statusMessage == R.string.tags_load_failed && entries.isEmpty() && !BuiltInTagProviders.isLookupOnly(owner.serviceId)) {
+            return TagSearchMode.SERVICE
+        }
         return tagSearchMode(active != null, capabilities?.supportsCatalog, BuiltInTagProviders.isLookupOnly(owner.serviceId))
     }
 
