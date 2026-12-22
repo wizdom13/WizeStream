@@ -537,7 +537,8 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                                 itagItem,
                                 itagItem.getTargetDurationSec(),
                                 streamInfo.getDuration());
-                return buildYoutubeManualDashMediaSource(dataSource,
+                return buildYoutubeManualDashMediaSource(
+                        dataSource.getYoutubeDashMediaSourceFactory(),
                         createDashManifest(manifestString, stream), stream, cacheKey,
                         metadata);
             } catch (final CreationException | IOException | NullPointerException e) {
@@ -566,7 +567,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                                 .fromProgressiveStreamingUrl(stream.getContent(),
                                         Objects.requireNonNull(stream.getItagItem()),
                                         streamInfo.getDuration());
-                        return buildYoutubeManualDashMediaSource(dataSource,
+                        return buildYoutubeManualDashMediaSource(youtubeVodDashFactory(dataSource),
                                 createDashManifest(manifestString, stream), stream, cacheKey,
                                 metadata);
                     } catch (final CreationException | IOException | NullPointerException e) {
@@ -593,7 +594,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                             .fromOtfStreamingUrl(stream.getContent(),
                                     Objects.requireNonNull(stream.getItagItem()),
                                     streamInfo.getDuration());
-                    return buildYoutubeManualDashMediaSource(dataSource,
+                    return buildYoutubeManualDashMediaSource(youtubeVodDashFactory(dataSource),
                             createDashManifest(manifestString, stream), stream, cacheKey,
                             metadata);
                 } catch (final CreationException | IOException | NullPointerException e) {
@@ -627,7 +628,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
             final String manifestString = YoutubeAdaptiveDashManifestCreator
                     .fromProgressiveVideoStreams(videoStreams, streamInfo.getDuration());
             final DashManifest manifest = createDashManifest(manifestString, first);
-            return dataSource.getYoutubeDashMediaSourceFactory().createMediaSource(
+            return youtubeVodDashFactory(dataSource).createMediaSource(
                     manifest,
                     metadata.asMediaItem().buildUpon()
                             .setUri(Uri.parse(first.getContent()))
@@ -637,13 +638,19 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
         }
     }
 
+    private static DashMediaSource.Factory youtubeVodDashFactory(
+            final PlayerDataSource dataSource) {
+        return dataSource.getYoutubeDashMediaSourceFactory()
+                .setLoadErrorHandlingPolicy(YoutubeVodLoadErrorPolicy.INSTANCE);
+    }
+
     private static DashMediaSource buildYoutubeManualDashMediaSource(
-            final PlayerDataSource dataSource,
+            final DashMediaSource.Factory factory,
             final DashManifest dashManifest,
             final Stream stream,
             final String cacheKey,
             final MediaItemTag metadata) {
-        return dataSource.getYoutubeDashMediaSourceFactory().createMediaSource(dashManifest,
+        return factory.createMediaSource(dashManifest,
                 metadata.asMediaItem().buildUpon()
                         .setUri(Uri.parse(stream.getContent()))
                         .setCustomCacheKey(cacheKey)
@@ -656,6 +663,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
             final String cacheKey,
             final MediaItemTag metadata) {
         return dataSource.getYoutubeProgressiveMediaSourceFactory()
+                .setLoadErrorHandlingPolicy(YoutubeVodLoadErrorPolicy.INSTANCE)
                 .createMediaSource(metadata.asMediaItem().buildUpon()
                         .setUri(Uri.parse(stream.getContent()))
                         .setCustomCacheKey(cacheKey)
