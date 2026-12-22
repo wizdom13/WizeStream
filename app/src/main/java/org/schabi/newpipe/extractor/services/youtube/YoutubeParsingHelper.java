@@ -1661,16 +1661,25 @@ YoutubeParsingHelper {
 
     public static Response getWebPlayerResponseSync(@Nonnull final String videoId)
             throws IOException, ExtractionException {
-        Localization localization = new Localization("en");
-        final byte[] body = JsonWriter.string(
-                        prepareDesktopJsonBuilder(localization, ContentCountry.DEFAULT)
-                                .value(VIDEO_ID, videoId)
-                                .value(CONTENT_CHECK_OK, true)
-                                .value(RACY_CHECK_OK, true)
-                                .done())
-                .getBytes(StandardCharsets.UTF_8);
+        return getWebPlayerResponseSync(videoId, ContentCountry.DEFAULT, null);
+    }
+
+    public static Response getWebPlayerResponseSync(@Nonnull final String videoId,
+                                                     @Nonnull final ContentCountry country,
+                                                     @Nullable final String playbackNonce)
+            throws IOException, ExtractionException {
+        final Localization localization = new Localization("en");
+        final JsonBuilder<JsonObject> builder = prepareDesktopJsonBuilder(localization, country);
+        if (playbackNonce != null) {
+            builder.value(CPN, playbackNonce);
+        }
+        final byte[] body = JsonWriter.string(builder.value(VIDEO_ID, videoId)
+                .value(CONTENT_CHECK_OK, true)
+                .value(RACY_CHECK_OK, true)
+                .done()).getBytes(StandardCharsets.UTF_8);
         final String url = YOUTUBEI_V1_URL + "player" + "?" + DISABLE_PRETTY_PRINT_PARAMETER
-                + "&$fields=microformat,playabilityStatus,storyboards,videoDetails";
+                + "&$fields=microformat,playabilityStatus,storyboards,videoDetails"
+                + (playbackNonce == null ? "" : ",streamingData,captions");
 
         final Map<String, List<String>> headers = new HashMap<>();
         addYoutubeHeaders(headers);

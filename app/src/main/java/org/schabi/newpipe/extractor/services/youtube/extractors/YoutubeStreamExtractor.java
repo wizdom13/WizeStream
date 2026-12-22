@@ -841,7 +841,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 new Pair<>(safariStreamingData, safariCpn),
                 new Pair<>(iosStreamingData, iosCpn),
                 new Pair<>(tvHtml5SimplyEmbedStreamingData, tvHtml5SimplyEmbedCpn),
-                new Pair<>(androidStreamingData, androidCpn));
+                new Pair<>(androidStreamingData, androidCpn),
+                new Pair<>(webStreamingData, webCpn));
     }
 
     /**
@@ -1518,7 +1519,21 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         final JsonObject playabilityStatus = playerResponse.getObject("playabilityStatus");
         upcoming = isUpcomingPlayabilityStatus(playabilityStatus);
         if (!upcoming) {
-            checkPlayabilityStatus(playabilityStatus, videoId, hasAnyUsablePlaybackData());
+            final boolean hasMedia = hasAnyUsablePlaybackData();
+            final boolean requestMedia = !hasMedia && YoutubePlayabilityRecheck.shouldRequestMedia(
+                    playabilityStatus, isSabrOnlyResponse());
+            final String nonce = requestMedia ? generateContentPlaybackNonce() : null;
+            final JsonObject recovery = checkPlayabilityStatus(playabilityStatus, videoId,
+                    hasMedia, contentCountry, nonce);
+            if (nonce != null && recovery != null) {
+                playerResponse = recovery;
+                webCpn = nonce;
+                webStreamingData = recovery.getObject(STREAMING_DATA);
+                if (isNullOrEmpty(playerCaptionsTracklistRenderer)) {
+                    playerCaptionsTracklistRenderer = recovery.getObject("captions")
+                            .getObject("playerCaptionsTracklistRenderer");
+                }
+            }
         }
         setStreamType();
         try {
@@ -1669,11 +1684,13 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
     public static JsonObject checkPlayabilityStatus(@Nonnull JsonObject playabilityStatus, String videoId)
             throws ParsingException {
-        return checkPlayabilityStatus(playabilityStatus, videoId, true);
+        return checkPlayabilityStatus(playabilityStatus, videoId, true,
+                ContentCountry.DEFAULT, null);
     }
 
     private static JsonObject checkPlayabilityStatus(@Nonnull JsonObject playabilityStatus,
-                                                     String videoId, boolean hasMedia)
+                                                     String videoId, boolean hasMedia,
+                                                     ContentCountry country, String nonce)
             throws ParsingException {
         String status = playabilityStatus.getString("status");
         if (status == null || status.equalsIgnoreCase("ok")) {
@@ -1681,12 +1698,18 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
 
         try {
-            JsonObject response = JsonParser.object().from(getWebPlayerResponseSync(videoId).responseBody());
+            final Response probe = nonce == null ? getWebPlayerResponseSync(videoId)
+                    : getWebPlayerResponseSync(videoId, country, nonce);
+            final JsonObject response = JsonParser.object().from(probe.responseBody());
+            if (nonce != null && YoutubePlayabilityRecheck.canRecover(response, videoId)) {
+                return response;
+            }
             playabilityStatus = YoutubePlayabilityRecheck.selectStatus(playabilityStatus,
                     response.getObject("playabilityStatus"), hasMedia);
             status = playabilityStatus.getString("status");
             if (status == null || status.equalsIgnoreCase("ok")) {
-                return response;
+                // Only the validated recovery above may replace the selected player response.
+                return nonce == null ? response : null;
             }
         } catch (IOException | ExtractionException | JsonParserException e) {
             // this should not happen
