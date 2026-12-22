@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import androidx.preference.PreferenceManager
 import java.util.UUID
 import org.schabi.newpipe.BuildConfig
@@ -750,6 +751,7 @@ class DeviceSyncManager private constructor(context: Context) {
     }
 
     companion object {
+        private const val TAG = "DeviceSyncManager"
         private const val DYNAMIC_LISTEN_PORT = 0
         private const val LEGACY_LISTEN_PORT = 48_243
         private const val MAX_LOG_CAUSE_DEPTH = 4
@@ -770,7 +772,31 @@ class DeviceSyncManager private constructor(context: Context) {
         }
 
         fun hasTrustedPeers(context: Context): Boolean {
-            return AndroidSyncStateRepository(context.applicationContext).hasTrustedPeers()
+            return hasTrustedPeersSafely(
+                readTrustedPeers = {
+                    AndroidSyncStateRepository(context.applicationContext).hasTrustedPeers()
+                },
+                onUnreadableState = { error ->
+                    Log.e(
+                        TAG,
+                        "Secure synchronization state is unreadable; " +
+                            "background listener startup is disabled",
+                        error
+                    )
+                }
+            )
+        }
+
+        internal fun hasTrustedPeersSafely(
+            readTrustedPeers: () -> Boolean,
+            onUnreadableState: (PairingException) -> Unit = {}
+        ): Boolean {
+            return try {
+                readTrustedPeers()
+            } catch (error: PairingException) {
+                onUnreadableState(error)
+                false
+            }
         }
 
         internal fun isUnsupportedCompletableFutureError(
