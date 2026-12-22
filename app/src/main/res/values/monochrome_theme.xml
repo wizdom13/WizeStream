@@ -3,6 +3,10 @@
     <string name="monochrome_theme_key" translatable="false">monochrome</string>
     <string name="monochrome_theme_title">Monochrome</string>
     <string name="monochrome_theme_summary">Pure black surfaces with white and gray controls. Video colors stay unchanged.</string>
+    <!-- Material navigation loads the theme text colors by resource ID. -->
+    <color name="monochrome_text_primary">#FFFFFF</color>
+    <color name="monochrome_text_secondary">#CCCCCC</color>
+
     <style name="Base.MonochromeTheme" parent="BlackTheme">
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
@@ -24,9 +28,9 @@
         <item name="colorAccent">#FFFFFF</item>
         <item name="colorControlActivated">#FFFFFF</item>
         <item name="colorSurface">#000000</item>
-        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnSurface">@color/monochrome_text_primary</item>
         <item name="colorSurfaceVariant">#333333</item>
-        <item name="colorOnSurfaceVariant">#CCCCCC</item>
+        <item name="colorOnSurfaceVariant">@color/monochrome_text_secondary</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#101010</item>
         <item name="colorSurfaceContainer">#181818</item>
@@ -37,8 +41,8 @@
         <item name="colorOutline">#999999</item>
         <item name="colorOutlineVariant">#505050</item>
         <item name="android:colorBackground">#000000</item>
-        <item name="android:textColorPrimary">#FFFFFF</item>
-        <item name="android:textColorSecondary">#CCCCCC</item>
+        <item name="android:textColorPrimary">@color/monochrome_text_primary</item>
+        <item name="android:textColorSecondary">@color/monochrome_text_secondary</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="MonochromeTheme" parent="Base.MonochromeTheme" />
