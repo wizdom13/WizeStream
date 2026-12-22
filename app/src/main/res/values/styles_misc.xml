@@ -279,6 +279,8 @@
     </style>
 
     <style name="WhiteTintTheme">
+        <item name="selectableItemBackground">@drawable/player_control_feedback</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/player_control_feedback_borderless</item>
         <item name="tint">@color/white</item>
         <item name="iconTint">@color/white</item>
     </style>

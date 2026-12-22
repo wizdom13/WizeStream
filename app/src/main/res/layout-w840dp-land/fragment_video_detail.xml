@@ -45,7 +45,7 @@
                         android:clickable="true"
                         android:descendantFocusability="afterDescendants"
                         android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
+                        android:foreground="@drawable/player_surface_feedback"
                         app:layout_collapseMode="parallax"
                         app:layout_collapseParallaxMultiplier="0">
 

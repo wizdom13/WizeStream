@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A mouse can enter a keyboard-focused control. Keep its outline without a bright fill. -->
+    <item android:state_hovered="true" android:state_pressed="false" android:state_focused="true"
+        android:drawable="@drawable/tv_focus_ring" />
+    <item android:state_hovered="true" android:state_pressed="false" android:state_focused="false"
+        android:drawable="@drawable/player_control_hover" />
+    <item>
+        <ripple android:color="@color/dark_ripple_color" />
+    </item>
+</selector>
