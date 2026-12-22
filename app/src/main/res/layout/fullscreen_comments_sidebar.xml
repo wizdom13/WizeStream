@@ -41,6 +41,17 @@
                 android:textColor="?attr/colorOnSurface" />
 
             <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/liveChatOverlaySettings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/live_chat_overlay_settings"
+                android:padding="12dp"
+                android:src="@drawable/ic_settings"
+                android:visibility="gone"
+                app:tint="?attr/colorOnSurface" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/fullscreenCommentsClose"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

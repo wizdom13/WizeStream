@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <org.schabi.newpipe.views.LiveChatPanelLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/liveChatPanelRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
@@ -26,7 +27,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:minHeight="48dp"
                 android:orientation="horizontal">
 
                 <LinearLayout

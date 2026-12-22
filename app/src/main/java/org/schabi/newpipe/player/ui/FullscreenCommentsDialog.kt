@@ -30,6 +30,7 @@ import org.schabi.newpipe.util.DeviceUtils
 
 /** A separate focus window keeps remote navigation and Back inside the comments panel. */
 class FullscreenCommentsDialog : DialogFragment() {
+    private var overlayControls: LiveChatOverlayControls? = null
     private var videoContent: View? = null
     private var originalEndMargin = 0
     private var originalBottomMargin = 0
@@ -216,6 +217,10 @@ class FullscreenCommentsDialog : DialogFragment() {
                 true
             )
         )
+        if (isLandscapeOverlay && overlayControls == null) {
+            overlayControls = LiveChatOverlayControls(requireView())
+        }
+        overlayControls?.setOverlay(isLandscapeOverlay)
         if (isLandscapeOverlay) {
             // Only the chat panel overlays the player; do not shrink the video viewport.
             restoreViewport()
@@ -299,6 +304,7 @@ class FullscreenCommentsDialog : DialogFragment() {
     override fun onDestroyView() {
         backStackListener?.let(childFragmentManager::removeOnBackStackChangedListener)
         backStackListener = null
+        overlayControls = null
         super.onDestroyView()
     }
 
