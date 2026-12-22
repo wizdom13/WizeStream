@@ -20,6 +20,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.mediaitem.StreamInfoTag
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -87,6 +90,69 @@ class PlaybackBufferSettingsTest {
         } finally {
             control.onReleased(PlayerId.UNSET)
         }
+    }
+
+    @Test
+    fun shortVideosCanResumeWhenLessThanTheRebufferThresholdRemains() {
+        for (preset in listOf(PlaybackBufferSettings.RESILIENT, PlaybackBufferSettings.CUSTOM)) {
+            preferences.edit().putString(PlaybackBufferSettings.MODE, preset).putInt(PlaybackBufferSettings.REBUFFER, 20_000).commit()
+            val control = PlaybackBufferSettings.controller(RuntimeEnvironment.getApplication())
+            control.onPrepared(PlayerId.UNSET)
+            try {
+                for (seconds in listOf(15, 30, 60, 180)) {
+                    val tail = video(seconds, remaining = 4, buffered = 2)
+                    control.onTracksSelected(tail, TrackGroupArray.EMPTY, emptyArray())
+                    assertTrue(control.shouldStartPlayback(tail))
+                    assertTrue(control.shouldStartPlayback(video(seconds, remaining = 1, buffered = 1)))
+                    assertFalse(control.shouldStartPlayback(video(seconds, remaining = 4, buffered = 0)))
+                    assertFalse(control.shouldStartPlayback(video(seconds, remaining = 4, buffered = 1)))
+                }
+                assertTrue(control.shouldStartPlayback(video(60, remaining = 8, buffered = 4, speed = 2f)))
+                assertFalse(control.shouldStartPlayback(video(60, remaining = 25, buffered = 2)))
+                assertFalse(control.shouldStartPlayback(video(60, remaining = 4, buffered = 2, service = 1)))
+                assertFalse(control.shouldStartPlayback(video(60, remaining = 4, buffered = 2, type = StreamType.LIVE_STREAM)))
+                assertFalse(control.shouldStartPlayback(video(60, remaining = 1, buffered = 1, rebuffering = false, speed = 2f)))
+                if (preset == PlaybackBufferSettings.CUSTOM) {
+                    assertTrue(control.shouldStartPlayback(video(60, remaining = 10, buffered = 2)))
+                }
+            } finally {
+                control.onReleased(PlayerId.UNSET)
+            }
+        }
+    }
+
+    @Test
+    fun originalAndDataSaverRetainTheirRebufferDecisions() {
+        for (preset in listOf(PlaybackBufferSettings.ORIGINAL, PlaybackBufferSettings.DATA_SAVER)) {
+            preferences.edit().putString(PlaybackBufferSettings.MODE, preset).commit()
+            val control = PlaybackBufferSettings.controller(RuntimeEnvironment.getApplication())
+            control.onPrepared(PlayerId.UNSET)
+            try {
+                val tail = video(30, remaining = 1, buffered = 1)
+                control.onTracksSelected(tail, TrackGroupArray.EMPTY, emptyArray())
+                assertFalse(control.shouldStartPlayback(tail))
+            } finally {
+                control.onReleased(PlayerId.UNSET)
+            }
+        }
+    }
+
+    private fun video(
+        seconds: Int,
+        remaining: Int,
+        buffered: Int,
+        speed: Float = 1f,
+        service: Int = 0,
+        type: StreamType = StreamType.VIDEO_STREAM,
+        rebuffering: Boolean = true
+    ): LoadControl.Parameters {
+        val info = StreamInfo(service, "short", "https://www.youtube.com/watch?v=short", "Short").apply { streamType = type }
+        val item = MediaItem.Builder().setUri("https://example.com/video.mp4").setTag(StreamInfoTag.of(info)).build()
+        val timeline = SinglePeriodTimeline(seconds * 1_000_000L, true, false, false, null, item)
+        return LoadControl.Parameters(
+            PlayerId.UNSET, timeline, MediaPeriodId(timeline.getUidOfPeriod(0)), (seconds - remaining) * 1_000_000L,
+            buffered * 1_000_000L, speed, true, rebuffering, C.TIME_UNSET, C.TIME_UNSET
+        )
     }
 
     private fun parameters(bufferedUs: Long, rebuffering: Boolean = false) = LoadControl.Parameters(

@@ -18,7 +18,7 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.helper.AudioReactor
-import org.schabi.newpipe.player.helper.LoadController
+import org.schabi.newpipe.player.helper.PlaybackBufferSettings
 import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.playback.MediaSourceManager
 import org.schabi.newpipe.player.playqueue.PlayQueue
@@ -195,7 +195,7 @@ internal class PlayerLifecycleController(
     fun reloadPlayQueueManager() {
         disposePlayQueueManager()
         playQueueManager = player.playQueue?.let {
-            MediaSourceManager(player, it) { org.schabi.newpipe.player.helper.PlaybackBufferSettings.preparationWindow(context) }
+            MediaSourceManager(player, it) { PlaybackBufferSettings.preparationWindow(context) }
         }
     }
 
@@ -223,7 +223,7 @@ internal class PlayerLifecycleController(
                 setParameters(trackSelectionParameters)
             }
         }
-        val loadController = LoadController(org.schabi.newpipe.player.helper.PlaybackBufferSettings.createLoadControl(context))
+        val loadController = PlaybackBufferSettings.controller(context)
         val exoPlayer = ExoPlayer.Builder(context, renderFactory)
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(player.getBandwidthMeterForLifecycle())

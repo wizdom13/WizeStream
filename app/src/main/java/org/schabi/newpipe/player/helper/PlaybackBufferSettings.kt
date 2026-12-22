@@ -44,7 +44,9 @@ object PlaybackBufferSettings {
         ?.takeIf { it in listOf(ORIGINAL, DATA_SAVER, RESILIENT, CUSTOM) } ?: ORIGINAL
 
     /** null intentionally means the complete, unmodified Media3 defaults. */
-    fun configuration(preferences: SharedPreferences): Configuration? = when (selected(preferences)) {
+    fun configuration(preferences: SharedPreferences): Configuration? = configuration(preferences, selected(preferences))
+
+    private fun configuration(preferences: SharedPreferences, mode: String): Configuration? = when (mode) {
         DATA_SAVER -> saver
 
         RESILIENT -> resilient
@@ -63,6 +65,17 @@ object PlaybackBufferSettings {
     }
 
     fun createLoadControl(context: Context): DefaultLoadControl = createLoadControl(configuration(PreferenceManager.getDefaultSharedPreferences(context)))
+
+    internal fun controller(context: Context): LoadController {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val mode = selected(preferences)
+        val configuration = configuration(preferences, mode)
+        val rebufferMs = when (mode) {
+            RESILIENT, CUSTOM -> configuration?.rebufferMs
+            else -> null
+        }
+        return LoadController(createLoadControl(configuration), rebufferMs ?: 0)
+    }
 
     internal fun createLoadControl(configuration: Configuration?): DefaultLoadControl {
         if (configuration == null || !configuration.isValid()) return DefaultLoadControl()
