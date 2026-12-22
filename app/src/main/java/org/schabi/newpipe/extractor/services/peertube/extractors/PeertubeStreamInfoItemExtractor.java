@@ -4,6 +4,7 @@ import com.grack.nanojson.JsonObject;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.localization.DateWrapper;
+import org.schabi.newpipe.extractor.services.peertube.PeertubeImages;
 import org.schabi.newpipe.extractor.services.peertube.PeertubeParsingHelper;
 import org.schabi.newpipe.extractor.stream.StreamInfoItemExtractor;
 import org.schabi.newpipe.extractor.stream.StreamType;
@@ -29,14 +30,7 @@ public class PeertubeStreamInfoItemExtractor implements StreamInfoItemExtractor 
 
     @Override
     public String getThumbnailUrl() {
-        final String thumbnailPath = item.getString("thumbnailPath");
-        if (thumbnailPath == null || thumbnailPath.isBlank()) {
-            return "";
-        }
-        if (thumbnailPath.startsWith("https://") || thumbnailPath.startsWith("http://")) {
-            return thumbnailPath;
-        }
-        return baseUrl + thumbnailPath;
+        return PeertubeImages.thumbnail(item, baseUrl);
     }
 
     @Override
