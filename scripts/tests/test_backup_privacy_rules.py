@@ -1,4 +1,4 @@
-"""Keep the private contribution identity out of every platform backup mode."""
+"""Keep profile-local preferences and private identities out of every platform backup mode."""
 
 from pathlib import Path
 import unittest
@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 
 XML = Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "res" / "xml"
 IDENTITY_PATHS = {
+    "imported_notification_cutoffs.xml",
+    "imported_notification_cutoffs.xml.bak",
     "share_shortcuts.xml",
     "share_shortcuts.xml.bak",
     "sponsorblock-contribution-identity.xml",

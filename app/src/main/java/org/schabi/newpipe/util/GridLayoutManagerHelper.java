@@ -2,7 +2,6 @@ package org.schabi.newpipe.util;
 
 import android.content.Context;
 import android.os.Parcelable;
-import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -55,31 +54,12 @@ public final class GridLayoutManagerHelper {
                 recyclerView.getContext(), initialSpanCount);
         updateSpanSizeLookup(layoutManager, initialSpanCount, spanSizeLookupFactory);
 
-        recyclerView.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(final View view,
-                                       final int left,
-                                       final int top,
-                                       final int right,
-                                       final int bottom,
-                                       final int oldLeft,
-                                       final int oldTop,
-                                       final int oldRight,
-                                       final int oldBottom) {
-                if (recyclerView.getLayoutManager() != layoutManager) {
-                    recyclerView.removeOnLayoutChangeListener(this);
-                    return;
-                }
-                if (right - left == oldRight - oldLeft) {
-                    return;
-                }
-
-                final int spanCount = calculateSpanCount(
-                        getAvailableWidth(recyclerView), minimumItemWidth, preferredSpanCount);
-                if (spanCount != layoutManager.getSpanCount()) {
-                    updateSpanSizeLookup(layoutManager, spanCount, spanSizeLookupFactory);
-                    layoutManager.setSpanCount(spanCount);
-                }
+        GridWidthListener.attach(recyclerView, layoutManager, () -> {
+            final int spanCount = calculateSpanCount(
+                    getAvailableWidth(recyclerView), minimumItemWidth, preferredSpanCount);
+            if (spanCount != layoutManager.getSpanCount()) {
+                updateSpanSizeLookup(layoutManager, spanCount, spanSizeLookupFactory);
+                layoutManager.setSpanCount(spanCount);
             }
         });
         return layoutManager;

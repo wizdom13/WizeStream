@@ -82,6 +82,21 @@ class CarHistoryQueriesTest {
     }
 
     @Test
+    fun joinedHistoryReadsKeepVisitsWithoutReturningProfileIds() {
+        val seed = seedHistory()
+        reads.clear()
+        assertEquals(seed.entries, dao.getHistoryForProfile(PROFILE).blockingFirst())
+        assertEquals(seed.entries.size + 2, dao.getHistory().blockingFirst().size)
+        assertEquals(seed.entries.size, dao.getHistorySortedByIdForProfile(PROFILE).blockingFirst().size)
+        assertEquals(seed.entries.size + 2, dao.getHistorySortedById().blockingFirst().size)
+        assertEquals(seed.entries.take(2), dao.getRecentHistoryForProfile(PROFILE, 2).blockingGet())
+        val latest = seed.entries.first()
+        assertEquals(latest, dao.getHistoryItemForProfile(PROFILE, latest.streamId).blockingGet())
+        assertEquals(6, reads.count { it.hasStreamMetadata })
+        assertTrue(reads.none { it.hasProfileId })
+    }
+
+    @Test
     fun historyObservationRemainsScalarAndEmitsForUnchangedPresence() {
         val stream = stream("Observed")
         val observer = dao.observeHistoryChangesForProfile(PROFILE).test()
@@ -211,7 +226,7 @@ class CarHistoryQueriesTest {
 
     private data class Seed(val entries: List<StreamHistoryEntry>, val foreignEntry: StreamHistoryEntry, val foreignOnlyStream: StreamEntity)
 
-    private data class HistoryRead(val rowCount: Int, val columnCount: Int, val hasStreamMetadata: Boolean)
+    private data class HistoryRead(val rowCount: Int, val columnCount: Int, val hasStreamMetadata: Boolean, val hasProfileId: Boolean)
 
     /** Observes real cursors without changing their rows, ordering or mapping. */
     private class HistoryReadFactory(private val reads: MutableList<HistoryRead>) : SupportSQLiteOpenHelper.Factory {
@@ -230,7 +245,7 @@ class CarHistoryQueriesTest {
 
             private fun record(sql: String, cursor: Cursor): Cursor {
                 if (sql.contains("stream_history") && sql.contains("streams")) {
-                    reads.add(HistoryRead(cursor.count, cursor.columnCount, "uid" in cursor.columnNames))
+                    reads.add(HistoryRead(cursor.count, cursor.columnCount, "uid" in cursor.columnNames, "profile_id" in cursor.columnNames))
                 }
                 return cursor
             }

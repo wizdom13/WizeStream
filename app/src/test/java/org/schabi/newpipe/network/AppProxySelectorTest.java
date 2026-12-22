@@ -44,32 +44,38 @@ public class AppProxySelectorTest {
         assertTrue(AppProxySelector.shouldBypass(URI.create("content://media/video/1")));
     }
 
+    private static AppProxySelector.ProxyConfiguration proxy(final String user,
+                                                             final String password) {
+        return AppProxySelector.ProxyConfiguration.create("socks", "proxy.example.com", 1080,
+                user, password, "http", "socks");
+    }
+
     @Test
     public void proxyAuthenticationIsScopedToConfiguredEndpoint() {
         assertTrue(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.PROXY, "proxy.example.com", 1080, null,
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertTrue(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.SERVER, "proxy.example.com", 1080, "SOCKS5",
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.SERVER, "proxy.example.com", 1080, "http",
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.SERVER, "other.example.com", 1080, "SOCKS5",
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.PROXY, "other.example.com", 1080, null,
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.PROXY, "proxy.example.com", 8080, null,
-                "proxy.example.com", 1080, "user", "password"));
+                proxy("user", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.PROXY, "proxy.example.com", 1080, null,
-                "proxy.example.com", 1080, "", "password"));
+                proxy("", "password")));
         assertFalse(AppProxySelector.shouldAuthenticateProxy(
                 Authenticator.RequestorType.PROXY, "proxy.example.com", 1080, null,
-                "proxy.example.com", 1080, "user", null));
+                proxy("user", null)));
     }
 
     @Test

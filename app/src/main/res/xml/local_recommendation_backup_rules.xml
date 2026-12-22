@@ -5,7 +5,9 @@
     <exclude domain="sharedpref" path="taste_playback_time.xml.bak" />
     <exclude domain="sharedpref" path="offline_library_ownership.xml" />
     <exclude domain="sharedpref" path="launcher_shortcuts.xml" />
+    <exclude domain="sharedpref" path="imported_notification_cutoffs.xml" />
     <exclude domain="sharedpref" path="share_shortcuts.xml" />
+    <exclude domain="sharedpref" path="imported_notification_cutoffs.xml.bak" />
     <exclude domain="sharedpref" path="share_shortcuts.xml.bak" />
     <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml" />
     <exclude domain="sharedpref" path="sponsorblock-contribution-identity.xml.bak" />

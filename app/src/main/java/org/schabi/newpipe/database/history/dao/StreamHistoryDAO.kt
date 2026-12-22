@@ -144,7 +144,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         ORDER BY access_date DESC
         """
@@ -154,7 +154,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         WHERE profile_id = :profileId
         ORDER BY access_date DESC
@@ -181,7 +181,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         WHERE profile_id = :profileId
         ORDER BY access_date DESC
@@ -196,7 +196,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         WHERE profile_id = :profileId AND stream_id = :streamId
         ORDER BY access_date DESC
@@ -211,7 +211,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         ORDER BY uid ASC
         """
@@ -221,7 +221,7 @@ abstract class StreamHistoryDAO : BasicDAO<StreamHistoryEntity> {
     @Transaction
     @Query(
         """
-        SELECT * FROM streams
+        SELECT streams.*, stream_id, access_date, repeat_count FROM streams
         INNER JOIN stream_history ON uid = stream_id
         WHERE profile_id = :profileId
         ORDER BY uid ASC

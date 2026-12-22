@@ -126,6 +126,7 @@ import org.schabi.newpipe.util.EdgeToEdgeHelper;
 import org.schabi.newpipe.util.KioskTranslator;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
+import org.schabi.newpipe.util.NavigationInsetViews;
 import org.schabi.newpipe.util.PeertubeHelper;
 import org.schabi.newpipe.util.PermissionHelper;
 import org.schabi.newpipe.util.ReleaseVersionUtil;
@@ -317,9 +318,9 @@ public class MainActivity extends AppCompatActivity {
                 mainBinding.getRoot(),
                 mainBinding.mainSafeContent,
                 mainBinding.toolbarLayout.getRoot(),
-                mainBinding.mainBottomNavigation,
-                mainBinding.mainNavigationRail,
-                mainBinding.mainBottomSystemBarScrim,
+                new NavigationInsetViews(
+                        mainBinding.mainBottomNavigation, mainBinding.mainNavigationRail,
+                        mainBinding.mainBottomSystemBarScrim),
                 mainBinding.fragmentPlayerHolder,
                 drawerLayoutBinding.navigation,
                 drawerHeaderBinding.getRoot());

@@ -268,6 +268,24 @@ class StickyNotificationPersistenceTest {
     }
 
     @Test
+    fun deletingProfileClearsOnlyItsImportedCutoffsAndRejectsLateWrites() {
+        val other = requireNotNull(ProfileManager.createProfile(context, "Imported"))
+        assertTrue(ProfileManager.setActiveProfile(context, profileId))
+        val removed = subscription.copy(profileId = other.id)
+        val now = System.currentTimeMillis()
+        val ids = listOf(subscription.uid)
+        ImportedNotificationBaseline.save(context, profileId, ids, now)
+        ImportedNotificationBaseline.save(context, other.id, ids, now + 1)
+        assertEquals(now + 1, ImportedNotificationBaseline.cutoff(context, removed))
+
+        ProfileDeletionManager.deleteProfile(context, other.id).blockingAwait()
+        assertEquals(Long.MIN_VALUE, ImportedNotificationBaseline.cutoff(context, removed))
+        ImportedNotificationBaseline.save(context, other.id, ids, now + 2)
+        assertEquals(Long.MIN_VALUE, ImportedNotificationBaseline.cutoff(context, removed))
+        assertEquals(now, ImportedNotificationBaseline.cutoff(context, subscription))
+    }
+
+    @Test
     fun deletingProfilePurgesItsSnapshotsWithoutChangingOtherProfiles() {
         val other = requireNotNull(ProfileManager.createProfile(context, "To delete"))
         assertTrue(ProfileManager.setActiveProfile(context, profileId))

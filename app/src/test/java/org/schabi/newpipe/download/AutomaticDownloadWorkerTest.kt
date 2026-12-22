@@ -170,7 +170,7 @@ class AutomaticDownloadWorkerTest {
             assertEquals("enqueue", invocation.method.name)
             missions += Mission(
                 (invocation.arguments[2] as StreamInfo).url,
-                invocation.arguments[9] as String,
+                (invocation.arguments[6] as AutomaticMission).profileId,
                 invocation.arguments[3] as BulkDownloadMissionFactory.MediaType
             )
             null

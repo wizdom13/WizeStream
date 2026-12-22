@@ -125,7 +125,15 @@ class AutomaticDownloadWorker(context: Context, parameters: WorkerParameters) : 
                             // Extraction may finish after profile removal, unsubscribe, or a
                             // rule edit. Do not enqueue that stale result or change its owner.
                             if (StreamTypeUtil.isLiveStream(info.streamType) || !isCurrentRule(rule, profileId)) continue
-                            BulkDownloadMissionFactory.enqueue(context, directory, info, if (rule.audio) BulkDownloadMissionFactory.MediaType.AUDIO else BulkDownloadMissionFactory.MediaType.VIDEO, preferences.getInt(context.getString(R.string.default_download_threads), 3), 1, 1, false, preferences.getBoolean(AutomaticDownloads.WIFI_ONLY, true), profileId)
+                            BulkDownloadMissionFactory.enqueue(
+                                context,
+                                directory,
+                                info,
+                                if (rule.audio) BulkDownloadMissionFactory.MediaType.AUDIO else BulkDownloadMissionFactory.MediaType.VIDEO,
+                                preferences.getInt(context.getString(R.string.default_download_threads), 3),
+                                info.name,
+                                AutomaticMission(preferences.getBoolean(AutomaticDownloads.WIFI_ONLY, true), profileId)
+                            )
                             history.add(rule.uid, stream.url)
                             queued++
                             totalQueued++
@@ -178,3 +186,5 @@ class AutomaticDownloadWorker(context: Context, parameters: WorkerParameters) : 
             )
     }
 }
+
+internal class AutomaticMission(val wifiOnly: Boolean, val profileId: String)

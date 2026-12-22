@@ -41,8 +41,9 @@ public class EdgeToEdgeHelperTest {
         header.setPadding(9, 10, 11, 12);
 
         EdgeToEdgeHelper.applyMainActivitySystemBarInsets(
-                source, content, toolbar, navigation, navigationRail,
-                navigationScrim, player, drawer, header);
+                source, content, toolbar,
+                new NavigationInsetViews(navigation, navigationRail, navigationScrim),
+                player, drawer, header);
         final WindowInsetsCompat result = ViewCompat.dispatchApplyWindowInsets(
                 source,
                 new WindowInsetsCompat.Builder()
@@ -90,8 +91,9 @@ public class EdgeToEdgeHelperTest {
         navigationScrim.setLayoutParams(new FrameLayout.LayoutParams(100, 0));
 
         EdgeToEdgeHelper.applyMainActivitySystemBarInsets(
-                source, content, toolbar, navigation, navigationRail,
-                navigationScrim, player, drawer, header);
+                source, content, toolbar,
+                new NavigationInsetViews(navigation, navigationRail, navigationScrim),
+                player, drawer, header);
         final WindowInsetsCompat result = ViewCompat.dispatchApplyWindowInsets(
                 source,
                 new WindowInsetsCompat.Builder()

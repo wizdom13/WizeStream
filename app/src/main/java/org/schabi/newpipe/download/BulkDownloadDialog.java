@@ -201,7 +201,9 @@ public final class BulkDownloadDialog extends DialogFragment {
                             .subscribeOn(Schedulers.io())
                             .map(info -> {
                                 BulkDownloadMissionFactory.enqueue(appContext, directory,
-                                        info, mediaType, threads, index + 1, total, numberFiles);
+                                        info, mediaType, threads,
+                                        BulkDownloadMissionFactory.numberedTitle(info.getName(),
+                                                index + 1, total, numberFiles), null);
                                 return BatchResult.success(item);
                             })
                             .onErrorReturn(error -> BatchResult.failure(item, error));

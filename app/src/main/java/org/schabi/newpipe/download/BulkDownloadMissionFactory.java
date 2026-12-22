@@ -6,6 +6,7 @@ import static org.schabi.newpipe.util.ListHelper.getStreamsOfSpecifiedDelivery;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.stream.AudioStream;
@@ -41,20 +42,8 @@ final class BulkDownloadMissionFactory {
                         @NonNull final StreamInfo info,
                         @NonNull final MediaType mediaType,
                         final int threads,
-                        final int position,
-                        final int total,
-                        final boolean addNumberPrefix) {
-        enqueue(context, directory, info, mediaType, threads, position, total,
-                addNumberPrefix, null, null);
-    }
-
-    static void enqueue(@NonNull final Context context,
-                        @NonNull final StoredDirectoryHelper directory,
-                        @NonNull final StreamInfo info,
-                        @NonNull final MediaType mediaType,
-                        final int threads, final int position, final int total,
-                        final boolean addNumberPrefix, final Boolean automaticWifiOnly,
-                        final String automaticProfile) {
+                        @NonNull final String title,
+                        @Nullable final AutomaticMission automatic) {
         final MissionSelection selection = mediaType == MediaType.AUDIO
                 ? selectAudio(context, info) : selectVideo(context, info);
 
@@ -62,7 +51,6 @@ final class BulkDownloadMissionFactory {
             throw new IllegalStateException("Unable to create the download directory");
         }
 
-        final String title = numberedTitle(info.getName(), position, total, addNumberPrefix);
         final String filename = FilenameUtils.createFilename(context, title)
                 + "." + selection.suffix;
         final StoredFileHelper storage = directory.createUniqueFile(filename, selection.mimeType);
@@ -83,7 +71,8 @@ final class BulkDownloadMissionFactory {
 
         DownloadManagerService.startMission(context, urls, storage, selection.kind, threads,
                 info, selection.postprocessingName, selection.postprocessingArguments,
-                0, recoveryInfo, automaticWifiOnly, automaticProfile,
+                0, recoveryInfo, automatic == null ? null : automatic.getWifiOnly(),
+                automatic == null ? null : automatic.getProfileId(),
                 selection.secondaryStream == null
                         ? DownloadRequestHeaders.capture(selection.primaryStream)
                         : DownloadRequestHeaders.capture(selection.primaryStream,

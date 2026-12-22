@@ -224,6 +224,14 @@ public class VideoPlaybackResolver implements PlaybackResolver {
             return null;
         }
 
+        addSubtitleSources(info, mediaSources);
+        return mediaSources.size() == 1
+                ? mediaSources.get(0)
+                : new MergingMediaSource(true, mediaSources.toArray(new MediaSource[0]));
+    }
+
+    private void addSubtitleSources(@NonNull final StreamInfo info,
+                                    @NonNull final List<MediaSource> mediaSources) {
         // Create subtitle sources. StreamInfo is cached, but the translation preference can change
         // afterwards, so synthesize the requested YouTube translation at resolution time too.
         final List<SubtitlesStream> subtitlesStreams = info.getSubtitles() == null
@@ -249,10 +257,6 @@ public class VideoPlaybackResolver implements PlaybackResolver {
                 }
             }
         }
-
-        return mediaSources.size() == 1
-                ? mediaSources.get(0)
-                : new MergingMediaSource(true, mediaSources.toArray(new MediaSource[0]));
     }
 
     /**

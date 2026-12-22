@@ -65,9 +65,7 @@ public final class EdgeToEdgeHelper {
      * @param insetSource view that receives the window inset dispatch
      * @param safeContent regular fragment content constrained inside all safe edges
      * @param toolbar toolbar protected below the status bar and display cutouts
-     * @param bottomNavigation bottom navigation protected inside all safe edges
-     * @param navigationRail navigation rail protected inside all safe edges
-     * @param navigationScrim opaque surface drawn behind the bottom system navigation bar
+     * @param navigation adaptive navigation views and bottom system bar scrim
      * @param playerSheet edge-to-edge player sheet; only its collapsed peek height avoids the
      *                    bottom system bar
      * @param drawer navigation drawer protected on its horizontal and bottom edges
@@ -77,12 +75,13 @@ public final class EdgeToEdgeHelper {
             @NonNull final View insetSource,
             @NonNull final View safeContent,
             @NonNull final View toolbar,
-            @NonNull final View bottomNavigation,
-            @NonNull final View navigationRail,
-            @NonNull final View navigationScrim,
+            @NonNull final NavigationInsetViews navigation,
             @NonNull final View playerSheet,
             @NonNull final View drawer,
             @NonNull final View drawerHeader) {
+        final View bottomNavigation = navigation.getBottom();
+        final View navigationRail = navigation.getRail();
+        final View navigationScrim = navigation.getScrim();
         final int contentLeft = safeContent.getPaddingLeft();
         final int contentTop = safeContent.getPaddingTop();
         final int contentRight = safeContent.getPaddingRight();

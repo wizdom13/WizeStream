@@ -127,8 +127,9 @@ public final class DanmakuOverlayView extends FrameLayout {
                     || item.getCommentText().isBlank()) {
                 continue;
             }
-            drawComment(item, displayText.apply(item.getCommentText()), textSizeSp,
-                    opacityPercent, durationMs, maxRows, showNames, interactive);
+            final String body = displayText.apply(item.getCommentText());
+            drawComment(item, DanmakuTextFormatter.format(item.getName(), body, showNames),
+                    textSizeSp, opacityPercent, durationMs, maxRows, interactive);
         }
     }
 
@@ -138,12 +139,10 @@ public final class DanmakuOverlayView extends FrameLayout {
                              final int opacityPercent,
                              final int durationMs,
                              final int maxRows,
-                             final boolean showNames,
                              final boolean interactive) {
         final TextView text = new TextView(getContext());
         final boolean moving = item.getPosition() == BulletCommentsInfoItem.Position.REGULAR;
-        text.setText(DanmakuBubbleLayout.displayText(
-                DanmakuTextFormatter.format(item.getName(), displayedBody, showNames), moving));
+        text.setText(DanmakuBubbleLayout.displayText(displayedBody, moving));
         text.setSingleLine(moving);
         text.setHorizontallyScrolling(moving);
         text.setMaxLines(moving ? 1 : 3);

@@ -68,7 +68,7 @@ public final class AppProxySelector extends ProxySelector {
                 if (current == null || !shouldAuthenticateProxy(
                         getRequestorType(), getRequestingHost(),
                         getRequestingPort(), getRequestingProtocol(),
-                        current.host, current.port, current.username, current.password)) {
+                        current)) {
                     return null;
                 }
                 return new PasswordAuthentication(current.username,
@@ -251,10 +251,7 @@ public final class AppProxySelector extends ProxySelector {
                                            @Nullable final String requestHost,
                                            final int requestPort,
                                            @Nullable final String requestProtocol,
-                                           @NonNull final String configuredHost,
-                                           final int configuredPort,
-                                           @NonNull final String username,
-                                           @Nullable final String password) {
+                                           @NonNull final ProxyConfiguration configured) {
         // Android's SocksSocketImpl uses the legacy Authenticator overload, which labels
         // SOCKS5 credential requests as SERVER rather than PROXY. Accept that one
         // protocol-specific form while still scoping credentials to the configured endpoint.
@@ -263,9 +260,9 @@ public final class AppProxySelector extends ProxySelector {
                 && requestProtocol != null
                 && requestProtocol.toLowerCase(Locale.ROOT).startsWith("socks");
         return (proxyRequest || androidSocksRequest)
-                && requestHost != null && requestHost.equalsIgnoreCase(configuredHost)
-                && requestPort == configuredPort
-                && !username.isBlank() && password != null;
+                && requestHost != null && requestHost.equalsIgnoreCase(configured.host)
+                && requestPort == configured.port
+                && configured.hasAuthentication();
     }
 
     static boolean isConfiguredProxy(@Nullable final Proxy proxy,
@@ -353,7 +350,7 @@ public final class AppProxySelector extends ProxySelector {
                 || normalized.matches("^::ffff:100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\..*");
     }
 
-    private static final class ProxyConfiguration {
+    static final class ProxyConfiguration {
         @Nullable
         private final Proxy.Type type;
         @NonNull
