@@ -50,20 +50,26 @@ object KidsMode {
     @JvmStatic
     fun hasPin(context: Context): Boolean = preferences(context).contains(PIN_HASH)
 
+    internal fun generation(context: Context, profileId: String): Long = preferences(context).getLong("generation:$profileId", 0L)
+
     @JvmStatic
     fun setEnabled(context: Context, profileId: String, enabled: Boolean): Boolean {
         if (!parentAccess || !hasPin(context) || ProfileManager.getProfile(context, profileId) == null) return false
         val prefs = preferences(context)
         val profiles = prefs.getStringSet(PROFILES, emptySet()).orEmpty().toMutableSet()
-        if (enabled) profiles.add(profileId) else profiles.remove(profileId)
-        prefs.edit().putStringSet(PROFILES, profiles).apply()
+        val changed = if (enabled) profiles.add(profileId) else profiles.remove(profileId)
+        if (changed) {
+            prefs.edit().putStringSet(PROFILES, profiles)
+                .putLong("generation:$profileId", generation(context, profileId) + 1).apply()
+        }
         return true
     }
 
     internal fun forgetProfile(context: Context, profileId: String) {
         val prefs = preferences(context)
         val profiles = prefs.getStringSet(PROFILES, emptySet()).orEmpty().toMutableSet()
-        if (profiles.remove(profileId)) prefs.edit().putStringSet(PROFILES, profiles).apply()
+        profiles.remove(profileId)
+        prefs.edit().putStringSet(PROFILES, profiles).remove("generation:$profileId").apply()
     }
 
     internal fun isValidPin(pin: String): Boolean = pin.matches(Regex("[0-9]{4,8}"))

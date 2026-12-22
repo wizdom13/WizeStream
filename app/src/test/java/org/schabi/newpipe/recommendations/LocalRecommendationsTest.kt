@@ -40,6 +40,7 @@ class LocalRecommendationsTest {
     fun setup() {
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
         prefs.edit().clear().commit()
+        TastePlaybackTime.preferences(context).edit().clear().commit()
     }
 
     private fun item(name: String, service: Int = 0, short: Boolean = false) = StreamInfoItem(service, "https://example.org/$name", name, StreamType.VIDEO_STREAM).apply {
@@ -411,6 +412,91 @@ class LocalRecommendationsTest {
         val tab = Tab.from(Tab.RecommendationsTab.ID)!!
         assertTrue(tab.getFragment(context) is RecommendationsFragment)
         assertEquals(Tab.RecommendationsTab.ID, tab.tabId)
+    }
+
+    @Test
+    fun playbackTimeCountsShortPlaysAndResumesWithoutCountingPausesTwice() {
+        enable()
+        val tracker = RecommendationWatchTracker(context)
+        val storage = TastePlaybackTime.preferences(context)
+        try {
+            tracker.start(info("private-title"))
+            tracker.update(true)
+            SystemClock.sleep(3000)
+            tracker.update(true)
+            tracker.update(false)
+            SystemClock.sleep(30000)
+            tracker.update(true)
+            SystemClock.sleep(2000)
+            tracker.update(true)
+            tracker.stop()
+            assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+            val data = JSONObject(storage.getString(profile, "{}").orEmpty())
+            assertEquals(5000L, data.getLong("vod"))
+            assertEquals(1L, data.getLong("vod-count"))
+            assertEquals(5000L, data.getJSONObject("services").getLong("0"))
+            val channelId = data.getJSONObject("channels").keys().next()
+            assertEquals("Channel", data.getJSONObject("labels").getString(channelId))
+            assertEquals(5000L, data.getJSONObject("channels").getLong(channelId))
+            assertFalse(data.toString().contains("private-title"))
+            assertFalse(data.toString().contains("https://"))
+        } finally {
+            tracker.close()
+        }
+    }
+
+    @Test
+    fun timeResetRejectsPendingSamplesAndLeavesTasteUnchanged() {
+        enable()
+        search("astronomy")
+        val before = prefs.getString("$profile:model", null)
+        val session = TastePlaybackTime.Session()
+        val live = info("live")
+        `when`(live.streamType).thenReturn(StreamType.LIVE_STREAM)
+        val epoch = TastePlaybackTime.epoch(context, profile)
+        val storage = TastePlaybackTime.preferences(context)
+        TastePlaybackTime.record(context, profile, live, 9000, session, epoch, 100)
+        TastePlaybackTime.record(context, profile, live, 6000, session, epoch, 100)
+        val data = JSONObject(storage.getString(profile, "{}").orEmpty())
+        assertEquals(15000L, data.getLong("live"))
+        assertEquals(1L, data.getLong("live-count"))
+        assertEquals(5000L, TastePlaybackTime.averageDaily(15000, 100, 102))
+        TastePlaybackTime.clear(context, profile)
+        TastePlaybackTime.record(context, profile, live, 1000, session, epoch, 101)
+        assertFalse(storage.contains(profile))
+        assertEquals(before, prefs.getString("$profile:model", null))
+    }
+
+    @Test
+    fun playbackTimeRequiresTheActivePublicProfileAndLearningConsent() {
+        val owner = profile
+        val storage = TastePlaybackTime.preferences(context)
+        val value = info("lesson")
+        val session = TastePlaybackTime.Session()
+        fun record() = TastePlaybackTime.record(context, owner, value, 1000, session, TastePlaybackTime.epoch(context, owner), 10)
+
+        record()
+        assertFalse(storage.contains(owner))
+        enable("paused" to true)
+        record()
+        assertFalse(storage.contains(owner))
+        enable("paused" to false)
+        IncognitoMode.setEnabled(context, true)
+        record()
+        assertFalse(storage.contains(owner))
+        IncognitoMode.setEnabled(context, false)
+        record()
+        assertTrue(storage.contains(owner))
+        val other = ProfileManager.createProfile(context, "Other")!!
+        ProfileManager.setActiveProfile(context, other.id)
+        enable()
+        record()
+        assertEquals("", TastePlaybackTime.summary(context, owner))
+        assertFalse(storage.contains(other.id))
+        assertEquals(1000L, JSONObject(storage.getString(owner, "{}").orEmpty()).getLong("vod"))
+        ProfileManager.setActiveProfile(context, owner)
+        LocalRecommendations.reset(context)
+        assertFalse(storage.contains(owner))
     }
 
     private fun info(

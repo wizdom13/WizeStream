@@ -316,6 +316,7 @@ object ProfileManager {
         org.schabi.newpipe.util.ServiceVisibility.clearProfile(context, profileId)
         org.schabi.newpipe.settings.tabs.SidebarVisibility.clearProfile(context, profileId)
         org.schabi.newpipe.player.recovery.QueueRecovery.clear(context, profileId)
+        org.schabi.newpipe.recommendations.TastePlaybackTime.forgetProfile(context, profileId)
         val localRecommendations = context.getSharedPreferences("local_recommendations", Context.MODE_PRIVATE)
         val localEditor = localRecommendations.edit()
         localRecommendations.all.keys.filter { it.startsWith("$profileId:") }.forEach(localEditor::remove)

@@ -93,7 +93,9 @@ object RecommendationControls {
     }
 
     private fun showTaste(context: Context, profile: String, changed: Runnable) {
+        if (profile != ProfileManager.getActiveProfileId(context)) return
         val summary = LocalRecommendations.tasteSummary(context)
+        val time = TastePlaybackTime.summary(context, profile)
         val interests = summary.interests.ifEmpty { listOf(context.getString(R.string.local_recommendations_taste_empty)) }
         val channels = summary.channels.ifEmpty { listOf(context.getString(R.string.local_recommendations_taste_empty)) }
         val message = context.getString(
@@ -103,8 +105,23 @@ object RecommendationControls {
         )
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.local_recommendations_your_taste)
-            .setMessage(message)
+            .setMessage(listOf(message, time).filter { it.isNotBlank() }.joinToString("\n\n"))
             .setPositiveButton(R.string.ok, null)
+        if (time.isNotEmpty() && TastePlaybackTime.preferences(context).contains(profile)) {
+            dialog.setNegativeButton(R.string.taste_time_reset) { _, _ ->
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.taste_time_reset)
+                    .setMessage(R.string.taste_time_reset_help)
+                    .setPositiveButton(R.string.taste_time_reset) { _, _ ->
+                        if (TastePlaybackTime.allowed(context, profile)) {
+                            TastePlaybackTime.clear(context, profile)
+                            showTaste(context, profile, changed)
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
         if (summary.interests.isNotEmpty()) {
             dialog.setNeutralButton(R.string.recommendation_remove_interests) { _, _ ->
                 showRemoveInterests(context, profile, changed, summary.interests)

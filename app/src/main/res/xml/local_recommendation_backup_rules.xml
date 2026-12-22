@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="local_recommendations.xml" />
+    <exclude domain="sharedpref" path="taste_playback_time.xml" />
+    <exclude domain="sharedpref" path="taste_playback_time.xml.bak" />
     <exclude domain="sharedpref" path="offline_library_ownership.xml" />
     <exclude domain="sharedpref" path="launcher_shortcuts.xml" />
     <exclude domain="sharedpref" path="share_shortcuts.xml" />

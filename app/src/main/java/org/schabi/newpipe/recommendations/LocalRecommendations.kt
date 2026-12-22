@@ -92,6 +92,7 @@ object LocalRecommendations {
     @JvmStatic
     @Synchronized
     fun reset(context: Context) {
+        TastePlaybackTime.clear(context, profile(context))
         val preferences = prefs(context)
         preferences.edit().remove(key(context, "model")).remove(key(context, "excluded"))
             .remove(key(context, "topics")).remove(key(context, "ignored_interests"))

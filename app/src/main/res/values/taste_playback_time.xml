@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taste_time_summary">Playback time\nTotal  %1$s\nDaily average  %2$s\nAverage per on-demand play  %3$s\nAverage per live play  %4$s</string>
+    <string name="taste_time_empty">No playback time recorded yet. Time counts while watch history and local recommendations are enabled and learning is active. Incognito playback is excluded.</string>
+    <string name="taste_time_none">—</string>
+    <string name="taste_time_services">Time by service</string>
+    <string name="taste_time_channels">Top channels by playback time</string>
+    <string name="taste_time_entry">%1$s  %2$s</string>
+    <string name="taste_time_help">The daily average includes every day since the first recorded play, including days with no playback. Pauses and seeks add no time. These totals stay on this device and exclude incognito playback.</string>
+    <string name="taste_time_reset">Reset time</string>
+    <string name="taste_time_reset_help">Clear playback time for this profile? Your watch history, interests and recommendations will stay unchanged.</string>
+</resources>

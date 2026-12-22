@@ -114,6 +114,11 @@ object RecommendationWorkDispatcher {
         dispatch(context, profileId) { LocalRecommendations.searched(it, serviceId, query, profileId) }
     }
 
+    internal fun playedTime(context: Context, profileId: String, info: StreamInfo, millis: Long, session: TastePlaybackTime.Session, epoch: Long) {
+        val day = java.time.LocalDate.now().toEpochDay()
+        dispatch(context, profileId) { TastePlaybackTime.record(it, profileId, info, millis, session, epoch, day) }
+    }
+
     private fun flushObservations() {
         val batches = synchronized(pendingLock) {
             val result = pending.values.toList()
