@@ -25,6 +25,7 @@ import org.schabi.newpipe.database.learning.model.LearningNoteEntity;
 import org.schabi.newpipe.learning.LearningNoteDialog;
 import org.schabi.newpipe.learning.LearningNoteManager;
 import org.schabi.newpipe.learning.LearningNoteTime;
+import org.schabi.newpipe.learning.NoteDividers;
 import org.schabi.newpipe.learning.LearningVideoNotesCopy;
 import org.schabi.newpipe.player.TimestampChangeData;
 import org.schabi.newpipe.util.NavigationHelper;
@@ -83,6 +84,7 @@ public class LearningNotesFragment extends Fragment {
         });
         final RecyclerView notes = root.findViewById(R.id.learning_notes_list);
         notes.setLayoutManager(new LinearLayoutManager(requireContext()));
+        NoteDividers.install(notes);
         adapter = new NotesAdapter();
         notes.setAdapter(adapter);
         observeNotes();

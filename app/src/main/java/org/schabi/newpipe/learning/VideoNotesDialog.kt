@@ -60,7 +60,9 @@ class VideoNotesDialog : DialogFragment() {
                 .setPositiveButton(R.string.ok, null).show()
         }
         // Replace the builder's listener so opening an editor does not dismiss the list.
-        (requireDialog() as AlertDialog).listView.setOnItemClickListener { _, _, index, _ ->
+        val list = (requireDialog() as AlertDialog).listView
+        NoteDividers.install(list)
+        list.setOnItemClickListener { _, _, index, _ ->
             notes.getOrNull(index)?.let(::actions)
         }
         disposables.add(

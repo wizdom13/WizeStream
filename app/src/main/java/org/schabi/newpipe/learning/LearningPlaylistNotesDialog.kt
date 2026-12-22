@@ -42,7 +42,9 @@ class LearningPlaylistNotesDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        (requireDialog() as androidx.appcompat.app.AlertDialog).listView.setOnItemClickListener { _, _, index, _ ->
+        val list = (requireDialog() as androidx.appcompat.app.AlertDialog).listView
+        NoteDividers.install(list)
+        list.setOnItemClickListener { _, _, index, _ ->
             notes.getOrNull(index)?.let(::editActions)
         }
         (requireDialog() as androidx.appcompat.app.AlertDialog).getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
