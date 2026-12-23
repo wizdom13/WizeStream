@@ -763,7 +763,7 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
     }
 
     @NonNull
-    static String resolveUserAgent(@NonNull final String requestUrl) {
+    public static String resolveUserAgent(@NonNull final String requestUrl) {
         // Safari fallback URLs still identify as c=WEB. Check their client version first so they
         // are not replayed with WizeStream's default Firefox user agent, which YouTube may reject.
         if (isSafariStreamingUrl(requestUrl)) {

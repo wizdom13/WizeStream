@@ -59,7 +59,7 @@ final class ClientsConstants {
      * Store page of the YouTube app</a>, in the {@code What’s New} section.
      * </p>
      */
-    static final String IOS_CLIENT_VERSION = "20.03.02";
+    static final String IOS_CLIENT_VERSION = "21.26.4";
 
     /**
      * The device machine id for the iPhone 15 Pro Max, used to get 60fps with the {@code iOS}
@@ -87,7 +87,7 @@ final class ClientsConstants {
      *
      * @see #IOS_USER_AGENT_VERSION
      */
-    static final String IOS_OS_VERSION = "18.2.1.22C161";
+    static final String IOS_OS_VERSION = "18.3.2.22D82";
 
     /**
      * The iOS version to be used in the HTTP user agent for requests.
@@ -98,7 +98,7 @@ final class ClientsConstants {
      *
      * @see #IOS_OS_VERSION
      */
-    static final String IOS_USER_AGENT_VERSION = "18_2_1";
+    static final String IOS_USER_AGENT_VERSION = "18_3_2";
 
     // ANDROID (Android YouTube app) client fields
 

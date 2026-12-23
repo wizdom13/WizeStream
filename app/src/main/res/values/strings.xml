@@ -1584,6 +1584,8 @@
     <string name="entry_deleted">Entry deleted</string>
     <string name="player_http_403">HTTP error 403 received from server while playing, likely caused by streaming URL expiration or an IP ban</string>
     <string name="player_http_invalid_status">HTTP error %1$s received from server while playing</string>
+    <string name="youtube_sabr_only">YouTube only offered a streaming format that WizeStream cannot play or download. Try again later or watch on YouTube.</string>
+    <string name="watch_on_youtube">Watch on YouTube</string>
     <string name="youtube_player_http_403">HTTP error 403 received from server while playing, likely caused by an IP ban or streaming URL deobfuscation issues</string>
     <string name="sign_in_confirm_not_bot_error">%1$s refused to provide data, asking for a login to confirm the requester is not a bot.\n\nYour IP might have been temporarily banned by %1$s, you can wait some time or switch to a different IP (for example by turning on/off a VPN, or by switching from WiFi to mobile data).\n\nPlease see <a href="%2$s">this FAQ entry</a> for more information.</string>
     <string name="service_temporary_block">%1$s temporarily blocked requests from this network. Wait and try again, or switch to another network.</string>

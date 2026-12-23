@@ -20,9 +20,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.DownloaderImpl
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend
 
 class DownloadRequestHeadersTest {
+    @Test
+    fun youtubeDownloadsUseThePlaybackClientOnlyOnMediaHosts() {
+        val url = "https://rr1.googlevideo.com/videoplayback?itag=140&c=IOS"
+        assertEquals(YoutubeParsingHelper.getIosUserAgent(null), DownloadRequestHeaders.defaultUserAgent(URL(url)))
+        assertEquals(YoutubeParsingHelper.getVisionOsUserAgent(null), DownloadRequestHeaders.defaultUserAgent(URL(url.replace("IOS", "VISIONOS"))))
+        assertEquals(DownloaderImpl.USER_AGENT, DownloadRequestHeaders.defaultUserAgent(URL(url.replace(".com", ".com.example"))))
+        assertEquals(DownloaderImpl.USER_AGENT, DownloadRequestHeaders.defaultUserAgent(URL(url.replace("videoplayback", "other"))))
+    }
+
     @Test
     fun oldMissionDescriptorWithoutHeaderFieldStillDeserializes() {
         // The pre-header format has DownloadMission UID6 and Mission UID1. Omitted fields must

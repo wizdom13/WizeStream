@@ -1,7 +1,9 @@
 package org.schabi.newpipe.error
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -81,6 +83,19 @@ class ErrorPanelHelper(
         } else if (errorInfo.isReportable) {
             showAndSetErrorButtonAction(R.string.error_snackbar_action) {
                 ErrorUtil.openActivity(context, errorInfo)
+            }
+        }
+
+        errorInfo.youtubeWatchUrl()?.let { url ->
+            showAndSetErrorButtonAction(R.string.watch_on_youtube) {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.google.android.youtube")
+                try {
+                    fragment.startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    ShareUtils.openUrlInBrowser(context, url)
+                } catch (_: SecurityException) {
+                    ShareUtils.openUrlInBrowser(context, url)
+                }
             }
         }
 

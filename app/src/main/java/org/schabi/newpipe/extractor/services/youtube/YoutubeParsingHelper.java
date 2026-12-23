@@ -176,18 +176,6 @@ YoutubeParsingHelper {
     private static final String ANDROID_VR_YOUTUBE_KEY = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w";
 
     /**
-     * The hardcoded client version of the iOS app used for InnerTube requests with this
-     * client.
-     *
-     * <p>
-     * It can be extracted by getting the latest release version of the app on
-     * <a href="https://apps.apple.com/us/app/youtube-watch-listen-stream/id544007664/">the App
-     * Store page of the YouTube app</a>, in the {@code What’s New} section.
-     * </p>
-     */
-    private static final String IOS_YOUTUBE_CLIENT_VERSION = "19.45.4";
-
-    /**
      * The InnerTube API key used by the {@code iOS} client. Found with the help of
      * reverse-engineering app network requests.
      */
@@ -218,40 +206,6 @@ YoutubeParsingHelper {
                     "var\\s*ytInitialData\\s*=\\s*(\\{.*?\\});"};
     private static final String CONTENT_PLAYBACK_NONCE_ALPHABET =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-    /**
-     * The device machine id for the iPhone 13, used to get 60fps with the {@code iOS} client.
-     *
-     * <p>
-     * See <a href="https://gist.github.com/adamawolf/3048717">this GitHub Gist</a> for more
-     * information.
-     * </p>
-     */
-    private static final String IOS_DEVICE_MODEL = "iPhone16,2";
-
-    /**
-     * Spoofing an iPhone 15 Pro Max running iOS 17.5.1 with the hardcoded version of the iOS app.
-     * To be used for the {@code "osVersion"} field in JSON POST requests.
-     * <p>
-     * The value of this field seems to use the following structure:
-     * "iOS major version.minor version.patch version.build version", where
-     * "patch version" is equal to 0 if it isn't set
-     * The build version corresponding to the iOS version used can be found on
-     * <a href="https://theapplewiki.com/wiki/Firmware/iPhone/17.x#iPhone_15_Pro_Max">
-     *     https://theapplewiki.com/wiki/Firmware/iPhone/17.x#iPhone_15_Pro_Max</a>
-     * </p>
-     *
-     * @see #IOS_USER_AGENT_VERSION
-     */
-    private static final String IOS_OS_VERSION = "18.1.0.22B83";
-
-    /**
-     * Spoofing an iPhone 15 running iOS 17.5.1 with the hardcoded version of the iOS app. To be
-     * used in the user agent for requests.
-     *
-     * @see #IOS_OS_VERSION
-     */
-    private static final String IOS_USER_AGENT_VERSION = "18_1_0";
 
     private static Random numberGenerator = new Random();
 
@@ -1499,7 +1453,7 @@ YoutubeParsingHelper {
                 .object("context")
                 .object("client")
                 .value("clientName", "IOS")
-                .value("clientVersion", IOS_YOUTUBE_CLIENT_VERSION)
+                .value("clientVersion", IOS_CLIENT_VERSION)
                 .value("deviceMake",  "Apple")
                 // Device model is required to get 60fps streams
                 .value("deviceModel", IOS_DEVICE_MODEL)
@@ -1672,6 +1626,14 @@ YoutubeParsingHelper {
         final JsonBuilder<JsonObject> builder = prepareDesktopJsonBuilder(localization, country);
         if (playbackNonce != null) {
             builder.value(CPN, playbackNonce);
+            try {
+                final int timestamp = YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId);
+                builder.object("playbackContext").object("contentPlaybackContext")
+                        .value("html5Preference", "HTML5_PREF_WANTS")
+                        .value("signatureTimestamp", timestamp).end().end();
+            } catch (final ParsingException ignored) {
+                // Keep the existing WEB check available when player metadata is offline.
+            }
         }
         final byte[] body = JsonWriter.string(builder.value(VIDEO_ID, videoId)
                 .value(CONTENT_CHECK_OK, true)
@@ -1852,9 +1814,8 @@ YoutubeParsingHelper {
      */
     @Nonnull
     public static String getIosUserAgent(@Nullable final Localization localization) {
-        // Spoofing an iPhone 15 running iOS 17.5.1 with the hardcoded version of the iOS app
-        return "com.google.ios.youtube/" + IOS_YOUTUBE_CLIENT_VERSION
-                + "(" + IOS_DEVICE_MODEL + "; U; CPU iOS "
+        return "com.google.ios.youtube/" + IOS_CLIENT_VERSION
+                + " (" + IOS_DEVICE_MODEL + "; U; CPU iOS "
                 + IOS_USER_AGENT_VERSION + " like Mac OS X; "
                 + (localization != null ? localization : Localization.DEFAULT).getCountryCode()
                 + ")";

@@ -8,10 +8,23 @@ import java.io.Serializable
 import java.net.URL
 import java.util.Collections
 import java.util.Locale
+import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.player.datasource.YoutubeHttpDataSource
 
 /** Per-resource request metadata, stored on the mission's stable serialized format. */
 object DownloadRequestHeaders {
+    // Use the same client as playback. Explicit resource headers still take precedence.
+    @JvmStatic
+    fun defaultUserAgent(target: URL): String {
+        if (target.protocol == "https" && target.host.endsWith(".googlevideo.com", ignoreCase = true) &&
+            (target.path == "/videoplayback" || target.path.startsWith("/videoplayback/"))
+        ) {
+            return YoutubeHttpDataSource.resolveUserAgent(target.toString())
+        }
+        return DownloaderImpl.USER_AGENT
+    }
+
     @JvmStatic
     fun capture(vararg streams: Stream): ArrayList<HashMap<String, String>> = ArrayList(streams.map { HashMap(it.requestHeaders.orEmpty()) })
 

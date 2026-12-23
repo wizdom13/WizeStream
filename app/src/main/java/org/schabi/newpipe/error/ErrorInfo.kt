@@ -33,6 +33,7 @@ import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousApiExcep
 import org.schabi.newpipe.ktx.isNetworkRelated
 import org.schabi.newpipe.player.mediasource.FailedMediaSource
 import org.schabi.newpipe.player.resolver.PlaybackResolver
+import org.schabi.newpipe.util.YoutubeReloadResponse
 import org.schabi.newpipe.util.text.getText
 
 /**
@@ -140,6 +141,17 @@ class ErrorInfo private constructor(
         return getServiceName(serviceId)
     }
 
+    internal fun youtubeWatchUrl(): String? {
+        if (message.stringRes != R.string.youtube_sabr_only || userAction != UserAction.REQUESTED_STREAM ||
+            serviceId != YouTube.serviceId
+        ) {
+            return null
+        }
+        val source = openInBrowserUrl ?: request
+        val id = runCatching { YouTube.streamLHFactory.getId(source) }.getOrNull() ?: return null
+        return if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) "https://www.youtube.com/watch?v=$id" else null
+    }
+
     fun getMessage(context: Context): CharSequence {
         return message.getText(context)
     }
@@ -148,7 +160,7 @@ class ErrorInfo private constructor(
         @Parcelize
         class ErrorMessage(
             @StringRes
-            private val stringRes: Int,
+            internal val stringRes: Int,
             private vararg val formatArgs: String
         ) : Parcelable {
             fun getText(context: Context): CharSequence {
@@ -285,6 +297,10 @@ class ErrorInfo private constructor(
                 throwable is ReCaptchaException ->
                     ErrorMessage(R.string.recaptcha_request_toast)
 
+                serviceId == YouTube.serviceId && throwable is ContentNotSupportedException &&
+                    YoutubeReloadResponse.isTransientSabrOnly(throwable) ->
+                    ErrorMessage(R.string.youtube_sabr_only)
+
                 throwable is ContentNotAvailableException ->
                     ErrorMessage(R.string.content_not_available)
 
@@ -373,8 +389,7 @@ class ErrorInfo private constructor(
                 // if we know the content is surely not available, retrying won't help
                 is ContentNotAvailableException -> !isContentSurelyNotAvailable(throwable)
 
-                // we know the content is not supported, retrying won't help
-                is ContentNotSupportedException -> false
+                is ContentNotSupportedException -> YoutubeReloadResponse.isTransientSabrOnly(throwable)
 
                 is WebViewUnavailableException -> throwable.isRetryable()
 

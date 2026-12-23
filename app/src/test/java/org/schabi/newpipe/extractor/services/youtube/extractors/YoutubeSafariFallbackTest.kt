@@ -24,7 +24,7 @@ class YoutubeSafariFallbackTest {
     private val type = YoutubeStreamExtractor::class.java
     private lateinit var extractor: YoutubeDiagnosticStreamExtractor
     private val android = response("UNPLAYABLE", JsonObject())
-    private val candidate = JsonObject()
+    private val candidate = JsonObject().apply { put("itag", 134) }
     private val safari = response("OK", candidate)
 
     @Before

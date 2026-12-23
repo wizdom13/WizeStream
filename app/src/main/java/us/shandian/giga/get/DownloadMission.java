@@ -9,7 +9,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
-import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.network.AppProxySelector;
 
 import java.io.File;
@@ -272,7 +271,7 @@ public class DownloadMission extends Mission {
             }
             HttpURLConnection conn = AppProxySelector.openConnection(target);
             conn.setInstanceFollowRedirects(!manualRedirects);
-            conn.setRequestProperty("User-Agent", DownloaderImpl.USER_AGENT);
+            conn.setRequestProperty("User-Agent", DownloadRequestHeaders.defaultUserAgent(target));
             conn.setRequestProperty("Accept", "*/*");
             conn.setRequestProperty("Accept-Encoding", "*");
             for (final java.util.Map.Entry<String, String> header : requestHeaders.entrySet()) {
