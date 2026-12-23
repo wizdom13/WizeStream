@@ -300,6 +300,7 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
     private boolean opened;
     private int responseCode;
     private long bytesToRead;
+    private final YoutubeRangeRecovery rangeRecovery = new YoutubeRangeRecovery();
     private long bytesRead;
 
     private long requestNumber;
@@ -379,6 +380,11 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
      */
     @Override
     public long open(@NonNull final DataSpec dataSpecParameter) throws HttpDataSourceException {
+        rangeRecovery.reset();
+        return openRange(dataSpecParameter);
+    }
+
+    private long openRange(final DataSpec dataSpecParameter) throws HttpDataSourceException {
         this.dataSpec = dataSpecParameter;
         bytesRead = 0;
         bytesToRead = 0;
@@ -495,6 +501,9 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
                     HttpDataSourceException.TYPE_OPEN);
         }
 
+        rangeRecovery.expect(dataSpecParameter, bytesToRead,
+                httpURLConnection.getHeaderField(HttpHeaders.CONTENT_LENGTH),
+                bytesToSkip, invidiousResponse || isCompressed);
         if (invidiousResponse) {
             checkInvidiousResponseBody(dataSpecParameter);
         }
@@ -539,7 +548,20 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
     public int read(@NonNull final byte[] buffer, final int offset, final int length)
             throws HttpDataSourceException {
         try {
-            return readInternal(buffer, offset, length);
+            try {
+                return readInternal(buffer, offset, length);
+            } catch (final IOException interrupted) {
+                final DataSpec remaining = rangeRecovery.resume(
+                        castNonNull(dataSpec), bytesRead, interrupted);
+                if (remaining == null) {
+                    throw interrupted;
+                }
+                close();
+                openRange(remaining);
+                return readInternal(buffer, offset, length);
+            }
+        } catch (final HttpDataSourceException e) {
+            throw e;
         } catch (final IOException e) {
             throw HttpDataSourceException.createForIOException(e, castNonNull(dataSpec),
                     HttpDataSourceException.TYPE_READ);
@@ -980,6 +1002,7 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
 
         final int read = castNonNull(inputStream).read(buffer, offset, readLength);
         if (read == -1) {
+            rangeRecovery.checkEnd(bytesRead);
             return C.RESULT_END_OF_INPUT;
         }
 
