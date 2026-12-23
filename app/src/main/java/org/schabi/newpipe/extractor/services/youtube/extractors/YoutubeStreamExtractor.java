@@ -115,6 +115,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     private String iosCpn;
     private String visionOsCpn;
     private String safariCpn;
+    private String watchMediaOutcome = "skipped";
 
     public WatchDataCache watchDataCache;
 
@@ -916,7 +917,9 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 }
             }
 
-            if (cachedAudioStreams.isEmpty() && cachedVideoOnlyStreams.isEmpty()) {
+            if ((cachedAudioStreams.isEmpty() && cachedVideoOnlyStreams.isEmpty())
+                    || (cachedVideoStreams.isEmpty()
+                    && (cachedAudioStreams.isEmpty() || cachedVideoOnlyStreams.isEmpty()))) {
                 tryExtractHlsStreams(videoId);
             }
 
@@ -939,22 +942,19 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             final String manifestContent = response.responseBody();
             parseHlsMasterManifest(manifestContent, videoId);
         } catch (final Exception e) {
+            if (!cachedVideoStreams.isEmpty()) {
+                errors.add(e);
+                return;
+            }
             throw new ParsingException("Could not extract HLS streams", e);
         }
     }
 
     @Nonnull
     private String getHlsManifestUrlFromStreamingData() {
-        for (final JsonObject sd : Arrays.asList(
-                safariStreamingData)) {
-            if (sd != null) {
-                final String url = sd.getString("hlsManifestUrl");
-                if (url != null && !url.isEmpty()) {
-                    return url;
-                }
-            }
-        }
-        return EMPTY_STRING;
+        return getManifestUrl("hls", Arrays.asList(safariStreamingData, visionOsStreamingData,
+                iosStreamingData, tvHtml5SimplyEmbedStreamingData, androidStreamingData,
+                webStreamingData));
     }
 
     private void parseHlsMasterManifest(@Nonnull final String manifestContent,
@@ -1387,6 +1387,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         visionOsStreamingData = null;
         safariStreamingData = null;
         webStreamingData = null;
+        watchMediaOutcome = "skipped";
         tvHtml5SimplyEmbedStreamingData = null;
         playerCaptionsTracklistRenderer = null;
         streamType = null;
@@ -1523,9 +1524,10 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         final JsonObject playabilityStatus = playerResponse.getObject("playabilityStatus");
         upcoming = isUpcomingPlayabilityStatus(playabilityStatus);
         if (!upcoming) {
-            final boolean hasMedia = hasAnyUsablePlaybackData();
+            final boolean needsRecovery = needsConventionalMedia();
+            final boolean hasMedia = !needsRecovery && hasAnyUsablePlaybackData();
             final boolean requestMedia = !hasMedia && YoutubePlayabilityRecheck.shouldRequestMedia(
-                    playabilityStatus, isSabrOnlyResponse());
+                    playabilityStatus, needsRecovery);
             final String nonce = requestMedia ? generateContentPlaybackNonce() : null;
             final boolean confirmedSabr = requestMedia && YoutubePlayabilityRecheck.hasSabrOffer(
                     videoId, androidPlayerResponse, visionOsPlayerResponse, iosPlayerResponse,
@@ -1541,6 +1543,17 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                             .getObject("playerCaptionsTracklistRenderer");
                 }
             }
+            // A matching public watch page can provide direct media or enable one
+            // alternative player request when the normal clients have no complete source.
+            if (confirmedSabr && needsConventionalMedia()) {
+                final JsonObject watch = YoutubeWatchMedia.fetch(downloader, localization,
+                        contentCountry, videoId, outcome -> watchMediaOutcome = outcome);
+                if (watch != null) {
+                    playerResponse = watch;
+                    webStreamingData = watch.getObject(STREAMING_DATA);
+                    webCpn = generateContentPlaybackNonce();
+                }
+            }
         }
         setStreamType();
         try {
@@ -1550,14 +1563,16 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             errors.add(error);
         }
 
-        if (!upcoming && streamType == StreamType.VIDEO_STREAM && !hasAnyUsablePlaybackData()
-                && !isSabrOnlyResponse() && !playerResponse.getObject(STREAMING_DATA)
+        // A partial response can still serve audio-only playback if recovery failed.
+        final boolean noMedia = !hasAnyUsablePlaybackData();
+        final boolean sabrOnly = noMedia && needsConventionalMedia();
+        if (!upcoming && streamType == StreamType.VIDEO_STREAM && noMedia
+                && !sabrOnly && !playerResponse.getObject(STREAMING_DATA)
                         .getArray(ADAPTIVE_FORMATS).isEmpty()) {
             throw new ContentNotSupportedException("YouTube returned no supported media formats.");
         }
 
-        if (streamType != StreamType.LIVE_STREAM && isSabrOnlyResponse()
-                && getHlsManifestUrlFromStreamingData().isEmpty()) {
+        if (streamType != StreamType.LIVE_STREAM && sabrOnly) {
             throw new ContentNotSupportedException(
                     "YouTube returned SABR-only streaming data without usable stream URLs. "
                     + "This stream is not supported by this WizeStream build.");
@@ -1624,9 +1639,11 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private boolean needsDirectStreamFallback() {
-        return Arrays.asList(visionOsStreamingData, safariStreamingData, iosStreamingData,
-                        tvHtml5SimplyEmbedStreamingData, androidStreamingData, webStreamingData)
-                .stream()
+        // Only keep looking for complementary tracks when a SABR offer is incomplete.
+        // Ordinary media and live manifest discovery retain the normal request budget.
+        return needsConventionalMedia() || Arrays.asList(visionOsStreamingData, safariStreamingData,
+                        iosStreamingData, tvHtml5SimplyEmbedStreamingData, androidStreamingData,
+                        webStreamingData).stream()
                 .noneMatch(YoutubeStreamExtractor::hasUsableAdaptiveOrManifestData);
     }
 
@@ -1662,26 +1679,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
     }
 
-    private boolean isSabrOnlyResponse() {
-        boolean foundSabrData = false;
-        for (final JsonObject streamingData : Arrays.asList(
-                safariStreamingData, androidStreamingData,
-                visionOsStreamingData, iosStreamingData, webStreamingData,
-                tvHtml5SimplyEmbedStreamingData)) {
-            if (streamingData == null || streamingData.isEmpty()) {
-                continue;
-            }
-            if (hasUsableStreamingData(streamingData)) {
-                return false;
-            }
-            final JsonArray adaptive = streamingData.getArray(ADAPTIVE_FORMATS);
-            foundSabrData |= (adaptive != null && !adaptive.isEmpty())
-                    && !isNullOrEmpty(streamingData.getString("serverAbrStreamingUrl"));
-        }
-        return foundSabrData;
+    public String getWatchMediaOutcome() {
+        return watchMediaOutcome;
     }
 
-
+    private boolean needsConventionalMedia() {
+        return YoutubeMediaFormats.needsConventionalMedia(safariStreamingData, androidStreamingData,
+                visionOsStreamingData, iosStreamingData, webStreamingData,
+                tvHtml5SimplyEmbedStreamingData);
+    }
 
     public static JsonObject checkPlayabilityStatus(@Nonnull JsonObject playabilityStatus, String videoId)
             throws ParsingException {

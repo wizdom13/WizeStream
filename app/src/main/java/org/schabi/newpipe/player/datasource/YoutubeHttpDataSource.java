@@ -48,6 +48,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Sets;
 import com.google.common.net.HttpHeaders;
 
+import org.schabi.newpipe.extractor.services.youtube.YoutubeProducerMedia;
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.network.AppProxySelector;
@@ -796,6 +797,9 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
             // contents to add it in the user agent instead of using the default
             return getAndroidUserAgent(null);
         }
+        if (YoutubeProducerMedia.CLIENT.equals(getUrlParameter(requestUrl, "c"))) {
+            return YoutubeProducerMedia.USER_AGENT;
+        }
         if (isIosStreamingUrl(requestUrl)) {
             return getIosUserAgent(null);
         }
@@ -849,6 +853,9 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
         }
         if (isAndroidStreamingUrl(requestUrl)) {
             return "ANDROID";
+        }
+        if (YoutubeProducerMedia.CLIENT.equals(getUrlParameter(requestUrl, "c"))) {
+            return YoutubeProducerMedia.CLIENT;
         }
         if (isIosStreamingUrl(requestUrl)) {
             return "IOS";

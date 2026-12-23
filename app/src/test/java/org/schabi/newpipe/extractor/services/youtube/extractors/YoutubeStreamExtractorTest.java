@@ -64,9 +64,6 @@ public class YoutubeStreamExtractorTest {
         assertTrue(source.contains("hasUsablePlaybackData(response)"
                 + " || hasAnyUsablePlaybackData()"));
         assertTrue(source.contains("visionOsPlayerResponse, safariPlayerResponse"));
-        assertTrue(source.contains("if (hasUsableStreamingData(streamingData)) {"
-                + System.lineSeparator() + "                return false;"));
-        assertTrue(source.contains("return foundSabrData;"));
     }
 
     @Test

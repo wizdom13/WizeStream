@@ -21,22 +21,42 @@ internal object YoutubeMediaFormats {
         return !format.has("audioSampleRate") || (format.getString("audioSampleRate")?.toIntOrNull() ?: 0) > 0
     }
 
-    fun types(formats: JsonArray?, adaptive: Boolean): Set<ItagType> = formats.orEmpty().mapNotNullTo(mutableSetOf()) { entry ->
+    fun types(formats: JsonArray?, adaptive: Boolean, requireSampleRate: Boolean = false): Set<ItagType> = formats.orEmpty().mapNotNullTo(mutableSetOf()) { entry ->
         if (entry !is JsonObject) return@mapNotNullTo null
         val id = entry.getInt("itag", 0)
         if (!ItagItem.isSupported(id) || YoutubeFormatSource.from(entry) == null || !validMetadata(entry)) return@mapNotNullTo null
-        ItagItem.getItag(id).itagType.takeIf { (it != ItagType.VIDEO) == adaptive }
+        val type = ItagItem.getItag(id).itagType
+        // Allow incomplete metadata during discovery, but count only buildable audio in a pair.
+        if (requireSampleRate && type == ItagType.AUDIO && !entry.has("audioSampleRate")) return@mapNotNullTo null
+        type.takeIf { (it != ItagType.VIDEO) == adaptive }
     }
 
     fun complete(data: JsonObject): Boolean {
         if (types(data.getArray("formats"), false).isNotEmpty()) return true
-        val tracks = types(data.getArray("adaptiveFormats"), true)
-        return ItagType.VIDEO_ONLY in tracks && ItagType.AUDIO in tracks &&
-            data.getArray("adaptiveFormats").filterIsInstance<JsonObject>().any {
-                it.has("audioSampleRate") && validMetadata(it) && YoutubeFormatSource.from(it) != null &&
-                    ItagItem.isSupported(it.getInt("itag")) && ItagItem.getItag(it.getInt("itag")).itagType == ItagType.AUDIO
-            }
+        return adaptivePair(data)
     }
+
+    fun adaptivePair(vararg sources: JsonObject?): Boolean {
+        val tracks = sources.filterNotNull().flatMapTo(mutableSetOf()) {
+            types(it.getArray("adaptiveFormats"), adaptive = true, requireSampleRate = true)
+        }
+        return ItagType.VIDEO_ONLY in tracks && ItagType.AUDIO in tracks
+    }
+
+    // A single track can be useful on its own. Look for a complete source only
+    // when a client also offered SABR, preserving ordinary and live discovery.
+    @JvmStatic
+    fun needsConventionalMedia(vararg sources: JsonObject?): Boolean {
+        val data = sources.filterNotNull()
+        if (data.none { hasSabrData(it) }) return false
+        return data.none {
+            !it.getString("hlsManifestUrl").isNullOrBlank() || !it.getString("dashManifestUrl").isNullOrBlank() ||
+                types(it.getArray("formats"), false).isNotEmpty()
+        } && !adaptivePair(*sources)
+    }
+
+    private fun hasSabrData(data: JsonObject): Boolean = !data.getString("serverAbrStreamingUrl").isNullOrBlank() &&
+        !data.getArray("adaptiveFormats").isNullOrEmpty()
 
     @JvmStatic
     fun hasOffer(response: JsonObject?, id: String): Boolean {
@@ -45,7 +65,6 @@ internal object YoutubeMediaFormats {
         ) {
             return false
         }
-        val data = response.getObject("streamingData")
-        return !data.getString("serverAbrStreamingUrl").isNullOrBlank() && !data.getArray("adaptiveFormats").isNullOrEmpty()
+        return hasSabrData(response.getObject("streamingData"))
     }
 }

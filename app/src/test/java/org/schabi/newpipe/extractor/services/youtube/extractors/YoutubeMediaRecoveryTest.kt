@@ -42,6 +42,10 @@ class YoutubeMediaRecoveryTest {
     private val unavailable = """{"playabilityStatus":{"status":"UNPLAYABLE","reason":"This video is not available"},"videoDetails":{"videoId":"$video"}}"""
     private val reload = """{"playabilityStatus":{"status":"UNPLAYABLE","reason":"The page needs to be reloaded."}}"""
     private var web = reload
+    private var watchCalls = 0
+    private var watchPage = ""
+    private var producer = unavailable
+    private var producerCalls = 0
     private var failVr = false
     private var primary = player(sabr)
     private var webNonce: String? = null
@@ -57,6 +61,10 @@ class YoutubeMediaRecoveryTest {
         ServiceList.YouTube.isFetchDislike = false
         NewPipe.init(object : Downloader() {
             override fun execute(request: Request): Response {
+                if (request.url() == url) {
+                    watchCalls++
+                    return Response(200, "fixture", emptyMap(), watchPage, watchPage.encodeToByteArray(), url)
+                }
                 val json = JsonParser.`object`().from(requireNotNull(request.dataToSend()).decodeToString())
                 val client = json.getObject("context").getObject("client").getString("clientName")
                 val body = when {
@@ -75,6 +83,15 @@ class YoutubeMediaRecoveryTest {
                     client == "ANDROID_VR" -> vr
 
                     client == "IOS" -> other
+
+                    client == "IOS_PRODUCER" -> {
+                        producerCalls++
+                        assertFalse(request.followRedirects())
+                        assertEquals(video, json.getString("videoId"))
+                        assertEquals("POST", request.httpMethod())
+                        assertFalse(request.headers().keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) })
+                        producer
+                    }
 
                     client == "WEB" && request.url().contains("streamingData") -> {
                         webNonce = json.getString("cpn")
@@ -152,6 +169,7 @@ class YoutubeMediaRecoveryTest {
                ]"""
         )
         val extractor = fetch()
+        assertEquals(0, watchCalls)
         assertTrue(visitors.contains("ANDROID_VR"))
         assertFalse(webNonce.isNullOrBlank())
         assertTrue(extractor.videoOnlyStreams.single().content.startsWith("https://media.example/video?id=1&cpn=$webNonce"))
@@ -175,6 +193,7 @@ class YoutubeMediaRecoveryTest {
     fun explicitRestrictionWinsOverSabr() {
         web = """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm your age"}}"""
         assertThrows(AgeRestrictedContentException::class.java) { fetch() }
+        assertEquals(0, watchCalls)
     }
 
     @Test
@@ -210,5 +229,32 @@ class YoutubeMediaRecoveryTest {
         val extractor = fetch()
         assertTrue(extractor.videoStreams.single().content.startsWith("https://media.example/muxed?id=1&cpn="))
         assertEquals(null, webNonce)
+    }
+
+    @Test
+    fun publicSabrPageRecoversOneConventionalPair() {
+        watchPage = "<script>var ytInitialPlayerResponse = ${player(sabr)};</script>"
+        val media = "https://rr1.googlevideo.com/videoplayback?c=IOS_PRODUCER"
+        producer = player(
+            """"adaptiveFormats":[
+               {"itag":134,"url":"$media&itag=134","height":360,"width":640,"fps":30},
+               {"itag":140,"url":"$media&itag=140","audioSampleRate":"44100","audioChannels":2}
+               ]"""
+        )
+        val extractor = fetch()
+        assertEquals(1, watchCalls)
+        assertEquals(1, producerCalls)
+        assertTrue(extractor.videoOnlyStreams.single().content.startsWith("$media&itag=134&cpn="))
+        assertTrue(extractor.audioStreams.single().content.startsWith("$media&itag=140&cpn="))
+        assertFalse(extractor.watchMediaOutcome.contains(media))
+    }
+
+    @Test
+    fun producerForDifferentVideoCannotReplaceOriginalFailure() {
+        watchPage = "<script>var ytInitialPlayerResponse = ${player(sabr)};</script>"
+        producer = player(""""formats":[{"itag":18,"url":"https://rr1.googlevideo.com/videoplayback"}]""").replace(video, "jNQXAC9IVRw")
+        val error = assertThrows(ContentNotSupportedException::class.java) { fetch() }
+        assertTrue(YoutubeReloadResponse.isTransientSabrOnly(error))
+        assertEquals(1, producerCalls)
     }
 }

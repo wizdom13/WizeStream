@@ -147,6 +147,7 @@ public final class YoutubeDiagnosticStreamExtractor
     }
 
     private void appendErrors(@Nonnull final StringBuilder summary) {
+        summary.append("; watch={").append(getWatchMediaOutcome()).append('}');
         summary.append("; collectedErrors=[");
         final int limit = Math.min(errors.size(), 8);
         for (int i = 0; i < limit; i++) {
