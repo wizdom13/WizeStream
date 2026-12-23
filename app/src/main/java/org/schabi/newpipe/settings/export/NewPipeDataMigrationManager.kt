@@ -12,6 +12,7 @@ import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupSubscriptionEntity
 import org.schabi.newpipe.database.history.model.SearchHistoryEntry
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
+import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.database.stream.model.StreamStateEntity
@@ -94,7 +95,8 @@ class NewPipeDataMigrationManager(private val context: Context) {
         Preview(
             historyItems = if (schema.hasHistory) source.countRows(HISTORY_TABLE) else 0,
             progressItems = if (schema.hasProgress) source.countRows(STATE_TABLE) else 0,
-            playlists = if (schema.hasPlaylists) source.countRows(PLAYLIST_TABLE) else 0,
+            playlists = (if (schema.hasPlaylists) source.countRows(PLAYLIST_TABLE) else 0) +
+                (if (schema.hasRemotePlaylists) source.countRows(REMOTE_TABLE) else 0),
             playlistItems = if (schema.hasPlaylists) source.countRows(PLAYLIST_JOIN_TABLE) else 0,
             subscriptions = if (schema.hasSubscriptions) {
                 source.countRows(SUBSCRIPTION_TABLE)
@@ -117,7 +119,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
         targetProfileId: String = ProfileManager.DEFAULT_PROFILE_ID
     ): Result = openSource(databasePath).use { source ->
         val schema = inspectSchema(source)
-        val streams = if (selection.importPlaylists ||
+        val streams = if ((selection.importPlaylists && schema.hasPlaylists) ||
             (selection.importHistory && (schema.hasHistory || schema.hasProgress))
         ) {
             readStreams(source)
@@ -382,6 +384,38 @@ class NewPipeDataMigrationManager(private val context: Context) {
                     }
                 }
 
+                if (selection.importPlaylists && schema.hasRemotePlaylists) {
+                    val remote = target.playlistRemoteDAO()
+                    val services = ServiceList.all().mapTo(mutableSetOf()) { it.serviceId }
+                    val order = if ("display_index" in source.columnsOf(REMOTE_TABLE)) " ORDER BY display_index" else ""
+                    var index = remote.getAllDirectForProfile(targetProfileId)
+                        .maxOfOrNull { it.displayIndex }?.plus(1) ?: 0L
+                    source.rawQuery("SELECT * FROM $REMOTE_TABLE$order", null).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val service = cursor.long("service_id")?.toInt()
+                            val url = cursor.string("url")?.trim().orEmpty()
+                            if (service == null || url.isEmpty() || !SavedServicePolicy.canPreserve(service, services)) {
+                                skippedItems++
+                                continue
+                            }
+                            if (remote.getPlaylistIdForProfile(targetProfileId, service.toLong(), url) != null) continue
+                            remote.insert(
+                                PlaylistRemoteEntity(
+                                    serviceId = service,
+                                    url = url,
+                                    orderingName = cursor.string("name")?.takeIf { it.isNotBlank() } ?: url,
+                                    thumbnailUrl = cursor.string("thumbnail_url"),
+                                    uploader = cursor.string("uploader"),
+                                    streamCount = cursor.long("stream_count"),
+                                    displayIndex = index++,
+                                    profileId = targetProfileId
+                                )
+                            )
+                            playlists++
+                        }
+                    }
+                }
+
                 if (selection.importPlaylists && schema.hasPlaylists) {
                     val playlistDao = target.playlistDAO()
                     val playlistStreamDao = target.playlistStreamDAO()
@@ -403,45 +437,39 @@ class NewPipeDataMigrationManager(private val context: Context) {
                         while (playlistCursor.moveToNext()) {
                             val sourcePlaylistId = playlistCursor.getLong(0)
                             val sourceName = playlistCursor.getString(1)?.trim().orEmpty()
-                            val targetName = uniquePlaylistName(
-                                sourceName.ifBlank { "Imported playlist" },
-                                usedNames
-                            )
+                            val ids = mutableListOf<Long>()
+                            source.rawQuery(
+                                "SELECT stream_id FROM $PLAYLIST_JOIN_TABLE " +
+                                    "WHERE playlist_id = ? ORDER BY join_index",
+                                arrayOf(sourcePlaylistId.toString())
+                            ).use { items ->
+                                while (items.moveToNext()) {
+                                    val id = targetStreamId(items.getLong(0))
+                                    if (id == null) skippedItems++ else ids.add(id)
+                                }
+                            }
+                            val name = sourceName.ifBlank { "Imported playlist" }
+                            // A second import can repair missing bookmarks without copying local lists.
+                            val importedName = Regex(Regex.escape(name) + """ \(Imported(?: [0-9]+)?\)""")
+                            val duplicate = existingPlaylists.firstOrNull { existing ->
+                                (existing.name == name || importedName.matches(existing.name.orEmpty())) &&
+                                    playlistStreamDao.getOrderedStreamsDirectForProfile(targetProfileId, existing.uid)
+                                        .map { it.uid } == ids
+                            }
+                            if (duplicate != null) continue
                             val playlist = PlaylistEntity(
-                                name = targetName,
+                                name = uniquePlaylistName(name, usedNames),
                                 isThumbnailPermanent = false,
                                 thumbnailStreamId = PlaylistEntity.DEFAULT_THUMBNAIL_ID,
                                 displayIndex = displayIndex++,
                                 profileId = targetProfileId
                             )
                             val targetPlaylistId = playlistDao.insert(playlist)
-                            var targetIndex = 0
-                            var firstStreamId = PlaylistEntity.DEFAULT_THUMBNAIL_ID
-
-                            source.rawQuery(
-                                "SELECT stream_id FROM $PLAYLIST_JOIN_TABLE " +
-                                    "WHERE playlist_id = ? ORDER BY join_index",
-                                arrayOf(sourcePlaylistId.toString())
-                            ).use { itemCursor ->
-                                while (itemCursor.moveToNext()) {
-                                    val targetId = targetStreamId(itemCursor.getLong(0))
-                                    if (targetId == null) {
-                                        skippedItems++
-                                        continue
-                                    }
-                                    if (firstStreamId == PlaylistEntity.DEFAULT_THUMBNAIL_ID) {
-                                        firstStreamId = targetId
-                                    }
-                                    playlistStreamDao.insert(
-                                        PlaylistStreamEntity(
-                                            targetPlaylistId,
-                                            targetId,
-                                            targetIndex++
-                                        )
-                                    )
-                                    playlistItems++
-                                }
+                            ids.forEachIndexed { index, id ->
+                                playlistStreamDao.insert(PlaylistStreamEntity(targetPlaylistId, id, index))
+                                playlistItems++
                             }
+                            val firstStreamId = ids.firstOrNull() ?: PlaylistEntity.DEFAULT_THUMBNAIL_ID
                             if (firstStreamId != PlaylistEntity.DEFAULT_THUMBNAIL_ID) {
                                 playlist.thumbnailStreamId = firstStreamId
                                 playlist.uid = targetPlaylistId
@@ -509,6 +537,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
             hasHistory = hasStreams && historyColumns.containsAll(REQUIRED_HISTORY_COLUMNS),
             hasSearchHistory = source.columnsOf(SEARCH_HISTORY_TABLE).containsAll(REQUIRED_SEARCH_HISTORY_COLUMNS),
             hasProgress = hasStreams && stateColumns.containsAll(REQUIRED_STATE_COLUMNS),
+            hasRemotePlaylists = source.columnsOf(REMOTE_TABLE).containsAll(setOf("service_id", "url")),
             hasPlaylists = hasStreams &&
                 playlistColumns.containsAll(REQUIRED_PLAYLIST_COLUMNS) &&
                 joinColumns.containsAll(REQUIRED_PLAYLIST_JOIN_COLUMNS),
@@ -522,7 +551,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
                 source.userVersion() >= PIPEPIPE_DATABASE_VERSION_FLOOR
         )
         if (!schema.hasHistory && !schema.hasSearchHistory && !schema.hasProgress && !schema.hasPlaylists &&
-            !schema.hasSubscriptions && !schema.hasGroups
+            !schema.hasRemotePlaylists && !schema.hasSubscriptions && !schema.hasGroups
         ) {
             throw UnsupportedSourceException(
                 "The source database does not contain compatible migration data"
@@ -650,6 +679,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
         val hasSearchHistory: Boolean,
         val hasProgress: Boolean,
         val hasPlaylists: Boolean,
+        val hasRemotePlaylists: Boolean,
         val hasSubscriptions: Boolean,
         val hasGroups: Boolean,
         val hasGroupMemberships: Boolean,
@@ -665,6 +695,7 @@ class NewPipeDataMigrationManager(private val context: Context) {
         private const val HISTORY_TABLE = "stream_history"
         private const val SEARCH_HISTORY_TABLE = "search_history"
         private const val STATE_TABLE = "stream_state"
+        private const val REMOTE_TABLE = "remote_playlists"
         private const val PLAYLIST_TABLE = "playlists"
         private const val PLAYLIST_JOIN_TABLE = "playlist_stream_join"
         private const val GROUP_TABLE = "feed_group"

@@ -102,6 +102,28 @@ class NewPipeDataMigrationManagerTest {
     }
 
     @Test
+    fun reimportRepairsMissingMixWithoutDuplicatingLocalPlaylists() {
+        val manager = NewPipeDataMigrationManager(context)
+        val selection = NewPipeDataMigrationManager.Selection(false, true)
+        val profile = "22222222-2222-2222-2222-222222222222"
+        manager.importData(sourcePath, selection, targetProfileId = profile)
+        val url = "https://www.youtube.com/playlist?list=RDabcdefghijk"
+        SQLiteDatabase.openDatabase(sourcePath.toString(), null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("CREATE TABLE remote_playlists (service_id INTEGER, url TEXT, name TEXT, stream_count INTEGER)")
+            it.execSQL("INSERT INTO remote_playlists VALUES (0, '$url', 'Mix', -1)")
+        }
+        assertEquals(2, manager.inspect(sourcePath).playlists)
+        assertEquals(1, manager.importData(sourcePath, selection, targetProfileId = profile).playlists)
+        assertEquals(0, manager.importData(sourcePath, selection, targetProfileId = profile).playlists)
+        val db = NewPipeDatabase.getInstance(context)
+        assertEquals(1, db.playlistDAO().getAllDirectForProfile(profile).size)
+        val mix = db.playlistRemoteDAO().getAllDirect().single()
+        assertEquals(profile, mix.profileId)
+        assertEquals(url, mix.url)
+        assertEquals("Mix", mix.orderingName)
+    }
+
+    @Test
     fun importsPortableDataOnlyIntoSelectedProfile() {
         val profileId = "22222222-2222-2222-2222-222222222222"
         val manager = NewPipeDataMigrationManager(context)
