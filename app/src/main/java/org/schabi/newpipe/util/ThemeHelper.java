@@ -398,6 +398,10 @@ public final class ThemeHelper {
                 R.string.list_view_mode_key, R.string.list_view_mode_portrait_key,
                 R.string.list_view_mode_landscape_key,
                 context.getString(R.string.list_view_mode_value));
+        return resolveItemViewMode(context, listMode);
+    }
+
+    static ItemViewMode resolveItemViewMode(final Context context, final String listMode) {
         final ItemViewMode result;
         if (listMode.equals(context.getString(R.string.list_view_mode_list_key))) {
             result = ItemViewMode.LIST;

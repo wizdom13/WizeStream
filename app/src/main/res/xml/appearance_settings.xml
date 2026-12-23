@@ -201,6 +201,26 @@
 
     <ListPreference
         android:defaultValue="@string/orientation_default_key"
+        android:entries="@array/orientation_list_view_mode_description"
+        android:entryValues="@array/orientation_list_view_mode_values"
+        android:key="playlist_list_layout"
+        android:title="@string/playlist_list_layout"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:defaultValue="@string/orientation_default_key"
+        android:entries="@array/orientation_list_view_mode_description"
+        android:entryValues="@array/orientation_list_view_mode_values"
+        android:key="for_you_list_layout"
+        android:title="@string/for_you_list_layout"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:defaultValue="@string/orientation_default_key"
         android:entries="@array/orientation_grid_columns_description"
         android:entryValues="@array/orientation_grid_columns_values"
         android:key="@string/grid_columns_portrait_key"

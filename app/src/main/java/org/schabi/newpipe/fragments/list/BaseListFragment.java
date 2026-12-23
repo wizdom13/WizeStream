@@ -47,11 +47,12 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.GridLayoutManagerHelper;
+import org.schabi.newpipe.util.ScopedListLayout;
+import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.StateSaver;
-import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.views.SuperScrollLayoutManager;
 
 import java.util.ArrayList;
@@ -764,7 +765,8 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         if (context == null) {
             return;
         }
-        if (org.schabi.newpipe.util.ThemeHelper.isListLayoutPreference(context, key)) {
+        if (ScopedListLayout.affects(this, key)
+                || ThemeHelper.isListLayoutPreference(context, key)) {
             updateFlags |= LIST_MODE_UPDATE_FLAG;
         } else if (context.getString(R.string.comment_text_size_key).equals(key)
                 || context.getString(R.string.comment_auto_expand_key).equals(key)) {
@@ -788,6 +790,6 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
      * @return ItemViewMode
      */
     protected ItemViewMode getItemViewMode() {
-        return ThemeHelper.getItemViewMode(requireContext());
+        return ScopedListLayout.mode(this);
     }
 }
