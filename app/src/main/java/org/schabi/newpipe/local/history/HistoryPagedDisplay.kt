@@ -52,10 +52,20 @@ internal class HistoryPagedDisplay(
                 .observeOn(main, false, 1)
                 .subscribe({ index ->
                     if (!closed && selection == selectionGeneration) {
-                        if (valid) invalidate(index)
-                        currentIndex = index
-                        valid = true
-                        onReady.run()
+                        if (valid && currentIndex?.sameRows(index) == true) {
+                            // Room also invalidates History when feed metadata changes.
+                            // Preserve the current fling, placeholders and in-flight page.
+                            val requested = pending.toList()
+                            pending.clear()
+                            pending.addAll(cache.keys)
+                            pending.addAll(requested)
+                            activeOffset?.let(pending::add)
+                        } else {
+                            if (valid) invalidate(index)
+                            currentIndex = index
+                            valid = true
+                            onReady.run()
+                        }
                         loadNext()
                     }
                 }, { error ->
@@ -110,9 +120,9 @@ internal class HistoryPagedDisplay(
             reader.readWindow(index, offset, PAGE_SIZE).observeOn(main).subscribe({ rows ->
                 if (!closed && valid && token == generation) {
                     activeOffset = null
-                    cache[offset] = rows
+                    val previous = cache.put(offset, rows)
                     while (cache.size > MAX_WINDOWS) cache.remove(cache.keys.first())
-                    onWindowReady.accept(offset, rows.size)
+                    if (previous != rows) onWindowReady.accept(offset, rows.size)
                     loadNext()
                 }
             }, { error ->

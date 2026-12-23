@@ -113,14 +113,15 @@ class HistoryFeedRefreshTest {
         assertEquals(1, ready.size)
         clock.advanceTimeBy(1, TimeUnit.MILLISECONDS)
         drain()
-        assertEquals(2, ready.size)
-        assertEquals(expected, ready.last())
+        // Metadata-only updates keep both pages visible without resetting the adapter.
+        assertEquals(1, ready.size)
+        assertEquals(expected, listOf(display.itemAt(0)?.streamId, display.itemAt(100)?.streamId))
         assertEquals("Video 100", display.itemAt(100)?.streamEntity?.title)
         drain()
         drain()
         assertEquals("Fresh title", display.itemAt(100)?.streamEntity?.title)
         assertEquals(102, display.residentItemCount)
-        assertEquals(4, windows.size)
+        assertEquals(listOf(0, 100, 100), windows)
     }
 
     @Test

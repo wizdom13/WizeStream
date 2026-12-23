@@ -18,6 +18,16 @@ class HistoryWindowRefreshTest {
         assertFalse(HistoryPagedDisplay.matchesWindow(previous, index(ids.reversed()), 0))
     }
 
+    @Test
+    fun onlyUnchangedIdentityOrderAndDatesCanSkipTheAdapterReset() {
+        val ids = (1L..250L).toList()
+        val snapshot = index(ids)
+        assertTrue(snapshot.sameRows(index(ids)))
+        assertFalse(snapshot.sameRows(index(ids, 1L)))
+        assertFalse(snapshot.sameRows(index(ids.reversed())))
+        assertFalse(snapshot.sameRows(index(ids.dropLast(1))))
+    }
+
     private fun index(ids: List<Long>, time: Long = 0L): HistorySelectionIndex {
         val rows = HistorySelectionIndex.ChronologicalAccumulator()
         ids.forEach { rows.accept(it, time) }

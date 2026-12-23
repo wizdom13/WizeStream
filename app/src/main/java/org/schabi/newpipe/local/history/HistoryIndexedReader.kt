@@ -24,6 +24,8 @@ internal class HistorySelectionIndex private constructor(
     private val dates: LongArray
 ) {
     val size: Int get() = ids.size
+    fun sameRows(other: HistorySelectionIndex): Boolean = ids.contentEquals(other.ids) && dates.contentEquals(other.dates)
+
     fun idAt(position: Int): Long = ids[position]
     fun playbackIds(): LongArray = ids.copyOf()
     fun positionOf(streamId: Long): Int = ids.indexOf(streamId)

@@ -220,6 +220,8 @@ public class StatisticsPlaylistFragment
     @Override
     protected void initViews(final View rootView, final Bundle savedInstanceState) {
         super.initViews(rootView, savedInstanceState);
+        // Never crossfade a recycled placeholder with a newly loaded History row.
+        itemsList.setItemAnimator(null);
         contentBinding = FragmentPlaylistBinding.bind(rootView);
         contentBinding.historyDateFastScroller.setOnPositionChangedListener(
                 this::scrollToHistoryPosition);
