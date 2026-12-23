@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1069000">WizeStream 1.69.0 (2026-12-23)</a></li>
 <li><a href="#release-1068000">WizeStream 1.68.0 (2026-12-22)</a></li>
 <li><a href="#release-1067001">WizeStream 1.67.1 (2026-12-21)</a></li>
 <li><a href="#release-1067000">WizeStream 1.67.0 (2026-12-19)</a></li>
@@ -147,6 +148,25 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1069000" data-version="1.69.0" data-version-code="1069000">
+<h2>WizeStream 1.69.0 (<time datetime="2026-12-23">2026-12-23</time>)</h2>
+<div class="release-notes">
+<h3>Layouts, imports and History</h3>
+<ul>
+<li>Choose separate layouts for playlists and For You under Settings → Appearance. Both follow your existing layout preferences until you change them.</li>
+<li>Restore bookmarked playlists and YouTube mixes from NewPipe backups. Reimport a backup to recover missing bookmarks without duplicating unchanged local playlists.</li>
+<li>Keep your place in History when feed updates leave the order and dates unchanged. Skip unnecessary redraws and row fades during scrolling.</li>
+<li>Separate notes with dividers that match your theme.</li>
+</ul>
+<h3>Premieres and playback</h3>
+<ul>
+<li>Include scheduled YouTube premieres when refreshing What’s New. Channel and feed cards show a countdown before the local start time and update every second.</li>
+<li>Resume playback near the end of a video when the remaining time is shorter than the usual buffering target.</li>
+<li>Retry an interrupted YouTube media request once from the first missing byte when the requested range and response length match.</li>
+<li>Keep usable YouTube streams when another response has incomplete tracks. Skip malformed formats, match download headers to playback and show a clearer message for SABR-only videos.</li>
+</ul>
+</div>
+</section>
 <section id="release-1068000" data-version="1.68.0" data-version-code="1068000">
 <h2>WizeStream 1.68.0 (<time datetime="2026-12-22">2026-12-22</time>)</h2>
 <div class="release-notes">

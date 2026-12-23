@@ -1,0 +1,1 @@
+Choose separate layouts for playlists and For You. Restore bookmarked playlists and YouTube mixes from NewPipe backups. See scheduled premieres in What’s New with a countdown that updates every second. History keeps your place during feed updates, and notes have themed dividers. YouTube stream selection, downloads and playback recovery near the end of a video also improve.

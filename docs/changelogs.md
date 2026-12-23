@@ -4,6 +4,22 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.69.0 (`1069000`)
+
+### Layouts, imports and History
+
+- Choose separate layouts for playlists and For You under Settings → Appearance. Both follow your existing layout preferences until you change them.
+- Restore bookmarked playlists and YouTube mixes from NewPipe backups. Reimport a backup to recover missing bookmarks without duplicating unchanged local playlists.
+- Keep your place in History when feed updates leave the order and dates unchanged. Skip unnecessary redraws and row fades during scrolling.
+- Separate notes with dividers that match your theme.
+
+### Premieres and playback
+
+- Include scheduled YouTube premieres when refreshing What’s New. Channel and feed cards show a countdown before the local start time and update every second.
+- Resume playback near the end of a video when the remaining time is shorter than the usual buffering target.
+- Retry an interrupted YouTube media request once from the first missing byte when the requested range and response length match.
+- Keep usable YouTube streams when another response has incomplete tracks. Skip malformed formats, match download headers to playback and show a clearer message for SABR-only videos.
+
 ## WizeStream 1.68.0 (`1068000`)
 
 ### Tags, subscriptions and sharing

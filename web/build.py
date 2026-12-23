@@ -495,7 +495,8 @@ def about():
 def releases():
     p='releases.html'
     cards=[
-      ('1.67.1','Latest published release (' + PUBLISHED_RELEASE_DATE + ')',['Pull down to refresh For You.','Keep History visible during subscription refreshes.','Switch tracks in Android Auto while the player is open.']),
+      ('1.68.0','Latest published release (' + PUBLISHED_RELEASE_DATE + ')',['Pin favorite tags across providers.','Manage notifications for several channels at once.','See playback time in Your Taste and adjust live chat opacity.']),
+      ('1.67.1','Earlier stable milestone',['Pull down to refresh For You.','Keep History visible during subscription refreshes.','Switch tracks in Android Auto while the player is open.']),
       ('1.67.0','Earlier stable milestone',['Choose a Home startup tab and customize player controls.','See scheduled broadcast times and open uploader channels from Downloads.','Export YouTube library data to LibreTube.']),
       ('1.66.3','Earlier stable milestone',['Exact tag lookup and keyword search on supported services.','Simpler screenshot saving and restoration for large History queues.','Private playback improvements and a connection test for the active proxy endpoint.']),
       ('1.61.0','Earlier stable milestone',['Expanded on-device translation for metadata, transcripts, live chat, danmaku and captions.','Bounded History paging, local audio popup playback and richer local-media metadata and chapters.','Upcoming livestream, Bandcamp, Material 3 and tablet layout improvements; reduced MP3 storage queries, offline SponsorBlock cancellation and playback resource cleanup.']),
@@ -541,10 +542,10 @@ def releases():
         f'<p><strong>Latest published: {link(p,PUBLISHED_RELEASE_URL,"WizeStream "+DATA["latestPublishedRelease"])}</strong> ({PUBLISHED_RELEASE_DATE}), tagged at {link(p,REPO+"/tree/"+DATA["latestPublishedReleaseCommit"],DATA["latestPublishedReleaseCommit"][:8])}. The full comparison remains pinned to its earlier reviewed release.</p>'
         '<p>The milestone summaries below describe released features. They do not establish that every reported '
         'playback, memory, synchronization or service problem has been resolved.</p></section>'
-        '<section class="next-release"><h2>WizeStream 1.68.0 in preparation</h2>'
-        '<p>Pin favorite tags, manage notifications for several channels and see playback time in Your Taste. '
-        'Adjust live chat opacity in landscape and exit fullscreen during startup.</p>'
-        f'{link(p,REPO+"/blob/pipe/docs/changelogs.md#wizestream-1680-1068000","Read the 1.68.0 changelog "+icon("external"),"text-link")}</section>'
+        '<section class="next-release"><h2>WizeStream 1.69.0 in preparation</h2>'
+        '<p>Choose separate layouts for playlists and For You, restore bookmarked playlists from NewPipe backups '
+        'and see premiere countdowns in What’s New. History scrolling and YouTube playback recovery also improve.</p>'
+        f'{link(p,REPO+"/blob/pipe/docs/changelogs.md#wizestream-1690-1069000","Read the 1.69.0 changelog "+icon("external"),"text-link")}</section>'
         f'<div class="release-timeline">{timeline}</div><section class="help-band"><div><h2>Need the complete history?</h2>'
         '<p>This page summarizes recent milestones. The repository maintains the detailed changelog and all published APK releases.</p></div>'
         f'<div class="button-row">{link(p,REPO+"/blob/pipe/docs/changelogs.md","Full changelog ↗","button button-secondary")}'

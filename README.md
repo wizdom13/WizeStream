@@ -122,14 +122,14 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest published release is **WizeStream 1.67.1 (21 December 2026)**, with Android
-version code `1067001`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.67.1)
-· [Release notes](docs/changelogs.md#wizestream-1671-1067001)
+The latest published release is **WizeStream 1.68.0 (22 December 2026)**, with Android
+version code `1068000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.68.0)
+· [Release notes](docs/changelogs.md#wizestream-1680-1068000)
 
-**WizeStream 1.68.0 (`1068000`)** is in preparation. It adds tag favorites across providers,
-bulk notification controls, playback time statistics and adjustable live chat overlays.
-It also improves fullscreen startup and exit.
-[1.68.0 changelog](docs/changelogs.md#wizestream-1680-1068000)
+**WizeStream 1.69.0 (`1069000`)** is in preparation. It adds separate layouts for playlists
+and For You, restores bookmarked playlists from NewPipe backups and shows premiere countdowns.
+It also improves History scrolling and YouTube playback recovery.
+[1.69.0 changelog](docs/changelogs.md#wizestream-1690-1069000)
 
 The comparison below uses the reviewed 1.59.0 snapshot.
 
