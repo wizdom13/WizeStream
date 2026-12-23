@@ -1,10 +1,12 @@
 package org.schabi.newpipe.util
 
 import android.app.Application
+import android.text.format.DateUtils
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +19,21 @@ import org.schabi.newpipe.extractor.stream.StreamType
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class ScheduledCardClockTest {
+    @Test
+    fun countdownPrecedesLocalTimeAndTicksUntilStart() {
+        val app: Application = RuntimeEnvironment.getApplication()
+        val start = 1_900_000_000_000L
+        val item = StreamInfoItem(0, "https://example.org/live", "Live", StreamType.VIDEO_STREAM)
+        item.upcomingStatus = true
+        item.startAt = start / 1000
+        for (seconds in listOf(3601L, 60L, 59L, 1L)) {
+            val label = UpcomingStreamCountdown.label(app, item, start - seconds * 1000 + 50)
+            val expected = app.getString(R.string.scheduled_countdown, DateUtils.formatElapsedTime(seconds))
+            assertTrue(label.orEmpty().startsWith(expected))
+        }
+        assertNull(UpcomingStreamCountdown.label(app, item, start))
+    }
+
     @Test
     fun pendingAndRecycledRowsNeverAssumeALiveTransition() {
         val view = TextView(RuntimeEnvironment.getApplication())

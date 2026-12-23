@@ -22,13 +22,11 @@ object UpcomingStreamCountdown {
     }
 
     private fun describe(context: Context, futureStart: Long, nowMillis: Long): String {
-        val relative = DateUtils.getRelativeTimeSpanString(
-            futureStart,
-            nowMillis,
-            DateUtils.MINUTE_IN_MILLIS
-        ).toString()
+        val remaining = (futureStart - nowMillis - 1) / 1000 + 1
+        val countdown = context.getString(R.string.scheduled_countdown, DateUtils.formatElapsedTime(remaining))
         val local = DateUtils.formatDateTime(context, futureStart, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
-        return context.getString(R.string.scheduled_card_time, local, context.getString(R.string.upcoming_stream_starts, relative))
+        // Compact channel and feed rows ellipsize the end of their metadata line.
+        return context.getString(R.string.scheduled_card_time, countdown, local)
     }
 
     @JvmStatic
@@ -64,7 +62,7 @@ object UpcomingStreamCountdown {
                 return
             }
             view.text = describe(view.context, start, now)
-            if (view.isAttachedToWindow) view.postDelayed(this, minOf(start - now, DateUtils.MINUTE_IN_MILLIS))
+            if (view.isAttachedToWindow) view.postDelayed(this, (start - now - 1) % 1000 + 1)
         }
 
         override fun onViewAttachedToWindow(v: View) = run()

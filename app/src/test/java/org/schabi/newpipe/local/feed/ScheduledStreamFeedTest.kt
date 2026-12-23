@@ -83,7 +83,7 @@ class ScheduledStreamFeedTest {
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME
         )
         assertEquals(
-            "${localStart.lowercase(Locale.ROOT)} · starts in 1 hour",
+            "starts in ${DateUtils.formatElapsedTime(3600)} · ${localStart.lowercase(Locale.ROOT)}",
             UpcomingStreamCountdown.label(context, restored, start - DateUtils.HOUR_IN_MILLIS)
                 ?.lowercase(Locale.ROOT)
         )

@@ -4,4 +4,5 @@
     <item type="id" name="scheduled_card_clock" />
     <string name="scheduled_card_badge">Upcoming</string>
     <string name="scheduled_card_time">%1$s · %2$s</string>
+    <string name="scheduled_countdown">Starts in %1$s</string>
 </resources>
