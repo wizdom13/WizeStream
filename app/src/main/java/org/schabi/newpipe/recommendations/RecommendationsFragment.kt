@@ -47,6 +47,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
     private var loadingRevision: Triple<Int, String, String?>? = null
     private var loadingRequest = 0L
     private var loadingDisposable: Disposable? = null
+    private var tagMatches: Map<String, Set<String>> = emptyMap()
     private var visibleInterests: List<String> = emptyList()
 
     override fun getContentBlockingTarget(): ContentBlockingHelper.Target = ContentBlockingHelper.Target.KIOSKS
@@ -87,13 +88,15 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
 
     override fun onResume() {
         super.onResume()
-        startLoading(false)
+        // The user can remove a collected tag without modifying the recommendation model.
+        startLoading(loadedRevision != null && loadingRevision == null && YoutubeTagTaste.available(requireContext()))
     }
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences, key: String?) {
         super.onSharedPreferenceChanged(preferences, key)
-        if (view != null &&
-            (IncognitoMode.KEY == key || ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY == key)
+        if (view == null) return
+        if (IncognitoMode.KEY == key || ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY == key ||
+            getString(R.string.enable_watch_history_key) == key
         ) {
             selectedInterest = null
             startLoading(false)
@@ -131,7 +134,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         )
         val revision = Triple(
             serviceId,
-            LocalRecommendations.configurationToken(context),
+            LocalRecommendations.configurationToken(context) + YoutubeTagTaste.available(context),
             preferences.getString("$profile:model", null)
         )
         // A matching cached result must not leave a different profile's request in flight.
@@ -142,6 +145,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         loadingDisposable = null
         loadingRevision = null
         if (!LocalRecommendations.enabled(context)) {
+            tagMatches = emptyMap()
             visibleInterests = emptyList()
             loadedRevision = revision
             handleResult(emptyList())
@@ -152,7 +156,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         loadingRevision = revision
         val app = context.applicationContext
         loadingDisposable = Single.fromCallable { LocalRecommendations.feedSnapshot(app, serviceId) }
-            .subscribeOn(Schedulers.computation())
+            .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
             .doFinally {
                 if (request == loadingRequest) {
@@ -167,6 +171,11 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
                         profile == ProfileManager.getActiveProfileId(app) &&
                         serviceId == ServiceHelper.getSelectedServiceId(app)
                     ) {
+                        if (revision.second != LocalRecommendations.configurationToken(app) + YoutubeTagTaste.available(app)) {
+                            startLoading(true)
+                            return@subscribe
+                        }
+                        tagMatches = snapshot.tagMatches
                         visibleInterests = snapshot.interests
                         loadedRevision = revision
                         handleResult(snapshot.items)
@@ -179,6 +188,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
                         serviceId == ServiceHelper.getSelectedServiceId(app)
                     ) {
                         loadedRevision = null
+                        tagMatches = emptyMap()
                         visibleInterests = emptyList()
                         handleResult(emptyList())
                     }
@@ -201,6 +211,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         loadingDisposable = null
         loadingRevision = null
         loadedRevision = null
+        tagMatches = emptyMap()
         visibleInterests = emptyList()
         sourceItems = emptyList()
         interestGroup = null
@@ -326,6 +337,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
     private fun filteredItems(): List<StreamInfoItem> = sourceItems.filter { item ->
         (
             selectedInterest == null ||
+                requireNotNull(selectedInterest).lowercase(java.util.Locale.ROOT) in tagMatches[item.url].orEmpty() ||
                 LocalRecommendations.matchesInterest(item, requireNotNull(selectedInterest))
             ) &&
             contentFilter.matches(item)

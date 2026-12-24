@@ -43,8 +43,8 @@ class RecommendationsRefreshTest {
     private val context = instrumentation.targetContext
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val modelPreferences = context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
-    private val computation = TestScheduler()
-    private val previousComputationHandler = RxJavaPlugins.getComputationSchedulerHandler()
+    private val feedScheduler = TestScheduler()
+    private val previousIoHandler = RxJavaPlugins.getIoSchedulerHandler()
     private val originalProfile = ProfileManager.getActiveProfileId(context)
     private val originalIncognito = IncognitoMode.isEnabled(context)
     private val serviceKey = context.getString(R.string.current_service_key)
@@ -67,12 +67,12 @@ class RecommendationsRefreshTest {
         LocalRecommendations.searched(context, 0, "astronomy", profile)
         LocalRecommendations.observe(context, listOf(astronomyVideo, astronomyShort, cookingShort))
         LocalRecommendations.configure(context, mapOf("paused" to true), "")
-        RxJavaPlugins.setComputationSchedulerHandler { computation }
+        RxJavaPlugins.setIoSchedulerHandler { feedScheduler }
     }
 
     @After
     fun tearDown() {
-        RxJavaPlugins.setComputationSchedulerHandler(previousComputationHandler)
+        RxJavaPlugins.setIoSchedulerHandler(previousIoHandler)
         ProfileManager.setActiveProfile(context, originalProfile)
         profiles.forEach { ProfileManager.deleteProfile(context, it) }
         IncognitoMode.setEnabled(context, originalIncognito)
@@ -101,11 +101,11 @@ class RecommendationsRefreshTest {
 
             // recreate() waits for an idle loop after relaunch. Let the restored local load
             // finish on its real scheduler so Android 6's indicator cannot hold that wait open.
-            RxJavaPlugins.setComputationSchedulerHandler(previousComputationHandler)
+            RxJavaPlugins.setIoSchedulerHandler(previousIoHandler)
             try {
                 scenario.recreate()
             } finally {
-                RxJavaPlugins.setComputationSchedulerHandler { computation }
+                RxJavaPlugins.setIoSchedulerHandler { feedScheduler }
             }
             finishLoad(scenario)
             assertSelection(scenario, astronomy = true, expectedUrls = listOf(astronomyShort.url))
@@ -227,7 +227,7 @@ class RecommendationsRefreshTest {
     private fun finishLoad(scenario: ActivityScenario<AboutActivity>) {
         // Drain queued snapshots/results without waiting for the animated loading view to idle.
         onMain {}
-        computation.triggerActions()
+        feedScheduler.triggerActions()
         onMain {}
         assertLoading(scenario, false)
     }

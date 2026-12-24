@@ -1987,6 +1987,8 @@
     <string name="local_recommendations_summary">Optional recommendations learned on this device, separately for each profile</string>
     <string name="local_recommendations_help">Learn from new searches, watched videos, time spent playing, explicit local likes, channel affinity, and a bounded public video-like quality signal. History switches are respected and Incognito never learns or personalizes. Pause keeps existing recommendations without learning more. Reduction controls are soft adjustments, not filters. The AI/synthetic control reduces passive learning only after YouTube supplies a provider-authored disclosure on the video details; it never guesses from titles, descriptions, comments, or channels. Videos come from results you have already browsed and related videos; your interests are not sent to a recommendation server.
 
+With tag collection enabled, For you also uses locally collected YouTube tags from recent playback. Watch time, completion and likes influence their order. Clearing collected tags removes these matches.
+
 Use the button below to add For you to Home. Long-press a recommendation to exclude it or see why it appeared.</string>
     <string name="local_recommendations_empty">Enable Local recommendations in the menu, then browse and watch videos to build your feed. It is hidden during Incognito.</string>
     <string name="local_recommendations_reset_help">Clear this profile’s learned interests, recommendation pool, and exclusions? Your watch and search history will not be deleted.</string>

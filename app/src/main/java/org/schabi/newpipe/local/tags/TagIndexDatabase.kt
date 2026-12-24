@@ -56,8 +56,20 @@ data class CollectedTag(
     val lastSeen: Long
 )
 
+internal data class VideoTag(val contentUrl: String, val tagKey: String, val label: String)
+
 @Dao
 abstract class TagObservationDao {
+    @Query(
+        """
+        SELECT contentUrl, tagKey, label FROM tag_observations
+        WHERE profileId = :profile AND serviceKey = :service AND instanceKey = :instance
+        AND contentKey IN (:videos) AND lastSeen >= :cutoff
+        ORDER BY lastSeen DESC, tagKey
+        """
+    )
+    internal abstract fun videoTags(profile: String, service: String, instance: String, videos: List<String>, cutoff: Long): List<VideoTag>
+
     @Query("DELETE FROM tag_observations WHERE profileId = :profile AND serviceKey = :service AND instanceKey = :instance AND tagKey = :tag")
     abstract fun removeTag(profile: String, service: String, instance: String, tag: String)
 
