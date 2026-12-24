@@ -44,6 +44,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.evernote.android.state.State
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.Item
 import com.xwray.groupie.OnAsyncUpdateListener
@@ -69,11 +70,7 @@ import org.schabi.newpipe.error.ErrorInfo
 import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
-import org.schabi.newpipe.extractor.exceptions.AccountTerminatedException
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
-import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import org.schabi.newpipe.extractor.utils.Utils.isNullOrEmpty
 import org.schabi.newpipe.fragments.BaseStateFragment
 import org.schabi.newpipe.fragments.MainFragment
 import org.schabi.newpipe.info_list.ItemViewMode
@@ -91,7 +88,6 @@ import org.schabi.newpipe.local.feed.service.FeedLoadService
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.local.search.ContextualSearchHelper
 import org.schabi.newpipe.local.search.ContextualSearchable
-import org.schabi.newpipe.local.subscription.SubscriptionManager
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.recommendations.LocalRecommendations
@@ -1121,24 +1117,27 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         if (failedIds.isEmpty()) {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.feed_not_loaded_details_title)
+                .setNeutralButton(R.string.feed_attention_review) { _, _ -> reviewSubscriptions() }
                 .setMessage(R.string.feed_not_loaded_details_unavailable)
                 .setPositiveButton(R.string.ok, null)
                 .show()
             return
         }
 
+        val context = requireContext().applicationContext
+        val profile = ProfileManager.getActiveProfileId(context)
         disposables.add(
             Single.fromCallable {
-                val dao = NewPipeDatabase.getInstance(requireContext()).subscriptionDAO()
+                val dao = NewPipeDatabase.getInstance(context).subscriptionDAO()
                 failedIds.mapNotNull { id ->
-                    runCatching { dao.getSubscription(id) }.getOrNull()
+                    runCatching { dao.getSubscriptionForProfile(profile, id) }.getOrNull()
                 }
             }
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
                     { subscriptions ->
-                        if (!isAdded || _feedBinding == null) {
+                        if (!isAdded || _feedBinding == null || ProfileManager.getActiveProfileId(context) != profile) {
                             return@subscribe
                         }
                         showFailedSubscriptionsDialog(subscriptions)
@@ -1159,6 +1158,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         if (subscriptions.isEmpty()) {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.feed_not_loaded_details_title)
+                .setNeutralButton(R.string.feed_attention_review) { _, _ -> reviewSubscriptions() }
                 .setMessage(R.string.feed_not_loaded_details_unavailable)
                 .setPositiveButton(R.string.ok, null)
                 .show()
@@ -1170,6 +1170,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.feed_not_loaded_details_title)
+            .setPositiveButton(R.string.feed_attention_review) { _, _ -> reviewSubscriptions() }
             .setItems(labels) { dialog, which ->
                 val subscription = ordered[which]
                 dialog.dismiss()
@@ -1391,80 +1392,25 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         }
     }
 
-    private fun handleItemsErrors(errors: List<Throwable>) {
-        errors.forEachIndexed { i, t ->
-            val isUnavailableFeed = t.cause is ContentNotAvailableException ||
-                t.cause is ContentNotSupportedException
-            if (t is FeedLoadService.RequestException && isUnavailableFeed) {
-                disposables.add(
-                    Single.fromCallable {
-                        NewPipeDatabase.getInstance(requireContext()).subscriptionDAO()
-                            .getSubscription(t.subscriptionId)
-                    }
-                        .subscribeOn(Schedulers.io())
-                        .observeOn(AndroidSchedulers.mainThread())
-                        .subscribe(
-                            { subscriptionEntity ->
-                                handleFeedNotAvailable(
-                                    subscriptionEntity,
-                                    t.cause,
-                                    errors.subList(i + 1, errors.size)
-                                )
-                            },
-                            { throwable -> Log.e(TAG, "Unable to process", throwable) }
-                        )
-                )
-                // this will be called on the remaining errors by handleFeedNotAvailable()
-                return@handleItemsErrors
-            }
-        }
-
-        if (errors.isNotEmpty()) {
-            // if no error was a ContentNotAvailableException, show a general error snackbar
-            ErrorUtil.showSnackbar(this, ErrorInfo(errors, UserAction.REQUESTED_FEED, ""))
+    private fun reviewSubscriptions() {
+        if (isAdded && view != null && !fm.isStateSaved) {
+            NavigationHelper.openSubscriptionAttention(fm, ProfileManager.getActiveProfileId(requireContext()))
         }
     }
 
-    private fun handleFeedNotAvailable(
-        subscriptionEntity: SubscriptionEntity,
-        cause: Throwable?,
-        nextItemsErrors: List<Throwable>
-    ) {
-        val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        val isFastFeedModeEnabled = sharedPreferences.getBoolean(
-            getString(R.string.feed_use_dedicated_fetch_method_key),
-            false
-        )
-
-        val builder = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.feed_load_error)
-            .setPositiveButton(R.string.unsubscribe) { _, _ ->
-                SubscriptionManager(requireContext())
-                    .deleteSubscription(subscriptionEntity.serviceId, subscriptionEntity.url!!)
-                    .subscribe()
-                handleItemsErrors(nextItemsErrors)
-            }
-            .setNegativeButton(R.string.cancel, null)
-
-        var message = getString(R.string.feed_load_error_account_info, subscriptionEntity.name)
-        if (cause is AccountTerminatedException) {
-            message += "\n" + getString(R.string.feed_load_error_terminated)
-        } else if (cause is ContentNotAvailableException) {
-            if (isFastFeedModeEnabled) {
-                message += "\n" + getString(R.string.feed_load_error_fast_unknown)
-                builder.setNeutralButton(R.string.feed_use_dedicated_fetch_method_disable_button) { _, _ ->
-                    sharedPreferences.edit {
-                        putBoolean(getString(R.string.feed_use_dedicated_fetch_method_key), false)
-                    }
-                }
-            } else if (!isNullOrEmpty(cause.message)) {
-                message += "\n" + cause.message
-            }
-        } else if (!isNullOrEmpty(cause?.message)) {
-            message += "\n" + cause?.message
+    private fun handleItemsErrors(errors: List<Throwable>) {
+        val count = FeedFailureDetails.subscriptionIds(errors).size
+        if (count > 0) {
+            Snackbar.make(
+                feedBinding.root,
+                resources.getQuantityString(R.plurals.feed_attention_summary, count, count),
+                Snackbar.LENGTH_LONG
+            ).setAction(R.string.feed_attention_review) { reviewSubscriptions() }.show()
         }
-        builder.setMessage(message)
-            .show()
+        val other = errors.filterNot { it is FeedLoadService.RequestException }
+        if (other.isNotEmpty()) {
+            ErrorUtil.showSnackbar(this, ErrorInfo(other, UserAction.REQUESTED_FEED, ""))
+        }
     }
 
     private fun updateRelativeTimeViews() {

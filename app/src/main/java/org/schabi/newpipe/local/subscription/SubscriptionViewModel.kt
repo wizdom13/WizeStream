@@ -13,6 +13,7 @@ import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.processors.BehaviorProcessor
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.util.concurrent.TimeUnit
+import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.info_list.ItemViewMode
 import org.schabi.newpipe.ktx.throttleLatestDropOverflow
@@ -44,6 +45,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private val mutableStateLiveData = MutableLiveData<SubscriptionState>()
     private val mutableFeedGroupsLiveData = MutableLiveData<Pair<List<Group>, Boolean>>()
     private val mutableFeedGroupStateLiveData = MutableLiveData<FeedGroupState>()
+    private val attentionOnly = BehaviorProcessor.createDefault(false)
     private val filterQuery = BehaviorProcessor.createDefault("")
     private val serviceFilter = BehaviorProcessor.createDefault(SubscriptionServiceFilter.FOLLOW_SELECTED)
     private val serviceScope = Flowable.combineLatest(serviceFilter, FeedScope.changes(application)) { selection, selected ->
@@ -64,6 +66,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         stateItemsDisposable.dispose()
         feedGroupItemsDisposable.dispose()
         activeProfileId = profileId
+        attentionOnly.onNext(false)
         serviceFilter.onNext(SubscriptionServiceFilter.FOLLOW_SELECTED)
 
         // The ViewModel survives activity recreation when switching profiles. Drop its cached
@@ -130,25 +133,41 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             .map { channels -> channels.map { it.copy() } }
             .distinctUntilChanged()
             .throttleLatestDropOverflow(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
+        val failures = attentionOnly.distinctUntilChanged().switchMap { enabled ->
+            if (enabled) {
+                FeedDatabaseManager(getApplication(), profileId).database().feedDAO().failedUpdates(profileId)
+                    .map { AttentionFilter(true, it) }
+            } else {
+                Flowable.just(AttentionFilter(false, emptyList()))
+            }
+        }
         return Flowable.combineLatest(
             subscriptions,
             SubscriptionLayout(getApplication(), profileId).observe(),
             filterQuery.distinctUntilChanged(),
             serviceScope,
-            SubscriptionOrderPreferences(getApplication(), profileId).observe()
-        ) { entities, saved, query, scope, order ->
+            SubscriptionOrderPreferences(getApplication(), profileId).observe(),
+            failures
+        ) { entities, saved, query, scope, order, attention ->
+            val failed = attention.masks(scope)
             val visible = entities.filter {
-                scope.includes(it) && SubscriptionSearch.matches(query, it)
+                scope.includes(it) && SubscriptionSearch.matches(query, it) &&
+                    (!attention.enabled || (!it.feedMuted && it.uid in failed))
             }
             val visibleKeys = visible.map(SubscriptionLayout::key).toSet()
             val manual = SubscriptionLayout.reconcile(saved, entities.map(SubscriptionLayout::key))
             val arranged = SubscriptionLayout.visibleEntries(
                 SubscriptionOrderPreferences.arrange(manual, entities, order),
                 visibleKeys,
-                ContextualSearchHelper.isActive(query),
+                attention.enabled || ContextualSearchHelper.isActive(query),
                 scope.serviceId != SubscriptionServiceFilter.ALL_SERVICES
             )
-            SubscriptionRows(visible, arranged, entities.map { it.serviceId }.distinct().sorted())
+            val targets = if (attention.enabled) {
+                visible.associate { it.uid to AttentionTarget(it, failed.getValue(it.uid)) }
+            } else {
+                null
+            }
+            SubscriptionRows(visible, arranged, entities.map { it.serviceId }.distinct().sorted(), targets)
         }
             // Changes to hidden rows must not rebuild an unchanged displayed channel list.
             .distinctUntilChanged()
@@ -159,11 +178,17 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                         SubscriptionSeparatorItem(entry)
                     } else {
                         byKey[entry.key]?.let { entity ->
-                            ChannelItem(entity.toChannelInfoItem(), entity.uid, ChannelItem.ItemVersion.MINI, feedMuted = entity.feedMuted)
+                            ChannelItem(
+                                entity.toChannelInfoItem(),
+                                entity.uid,
+                                ChannelItem.ItemVersion.MINI,
+                                feedMuted = entity.feedMuted,
+                                needsAttention = rows.targets != null
+                            )
                         }
                     }
                 }
-                SubscriptionState.LoadedState(items, rows.serviceIds)
+                SubscriptionState.LoadedState(items, rows.serviceIds, rows.targets)
             }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
@@ -203,10 +228,22 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         serviceFilter.onNext(serviceId)
     }
 
+    fun showAttention(enabled: Boolean) = attentionOnly.onNext(enabled)
+
+    internal data class AttentionFilter(val enabled: Boolean, val rows: List<FeedLastUpdatedEntity>) {
+        fun masks(scope: FeedScope): Map<Long, Int> = rows.asSequence()
+            .filter { scope.serviceId != SubscriptionEntity.YOUTUBE_SERVICE_ID || it.youtubeModeMask and scope.youtubeModeMask != 0 }
+            .groupingBy { it.subscriptionId }
+            .fold(0) { mask, row -> mask or row.youtubeModeMask }
+    }
+
+    data class AttentionTarget(val channel: SubscriptionEntity, val modeMask: Int)
+
     private data class SubscriptionRows(
         val channels: List<SubscriptionEntity>,
         val entries: List<SubscriptionLayout.Entry>,
-        val serviceIds: List<Int>
+        val serviceIds: List<Int>,
+        val targets: Map<Long, AttentionTarget>?
     )
 
     private data class GroupViewMode(val layout: SubscriptionGroupLayout?, val legacyListViewMode: Boolean) {
@@ -216,7 +253,11 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     data class FeedGroupState(val groups: List<Group>, val listViewMode: Boolean, val layout: SubscriptionGroupLayout?)
 
     sealed class SubscriptionState {
-        data class LoadedState @JvmOverloads constructor(val subscriptions: List<Group>, val serviceIds: List<Int>? = null) : SubscriptionState()
+        data class LoadedState @JvmOverloads constructor(
+            val subscriptions: List<Group>,
+            val serviceIds: List<Int>? = null,
+            val targets: Map<Long, AttentionTarget>? = null
+        ) : SubscriptionState()
         data class ErrorState(val error: Throwable? = null) : SubscriptionState()
     }
 

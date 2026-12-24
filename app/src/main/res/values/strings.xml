@@ -1360,6 +1360,27 @@
     <string name="feed_oldest_subscription_update">Feed last updated: %s</string>
     <string name="feed_subscription_not_loaded_count">Not loaded: %d</string>
     <string name="feed_subscription_not_loaded_count_details">Not loaded: %d · Tap for details</string>
+    <string name="feed_attention_title">Needs attention</string>
+    <string name="feed_attention_empty">No subscriptions need attention in this view</string>
+    <string name="feed_attention_remove_both">Unsubscribe from %1$s on both YouTube and YouTube Music?</string>
+    <string name="feed_attention_show_all">Show all subscriptions</string>
+    <string name="feed_attention_review">Review subscriptions</string>
+    <string name="feed_attention_open">Open channel</string>
+    <string name="feed_attention_retry_all">Retry all</string>
+    <string name="feed_attention_retrying">Retrying failed subscriptions…</string>
+    <string name="feed_attention_done">Retry complete. Refreshed %1$d of %2$d.</string>
+    <string name="feed_attention_previous">Last successful refresh · %1$s</string>
+    <string name="feed_attention_unknown">No successful refresh recorded</string>
+    <string name="feed_attention_terminated">The service reported that this account was terminated.</string>
+    <string name="feed_attention_fast">Fast loading failed. Retry will check the full channel.</string>
+    <string name="feed_attention_unavailable">This channel was unavailable during the last refresh.</string>
+    <string name="feed_attention_partial">Only part of the feed loaded.</string>
+    <string name="feed_attention_temporary">The refresh failed. This may be temporary.</string>
+    <string name="feed_attention_unsubscribe">Unsubscribe from %1$s?</string>
+    <plurals name="feed_attention_summary">
+        <item quantity="one">%d subscription needs attention</item>
+        <item quantity="other">%d subscriptions need attention</item>
+    </plurals>
     <string name="feed_not_loaded_details_title">Subscriptions not loaded</string>
     <string name="feed_not_loaded_details_unavailable">The feed reported subscriptions that were not loaded, but no channel details are available for this refresh.</string>
     <string name="feed_notification_loading">Loading feed…</string>

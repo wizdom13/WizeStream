@@ -38,6 +38,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.databinding.FragmentSubscriptionBinding
 import org.schabi.newpipe.extractor.ServiceList
@@ -98,6 +99,47 @@ class SubscriptionProfileRefreshTest {
             editor.commit()
         } finally {
             if (::database.isInitialized) TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
+    }
+
+    @Test
+    fun attentionLinkShowsOnlyFailedChannelsAndUpdatesOnRecovery() {
+        val profile = ProfileManager.DEFAULT_PROFILE_ID
+        val neverChecked = addChannel(profile, "New")
+        val failed = addChannel(profile, "Unavailable", serviceId = 3)
+        val foreign = addChannel(studyProfileId, "Other profile")
+        val feed = database.feedDAO()
+        for (id in listOf(failed, foreign)) {
+            feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(id, 1, null))
+        }
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val review = SubscriptionFragment.forAttention(profile).apply { useAsFrontPage(true) }
+                activity.supportFragmentManager.beginTransaction().add(android.R.id.content, review, FRAGMENT_TAG).commitNow()
+            }
+            awaitBrowseRows(scenario, listOf(failed))
+            scenario.onActivity { activity ->
+                binding(activity).itemsList.scrollToPosition(browseItems(activity).indexOfFirst { it is ChannelItem })
+            }
+            awaitActivity(scenario, "The failed channel was not clickable") { activity ->
+                val row = browseItems(activity).indexOfFirst { it is ChannelItem }
+                binding(activity).itemsList.findViewHolderForAdapterPosition(row)?.itemView?.performClick() == true
+            }
+            onView(withText(R.string.feed_attention_open)).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText(R.string.unsubscribe)).inRoot(isDialog()).perform(click())
+            onView(withText(context.getString(R.string.feed_attention_unsubscribe, "Unavailable"))).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+            assertTrue(database.subscriptionDAO().getSubscriptionForProfile(profile, failed) != null)
+            clickHeaderAction(scenario, R.id.channels_header_attention)
+            awaitBrowseRows(scenario, listOf(neverChecked, failed))
+            clickHeaderAction(scenario, R.id.channels_header_attention)
+            awaitBrowseRows(scenario, listOf(failed))
+            scenario.recreate()
+            awaitBrowseRows(scenario, listOf(failed))
+            feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(failed, 1, java.time.OffsetDateTime.now()))
+            awaitBrowseRows(scenario, emptyList())
+            clickHeaderAction(scenario, R.id.channels_header_attention)
+            awaitBrowseRows(scenario, listOf(neverChecked, failed))
         }
     }
 

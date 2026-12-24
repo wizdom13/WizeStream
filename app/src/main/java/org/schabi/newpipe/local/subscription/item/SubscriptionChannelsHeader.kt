@@ -19,6 +19,10 @@ class SubscriptionChannelsHeader @JvmOverloads constructor(
     private val onToggleCollapsedClicked: () -> Unit,
     private val onFilterClicked: () -> Unit = {}
 ) : BindableItem<SubscriptionChannelsHeaderBinding>() {
+    var onAttention: (() -> Unit)? = null
+    var onRetryAll: (() -> Unit)? = null
+    var attentionOnly = false
+    var retrying = false
     var count = 0
     var collapsed = false
     var serviceFilterName: String? = null
@@ -44,7 +48,25 @@ class SubscriptionChannelsHeader @JvmOverloads constructor(
         binding.channelsHeaderEdit.contentDescription = context.getString(
             if (editing) R.string.playlist_edit_done else R.string.subscription_channels_edit
         )
-        binding.channelsHeaderEdit.setOnClickListener { onEditClicked() }
+        val reviewing = attentionOnly && !editing
+        binding.channelsHeaderTitle.setText(if (reviewing) R.string.feed_attention_title else R.string.tab_subscriptions)
+        binding.channelsHeaderAttention.apply {
+            isVisible = !editing && onAttention != null
+            isSelected = reviewing
+            setImageResource(if (reviewing) R.drawable.ic_close else R.drawable.ic_feed_attention)
+            contentDescription = context.getString(if (reviewing) R.string.feed_attention_show_all else R.string.feed_attention_title)
+            TooltipCompat.setTooltipText(this, contentDescription)
+            setOnClickListener { onAttention?.invoke() }
+        }
+        binding.channelsHeaderEdit.apply {
+            if (reviewing) {
+                setImageResource(R.drawable.ic_refresh)
+                contentDescription = context.getString(if (retrying) R.string.feed_attention_retrying else R.string.feed_attention_retry_all)
+            }
+            isEnabled = !reviewing || (!retrying && count > 0)
+            TooltipCompat.setTooltipText(this, contentDescription)
+            setOnClickListener { if (reviewing) onRetryAll?.invoke() else onEditClicked() }
+        }
         binding.channelsHeaderSearch.setOnClickListener { onSearchClicked() }
         val filterDescription = serviceFilterName?.let {
             context.getString(R.string.subscription_service_filter_active, it)

@@ -57,6 +57,18 @@
             app:tint="?attr/colorOnSurfaceVariant" />
 
         <ImageButton
+            android:id="@+id/channels_header_attention"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/feed_attention_title"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_feed_attention"
+            android:visibility="gone"
+            app:tint="?attr/colorOnSurfaceVariant" />
+
+        <ImageButton
             android:id="@+id/channels_header_search"
             android:layout_width="48dp"
             android:layout_height="48dp"

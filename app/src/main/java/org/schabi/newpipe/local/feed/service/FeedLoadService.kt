@@ -207,7 +207,12 @@ class FeedLoadService : Service() {
     // Loading & Handling
     // /////////////////////////////////////////////////////////////////////////
 
-    class RequestException(val subscriptionId: Long, message: String, cause: Throwable) : Exception(message, cause)
+    class RequestException @JvmOverloads constructor(
+        val subscriptionId: Long,
+        message: String,
+        cause: Throwable,
+        val fast: Boolean = false
+    ) : Exception(message, cause)
 
     // /////////////////////////////////////////////////////////////////////////
     // Notification

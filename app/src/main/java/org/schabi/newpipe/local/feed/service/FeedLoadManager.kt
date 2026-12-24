@@ -31,7 +31,9 @@ import org.schabi.newpipe.extractor.feed.FeedInfo
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.ktx.getStringSafe
+import org.schabi.newpipe.local.feed.FeedAttention
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
+import org.schabi.newpipe.local.feed.FeedFailureReason
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.archive.withFeedArchive
 import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
@@ -91,7 +93,7 @@ class FeedLoadManager @JvmOverloads constructor(
                 loadStreams(
                     createFeedLoadRequest(
                         subscription,
-                        preferences.getBoolean(context.getString(R.string.feed_use_dedicated_fetch_method_key), false)
+                        request.retryMask == null && preferences.getBoolean(context.getString(R.string.feed_use_dedicated_fetch_method_key), false)
                     ),
                     preferences,
                     request
@@ -386,7 +388,7 @@ class FeedLoadManager @JvmOverloads constructor(
             val current = subscriptionManager.getSubscriptionById(subscriptionEntity.uid)
             if (current == null || !canRefreshSubscription(current, manualRequest)) return Notification.createOnComplete()
             val ticket = FeedRefreshTicket.begin(profileId, subscriptionEntity.uid)
-            val updateMode = manualRequest?.youtubeModeMask
+            val updateMode = manualRequest?.updateMode
                 ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
                 ?: subscriptionEntity.youtubeModeMask
             val before = if (fetchOptions.custom) FeedCacheSnapshot.capture(feedDatabaseManager.database(), profileId, subscriptionEntity.uid, updateMode) else null
@@ -490,12 +492,13 @@ class FeedLoadManager @JvmOverloads constructor(
                 }
             )
         } catch (e: Throwable) {
-            val request = "${subscriptionEntity.serviceId}:${subscriptionEntity.url}"
+            val description = "${subscriptionEntity.serviceId}:${subscriptionEntity.url}"
             val wrapper = FeedLoadService.RequestException(
                 subscriptionEntity.uid,
-                request,
+                description,
                 // do this to prevent blockingGet() from wrapping into RuntimeException
-                error ?: e
+                error ?: e,
+                fast = request.feedExtractor != null || request.feedExtractorError != null
             )
             return Notification.createOnError(wrapper)
         }
@@ -536,6 +539,7 @@ class FeedLoadManager @JvmOverloads constructor(
     ): Boolean {
         if (manualRequest == null) return !cancelSignal.get() && !subscription.feedMuted
         return !cancelSignal.get() && manualRequest.profileId == profileId && manualRequest.matches(subscription) &&
+            (manualRequest.retryMask == null || ProfileManager.getActiveProfileId(context) == profileId) &&
             SavedServicePolicy.canRefresh(
                 subscription.serviceId,
                 ServiceList.all().mapTo(mutableSetOf()) { it.serviceId },
@@ -567,6 +571,14 @@ class FeedLoadManager @JvmOverloads constructor(
         private val manualRequest: ChannelFeedRefreshRequest?
     ) : Function<Notification<FeedUpdateInfo>, Notification<FeedUpdateInfo>> {
 
+        private val attention = FeedAttention(context, profileId)
+
+        private fun recordAfterCommit(id: Long, mask: Int, reason: FeedFailureReason?): () -> Unit {
+            val modes = mask.takeIf { it != 0 } ?: SubscriptionEntity.YOUTUBE_MODE_REGULAR
+            val prior = if (reason == null) emptyList() else feedDatabaseManager.database().feedDAO().getRefreshUpdates(profileId, id, modes)
+            return { attention.record(id, modes, reason, prior) }
+        }
+
         override fun apply(notification: Notification<FeedUpdateInfo>): Notification<FeedUpdateInfo> {
             if (cancelSignal.get()) return Notification.createOnComplete()
             // Release bounded pre-fetch snapshots after this write, including retained worker results.
@@ -574,6 +586,7 @@ class FeedLoadManager @JvmOverloads constructor(
             notification.value?.fetchContext = null
             var archiveItems: List<StreamInfoItem>? = null
             var notificationCommitted: (() -> Unit)? = null
+            var recordAttention: (() -> Unit)? = null
             var discarded = false
             try {
                 feedDatabaseManager.database().runInTransaction {
@@ -588,7 +601,7 @@ class FeedLoadManager @JvmOverloads constructor(
                                 discarded = true
                                 return@runInTransaction
                             }
-                            val updateModeMask = manualRequest?.youtubeModeMask
+                            val updateModeMask = manualRequest?.updateMode
                                 ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
                                 ?: info.youtubeModeMask
 
@@ -622,6 +635,11 @@ class FeedLoadManager @JvmOverloads constructor(
                                 notificationCommitted = notificationRecorder?.invoke(feedDatabaseManager.database(), info, subscription)
                             }
 
+                            recordAttention = recordAfterCommit(
+                                info.uid,
+                                updateModeMask,
+                                if (info.errors.isEmpty()) null else FeedFailureReason.PARTIAL
+                            )
                             feedDatabaseManager.upsertAll(
                                 info.uid,
                                 info.streams,
@@ -671,9 +689,14 @@ class FeedLoadManager @JvmOverloads constructor(
                                     discarded = true
                                     return@runInTransaction
                                 }
-                                val updateModeMask = manualRequest?.youtubeModeMask
+                                val updateModeMask = manualRequest?.updateMode
                                     ?: feedScope?.takeUnless { it.serviceId == FeedScope.ALL_SERVICES }?.youtubeModeMask
                                     ?: subscription.youtubeModeMask
+                                recordAttention = recordAfterCommit(
+                                    error.subscriptionId,
+                                    updateModeMask,
+                                    FeedFailureReason.from(error.cause, error.fast)
+                                )
                                 feedDatabaseManager.markAsOutdated(
                                     error.subscriptionId,
                                     updateModeMask
@@ -686,6 +709,7 @@ class FeedLoadManager @JvmOverloads constructor(
             } catch (_: FeedRefreshDiscarded) {
                 return Notification.createOnComplete()
             }
+            recordAttention?.invoke()
             notificationCommitted?.invoke()
             // Archive only after the Room write succeeds, without retaining it in the feed UI.
             archiveItems?.let { streams ->

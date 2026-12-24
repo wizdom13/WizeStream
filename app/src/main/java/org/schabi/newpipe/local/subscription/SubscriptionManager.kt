@@ -18,6 +18,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelTabInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.local.feed.FeedAttention
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.service.FeedUpdateInfo
@@ -279,7 +280,7 @@ class SubscriptionManager @JvmOverloads constructor(
     fun deleteSubscription(serviceId: Int, url: String): Completable {
         return Completable.fromCallable {
             var updatedSubscription: SubscriptionEntity? = null
-            var deleted = false
+            var removedId: Long? = null
             database.runInTransaction {
                 val existing = subscriptionTable.getSubscriptionDirectForProfile(
                     profileId,
@@ -297,17 +298,16 @@ class SubscriptionManager @JvmOverloads constructor(
                         return@runInTransaction
                     }
                 }
-                deleted = subscriptionTable.deleteSubscriptionForProfile(
-                    profileId,
-                    serviceId,
-                    url
-                ) > 0
+                if (subscriptionTable.deleteSubscriptionForProfile(profileId, serviceId, url) > 0) {
+                    removedId = existing.uid
+                }
             }
             updatedSubscription?.let(::recordSubscriptionUpsert)
-            if (deleted) {
+            removedId?.let {
+                FeedAttention(appContext, profileId).record(it, SubscriptionEntity.YOUTUBE_MODE_ALL, null)
                 recordSubscriptionDelete(serviceId, url)
             }
-            deleted
+            removedId != null
         }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
@@ -331,7 +331,9 @@ class SubscriptionManager @JvmOverloads constructor(
             val deleted = database.runInTransaction<List<SubscriptionEntity>> {
                 findSubscriptions().also { entities -> entities.forEach(subscriptionTable::delete) }
             }
+            val attention = FeedAttention(appContext, profileId)
             deleted.forEach { entity ->
+                attention.record(entity.uid, SubscriptionEntity.YOUTUBE_MODE_ALL, null)
                 entity.url?.let { recordSubscriptionDelete(entity.serviceId, it) }
             }
         }

@@ -74,6 +74,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
     private lateinit var viewModel: SubscriptionViewModel
     private lateinit var activeProfileId: String
+    private lateinit var attentionActions: SubscriptionAttentionActions
+    private var attentionTargets = emptyMap<Long, SubscriptionViewModel.AttentionTarget>()
     private lateinit var channelActions: SubscriptionChannelActions
     private lateinit var bulkActions: SubscriptionBulkActions
     private lateinit var feedMuteActions: SubscriptionFeedMuteActions
@@ -152,6 +154,10 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
     @State
     @JvmField
+    var attentionOnly = false
+
+    @State
+    @JvmField
     var selectedServiceId: Int = SubscriptionServiceFilter.FOLLOW_SELECTED
 
     @State
@@ -205,6 +211,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         actionsStyleKey = null
         floatingActions?.dispose()
         floatingActions = null
+        if (::attentionActions.isInitialized) attentionActions.close()
+        attentionTargets = emptyMap()
         channelActions.close()
         bulkActions.close()
         feedMuteActions.close()
@@ -460,7 +468,8 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         super.initViews(rootView, savedInstanceState)
         _binding = FragmentSubscriptionBinding.bind(rootView)
         if (serviceFilterProfileId != activeProfileId) {
-            selectedServiceId = SubscriptionServiceFilter.FOLLOW_SELECTED
+            attentionOnly = arguments?.getString(ATTENTION_PROFILE) == activeProfileId
+            selectedServiceId = if (attentionOnly) SubscriptionServiceFilter.ALL_SERVICES else SubscriptionServiceFilter.FOLLOW_SELECTED
             serviceFilterProfileId = activeProfileId
         }
         floatingActions = SubscriptionFloatingActions(
@@ -484,7 +493,12 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         binding.itemsList.itemAnimator = null
 
         viewModel = ViewModelProvider(this)[SubscriptionViewModel::class.java]
+        attentionActions = SubscriptionAttentionActions(this, activeProfileId, subscriptionManager) { running ->
+            subscriptionsHeader.retrying = running
+            subscriptionsHeader.notifyChanged()
+        }
         viewModel.setProfile(activeProfileId)
+        viewModel.showAttention(attentionOnly)
         viewModel.setFilterQuery(contextualSearchQuery)
         viewModel.setServiceFilter(selectedServiceId)
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(this::handleResult) }
@@ -706,7 +720,19 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             onSearchClicked = ::showChannelSearch,
             onToggleCollapsedClicked = { subscriptionsContainer.toggleCollapsed() },
             onFilterClicked = ::showServiceFilter
-        )
+        ).also { header ->
+            header.attentionOnly = attentionOnly
+            header.onAttention = {
+                attentionOnly = !attentionOnly
+                header.attentionOnly = attentionOnly
+                attentionTargets = emptyMap()
+                subscriptionsContainer.revealChannels()
+                updateChannelPlaceholder()
+                header.notifyChanged()
+                viewModel.showAttention(attentionOnly)
+            }
+            header.onRetryAll = { attentionActions.retry(attentionTargets.values) }
+        }
         subscriptionsContainer = SubscriptionChannelsSection(
             requireContext(),
             activeProfileId,
@@ -714,7 +740,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             subscriptionsSection
         )
         subscriptionsContainer.revealSearchResults(contextualSearchQuery)
-        if (selectedServiceId !in setOf(SubscriptionServiceFilter.ALL_SERVICES, SubscriptionServiceFilter.FOLLOW_SELECTED)) {
+        if (attentionOnly || selectedServiceId !in setOf(SubscriptionServiceFilter.ALL_SERVICES, SubscriptionServiceFilter.FOLLOW_SELECTED)) {
             subscriptionsContainer.revealChannels()
         }
         groupAdapter.add(subscriptionsContainer)
@@ -740,7 +766,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
     private fun updateChannelPlaceholder() {
         subscriptionsSection.setPlaceholder(
-            if (ContextualSearchHelper.isActive(contextualSearchQuery) ||
+            if (attentionOnly && !ContextualSearchHelper.isActive(contextualSearchQuery)) {
+                SearchNoResultsPlaceholderItem(attention = true)
+            } else if (ContextualSearchHelper.isActive(contextualSearchQuery) ||
                 selectedServiceId !in setOf(SubscriptionServiceFilter.ALL_SERVICES, SubscriptionServiceFilter.FOLLOW_SELECTED)
             ) {
                 SearchNoResultsPlaceholderItem()
@@ -902,6 +930,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
         when (result) {
             is SubscriptionState.LoadedState -> {
+                attentionTargets = result.targets.orEmpty()
                 result.serviceIds?.let { serviceIds ->
                     availableServiceIds = serviceIds
                 }
@@ -918,7 +947,15 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                         it.onEdit = { sortController?.editSeparator(entry) }
                     }
                     if (it is ChannelItem) {
-                        it.gesturesListener = listenerChannelItem
+                        val target = attentionTargets[it.id]
+                        it.gesturesListener = if (target == null) {
+                            listenerChannelItem
+                        } else {
+                            object : OnClickGesture<ChannelInfoItem> {
+                                override fun selected(selectedItem: ChannelInfoItem) = attentionActions.show(target)
+                                override fun held(selectedItem: ChannelInfoItem) = channelActions.show(selectedItem)
+                            }
+                        }
                         it.itemVersion = itemVersion
                     }
                 }
@@ -1024,6 +1061,13 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
     }
 
     companion object {
+        private const val ATTENTION_PROFILE = "attention_profile"
+
+        @JvmStatic
+        fun forAttention(profileId: String) = SubscriptionFragment().apply {
+            arguments = Bundle().apply { putString(ATTENTION_PROFILE, profileId) }
+        }
+
         val JSON_MIME_TYPE = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension("json") ?: "application/octet-stream"
     }

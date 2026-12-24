@@ -59,6 +59,7 @@ class SubscriptionChannelsHeaderLayoutTest {
             var channelActions = 0
             val channelsHeader = SubscriptionChannelsHeader({ channelActions++ }, { channelActions++ }, { channelActions++ }, { channelActions++ }).apply {
                 count = 1234
+                onAttention = { channelActions++ }
                 serviceFilterName = "SoundCloud"
                 bind(channels, 0)
             }
@@ -90,7 +91,7 @@ class SubscriptionChannelsHeaderLayoutTest {
                 assertHeader(
                     channels.root,
                     listOf(channels.channelsHeaderTitle, channels.channelsHeaderCount),
-                    listOf(channels.channelsHeaderEdit, channels.channelsHeaderSearch, channels.channelsHeaderFilter, channels.channelsHeaderCollapse),
+                    listOf(channels.channelsHeaderEdit, channels.channelsHeaderAttention, channels.channelsHeaderSearch, channels.channelsHeaderFilter, channels.channelsHeaderCollapse),
                     rtl,
                     metrics
                 )
@@ -120,7 +121,7 @@ class SubscriptionChannelsHeaderLayoutTest {
                     "$metrics editing=true"
                 )
             }
-            assertEquals(21, channelActions)
+            assertEquals(24, channelActions)
             assertEquals(12, groupActions)
         }
     }

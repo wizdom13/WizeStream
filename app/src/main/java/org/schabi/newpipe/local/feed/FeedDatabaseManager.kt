@@ -289,6 +289,7 @@ class FeedDatabaseManager @JvmOverloads constructor(
     fun clear() {
         feedTable.deleteAllForProfile(activeProfileId)
         feedTable.deleteAllLastUpdatedForProfile(activeProfileId)
+        FeedAttention(appContext, activeProfileId).clear()
         database.remotePlaylistFeedDAO().clearItems(activeProfileId)
         database.remotePlaylistFeedDAO().clearUpdates(activeProfileId)
         val deletedOrphans = streamTable.deleteOrphans()

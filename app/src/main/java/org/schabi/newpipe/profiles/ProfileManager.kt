@@ -302,6 +302,7 @@ object ProfileManager {
         org.schabi.newpipe.local.feed.notifications.ImportedNotificationBaseline.forgetProfile(context, profileId)
         org.schabi.newpipe.local.feed.FeedSeenStore.forgetProfile(context, profileId)
         org.schabi.newpipe.local.feed.FeedAllExclusions.clearProfile(context, profileId)
+        org.schabi.newpipe.local.feed.FeedAttention(context, profileId).clear()
         org.schabi.newpipe.local.subscription.GroupColorPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.subscription.SubscriptionOrderPreferences.clearProfile(context, profileId)
         org.schabi.newpipe.local.tags.TagCollector.forgetProfile(context, profileId)

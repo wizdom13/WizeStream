@@ -748,6 +748,14 @@ public final class NavigationHelper {
                 .commit();
     }
 
+    public static void openSubscriptionAttention(final FragmentManager fragmentManager,
+                                                 final String profileId) {
+        defaultTransaction(fragmentManager)
+                .replace(R.id.fragment_holder, SubscriptionFragment.forAttention(profileId))
+                .addToBackStack(null)
+                .commit();
+    }
+
     public static void openSubscriptionFragment(final FragmentManager fragmentManager) {
         defaultTransaction(fragmentManager)
                 .replace(R.id.fragment_holder, new SubscriptionFragment())

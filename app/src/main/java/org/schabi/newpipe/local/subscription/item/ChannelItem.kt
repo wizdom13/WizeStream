@@ -21,7 +21,8 @@ class ChannelItem(
     private val subscriptionId: Long = -1L,
     var itemVersion: ItemVersion = ItemVersion.NORMAL,
     var gesturesListener: OnClickGesture<ChannelInfoItem>? = null,
-    private val feedMuted: Boolean? = null
+    private val feedMuted: Boolean? = null,
+    private val needsAttention: Boolean = false
 ) : Item<GroupieViewHolder>() {
     val layoutKey: String get() = "channel:${infoItem.serviceId}:${infoItem.url}"
 
@@ -71,6 +72,7 @@ class ChannelItem(
     }
 
     private fun getDetailLine(context: Context): String? {
+        if (needsAttention) return context.getString(R.string.feed_attention_title)
         val subscribers = ChannelItemCounts.subscriberCount(context, infoItem.serviceId, infoItem.subscriberCount)
         if (itemVersion == ItemVersion.NORMAL && infoItem.streamCount >= 0) {
             return Localization.concatenateStrings(subscribers, ChannelItemCounts.streamCount(context, infoItem))

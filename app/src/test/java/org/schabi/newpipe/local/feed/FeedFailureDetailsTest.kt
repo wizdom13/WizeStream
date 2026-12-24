@@ -2,9 +2,20 @@ package org.schabi.newpipe.local.feed
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.AccountTerminatedException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.local.feed.service.FeedLoadService
 
 class FeedFailureDetailsTest {
+    @Test
+    fun fastAndTemporaryFailuresDoNotImplyTermination() {
+        val terminated = AccountTerminatedException("terminated")
+        assertEquals(FeedFailureReason.FAST, FeedFailureReason.from(terminated, fast = true))
+        assertEquals(FeedFailureReason.TERMINATED, FeedFailureReason.from(terminated, fast = false))
+        assertEquals(FeedFailureReason.UNAVAILABLE, FeedFailureReason.from(ContentNotAvailableException("missing"), fast = false))
+        assertEquals(FeedFailureReason.TEMPORARY, FeedFailureReason.from(java.io.IOException(), fast = false))
+    }
+
     @Test
     fun extractsUniqueSubscriptionIdsFromRequestErrors() {
         val errors = listOf(

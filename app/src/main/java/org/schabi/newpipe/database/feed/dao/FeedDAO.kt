@@ -20,6 +20,20 @@ import org.schabi.newpipe.database.subscription.SubscriptionEntity
 
 @Dao
 abstract class FeedDAO {
+    // A missing row means the subscription has never been checked. Only explicit
+    // failures belong here, including partial updates marked for another refresh.
+    @Query(
+        """
+        SELECT lu.* FROM feed_last_updated lu
+        INNER JOIN subscriptions s ON s.uid = lu.subscription_id
+        WHERE s.profile_id = :profileId AND s.feed_muted = 0 AND lu.last_updated IS NULL
+          AND (s.service_id <> ${SubscriptionEntity.YOUTUBE_SERVICE_ID}
+               OR (s.youtube_mode_mask & lu.youtube_mode_mask) <> 0)
+        ORDER BY lu.subscription_id, lu.youtube_mode_mask
+        """
+    )
+    abstract fun failedUpdates(profileId: String): Flowable<List<FeedLastUpdatedEntity>>
+
     @Query("DELETE FROM feed")
     abstract fun deleteAll(): Int
 

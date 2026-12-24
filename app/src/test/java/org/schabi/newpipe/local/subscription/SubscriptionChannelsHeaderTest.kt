@@ -21,6 +21,43 @@ import org.schabi.newpipe.local.subscription.item.SubscriptionChannelsHeader
 @Config(sdk = [23, 28], qualifiers = "mdpi")
 class SubscriptionChannelsHeaderTest {
     @Test
+    fun reviewSwitchesEditToRetryAndPreventsDuplicateRetries() {
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        val activity = controller.get()
+        activity.setTheme(R.style.LightTheme)
+        controller.setup()
+        try {
+            val binding = SubscriptionChannelsHeaderBinding.inflate(LayoutInflater.from(activity))
+            var retries = 0
+            val header = SubscriptionChannelsHeader({ error("unexpected edit") }, {}, {}).apply {
+                count = 2
+                onAttention = { attentionOnly = !attentionOnly }
+                onRetryAll = { retries++ }
+            }
+            header.bindControls(binding)
+            binding.channelsHeaderAttention.performClick()
+            header.bindControls(binding)
+            assertTrue(binding.channelsHeaderAttention.isSelected)
+            assertEquals(activity.getString(R.string.feed_attention_retry_all), binding.channelsHeaderEdit.contentDescription)
+            binding.channelsHeaderEdit.performClick()
+            assertEquals(1, retries)
+            header.retrying = true
+            header.bindControls(binding)
+            assertFalse(binding.channelsHeaderEdit.isEnabled)
+            header.retrying = false
+            header.count = 0
+            header.bindControls(binding)
+            assertFalse(binding.channelsHeaderEdit.isEnabled)
+            binding.channelsHeaderAttention.performClick()
+            header.bindControls(binding)
+            assertTrue(binding.channelsHeaderEdit.isEnabled)
+            assertEquals(activity.getString(R.string.subscription_channels_edit), binding.channelsHeaderEdit.contentDescription)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun countStaysNumericAndActionsKeepTheirAccessibleMeaningInBrowseAndEditModes() {
         val controller = Robolectric.buildActivity(Activity::class.java)
         val activity = controller.get()

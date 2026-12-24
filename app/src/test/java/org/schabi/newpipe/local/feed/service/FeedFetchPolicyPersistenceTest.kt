@@ -47,9 +47,13 @@ import org.schabi.newpipe.extractor.localization.DateWrapper
 import org.schabi.newpipe.extractor.search.filter.FilterItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.feed.FeedAttention
+import org.schabi.newpipe.local.feed.FeedFailureReason
+import org.schabi.newpipe.local.feed.FeedScope
 import org.schabi.newpipe.local.feed.archive.FeedArchiveSettings
 import org.schabi.newpipe.local.feed.archive.withFeedArchive
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
+import org.schabi.newpipe.local.subscription.SubscriptionViewModel
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.ServiceHelper
@@ -91,6 +95,55 @@ class FeedFetchPolicyPersistenceTest {
         database.close()
         RxJavaPlugins.reset()
         RxAndroidPlugins.reset()
+    }
+
+    @Test
+    fun onlyExplicitFailuresAppearAndRecoveryClearsTheDetails() {
+        val target = channel("attention")
+        channel("never")
+        val other = channel("other", profileId = "other")
+        feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(other.uid, 1, null))
+        val past = now.minusHours(2).withNano(0)
+        feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(target.uid, 1, past))
+        val details = FeedAttention(context, profile)
+        assertTrue(feed.failedUpdates(profile).blockingFirst().isEmpty())
+        repeat(2) {
+            persist(update(target, emptyList(), complete = false, errors = listOf(IOException("partial"))))
+            assertEquals(listOf(target.uid), feed.failedUpdates(profile).blockingFirst().map { it.subscriptionId })
+            assertEquals(FeedFailureReason.PARTIAL, details.read(target.uid, 1).reason)
+            assertEquals(past.toInstant(), details.read(target.uid, 1).lastSuccess?.toInstant())
+        }
+        subscriptions.setFeedMutedForProfile(profile, listOf(target.uid), true)
+        assertTrue(feed.failedUpdates(profile).blockingFirst().isEmpty())
+        subscriptions.setFeedMutedForProfile(profile, listOf(target.uid), false)
+        persist(update(target, emptyList()))
+        assertTrue(feed.failedUpdates(profile).blockingFirst().isEmpty())
+        assertNull(details.read(target.uid, 1).lastSuccess)
+        assertEquals(listOf(other.uid), feed.failedUpdates("other").blockingFirst().map { it.subscriptionId })
+    }
+
+    @Test
+    fun failedFastRefreshGroupsModesAndOnlyClearsTheRepairedMode() {
+        val target = channel("fast")
+        val failure = FeedLoadService.RequestException(target.uid, "request", IOException(), fast = true)
+        FeedLoadManager(context, profile).storeResults(Flowable.just(Notification.createOnError<FeedUpdateInfo>(failure)))
+            .test().assertComplete().assertNoErrors()
+        fun failed() = SubscriptionViewModel.AttentionFilter(true, feed.failedUpdates(profile).blockingFirst())
+        assertEquals(mapOf(target.uid to 3), failed().masks(FeedScope(FeedScope.ALL_SERVICES, 3)))
+        assertEquals(mapOf(target.uid to 2), failed().masks(FeedScope(0, 2)))
+        assertEquals(FeedFailureReason.FAST, FeedAttention(context, profile).read(target.uid, 2).reason)
+        persist(update(target, emptyList()))
+        assertTrue(failed().masks(FeedScope(0, 1)).isEmpty())
+        assertEquals(mapOf(target.uid to 2), failed().masks(FeedScope(0, 2)))
+        val retry = ChannelFeedRefreshRequest.from(target).copy(retryMask = 2)
+        assertTrue(retry.matches(target))
+        target.feedMuted = true
+        assertFalse(retry.matches(target))
+        target.feedMuted = false
+        target.youtubeModeMask = 1
+        subscriptions.update(target)
+        assertFalse(retry.matches(target))
+        assertTrue(feed.failedUpdates(profile).blockingFirst().isEmpty())
     }
 
     @Test
@@ -317,6 +370,25 @@ class FeedFetchPolicyPersistenceTest {
         assertNull(database.streamDAO().getStreamDirect(0, info.streams.single().url))
         assertTrue(feed.getRefreshUpdates(profile, target.uid, 1).isEmpty())
         assertFalse(published)
+    }
+
+    @Test
+    fun attentionRetryUsesFullChannelWithoutDisablingFastRefreshOrRepairingOtherModes() {
+        val fastKey = context.getString(R.string.feed_use_dedicated_fetch_method_key)
+        preferences.edit().remove(FeedFetchOptions.MODE_KEY).putBoolean(fastKey, true).commit()
+        val target = channel("retry")
+        val url = requireNotNull(target.url)
+        for (mode in 1..2) feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(target.uid, mode, null))
+        val metadata = ChannelInfo(0, "fixture", url, url, "Refreshed", ListLinkHandler(url, url, "fixture", emptyList(), emptyList()))
+        mockStatic(ExtractorHelper::class.java).use { extractor ->
+            extractor.`when`<Single<ChannelInfo>> { ExtractorHelper.getChannelInfo(0, url, true) }.thenReturn(Single.just(metadata))
+            val request = ChannelFeedRefreshRequest.from(target).copy(retryMask = 1)
+            FeedLoadManager(context, profile).startLoadingSubscription(request)
+                .test().assertComplete().assertNoErrors().assertValue { it.single().isOnNext }
+            extractor.verify({ ExtractorHelper.getChannelInfo(0, url, true) }, times(1))
+        }
+        assertEquals(listOf(2), feed.failedUpdates(profile).blockingFirst().map { it.youtubeModeMask })
+        assertTrue(preferences.getBoolean(fastKey, false))
     }
 
     @Test
