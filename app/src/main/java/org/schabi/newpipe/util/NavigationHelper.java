@@ -704,6 +704,14 @@ public final class NavigationHelper {
                 .commit();
     }
 
+    public static void openTagsFragment(final FragmentManager fragmentManager) {
+        defaultTransaction(fragmentManager)
+                .replace(R.id.fragment_holder,
+                        new org.schabi.newpipe.local.tags.TagsHomeFragment())
+                .addToBackStack(null)
+                .commit();
+    }
+
     public static void openLiveTvFragment(final FragmentManager fragmentManager) {
         defaultTransaction(fragmentManager)
                 .replace(R.id.fragment_holder,

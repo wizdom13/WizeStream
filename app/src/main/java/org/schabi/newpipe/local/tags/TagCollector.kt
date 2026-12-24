@@ -2,15 +2,18 @@
 package org.schabi.newpipe.local.tags
 
 import android.content.Context
+import androidx.preference.PreferenceManager
 import java.net.URI
 import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.plugin.PluginNsfwPreferences
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ServiceVisibility
@@ -51,7 +54,30 @@ data class TagScope(val profileId: String, val serviceId: Int, val serviceKey: S
         }
     }
 
-    fun isCurrent(context: Context): Boolean = TagAccessPolicy.permits(context) &&
+    // These two plugins rate their entire catalog 18+. Gate the whole scope on reads
+    // and writes so disabling access also hides previously collected topics and matches.
+    internal val adultProvider: Boolean
+        get() = when (serviceKey) {
+            "plugin:org.wizestream.plugin.pornhub" -> instanceKey == "https://www.pornhub.com"
+            "plugin:org.wizestream.plugin.xvideos" -> instanceKey == "https://www.xvideos.com"
+            else -> false
+        }
+
+    internal fun providerAllowed(context: Context): Boolean = !adultProvider ||
+        PluginNsfwPreferences.isVisible(context) &&
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(context.getString(R.string.show_age_restricted_content), false)
+
+    internal fun safePage(value: String, id: String): Boolean = when {
+        !adultProvider -> TagCollector.safePage(value, id)
+
+        instanceKey == "https://www.pornhub.com" ->
+            id.matches(Regex("[A-Za-z0-9]{1,64}")) && value == "$instanceKey/view_video.php?viewkey=$id"
+
+        else -> id.matches(Regex("[a-z0-9]{1,64}")) &&
+            value == "$instanceKey/video${if (id.all(Char::isDigit)) "" else "."}$id/_"
+    }
+
+    fun isCurrent(context: Context): Boolean = TagAccessPolicy.permits(context) && providerAllowed(context) &&
         ProfileManager.getProfile(context, profileId) != null &&
         ServiceVisibility.isVisible(context, serviceId) &&
         capture(context, serviceId) == this
@@ -128,7 +154,7 @@ object TagCollector {
         try {
             if (!current(context, admission) || info.serviceId != admission.scope.serviceId ||
                 info.privacy != StreamExtractor.Privacy.PUBLIC || info.requiresMembership() ||
-                info.ageLimit != StreamExtractor.NO_AGE_LIMIT
+                info.ageLimit != StreamExtractor.NO_AGE_LIMIT && !(admission.scope.adultProvider && info.ageLimit == 18)
             ) {
                 return
             }
@@ -145,7 +171,7 @@ object TagCollector {
             } else {
                 service.streamLHFactory.fromId(contentId, service.baseUrl).url
             }
-            if (!safePage(canonical, contentId) || canonical != info.url) return
+            if (!admission.scope.safePage(canonical, contentId) || canonical != info.url) return
             val now = System.currentTimeMillis()
             val scope = admission.scope
             val language = info.languageInfo?.toLanguageTag()?.takeIf { it.isNotBlank() && it != "und" }

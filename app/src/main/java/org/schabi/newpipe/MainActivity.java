@@ -178,6 +178,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int ITEM_ID_LOCAL_MEDIA = -7;
     private static final int ITEM_ID_LIVE_RADIO = -8;
     private static final int ITEM_ID_LIVE_TV = -9;
+    private static final int ITEM_ID_TAGS = -10;
     private static final int ITEM_ID_SETTINGS = 0;
     private static final int ITEM_ID_CHANGELOG = 1;
     private static final int ITEM_ID_ABOUT = 2;
@@ -616,6 +617,12 @@ public class MainActivity extends AppCompatActivity {
                     KioskTranslator.getTranslatedKioskName(kioskId, this))
                     .setIcon(KioskTranslator.getKioskIcon(kioskId));
         }
+        // Tags follows the selected provider, even when it is also pinned on Home.
+        if (!KidsMode.isEnabled(this)) {
+            menu.add(R.id.menu_kiosks_group, ITEM_ID_TAGS, ORDER, R.string.tags_home_title)
+                    .setIcon(R.drawable.ic_tag_discovery);
+            drawerVisibilityKeys.put(ITEM_ID_TAGS, "TAGS");
+        }
     }
 
     private void addDrawerTabIfUnconfigured(final Set<HomeDestinationKey> homeDestinations,
@@ -709,6 +716,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void kioskSelected(final MenuItem item) throws ExtractionException {
+        if (item.getItemId() == ITEM_ID_TAGS) {
+            if (!KidsMode.isEnabled(this)) {
+                NavigationHelper.openTagsFragment(getSupportFragmentManager());
+            }
+            return;
+        }
         final HomeDrawerPolicy.KioskTarget target = drawerKioskTargets.get(item.getItemId());
         if (target != null) {
             NavigationHelper.openKioskFragment(getSupportFragmentManager(),

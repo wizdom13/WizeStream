@@ -27,10 +27,14 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.info_list.InfoListAdapter
+import org.schabi.newpipe.info_list.ItemViewMode
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.util.ContentBlockingHelper
+import org.schabi.newpipe.util.GridLayoutManagerHelper
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
+import org.schabi.newpipe.util.ThemeHelper
+import org.schabi.newpipe.views.SuperScrollLayoutManager
 
 internal class CollectedTagsPanel(
     private val context: Context,
@@ -104,14 +108,12 @@ internal class CollectedTagsPanel(
         setOnStreamSelectedListener { item ->
             val scope = owner
             val row = rows[item.url]
-            if (showingMatches && scope != null && row != null && current(scope) && TagCollector.safePage(row.contentUrl, row.contentKey)) {
+            if (showingMatches && scope != null && row != null && current(scope) && scope.safePage(row.contentUrl, row.contentKey)) {
                 openVideo(scope, row)
             }
         }
     }
-    private val videoGrid = LinearLayoutManager(context)
     private val results = RecyclerView(context).apply {
-        layoutManager = videoGrid
         isVisible = false
         addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = requestVideos()
@@ -187,7 +189,12 @@ internal class CollectedTagsPanel(
             }
         )
         view.isVisible = true
-        if (showingMatches) requestVideos() else showLevel()
+        if (showingMatches) {
+            refreshVideoLayout()
+            requestVideos()
+        } else {
+            showLevel()
+        }
     }
 
     fun pause() {
@@ -529,8 +536,24 @@ internal class CollectedTagsPanel(
         results.isVisible = false
         rows.clear()
         results.adapter = null
+        results.layoutManager = null
         afterVideo = null
         videosDone = false
+    }
+
+    fun refreshVideoLayout() {
+        val videos = results.adapter as? InfoListAdapter ?: return
+        GridLayoutManagerHelper.preserveScrollPosition(results) {
+            val mode = ThemeHelper.getItemViewMode(context)
+            videos.setItemViewMode(mode)
+            results.layoutManager = if (mode == ItemViewMode.GRID) {
+                val width = context.resources.getDimensionPixelSize(R.dimen.video_item_grid_thumbnail_image_width) + dp(24)
+                GridLayoutManagerHelper.create(results, width, GridLayoutManagerHelper.getPreferredSpanCount(context), videos::getSpanSizeLookup)
+            } else {
+                SuperScrollLayoutManager(context)
+            }
+            videos.notifyDataSetChanged()
+        }
     }
 
     private fun showMatches() {
@@ -546,6 +569,7 @@ internal class CollectedTagsPanel(
         back.isVisible = true
         list.isVisible = false
         results.adapter = videoAdapter()
+        refreshVideoLayout()
         results.isVisible = true
         title.setText(R.string.tags_local_matches)
         status.setText(R.string.tags_loading)
@@ -557,7 +581,8 @@ internal class CollectedTagsPanel(
     private fun requestVideos() {
         if (!active || !showingMatches || videosDone || pageJob != null) return
         val videos = results.adapter as? InfoListAdapter ?: return
-        if (videoGrid.findLastVisibleItemPosition() < videos.itemCount - 10 || !current()) return
+        val layout = results.layoutManager as? LinearLayoutManager ?: return
+        if (layout.findLastVisibleItemPosition() < videos.itemCount - 10 || !current()) return
         val scope = owner ?: return
         val expected = generation
         val session = ticket
@@ -571,7 +596,7 @@ internal class CollectedTagsPanel(
                         TagContentQueries.content(scope, TagBrowseSpec(), selection, cursor)
                     )
                     val streams = NewPipeDatabase.getInstance(appContext).streamDAO()
-                    val safe = page.filter { TagCollector.safePage(it.contentUrl, it.contentKey) }
+                    val safe = page.filter { scope.safePage(it.contentUrl, it.contentKey) }
                     val cached = streams.getStreamsByUrls(scope.serviceId, safe.map { it.contentUrl }).associateBy { it.url }
                     page to safe.map { row ->
                         val type = when (row.contentType) {

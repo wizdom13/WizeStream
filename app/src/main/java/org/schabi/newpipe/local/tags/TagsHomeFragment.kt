@@ -2,6 +2,7 @@
 package org.schabi.newpipe.local.tags
 
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.LayoutInflater
@@ -36,6 +37,7 @@ import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ContentBlockingHelper
 import org.schabi.newpipe.util.NavigationHelper
 import org.schabi.newpipe.util.ServiceHelper
+import org.schabi.newpipe.util.ThemeHelper
 
 /** Provider discovery and the profile's local tags have independent sources. */
 class TagsHomeFragment : Fragment() {
@@ -93,10 +95,15 @@ class TagsHomeFragment : Fragment() {
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         val context = context
         if (context != null) {
+            if (key != null && ThemeHelper.isListLayoutPreference(context, key)) {
+                ui?.root?.post { if (started) collectedTags?.refreshVideoLayout() }
+            }
             val sizeChanged = key == context.getString(R.string.collected_tags_page_size_key)
             if (sizeChanged && collectedVisible || key == IncognitoMode.KEY ||
                 key == ProfileManager.ACTIVE_PROFILE_ID_PREFERENCE_KEY ||
                 key == context.getString(R.string.current_service_key) ||
+                key == context.getString(R.string.plugins_show_nsfw_key) ||
+                key == context.getString(R.string.show_age_restricted_content) ||
                 ContentBlockingHelper.isPreferenceKey(context, key)
             ) {
                 ui?.root?.post { if (started) reset() }
@@ -249,8 +256,14 @@ class TagsHomeFragment : Fragment() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        collectedTags?.refreshVideoLayout()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (parentFragment == null) ThemeHelper.setTitleToAppCompatActivity(activity, getString(R.string.tags_home_title))
         if (started && (browser?.current() == false || scope?.isCurrent(requireContext()) == false)) reset()
         updateBackNavigation()
     }
@@ -328,6 +341,10 @@ class TagsHomeFragment : Fragment() {
             return
         }
         val owner = TagScope.capture(context, ServiceHelper.getSelectedServiceId(context))
+        if (owner != null && !owner.providerAllowed(context)) {
+            message(R.string.tags_provider_age_unavailable)
+            return
+        }
         if (owner == null || !owner.isCurrent(context)) {
             message(R.string.tags_service_unavailable)
             return

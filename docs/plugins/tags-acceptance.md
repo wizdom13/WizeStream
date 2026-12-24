@@ -1,8 +1,12 @@
 # Tags acceptance and remaining production gates
 
 The initial local index is opt-in and device-local. Public-only network detail
-collection skips member-only, age-restricted, noncanonical and credential-bearing
-URLs. Private-generation checks retire stale requests and filter dialogs; restricted
+collection skips member-only content and noncanonical or credential-bearing URLs.
+Age-restricted streams are excluded except for the registered PornHub and XVideos
+plugins, which mark their whole catalogs 18+. Their exact plugin IDs, origins and
+canonical page formats are checked. Collection and display require confirmed adult
+plugin visibility and age-restricted playback enabled. Changing either setting
+hides the provider’s collected data. The normal profile opt-in still applies. Private-generation checks retire stale requests and filter dialogs; restricted
 profiles are denied. Until observation aggregation can implement every existing
 content-blocking, regex and AiSList policy, Tags fails closed when those rules are
 active. Do not disable protections to use Tags.

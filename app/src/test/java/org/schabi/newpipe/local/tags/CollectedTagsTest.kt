@@ -7,6 +7,8 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.descendants
+import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.room.Room
 import com.google.android.material.button.MaterialButton
@@ -27,7 +29,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.info_list.InfoListAdapter
+import org.schabi.newpipe.info_list.holder.StreamCardInfoItemHolder
+import org.schabi.newpipe.info_list.holder.StreamGridInfoItemHolder
+import org.schabi.newpipe.info_list.holder.StreamInfoItemHolder
 import org.schabi.newpipe.util.ServiceHelper
 
 @RunWith(RobolectricTestRunner::class)
@@ -207,6 +214,31 @@ class CollectedTagsTest {
         panel.start(next)
         awaitLayout { list.adapter?.itemCount == 1 }
         assertEquals("Rock", list.descendants.filterIsInstance<Chip>().single().text.toString())
+    }
+
+    @Test
+    fun matchingVideosFollowUniversalAndOrientationSpecificLayouts() = withSavedTag {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val universal = context.getString(R.string.list_view_mode_key)
+        val portrait = context.getString(R.string.list_view_mode_portrait_key)
+        val columns = context.getString(R.string.grid_columns_key)
+        prefs.edit().putString(universal, context.getString(R.string.list_view_mode_card_key)).commit()
+        list.descendants.filterIsInstance<Chip>().single().performClick()
+        matches.performClick()
+        val results = panel.view.descendants.filterIsInstance<RecyclerView>().single { it.adapter is InfoListAdapter }
+        val videos = results.adapter as InfoListAdapter
+        videos.addInfoItemList(listOf(StreamInfoItem(owner.serviceId, "https://example.org/watch", "Result", StreamType.VIDEO_STREAM)))
+        fun holder() = videos.onCreateViewHolder(results, videos.getItemViewType(0)).javaClass
+        assertEquals(StreamCardInfoItemHolder::class.java, holder())
+        prefs.edit().putString(portrait, context.getString(R.string.list_view_mode_grid_key)).putString(columns, "3").commit()
+        panel.refreshVideoLayout()
+        assertEquals(StreamGridInfoItemHolder::class.java, holder())
+        assertEquals(3, (results.layoutManager as GridLayoutManager).spanCount)
+        prefs.edit().remove(portrait).putString(universal, context.getString(R.string.list_view_mode_list_key)).commit()
+        panel.refreshVideoLayout()
+        assertEquals(StreamInfoItemHolder::class.java, holder())
+        assertTrue(results.layoutManager !is GridLayoutManager)
+        assertTrue(panel.goBack())
     }
 
     @Test
