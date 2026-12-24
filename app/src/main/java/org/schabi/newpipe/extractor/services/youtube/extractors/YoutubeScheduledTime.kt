@@ -57,7 +57,7 @@ object YoutubeScheduledTime {
             Character.digit(char, 10).takeIf { it >= 0 }?.let { '0' + it } ?: char
         }.joinToString("").replace(Regex("[\\p{Z}\\s]+"), " ").trim()
         runCatching { OffsetDateTime.parse(text) }.getOrNull()?.let { return it }
-        val match = numericDate.find(text) ?: return parseNamedDate(text, localization)
+        val match = numericDate.find(YoutubeUpcomingMetadata.stripSchedulePrefix(text)) ?: return parseNamedDate(text, localization)
         val first = match.groupValues[1].toIntOrNull() ?: return null
         val second = match.groupValues[3].toIntOrNull() ?: return null
         val last = match.groupValues[4].toIntOrNull() ?: return null

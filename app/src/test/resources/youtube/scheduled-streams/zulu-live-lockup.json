@@ -1,0 +1,49 @@
+{
+  "contentId": "abcdefghijk",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "contentImage": {
+    "thumbnailViewModel": {
+      "image": {
+        "sources": [
+          { "url": "https://example.com/thumbnail.jpg", "width": 320, "height": 180 }
+        ]
+      },
+      "overlays": [
+        {
+          "thumbnailOverlayBadgeViewModel": {
+            "thumbnailBadges": [
+              {
+                "thumbnailBadgeViewModel": {
+                  "text": "Okuseza",
+                  "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "lockupMetadataViewModel": {
+      "title": { "content": "Scheduled broadcast" },
+      "metadata": {
+        "contentMetadataViewModel": {
+          "metadataRows": [
+            {
+              "metadataParts": [
+                {
+                  "text": { "content": "2 abalindile" },
+                  "accessibilityLabel": "2 abalindile"
+                },
+                {
+                  "text": { "content": "Kuhlelelwe umhlaka-2026-12-25 12:05" }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

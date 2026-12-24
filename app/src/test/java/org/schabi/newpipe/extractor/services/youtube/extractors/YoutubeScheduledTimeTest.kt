@@ -16,6 +16,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItemExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.feed.service.FeedFetchPolicy
+import org.schabi.newpipe.local.feed.service.ScheduledLiveFeedSupplement
+import org.schabi.newpipe.util.UpcomingStreamCountdown
 
 class YoutubeScheduledTimeTest {
     private val british = Localization("en", "GB")
@@ -203,6 +206,35 @@ class YoutubeScheduledTimeTest {
         for (item in collected(card, british)) {
             assertEquals(true, item.upcomingStatus)
             assertEquals(OffsetDateTime.parse("2026-12-18T17:30:00Z").toInstant(), item.uploadDate!!.offsetDateTime().toInstant())
+        }
+    }
+
+    @Test
+    fun productionChannelLocaleSuppliesBothFeedPathsAndCountdown() {
+        val card = javaClass.getResourceAsStream("/youtube/scheduled-streams/zulu-live-lockup.json")!!.use {
+            JsonParser.`object`().from(it)
+        }
+        val start = OffsetDateTime.parse("2026-12-25T12:05:00Z")
+        val now = start.minusHours(1)
+        for (item in collected(card, Localization("zu"))) {
+            assertEquals(true, item.upcomingStatus)
+            assertEquals(start, item.uploadDate!!.offsetDateTime())
+            assertEquals(true, FeedFetchPolicy(now = now).isLiveOrUpcoming(item))
+            val supplemented = ScheduledLiveFeedSupplement.merge(emptyList(), listOf(item)).single()
+            assertEquals(
+                start.toInstant().toEpochMilli(),
+                UpcomingStreamCountdown.futureStartMillis(supplemented, now.toInstant().toEpochMilli())
+            )
+        }
+        val row = card.getObject("metadata").getObject("lockupMetadataViewModel")
+            .getObject("metadata").getObject("contentMetadataViewModel").getArray("metadataRows").getObject(0)
+        val parts = row.getArray("metadataParts")
+        assertEquals(true, YoutubeUpcomingMetadata.isScheduleLabel("Kuhlelelwe umhlaka-2026-12-25 04:55"))
+        assertEquals(false, YoutubeUpcomingMetadata.isScheduleLabel("Kuhlelelwe umhlaka-other"))
+        parts.removeAt(1)
+        for (item in collected(card, Localization("zu"))) {
+            assertEquals(true, item.upcomingStatus)
+            assertNull(item.uploadDate)
         }
     }
 

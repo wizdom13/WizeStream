@@ -18,3 +18,8 @@ Source: TeamNewPipe/NewPipeExtractor contributors, GPL-3.0-or-later.
 collected on 19 December 2026 for [issue #2607](https://github.com/wizdom13/WizeStream/issues/2607).
 The ID, thumbnail, and title are placeholders. The default badge has no structured
 scheduled status, so the card depends on the localized schedule label.
+
+`zulu-live-lockup.json` uses the default badge and schedule text observed on
+the same channel on 24 December 2026 via WizeStream's YouTube channel tab
+extractor (`hl=zu`). The title, ID and image are placeholders. Unlike a browser
+using Russian, the production request returns a hyphen before the ISO date.

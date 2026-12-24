@@ -30,7 +30,12 @@ object YoutubeUpcomingMetadata {
         "запланировано на", "трансляция начнётся", "трансляция начнется",
         "планируемая дата публикации"
     )
+
+    // YoutubeService requests Zulu to preserve original titles. Its date follows
+    // the prefix directly with a hyphen, unlike the English and Russian labels.
+    private const val ZULU_DATE_PREFIX = "kuhlelelwe umhlaka-"
     private val upcomingLabels = setOf(
+        "okuseza",
         "upcoming",
         "upcoming livestream",
         "upcoming live stream",
@@ -73,6 +78,9 @@ object YoutubeUpcomingMetadata {
 
     internal fun isScheduleLabel(value: String): Boolean {
         val normalized = value.trim().lowercase(Locale.ROOT)
+        if (normalized.startsWith(ZULU_DATE_PREFIX) && normalized.getOrNull(ZULU_DATE_PREFIX.length)?.isDigit() == true) {
+            return true
+        }
         return normalized in upcomingLabels || schedulePrefixes.any { prefix ->
             normalized == prefix || normalized.startsWith("$prefix ") || normalized.startsWith("$prefix:")
         }
@@ -80,6 +88,7 @@ object YoutubeUpcomingMetadata {
 
     internal fun stripSchedulePrefix(value: String): String {
         val normalized = value.lowercase(Locale.ROOT)
+        if (normalized.startsWith(ZULU_DATE_PREFIX)) return value.substring(ZULU_DATE_PREFIX.length).trimStart()
         val prefix = schedulePrefixes.firstOrNull { normalized.startsWith("$it ") || normalized.startsWith("$it:") }
         return if (prefix == null) value else value.substring(prefix.length).trimStart(' ', ':')
     }
