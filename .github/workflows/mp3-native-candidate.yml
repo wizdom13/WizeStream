@@ -2,9 +2,11 @@ name: Native MP3 application candidate
 
 on:
   workflow_dispatch:
-  pull_request:
+  pull_request: &changes
     branches: [pipe]
     paths:
+      - 'scripts/local-emulator.sh'
+      - 'scripts/hosted-emulator-space.sh'
       - '.github/workflows/mp3-native-candidate.yml'
       - 'scripts/build-native-mp3-probe.sh'
       - 'scripts/verify-native-mp3-probe.sh'
@@ -19,21 +21,36 @@ on:
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3PcmEncoder.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/NativeLamePcmEncoder.kt'
       - 'app/src/main/java/us/shandian/giga/postprocessing/Mp3FromAudio.java'
+  push: *changes
 
 permissions:
   contents: read
 
 jobs:
   candidate-arm-abi:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: &runner >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         abi: [arm64-v8a, armeabi-v7a]
     steps:
+      - &check-slot
+        name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - uses: actions/checkout@v6
       - name: Install pinned NDK
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
       - name: Cross-build and verify application JNI symbols and ELF alignment
@@ -51,44 +68,59 @@ jobs:
           if-no-files-found: ignore
 
   candidate-runtime:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: *runner
     timeout-minutes: 60
     steps:
-      - name: Free disk space for Android emulator images
-        if: github.event.repository.private && runner.environment == 'github-hosted'
-        run: |
-          df -h /
-          sudo rm -rf -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
-          df -h /
-
+      - *check-slot
       - uses: actions/checkout@v6
+      - name: Free disk space for Android emulator images
+        if: runner.environment == 'github-hosted'
+        run: bash scripts/hosted-emulator-space.sh prepare
+
       - uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v6
+        if: runner.environment == 'github-hosted'
       - name: Install SDK and pinned NDK
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" "ndk;28.2.13676358"
       - name: Build application JNI library
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash scripts/build-native-mp3-probe.sh x86_64 candidate
       - name: Enable KVM
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Check space before starting the emulator
+        if: runner.environment == 'github-hosted'
+        run: bash scripts/hosted-emulator-space.sh check
       - uses: reactivecircus/android-emulator-runner@v2
+        if: runner.environment == 'github-hosted'
         with:
           api-level: 35
           target: default
           arch: x86_64
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
+          script: &device-tests |
             adb logcat -c
             ./gradlew :app:connectedDebugAndroidTest -PnativeMp3Candidate=true -Pandroid.testInstrumentationRunnerArguments.class=us.shandian.giga.postprocessing.NativeMp3CandidateTest,us.shandian.giga.postprocessing.NativeMp3ConversionTest -Pandroid.testInstrumentationRunnerArguments.nativeMp3CandidateRequired=true --stacktrace -DskipFormatKtlint --max-workers=2
             adb logcat -d -s Mp3FromAudio:D > "$RUNNER_TEMP/native-mp3-conversion.txt"
             grep -F 'backend=native' "$RUNNER_TEMP/native-mp3-conversion.txt"
+      - name: Run on a disposable local emulator
+        if: runner.environment == 'self-hosted'
+        env:
+          DEVICE_API: 35
+          DEVICE_RAM: 3072M
+          DEVICE_TESTS: *device-tests
+        run: bash scripts/local-emulator.sh
+
       - name: Verify candidate APK contents
         run: |
           apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"

@@ -76,25 +76,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The mirror verifies private PR checks. Run post-merge CI on the published tree.
   build-and-test-jvm:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: &runner >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: read
     steps:
+      - &check-slot
+        name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - uses: actions/checkout@v6
         with:
           fetch-depth: 2
 
       - name: Set up JDK
         uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK platform and build tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
 
@@ -207,7 +224,7 @@ jobs:
 
   test-android:
     needs: build-and-test-jvm
-    runs-on: ubuntu-24.04
+    runs-on: *runner
     # API 35 runs the full suite; retain a bounded extra budget for setup and reports.
     timeout-minutes: ${{ github.event.repository.private && 70 || matrix.api-level == 35 && 40 || 30 }}
     strategy:
@@ -270,6 +287,7 @@ jobs:
     permissions:
       contents: read
     steps:
+      - *check-slot
       - name: Free disk space for Android emulator images
         if: github.event.repository.private && runner.environment == 'github-hosted'
         run: |
@@ -281,21 +299,24 @@ jobs:
 
       - name: Set up JDK
         uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK platform and build tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
 
       # Older runner tools misread minor-versioned images as android-0, which
       # disables required graphics features and crashes Android 17 snapshots.
       - name: Install pinned Android 17 command-line tools
-        if: matrix.api-level == '37.0'
+        if: runner.environment == 'github-hosted' && matrix.api-level == '37.0'
         run: |
           API37_TOOLS_ARCHIVE="$RUNNER_TEMP/android-cmdline-tools-22.zip"
           curl --fail --location --retry 3 --output "$API37_TOOLS_ARCHIVE" \
@@ -307,6 +328,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version | grep -Fx '22.0'
 
       - name: Enable KVM
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -327,7 +349,7 @@ jobs:
           ${{ matrix.test-options }}
 
       - name: Cache Android emulator
-        if: matrix.cold-boot != true
+        if: runner.environment == 'github-hosted' && matrix.cold-boot != true
         id: avd-cache
         uses: actions/cache@v5
         with:
@@ -337,7 +359,7 @@ jobs:
           key: avd-${{ runner.os }}-${{ matrix.api-level }}-${{ matrix.target }}-${{ matrix.arch }}-${{ matrix.avd-cache-version || 'v1' }}
 
       - name: Generate Android emulator snapshot
-        if: matrix.cold-boot != true && steps.avd-cache.outputs.cache-hit != 'true'
+        if: runner.environment == 'github-hosted' && matrix.cold-boot != true && steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -351,6 +373,7 @@ jobs:
           script: echo "Generated AVD snapshot for caching."
 
       - name: Run Android tests
+        if: runner.environment == 'github-hosted'
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CONNECTED_TEST_TIMEOUT: ${{ matrix.api-level == 35 && '30m' || '20m' }}
@@ -364,9 +387,17 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.extra-emulator-options }}
           # Android's first-use immersive tutorial can take focus and consume the
           # single Back key sent by the fullscreen sidebar tests on a fresh API 35 AVD.
-          script: |
+          script: &device-tests |
             if [ "${{ matrix.api-level }}" = "35" ]; then adb shell settings put secure immersive_mode_confirmations confirmed && adb shell settings get secure immersive_mode_confirmations | grep -Fx confirmed; fi
             bash scripts/connected-tests-with-previews.sh ${{ matrix.test-options }}
+      - name: Run on a disposable local emulator
+        if: runner.environment == 'self-hosted'
+        env:
+          CONNECTED_TEST_TIMEOUT: ${{ matrix.api-level == 35 && '30m' || '20m' }}
+          DEVICE_API: ${{ matrix.api-level }}
+          DEVICE_RAM: ${{ matrix.ram-size }}
+          DEVICE_TESTS: *device-tests
+        run: bash scripts/local-emulator.sh
 
       - name: Upload player layout previews
         uses: actions/upload-artifact@v7
@@ -413,7 +444,7 @@ jobs:
 
   test-plugin-compatibility:
     needs: build-and-test-jvm
-    runs-on: ubuntu-24.04
+    runs-on: *runner
     timeout-minutes: ${{ github.event.repository.private && 70 || 45 }}
     permissions:
       contents: read
@@ -427,6 +458,7 @@ jobs:
             ram-size: 3072M
             extra-emulator-options: -no-snapshot
     steps:
+      - *check-slot
       - name: Free disk space for Android emulator images
         if: github.event.repository.private && runner.environment == 'github-hosted'
         run: |
@@ -438,18 +470,22 @@ jobs:
 
       - name: Set up JDK
         uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK platform and build tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
 
       - name: Enable KVM
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -483,6 +519,7 @@ jobs:
           '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
 
       - name: Test generic plugin packages against the minified host
+        if: runner.environment == 'github-hosted'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -492,7 +529,14 @@ jobs:
           ram-size: ${{ matrix.ram-size }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.extra-emulator-options }}
           disable-animations: true
-          script: bash scripts/connected-plugin-compatibility-tests.sh
+          script: &plugin-tests bash scripts/connected-plugin-compatibility-tests.sh
+      - name: Run on a disposable local emulator
+        if: runner.environment == 'self-hosted'
+        env:
+          DEVICE_API: ${{ matrix.api-level }}
+          DEVICE_RAM: ${{ matrix.ram-size }}
+          DEVICE_TESTS: *plugin-tests
+        run: bash scripts/local-emulator.sh
 
       - name: Upload plugin compatibility reports
         uses: actions/upload-artifact@v7

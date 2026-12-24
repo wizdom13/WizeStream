@@ -51,10 +51,22 @@ permissions:
 
 jobs:
   reproducible-release:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 60
 
     steps:
+      - name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -69,14 +81,17 @@ jobs:
 
       - name: Set up pinned JDK
         uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK platform and build tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
 

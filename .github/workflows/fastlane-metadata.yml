@@ -17,10 +17,22 @@ on:
 
 jobs:
   validate-full-descriptions:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-latest"]') }}
     permissions:
       contents: read
     steps:
+      - name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - uses: actions/checkout@v6
 
       - name: Check Fastlane full-description lengths

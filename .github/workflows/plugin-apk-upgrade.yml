@@ -2,52 +2,79 @@ name: Plugin APK upgrade
 
 on:
   workflow_dispatch:
-  pull_request:
+  pull_request: &changes
     branches: [pipe]
     paths:
+      - 'scripts/local-emulator.sh'
+      - 'scripts/hosted-emulator-space.sh'
       - '.github/workflows/plugin-apk-upgrade.yml'
       - 'scripts/test-plugin-apk-upgrade.sh'
       - 'app/src/androidTest/java/org/schabi/newpipe/plugin/PluginApkUpgradeTest.kt'
+  push: *changes
 
 permissions:
   contents: read
 
 jobs:
   plugin-apk-upgrade:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 120
     steps:
+      - name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - name: Check out candidate
         uses: actions/checkout@v6
         with:
           path: candidate
 
+      - name: Free disk space for Android emulator images
+        if: runner.environment == 'github-hosted'
+        run: bash candidate/scripts/hosted-emulator-space.sh prepare
+
       - name: Check out 1.59.0 source
         uses: actions/checkout@v6
         with:
+          repository: wizdom13/WizeStream
+          persist-credentials: false
           ref: d97287cd142496a81ee97f09ef53830844696869
           path: baseline
 
       - name: Check out 1.60.0 source
         uses: actions/checkout@v6
         with:
+          repository: wizdom13/WizeStream
+          persist-credentials: false
           ref: c4b9dcc0d31b515812ad64097ce47824d68ad6f9
           path: reported
 
       - name: Set up JDK
         uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Install SDK platform and build tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
 
       - name: Install pinned Android 17 command-line tools
+        if: runner.environment == 'github-hosted'
         run: |
           ARCHIVE="$RUNNER_TEMP/android-cmdline-tools-22.zip"
           curl --fail --location --retry 3 --output "$ARCHIVE" \
@@ -59,6 +86,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version | grep -Fx '22.0'
 
       - name: Enable KVM
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -67,8 +95,10 @@ jobs:
       - name: Build one set of signed fixtures from 1.59.0
         working-directory: baseline
         run: |
-          ./gradlew :app:pluginSdkJar --stacktrace --max-workers=2 -DskipFormatKtlint
-          ./gradlew -p plugin-test-fixtures prepareFixtures --stacktrace --max-workers=2
+          df -h .
+          free -h
+          ./gradlew :app:pluginSdkJar --stacktrace --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -DskipFormatKtlint
+          ./gradlew -p plugin-test-fixtures prepareFixtures --stacktrace --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
 
       - name: Build three debug host and test APK pairs with the same debug key
         run: |
@@ -86,7 +116,10 @@ jobs:
           for stage in baseline reported candidate; do
             (
               cd "$stage"
-              ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace --max-workers=2 -DskipFormatKtlint \
+              echo "Building $stage"
+              df -h .
+              free -h
+              ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -DskipFormatKtlint \
                 '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
               out="$RUNNER_TEMP/plugin-upgrade-apks/$stage"
               mkdir -p "$out"
@@ -100,13 +133,21 @@ jobs:
               aapt="$ANDROID_HOME/build-tools/36.1.0/aapt"
               "$aapt" dump badging "$out/host.apk" | grep "^package: name='org.wisso.newpipematerial.debug'"
               "$aapt" dump badging "$out/test.apk" | grep "^package: name='org.wisso.newpipematerial.debug.test'"
+              # All fixtures were staged up front. Retain the APK pair, version and shared debug key.
+              rm -r -- app/build
+              df -h .
+              free -h
             )
           done
           [[ "$(cat "$RUNNER_TEMP/plugin-upgrade-apks/baseline/version-code")" == 1059000 ]]
           [[ "$(cat "$RUNNER_TEMP/plugin-upgrade-apks/reported/version-code")" == 1060000 ]]
           (( $(cat "$RUNNER_TEMP/plugin-upgrade-apks/candidate/version-code") > 1060000 ))
 
+      - name: Check space before starting the emulator
+        if: runner.environment == 'github-hosted'
+        run: bash candidate/scripts/hosted-emulator-space.sh check
       - name: Run actual in-place APK replacements on Android 17
+        if: runner.environment == 'github-hosted'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: '37.0'
@@ -116,7 +157,14 @@ jobs:
           pre-emulator-launch-script: grep -Fx 'target=android-37.0' "$ANDROID_AVD_HOME/test.ini"
           force-avd-creation: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash candidate/scripts/test-plugin-apk-upgrade.sh "$RUNNER_TEMP/plugin-upgrade-apks"
+          script: &device-tests bash candidate/scripts/test-plugin-apk-upgrade.sh "$RUNNER_TEMP/plugin-upgrade-apks"
+      - name: Run on a disposable local emulator
+        if: runner.environment == 'self-hosted'
+        env:
+          DEVICE_API: '37.0'
+          DEVICE_RAM: 4096M
+          DEVICE_TESTS: *device-tests
+        run: bash candidate/scripts/local-emulator.sh
 
       - name: Upload stage results
         uses: actions/upload-artifact@v7

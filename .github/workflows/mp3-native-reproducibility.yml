@@ -2,7 +2,7 @@ name: Native MP3 release reproducibility
 
 on:
   workflow_dispatch:
-  pull_request:
+  pull_request: &changes
     branches: [pipe]
     paths:
       - '.github/workflows/mp3-native-reproducibility.yml'
@@ -12,27 +12,43 @@ on:
       - 'app/build.gradle.kts'
       - 'app/src/androidTest/native/native_mp3_probe.c'
       - 'app/src/main/java/us/shandian/giga/postprocessing/**'
+  push: *changes
 
 permissions:
   contents: read
 
 jobs:
   native-release:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'push' || !github.event.repository.private || github.ref != 'refs/heads/pipe'
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.private && vars.WIZE_LOCAL_REPOSITORY_ID == github.repository_id &&
+        github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+        ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.event.pull_request.user.id == github.event.repository.owner.id) ||
+         ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/pipe')) &&
+        '["self-hosted","Linux","X64","Wize"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         target: [arm, x86_64]
     steps:
+      - name: Verify isolated runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "${WIZE_CI_SLOT:?Missing isolated runner configuration}" = "$RUNNER_NAME"
       - uses: actions/checkout@v6
       - uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v5
+        if: runner.environment == 'github-hosted'
         with:
           java-version: 21.0.12+8.0.LTS
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v6
+        if: runner.environment == 'github-hosted'
       - name: Install pinned Android tools
+        if: runner.environment == 'github-hosted'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" "ndk;28.2.13676358"
       - name: Independently rebuild native inputs and unsigned release APKs
