@@ -2,8 +2,6 @@ package org.schabi.newpipe.player.ui;
 
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.view.Window;
-import android.view.WindowManager;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -35,25 +33,6 @@ final class PlayerLiveModeDialog {
                         })
                 .setNegativeButton(R.string.cancel, null)
                 .create();
-        final Window window = choices.getWindow();
-        if (window == null) {
-            return false;
-        }
-        final WindowManager.LayoutParams attributes = window.getAttributes();
-        attributes.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-        attributes.token = anchor.getWindowToken();
-        window.setAttributes(attributes);
-        final View.OnAttachStateChangeListener listener =
-                PlayerPopupMenu.detachListener(choices::dismiss);
-        anchor.addOnAttachStateChangeListener(listener);
-        choices.setOnDismissListener(ignored -> anchor.removeOnAttachStateChangeListener(listener));
-        try {
-            choices.show();
-            return true;
-        } catch (final WindowManager.BadTokenException exception) {
-            anchor.removeOnAttachStateChangeListener(listener);
-            choices.dismiss();
-            return false;
-        }
+        return AnchoredPlaybackDialog.show(anchor, choices);
     }
 }

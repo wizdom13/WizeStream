@@ -309,7 +309,7 @@ class PlayerVideoSurface internal constructor(
         val labels = arrayOf(context.getString(R.string.player_projection_auto), context.getString(R.string.player_projection_flat), context.getString(R.string.player_projection_360))
         val sensors = context.getSystemService(SensorManager::class.java)
         val hasSensor = sensors?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null || sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null
-        dialog = MaterialAlertDialogBuilder(context)
+        val choices = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.player_projection)
             .setSingleChoiceItems(labels, state.mode.ordinal) { modal, which ->
                 setMode(SphericalPlaybackState.Mode.entries[which])
@@ -321,13 +321,17 @@ class PlayerVideoSurface internal constructor(
             }
             .setNeutralButton(R.string.player_projection_reset) { _, _ -> recenter() }
             .setNegativeButton(R.string.close, null)
-            .create().also {
-                AnchoredPlaybackDialog.show(binding.projectionButton, it)
-                if (it.isShowing) {
-                    it.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = spherical != null && hasSensor && !popup()
-                    it.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = spherical != null
-                }
-            }
+            .create()
+        dialog = choices
+        val shown = AnchoredPlaybackDialog.show(binding.projectionButton, choices) {
+            if (dialog === choices) dialog = null
+        }
+        if (shown) {
+            choices.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = spherical != null && hasSensor && !popup()
+            choices.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = spherical != null
+        } else {
+            dialog = null
+        }
     }
 
     private fun clearOutput() {

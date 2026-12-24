@@ -109,23 +109,16 @@ object PlayerAspectRatioUi {
     }
 
     private fun showDialog(dialog: AlertDialog, anchor: View?) {
-        var detach: View.OnAttachStateChangeListener? = null
         if (anchor != null) {
-            val window = dialog.window ?: return
-            if (!anchor.isAttachedToWindow || anchor.windowToken == null) return
-            window.attributes = window.attributes.apply {
-                type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
-                token = anchor.windowToken
+            if (AnchoredPlaybackDialog.show(anchor, dialog)) {
+                org.schabi.newpipe.util.AppFonts.observeDialog(dialog)
             }
-            detach = PlayerPopupMenu.detachListener(dialog::dismiss)
-            anchor.addOnAttachStateChangeListener(detach)
-            dialog.setOnDismissListener { anchor.removeOnAttachStateChangeListener(detach) }
+            return
         }
         try {
             dialog.show()
             org.schabi.newpipe.util.AppFonts.observeDialog(dialog)
         } catch (_: WindowManager.BadTokenException) {
-            detach?.let { anchor?.removeOnAttachStateChangeListener(it) }
             dialog.dismiss()
         }
     }

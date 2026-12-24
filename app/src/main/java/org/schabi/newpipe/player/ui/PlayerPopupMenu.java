@@ -6,7 +6,6 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.PopupWindow;
@@ -18,7 +17,6 @@ import androidx.appcompat.widget.ListPopupWindow;
 import androidx.appcompat.widget.PopupMenu;
 
 import org.schabi.newpipe.R;
-import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.ThemeHelper;
 
 import java.util.ArrayList;
@@ -62,7 +60,7 @@ public final class PlayerPopupMenu {
             return false;
         }
         return show(menu, anchor, onDismiss,
-                DeviceUtils.isDesktopMode(anchor.getContext()));
+                AnchoredPlaybackDialog.desktopWindow(anchor));
     }
 
     boolean show(final PopupMenu menu, final View anchor, final Runnable onDismiss,
@@ -117,30 +115,19 @@ public final class PlayerPopupMenu {
                         }
                     })
                     .create();
-            choices.setOnDismissListener(ignored -> {
+            dialog = choices;
+            final boolean shown = AnchoredPlaybackDialog.show(anchor, choices, () -> {
                 if (dialog == choices) {
                     dialog = null;
                 }
                 onDismiss.run();
             });
-            dialog = choices;
-            // Player views are inflated from the application context, including in DeX.
-            // Attach the dialog to their actual window rather than requiring an Activity context.
-            final Window window = choices.getWindow();
-            if (window != null) {
-                final WindowManager.LayoutParams attributes = window.getAttributes();
-                attributes.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-                attributes.token = anchor.getWindowToken();
-                window.setAttributes(attributes);
-            }
-            try {
-                choices.show();
+            if (shown) {
                 org.schabi.newpipe.util.AppFonts.observeDialog(choices);
-                return true;
-            } catch (final WindowManager.BadTokenException exception) {
-                dismiss();
-                return false;
+            } else {
+                dialog = null;
             }
+            return shown;
         }
         final ListPopupWindow choices = new ListPopupWindow(context);
         choices.setAnchorView(anchor);
@@ -174,7 +161,8 @@ public final class PlayerPopupMenu {
         try {
             choices.show();
             return true;
-        } catch (final WindowManager.BadTokenException exception) {
+        } catch (final WindowManager.BadTokenException
+                | WindowManager.InvalidDisplayException exception) {
             // A desktop or popup-player window can disappear after the anchor check.
             dismiss();
             return false;
@@ -192,7 +180,10 @@ public final class PlayerPopupMenu {
                 || manager.getDefaultDisplay().getDisplayId() == anchor.getDisplay().getDisplayId();
         final Context base = sameDisplay ? source
                 : PlayerUiTheme.createContext(source.createDisplayContext(anchor.getDisplay()));
-        final ContextThemeWrapper context = new ContextThemeWrapper(base, 0);
+        // Keep the player palette, but obtain window services from the current host.
+        final Context host = AnchoredPlaybackDialog.host(anchor);
+        final ContextThemeWrapper context = new ContextThemeWrapper(
+                host == null ? base : host, 0);
         context.getTheme().setTo(base.getTheme());
         // Display contexts and legacy service/view contexts can lack AppCompat attributes.
         // Fill missing attributes from a complete Material theme without replacing the palette.
