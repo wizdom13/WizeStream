@@ -557,6 +557,9 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
                 if (remaining == null) {
                     throw interrupted;
                 }
+                Log.w(TAG, "Resuming interrupted YouTube transfer after "
+                        + interrupted.getClass().getSimpleName() + ", bytesRead=" + bytesRead
+                        + ", remaining=" + remaining.length);
                 close();
                 openRange(remaining);
                 return readInternal(buffer, offset, length);

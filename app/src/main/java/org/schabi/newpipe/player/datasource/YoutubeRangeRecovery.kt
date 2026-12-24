@@ -5,6 +5,7 @@ import androidx.media3.datasource.DataSpec
 import java.io.EOFException
 import java.io.IOException
 import java.net.ProtocolException
+import java.net.SocketTimeoutException
 
 /** One immediate continuation of a truncated, explicitly sized YouTube media response. */
 internal class YoutubeRangeRecovery {
@@ -36,7 +37,15 @@ internal class YoutubeRangeRecovery {
 
     fun resume(spec: DataSpec, read: Long, error: IOException): DataSpec? {
         if (resumed || read !in 1 until expected || Thread.currentThread().isInterrupted) return null
-        if (error !is EOFException && !(error is ProtocolException && error.message == "unexpected end of stream")) return null
+        // SocketTimeoutException inherits InterruptedIOException. A cancelled read or a
+        // read with ambiguous progress must always go back to Media3.
+        val recoverable = when (error) {
+            is EOFException -> true
+            is SocketTimeoutException -> error.bytesTransferred == 0
+            is ProtocolException -> error.message == "unexpected end of stream"
+            else -> false
+        }
+        if (!recoverable) return null
         resumed = true
         return spec.subrange(read)
     }

@@ -34,6 +34,20 @@ class YoutubeRangeRecoveryTest {
     }
 
     @Test
+    fun partialReadTimeoutCanResumeOnceButCancellationAndUncertainOffsetsCannot() {
+        val recovery = YoutubeRangeRecovery()
+        recovery.expect(spec, 500, "500", 0, false)
+        val timeout = java.net.SocketTimeoutException("read timed out")
+        assertNull(recovery.resume(spec, 0, timeout))
+        assertNull(recovery.resume(spec, 200, java.io.InterruptedIOException()))
+        assertNull(recovery.resume(spec, 200, java.net.SocketTimeoutException().apply { bytesTransferred = 8 }))
+        val remaining = requireNotNull(recovery.resume(spec, 200, timeout))
+        assertEquals(1200L, remaining.position)
+        assertEquals(300L, remaining.length)
+        assertNull(recovery.resume(remaining, 50, timeout))
+    }
+
+    @Test
     fun leavesUnconfirmedRangesAndUnrelatedFailuresAlone() {
         val recovery = YoutubeRangeRecovery()
         recovery.expect(spec, 500, "300", 0, false)

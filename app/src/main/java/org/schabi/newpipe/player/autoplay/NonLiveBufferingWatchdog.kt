@@ -16,7 +16,8 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem
 /** A stalled regular stream gets at most one source rebuild per selected item. */
 internal class NonLiveBufferingWatchdog(
     private val player: Player,
-    private val autoplaySession: AutoplaySession?
+    private val autoplaySession: AutoplaySession?,
+    private val beforeReload: (ExoPlayer, PlayQueueItem) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
@@ -57,6 +58,7 @@ internal class NonLiveBufferingWatchdog(
                 if (attemptedQueue !== queue || attemptedItem !== item) {
                     attemptedQueue = queue
                     attemptedItem = item
+                    beforeReload(engine, item)
                     player.setRecovery()
                     player.reloadPlayQueueManager()
                 } else if (!autoplaySession.handleStalledItem(queue, item)) {

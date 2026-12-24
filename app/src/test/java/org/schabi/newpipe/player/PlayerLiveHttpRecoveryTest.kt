@@ -45,6 +45,40 @@ import org.schabi.newpipe.util.InfoCache
 @LooperMode(LooperMode.Mode.PAUSED)
 class PlayerLiveHttpRecoveryTest {
     @Test
+    fun repeatedVodRejectionsAtOneMinuteRefreshOnlyOnceAndPreservePosition() = forVideoPlayers { fixture ->
+        val cache = mock(InfoCache::class.java)
+        mockStatic(InfoCache::class.java).use { cacheClass ->
+            cacheClass.`when`<InfoCache> { InfoCache.getInstance() }.thenReturn(cache)
+            fixture.rejectVideoSegment()
+            shadowOf(Looper.getMainLooper()).idle()
+            fixture.rejectVideoSegment()
+            shadowOf(Looper.getMainLooper()).idle()
+            verify(cache, times(1)).removeInfo(fixture.item.serviceId, fixture.item.url, InfoCache.Type.STREAM)
+            verify(fixture.player, times(1)).setRecovery()
+            verify(fixture.player, times(1)).reloadPlayQueueManager()
+            verify(fixture.queue, never()).unsetRecovery(0)
+        }
+    }
+
+    @Test
+    fun recoveredOrObsoleteVideoLoadsDoNotRebuild() {
+        for (cancel in listOf<(Fixture) -> Unit>(
+            { it.controller.onLiveMediaSegmentLoaded(it.engine, C.TRACK_TYPE_VIDEO, 60_000) },
+            { it.controller.onPlayWhenReadyChanged(false) },
+            { it.controller.onPositionDiscontinuity(true) },
+            { `when`(it.queue.item).thenReturn(mock(PlayQueueItem::class.java)) },
+            { `when`(it.player.isPlaybackBlockedByVpn()).thenReturn(true) }
+        )) {
+            val fixture = Fixture()
+            fixture.rejectVideoSegment()
+            cancel(fixture)
+            shadowOf(Looper.getMainLooper()).idle()
+            verify(fixture.player, never()).reloadPlayQueueManager()
+            fixture.controller.resetRecovery()
+        }
+    }
+
+    @Test
     fun repeatedLiveAudioSegment403RefreshesUrlsBeforeBufferDrains() {
         val fixture = Fixture()
         fixture.state(Media3Player.STATE_READY)
@@ -811,6 +845,19 @@ class PlayerLiveHttpRecoveryTest {
                 hlsPreferred = true
                 null
             }.`when`(resolver).preferHlsForLiveStream(info.url)
+        }
+
+        fun rejectVideoSegment() {
+            info.streamType = StreamType.VIDEO_STREAM
+            info.dashMpdUrl = ""
+            info.hlsUrl = ""
+            `when`(engine.currentPosition).thenReturn(59_000L)
+            `when`(engine.totalBufferedDuration).thenReturn(1_000L)
+            `when`(engine.playbackState).thenReturn(Media3Player.STATE_READY)
+            repeat(3) {
+                if (it > 0) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+                controller.onLiveMediaSegmentRejected(engine, C.TRACK_TYPE_VIDEO, 60_000)
+            }
         }
 
         fun key(): String = "${item.serviceId}:${item.url}"
