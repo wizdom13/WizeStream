@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.schabi.newpipe.settings.notifications
 
+import android.app.Activity
 import android.app.Application
+import android.content.DialogInterface
+import android.os.Looper
 import android.view.View
+import android.widget.TextView
 import androidx.room.Room
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
+import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.database.subscription.NotificationMode
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
@@ -21,6 +28,32 @@ import org.schabi.newpipe.fragments.list.channel.ChannelNotificationBell
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ChannelNotificationsTest {
     private val context: Application get() = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun bulkChangesRequireExplicitConsentForBothDirections() {
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        val activity = controller.get().apply { setTheme(R.style.LightTheme) }
+        controller.setup()
+        try {
+            for (mode in listOf(NotificationMode.DISABLED, NotificationMode.ENABLED)) {
+                var writes = 0
+                val cancel = confirmChannelModes(activity, mode, 123) { writes++ }
+                assertEquals(true, cancel.findViewById<TextView>(android.R.id.message)!!.text.contains("123"))
+                cancel.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertEquals(0, writes)
+                val confirm = confirmChannelModes(activity, mode, 1) { writes++ }
+                val button = confirm.getButton(DialogInterface.BUTTON_POSITIVE)
+                val label = if (mode == NotificationMode.ENABLED) R.string.channel_notification_bulk_enable else R.string.channel_notification_bulk_disable
+                assertEquals(activity.getString(label), button.text.toString())
+                button.performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertEquals(1, writes)
+            }
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
 
     @Test
     fun incompleteMetadataDoesNotHideTheRestOfTheList() {

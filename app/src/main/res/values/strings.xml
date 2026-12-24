@@ -1135,7 +1135,7 @@
     </string-array>
     <!-- Notifications settings -->
     <string name="enable_streams_notifications_title">New streams notifications</string>
-    <string name="enable_streams_notifications_summary">Notify about new streams from subscriptions</string>
+    <string name="enable_streams_notifications_summary">Notify about new streams from subscriptions. Turn off to pause alerts for all profiles without changing channel settings.</string>
     <string name="streams_notifications_thumbnails_title">Show video thumbnails in notifications</string>
     <string name="streams_notifications_thumbnails_summary">Include thumbnail previews in new-stream notifications when image loading is enabled</string>
     <string name="edit_notification_filter">Edit notification filter</string>

@@ -7,4 +7,8 @@
         android:icon="@drawable/ic_checklist"
         android:title="@string/toggle_all"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_pause_channel_notifications"
+        android:title="@string/pause_channel_notifications"
+        app:showAsAction="never" />
 </menu>

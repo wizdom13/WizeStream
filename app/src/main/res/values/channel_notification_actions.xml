@@ -4,4 +4,15 @@
     <string name="selected_channel_notification_count">Notifications for selected channels (%1$d)</string>
     <string name="channel_notification_state">Channel notifications, %1$s</string>
     <string name="channel_notification_load_error">Could not load subscriptions. Tap to retry.</string>
+    <string name="channel_notification_bulk_enable">Enable all uploads</string>
+    <string name="channel_notification_bulk_disable">Disable all</string>
+    <string name="channel_notification_bulk_title">Change notifications for all channels?</string>
+    <plurals name="channel_notification_bulk_message">
+        <item quantity="one">Change %1$d channel to “%2$s” in this profile? This replaces its notification mode. Saved keywords are kept. To stop alerts temporarily, use Pause channel notifications instead.</item>
+        <item quantity="other">Change %1$d channels to “%2$s” in this profile? This replaces their individual notification modes, including keyword matching. Saved keywords are kept. To stop alerts temporarily, use Pause channel notifications instead.</item>
+    </plurals>
+    <string name="pause_channel_notifications">Pause channel notifications</string>
+    <string name="resume_channel_notifications">Resume channel notifications</string>
+    <string name="channel_notifications_paused">Channel notifications paused for all profiles. Your channel settings are saved.</string>
+    <string name="channel_notifications_resumed">Channel notifications resumed</string>
 </resources>
