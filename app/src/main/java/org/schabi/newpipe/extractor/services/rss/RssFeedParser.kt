@@ -16,7 +16,19 @@ object RssFeedParser {
     fun parse(input: InputStream, feedUrl: String, responseUrl: String = feedUrl): RssFeed {
         val identity = RssLinks.normalizeFeedUrl(feedUrl)
         val base = RssLinks.normalizeFeedUrl(responseUrl)
-        val root = RssXml.read(input, RssLimits.DOCUMENT_BYTES, base)
+        val episodes = linkedMapOf<String, RssEpisode>()
+        val inheritExplicit = mutableSetOf<String>()
+        val root = RssXml.read(input, RssLimits.DOCUMENT_BYTES, base) { entry ->
+            val rating = explicit(entry)
+            val episode = episode(entry, rating == true) ?: return@read
+            // Repeated GUIDs retain the first episode, its rating and its position.
+            if (episodes.putIfAbsent(episode.id, episode) == null && rating == null) {
+                inheritExplicit.add(episode.id)
+            }
+            if (episodes.size > RssLimits.EPISODES) {
+                throw ParsingException("Podcast feed contains more than ${RssLimits.EPISODES} unique playable episodes")
+            }
+        }
         val atom = root.name == "feed" && root.namespace == RssXml.ATOM
         val channel = when {
             atom -> root
@@ -37,42 +49,46 @@ object RssFeedParser {
             websiteUrl = if (atom) alternate(channel) else channel.child("link")?.let { it.url(it.value(RssLimits.URL_LENGTH + 1)) },
             author = author(channel, atom)
         )
-        val entries = channel.children.filter { it.name == (if (atom) "entry" else "item") && it.namespace == namespace }
-        val explicitFeed = explicit(channel)
-        val episodes = linkedMapOf<String, RssEpisode>()
-        entries.forEach { entry ->
-            val enclosures = enclosures(entry, atom)
-            if (enclosures.isNotEmpty()) {
-                val rawId = entry.child(if (atom) "id" else "guid", namespace)?.value(RssLimits.ID_LENGTH + 1).orEmpty()
-                if (rawId.length > RssLimits.ID_LENGTH) throw ParsingException("Podcast episode ID is too long")
-                // GUIDs and Atom IDs are opaque. Do not resolve or normalize them as URLs.
-                val id = rawId.ifBlank { enclosures.first().url }
-                val published = entry.child(if (atom) "published" else "pubDate", namespace)?.value(256)
-                    ?: if (atom) entry.child("updated", namespace)?.value(256) else entry.child("date", RssXml.DC)?.value(256)
-                val episode = RssEpisode(
-                    id = id,
-                    title = titleText(entry.child("title", namespace), atom).ifBlank { title },
-                    description = if (atom) {
-                        atomContent(entry.child("content", namespace)).ifBlank { atomContent(entry.child("summary", namespace)) }
-                    } else {
-                        description(entry)
-                    },
-                    linkUrl = if (atom) alternate(entry) else entry.child("link")?.let { it.url(it.value(RssLimits.URL_LENGTH + 1)) },
-                    imageUrl = image(entry, atom),
-                    author = author(entry, atom),
-                    publishedAt = date(published),
-                    durationSeconds = duration(itunes(entry, "duration")?.value(128)),
-                    enclosures = enclosures,
-                    explicit = explicit(entry) ?: explicitFeed ?: false
-                )
-                // Repeated GUIDs are one episode; retain the publisher's first position.
-                episodes.putIfAbsent(id, episode)
-                if (episodes.size > RssLimits.EPISODES) {
-                    throw ParsingException("Podcast feed contains more than ${RssLimits.EPISODES} unique playable episodes")
-                }
+        // Channel metadata may follow the last item. Apply defaults only after a complete parse.
+        val explicitFeed = explicit(channel) == true
+        val resolved = episodes.values.map { episode ->
+            val inherit = explicitFeed && episode.id in inheritExplicit
+            if (episode.title.isNotBlank() && !inherit) {
+                episode
+            } else {
+                episode.copy(title = episode.title.ifBlank { title }, explicit = episode.explicit || inherit)
             }
         }
-        return RssFeed(metadata, episodes.values.toList())
+        return RssFeed(metadata, resolved)
+    }
+
+    private fun episode(entry: RssXml.Node, isExplicit: Boolean): RssEpisode? {
+        val atom = entry.namespace == RssXml.ATOM
+        val namespace = entry.namespace
+        val enclosures = enclosures(entry, atom)
+        if (enclosures.isEmpty()) return null
+        val rawId = entry.child(if (atom) "id" else "guid", namespace)?.value(RssLimits.ID_LENGTH + 1).orEmpty()
+        if (rawId.length > RssLimits.ID_LENGTH) throw ParsingException("Podcast episode ID is too long")
+        // GUIDs and Atom IDs are opaque. Do not resolve or normalize them as URLs.
+        val id = rawId.ifBlank { enclosures.first().url }
+        val published = entry.child(if (atom) "published" else "pubDate", namespace)?.value(256)
+            ?: if (atom) entry.child("updated", namespace)?.value(256) else entry.child("date", RssXml.DC)?.value(256)
+        return RssEpisode(
+            id = id,
+            title = titleText(entry.child("title", namespace), atom),
+            description = if (atom) {
+                atomContent(entry.child("content", namespace)).ifBlank { atomContent(entry.child("summary", namespace)) }
+            } else {
+                description(entry)
+            },
+            linkUrl = if (atom) alternate(entry) else entry.child("link")?.let { it.url(it.value(RssLimits.URL_LENGTH + 1)) },
+            imageUrl = image(entry, atom),
+            author = author(entry, atom),
+            publishedAt = date(published),
+            durationSeconds = duration(itunes(entry, "duration")?.value(128)),
+            enclosures = enclosures,
+            explicit = isExplicit
+        )
     }
 
     private fun description(node: RssXml.Node): String = node.child("encoded", RssXml.CONTENT)?.value()?.takeIf { it.isNotEmpty() }

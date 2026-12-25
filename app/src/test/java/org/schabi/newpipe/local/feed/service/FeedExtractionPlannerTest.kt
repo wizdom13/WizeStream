@@ -12,6 +12,15 @@ import org.junit.Test
 class FeedExtractionPlannerTest {
 
     @Test
+    fun podcastConcurrencyLeavesRoomForThePlayerAndOtherSubscriptions() {
+        val mib = 1024L * 1024
+        assertEquals(1, FeedExtractionPlanner.podcastParallelism(128 * mib))
+        assertEquals(1, FeedExtractionPlanner.podcastParallelism(384 * mib - 1))
+        assertEquals(2, FeedExtractionPlanner.podcastParallelism(384 * mib))
+        assertEquals(2, FeedExtractionPlanner.podcastParallelism(1024 * mib))
+    }
+
+    @Test
     fun `dedicated feeds use more workers than full channel extraction`() {
         assertEquals(5, FeedExtractionPlanner.DEDICATED_FEED_PARALLELISM)
         assertEquals(3, FeedExtractionPlanner.FULL_CHANNEL_PARALLELISM)

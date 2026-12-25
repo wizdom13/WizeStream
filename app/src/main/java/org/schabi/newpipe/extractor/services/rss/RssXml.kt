@@ -65,8 +65,8 @@ internal object RssXml {
             ?: value?.let { runCatching { RssLinks.normalizeHttpUrl(it) }.getOrNull() }
     }
 
-    fun read(input: InputStream, maxBytes: Int, baseUrl: String? = null): Node {
-        val handler = Handler(baseUrl)
+    fun read(input: InputStream, maxBytes: Int, baseUrl: String? = null, onEntry: ((Node) -> Unit)? = null): Node {
+        val handler = Handler(baseUrl, onEntry)
         try {
             val factory = SAXParserFactory.newInstance().apply { isNamespaceAware = true }
             val reader = factory.newSAXParser().xmlReader
@@ -85,10 +85,23 @@ internal object RssXml {
         }
     }
 
-    private class Handler(private val initialBase: String?) : DefaultHandler2() {
+    private class Handler(private val initialBase: String?, private val onEntry: ((Node) -> Unit)?) : DefaultHandler2() {
         var root: Node? = null
         private val stack = ArrayDeque<Node>()
         private var nodes = 0
+        private var channel: Node? = null
+        private var entry: Node? = null
+
+        // Mirror the parser's direct-child rules. OPML has no callback and keeps its tree.
+        private fun isFeedEntry(node: Node): Boolean {
+            val document = root ?: return false
+            if (document.name == "feed" && document.namespace == ATOM) {
+                return stack.size == 1 && node.name == "entry" && node.namespace == ATOM
+            }
+            if (document.name != "rss" || document.namespace.isNotEmpty() || node.namespace.isNotEmpty()) return false
+            if (stack.size == 1 && node.name == "channel" && channel == null) channel = node
+            return stack.last() === channel && node.name == "item"
+        }
 
         override fun startDTD(name: String?, publicId: String?, systemId: String?) {
             throw SAXException("DTD declarations are not supported")
@@ -122,6 +135,9 @@ internal object RssXml {
             if (stack.isEmpty()) {
                 if (root != null) throw SAXException("Multiple XML roots")
                 root = node
+            } else if (onEntry != null && isFeedEntry(node)) {
+                // Do not retain a completed entry in either parent.children or parent.content.
+                entry = node
             } else {
                 stack.last().addChild(node)
             }
@@ -133,7 +149,11 @@ internal object RssXml {
         }
 
         override fun endElement(uri: String?, localName: String?, qName: String?) {
-            stack.removeLast()
+            val completed = stack.removeLast()
+            if (completed === entry) {
+                entry = null
+                onEntry?.invoke(completed)
+            }
         }
     }
 

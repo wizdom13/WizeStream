@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.extractor.services.rss
 
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -118,8 +121,61 @@ class RssFeedParserTest {
     }
 
     @Test
-    fun byteDepthNodeAndVariantLimitsFailInsteadOfReturningPartialFeeds() {
-        assertThrows(ParsingException::class.java) { parse(rss("<!--${"x".repeat(RssLimits.DOCUMENT_BYTES)}-->")) }
+    fun compressedFeedsUseDecodedSizeAndRejectOneByteOverWithoutReturningPartialResults() {
+        val prefix = "<rss><channel><title>Show</title><item><enclosure url='one.mp3'/></item>"
+        val suffix = "</channel></rss>"
+        fun compressed(size: Int): GZIPInputStream {
+            val bytes = ByteArrayOutputStream()
+            GZIPOutputStream(bytes).use { out ->
+                out.write(prefix.toByteArray())
+                val block = ByteArray(8192) { 32 }
+                val padding = size - prefix.length - suffix.length
+                repeat(padding / block.size) { out.write(block) }
+                out.write(block, 0, padding % block.size)
+                out.write(suffix.toByteArray())
+            }
+            return GZIPInputStream(bytes.toByteArray().inputStream())
+        }
+        val limit = 20 * 1024 * 1024
+        compressed(limit).use { assertEquals(1, RssFeedParser.parse(it, feedUrl).episodes.size) }
+        compressed(limit + 1).use {
+            val error = assertThrows(ParsingException::class.java) { RssFeedParser.parse(it, feedUrl) }
+            assertTrue(error.message.orEmpty().contains(limit.toString()))
+        }
+    }
+
+    @Test
+    fun lateMetadataAndFirstOccurrenceWinEvenWhenItemsAreStreamed() {
+        val xml = """
+            <rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+                <item><guid>a</guid><enclosure url="first.mp3"/></item>
+                <item><guid>a</guid><itunes:explicit>no</itunes:explicit><enclosure url="duplicate.mp3"/></item>
+                <item><guid>b</guid><itunes:explicit>no</itunes:explicit><enclosure url="clean.mp3"/></item>
+                <other><item><enclosure url="nested.mp3"/></item></other>
+                <title>Late title</title><itunes:explicit>yes</itunes:explicit>
+            </channel><channel><item><enclosure url="second.mp3"/></item></channel></rss>
+        """.trimIndent()
+        val entries = parse(xml).episodes
+        assertEquals(listOf("a", "b"), entries.map { it.id })
+        assertEquals(listOf(true, false), entries.map { it.explicit })
+        assertEquals("Late title", entries.first().title)
+        assertEquals("https://feeds.example.org/first.mp3", entries.first().enclosures.single().url)
+        val atom = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><link rel="enclosure" href="one.mp3"/></entry><title>Late Atom</title></feed>"""
+        assertEquals("Late Atom", parse(atom).episodes.single().title)
+    }
+
+    @Test
+    fun completedEntriesAreNotRetainedByTheChannel() {
+        val entries = mutableListOf<String>()
+        val xml = rss("<item><title>One</title></item><item><title>Two</title></item>")
+        val root = RssXml.read(xml.byteInputStream(), RssLimits.DOCUMENT_BYTES) { entries.add(it.child("title")!!.value()) }
+        assertEquals(listOf("One", "Two"), entries)
+        assertEquals("Show", root.value())
+        assertEquals(listOf("title"), root.child("channel")!!.children.map { it.name })
+    }
+
+    @Test
+    fun depthNodeAndVariantLimitsFailInsteadOfReturningPartialFeeds() {
         assertThrows(ParsingException::class.java) { parse(rss("<x>".repeat(65) + "</x>".repeat(65))) }
         assertThrows(ParsingException::class.java) { parse(rss("<item/>".repeat(50001))) }
         val variants = (0..RssLimits.ENCLOSURES).joinToString("") { "<enclosure url='$it.mp3' type='audio/mpeg'/>" }

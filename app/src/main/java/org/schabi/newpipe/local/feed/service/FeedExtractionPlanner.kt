@@ -12,6 +12,9 @@ internal object FeedExtractionPlanner {
     const val MAX_FEED_CONTINUATION_PAGES_PER_TAB = 8
     const val EXTENDED_FEED_CONTINUATION_PAGES_PER_TAB = 24
 
+    // Two 20 MiB feeds with long descriptions can occupy over 100 MiB on Android 6.
+    fun podcastParallelism(maxHeapBytes: Long): Int = if (maxHeapBytes >= 384L * 1024 * 1024) 2 else 1
+
     /** Extended history is a deliberate opt-in to avoid extra YouTube requests by default. */
     fun continuationLimit(extendedHistory: Boolean): Int = if (extendedHistory) {
         EXTENDED_FEED_CONTINUATION_PAGES_PER_TAB

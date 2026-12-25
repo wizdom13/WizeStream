@@ -191,7 +191,10 @@ class FeedLoadManager @JvmOverloads constructor(
             .observeOn(Schedulers.io())
             // Randomize user subscription ordering to attempt to resist fingerprinting
             .flatMap { subscriptions ->
-                val requests = subscriptions.shuffled().map { subscription ->
+                // A podcast extractor retains the parsed feed. Construct it inside its worker
+                // so the batch cannot hold every completed show's episode metadata.
+                val (podcasts, others) = subscriptions.shuffled().partition { it.serviceId == ServiceList.Podcasts.serviceId }
+                val requests = others.map { subscription ->
                     createFeedLoadRequest(subscription, useFeedExtractor)
                 }
                 val (dedicatedFeedRequests, fullExtractionRequests) = requests.partition {
@@ -200,10 +203,15 @@ class FeedLoadManager @JvmOverloads constructor(
 
                 Flowable.merge(
                     loadRequests(
+                        podcasts,
+                        FeedExtractionPlanner.podcastParallelism(Runtime.getRuntime().maxMemory()),
+                        defaultSharedPreferences
+                    ) { createFeedLoadRequest(it, useFeedExtractor) },
+                    loadRequests(
                         dedicatedFeedRequests,
                         FeedExtractionPlanner.DEDICATED_FEED_PARALLELISM,
                         defaultSharedPreferences
-                    ),
+                    ) { it },
                     loadFullExtractionRequests(
                         fullExtractionRequests,
                         defaultSharedPreferences
@@ -318,7 +326,7 @@ class FeedLoadManager @JvmOverloads constructor(
                     batch,
                     FeedExtractionPlanner.FULL_CHANNEL_PARALLELISM,
                     defaultSharedPreferences
-                )
+                ) { it }
 
                 if (index < batches.lastIndex) {
                     loadedBatch.concatWith(cancellableBatchDelay().toFlowable())
@@ -328,15 +336,16 @@ class FeedLoadManager @JvmOverloads constructor(
             }
     }
 
-    private fun loadRequests(
-        requests: List<FeedLoadRequest>,
+    private fun <T : Any> loadRequests(
+        requests: List<T>,
         parallelism: Int,
-        defaultSharedPreferences: SharedPreferences
+        defaultSharedPreferences: SharedPreferences,
+        prepare: (T) -> FeedLoadRequest
     ): Flowable<Notification<FeedUpdateInfo>> = Flowable.fromIterable(requests)
         .takeWhile { !cancelSignal.get() }
         .flatMapSingle(
             { request ->
-                Single.fromCallable { loadStreams(request, defaultSharedPreferences) }
+                Single.fromCallable { loadStreams(prepare(request), defaultSharedPreferences) }
                     .subscribeOn(Schedulers.io())
             },
             false,
