@@ -44,8 +44,8 @@ internal object RssFeedLoader {
         StreamInfoItem(serviceId, RssLinks.episodeUrl(feed.metadata.url, episode.id), episode.title, type(episode)).apply {
             uploaderName = feed.metadata.title
             uploaderUrl = RssLinks.channelUrl(feed.metadata.url)
-            uploaderAvatarUrl = feed.metadata.imageUrl
-            thumbnailUrl = episode.imageUrl ?: feed.metadata.imageUrl
+            uploaderAvatarUrl = BbcPodcastUrls.artwork(feed.metadata.imageUrl)
+            thumbnailUrl = BbcPodcastUrls.artwork(episode.imageUrl ?: feed.metadata.imageUrl)
             duration = episode.durationSeconds
             shortDescription = episode.description
             textualUploadDate = episode.publishedAt
@@ -74,7 +74,7 @@ internal object RssFeedLoader {
 
     fun type(episode: RssEpisode): StreamType = if (episode.enclosures.any(RssMedia::isVideo)) StreamType.VIDEO_STREAM else StreamType.AUDIO_STREAM
 
-    fun images(url: String?): List<Image> = url?.let { listOf(Image(it, -1, -1, Image.ResolutionLevel.UNKNOWN)) }.orEmpty()
+    fun images(url: String?): List<Image> = BbcPodcastUrls.artwork(url)?.let { listOf(Image(it, -1, -1, Image.ResolutionLevel.UNKNOWN)) }.orEmpty()
 
     fun remember(store: RssEpisodeStore, feed: RssFeed) {
         RssEpisodeStorage.optional { store.save(feed) }
@@ -211,12 +211,12 @@ internal class RssStreamExtractor(service: StreamingService, handler: LinkHandle
     override fun getUploadDate(): DateWrapper? = snapshot.episode.publishedAt?.let { DateWrapper(OffsetDateTime.parse(it)) }
 
     override fun getAudioStreams(): List<AudioStream> = snapshot.episode.enclosures.filterNot(RssMedia::isVideo).mapIndexed { index, enclosure ->
-        AudioStream.Builder().setId("enclosure-audio-$index").setContent(enclosure.url, true)
+        AudioStream.Builder().setId("enclosure-audio-$index").setContent(BbcPodcastUrls.media(enclosure.url), true)
             .setMediaFormat(RssMedia.format(enclosure)).setAverageBitrate(AudioStream.UNKNOWN_BITRATE).build()
     }
 
     override fun getVideoStreams(): List<VideoStream> = snapshot.episode.enclosures.filter(RssMedia::isVideo).mapIndexed { index, enclosure ->
-        VideoStream.Builder().setId("enclosure-video-$index").setContent(enclosure.url, true)
+        VideoStream.Builder().setId("enclosure-video-$index").setContent(BbcPodcastUrls.media(enclosure.url), true)
             .setMediaFormat(RssMedia.format(enclosure)).setIsVideoOnly(false).setResolution(VideoStream.RESOLUTION_UNKNOWN).build()
     }
 

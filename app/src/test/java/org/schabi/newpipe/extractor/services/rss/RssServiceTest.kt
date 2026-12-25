@@ -128,6 +128,27 @@ class RssServiceTest {
     }
 
     @Test
+    fun bbcPodcastUsesHttpsForLiveAndSavedEnclosuresWithoutChangingTheEpisodeId() {
+        val original = "http://open.live.bbc.co.uk/podcast.mp3"
+        val show = "http://ichef.bbci.co.uk/show.jpg"
+        val image = "http://ichef.bbci.co.uk/episode.jpg"
+        response = Fixture(
+            feed(original).replace("https://images.example.org/show.jpg", show)
+                .replace("<guid isPermaLink=\"false\">audio-guid</guid>", "<itunes:image href=\"$image\"/>")
+        )
+        val listing = FeedInfo.getInfo(service, channelUrl).relatedItems.first() as StreamInfoItem
+        assertEquals(RssLinks.episodeUrl(feedUrl, original), listing.url)
+        assertEquals(image.replaceFirst("http:", "https:"), listing.thumbnailUrl)
+        repeat(2) {
+            val episode = info(original)
+            assertEquals(original.replaceFirst("http:", "https:"), episode.audioStreams.single().content)
+            assertEquals(image.replaceFirst("http:", "https:"), episode.thumbnails.single().url)
+            assertEquals(show.replaceFirst("http:", "https:"), episode.uploaderAvatars.single().url)
+            response = Fixture("unavailable", status = 503)
+        }
+    }
+
+    @Test
     fun audioEpisodeKeepsShowArtworkAvailableForAPlaybackFallback() {
         response = Fixture(feed().replace("<title>Audio episode</title>", "<title>Audio episode</title><itunes:image href=\"https://images.example.org/episode.jpg\"/>"))
         val episode = info("audio-guid")

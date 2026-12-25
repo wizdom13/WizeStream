@@ -8,6 +8,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.schabi.newpipe.extractor.services.rss.BbcPodcastUrls;
 import org.schabi.newpipe.extractor.services.youtube.invidious.InvidiousBackend;
 import org.schabi.newpipe.network.AppProxySelector;
 
@@ -253,12 +254,20 @@ public class DownloadMission extends Mission {
                 DownloadRequestHeaders.at(this, current));
     }
 
+    private static boolean isBbcMedia(final URL url) {
+        return "https".equalsIgnoreCase(url.getProtocol())
+                && (url.getPort() == -1 || url.getPort() == 443)
+                && BbcPodcastUrls.isMediaHost(url.getHost());
+    }
+
     private HttpURLConnection openConnection(String url, boolean headRequest, long rangeStart,
                                              long rangeEnd, String validateCondition,
                                              java.util.Map<String, String> requestHeaders) throws IOException {
-        final URL source = new URL(url);
+        final URL source = new URL(BbcPodcastUrls.media(url));
         URL target = source;
-        final boolean manualRedirects = InvidiousBackend.isEnabled() || !requestHeaders.isEmpty();
+        final boolean bbc = isBbcMedia(source);
+        final boolean manualRedirects = bbc || InvidiousBackend.isEnabled()
+                || !requestHeaders.isEmpty();
         final boolean invidiousDownload = InvidiousBackend.isEnabled() && this.source != null
                 && InvidiousBackend.isYoutubeHost(java.net.URI.create(this.source).getHost());
         for (int redirects = 0; redirects <= 20; redirects++) {
@@ -313,7 +322,11 @@ public class DownloadMission extends Mission {
                 return conn;
             }
             conn.disconnect();
-            final URL redirected = new URL(target, location);
+            final URL redirected = new URL(target, bbc && isBbcMedia(target)
+                    ? BbcPodcastUrls.media(location) : location);
+            if (bbc && !"https".equalsIgnoreCase(redirected.getProtocol())) {
+                throw new IOException("Insecure BBC podcast redirect");
+            }
             if (!"https".equalsIgnoreCase(redirected.getProtocol())
                     && !"http".equalsIgnoreCase(redirected.getProtocol())) {
                 throw new IOException("Unsupported download redirect protocol");
