@@ -26,7 +26,7 @@ internal class PlayerTransportController(
             return
         }
 
-        if (!player.isMuted) {
+        if (!player.outputMuted) {
             audioReactor.requestAudioFocus()
         }
 

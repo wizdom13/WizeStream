@@ -253,6 +253,7 @@ internal class PlayerLifecycleController(
                 }
             )
         }
+        player.applyPlayerVolume()
         exoPlayer.playWhenReady = playOnReady
         exoPlayer.setSeekParameters(PlayerHelper.getSeekParameters(context))
         exoPlayer.setWakeMode(C.WAKE_MODE_NETWORK)

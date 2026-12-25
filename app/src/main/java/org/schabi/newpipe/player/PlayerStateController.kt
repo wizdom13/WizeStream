@@ -160,7 +160,7 @@ internal class PlayerStateController(
             Log.d(Player.TAG, "onPrepared() called with: playWhenReady = [$playWhenReady]")
         }
         player.UIs().call(PlayerUi::onPrepared)
-        if (playWhenReady && !player.isMuted) {
+        if (playWhenReady && !player.outputMuted) {
             player.audioReactor?.requestAudioFocus()
         }
     }

@@ -343,6 +343,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setSupportActionBar(toolbarLayoutBinding.toolbar);
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this);
         try {
             setupDrawer();
         } catch (final Exception e) {

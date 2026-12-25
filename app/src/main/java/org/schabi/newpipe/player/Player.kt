@@ -548,6 +548,9 @@ class Player(
     val isMuted: Boolean
         get() = audioController.isMuted
 
+    internal val outputMuted: Boolean
+        get() = audioController.outputMuted
+
     val hasChannelMuteIdentity: Boolean
         get() = audioController.hasChannelMuteIdentity
 
@@ -616,7 +619,7 @@ class Player(
         val exoPlayer = media3Player ?: return
         val equalizerHeadroom = audioController.equalizerHeadroomMultiplier
         exoPlayer.volume = audioController.volume.effectiveVolume(
-            audioController.isMuted,
+            outputMuted,
             sleepTimerController.volumeMultiplier,
             equalizerHeadroom
         )

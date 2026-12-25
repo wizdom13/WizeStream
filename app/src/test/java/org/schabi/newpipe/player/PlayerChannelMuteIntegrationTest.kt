@@ -173,6 +173,46 @@ class PlayerChannelMuteIntegrationTest {
         assertTrue(fixture.audio.hasChannelMuteIdentity)
     }
 
+    @Test
+    fun appMuteUpdatesActivePlaybackWithoutChangingTheChannelOrRetainingFocus() {
+        val fixture = Fixture()
+        fixture.audio.attachAudioSession(12)
+        fixture.audio.beginItem(queueItem("video-a", "channel-a"))
+        clearInvocations(fixture.focus)
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        assertTrue(fixture.appliedVolumes.last())
+        assertFalse(fixture.audio.isMuted)
+        verify(fixture.focus).abandonAudioFocus()
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        assertFalse(fixture.appliedVolumes.last())
+        verify(fixture.focus).requestAudioFocus()
+        fixture.audio.releaseAudioSession()
+        fixture.appliedVolumes.clear()
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        assertTrue(fixture.appliedVolumes.isEmpty())
+    }
+
+    @Test
+    fun appMuteSurvivesItemChangesAndRespectsSavedChannelMuteAndPause() {
+        saveMute("channel-b")
+        val fixture = Fixture()
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        fixture.audio.attachAudioSession(12)
+        fixture.audio.beginItem(queueItem("video-a", "channel-a"))
+        assertTrue(fixture.audio.outputMuted)
+        fixture.audio.beginItem(queueItem("video-b", "channel-b"))
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        assertTrue(fixture.audio.isMuted)
+        assertTrue(fixture.appliedVolumes.last())
+        fixture.playWhenReady = false
+        fixture.audio.beginItem(queueItem("video-c", "channel-c"))
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        AppPlaybackMute.toggle(fixture.player.prefs)
+        assertFalse(fixture.appliedVolumes.last())
+        verify(fixture.focus, never()).requestAudioFocus()
+        fixture.audio.releaseAudioSession()
+    }
+
     private fun saveMute(channel: String) = ChannelPlaybackMuteController(context) {}.apply {
         select(0, "saved-video", channel)
         toggle()
@@ -199,7 +239,7 @@ class PlayerChannelMuteIntegrationTest {
             `when`(player.UIs()).thenReturn(PlayerUiList(ui))
             audio = PlayerAudioController(player)
             doAnswer {
-                appliedVolumes += audio.isMuted
+                appliedVolumes += audio.outputMuted
                 null
             }.`when`(player).applyPlayerVolume()
         }

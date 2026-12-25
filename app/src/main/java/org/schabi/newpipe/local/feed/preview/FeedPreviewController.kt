@@ -21,6 +21,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.AppPlaybackMute
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 
@@ -39,8 +40,10 @@ class FeedPreviewController(
         val durationVisibility: Int? = durationBadge?.visibility
         var request: Disposable? = null
         var engine: ExoPlayer? = null
+        var muted = true
     }
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AppPlaybackMute.KEY || key == null) session?.let(::applyVolume)
         if (key == list.context.getString(R.string.feed_preview_key)) {
             stop()
             list.adapter?.notifyDataSetChanged()
@@ -80,6 +83,14 @@ class FeedPreviewController(
 
     private fun enabled() = preferences.getBoolean(list.context.getString(R.string.feed_preview_key), false)
 
+    private fun applyVolume(current: Session) {
+        current.engine?.volume = if (AppPlaybackMute.outputMuted(preferences, current.muted)) 0f else 1f
+        current.overlay.findViewById<Button>(R.id.feed_preview_mute).apply {
+            isEnabled = !AppPlaybackMute.enabled(preferences)
+            setText(if (!isEnabled || current.muted) R.string.feed_preview_unmute else R.string.feed_preview_mute)
+        }
+    }
+
     private fun start(row: View, container: FrameLayout, button: View, stream: StreamEntity) {
         stop()
         if (disposed || !enabled() || !row.isAttachedToWindow) return
@@ -112,12 +123,11 @@ class FeedPreviewController(
             val queue = takeQueue(stream)
             open(stream, queue)
         }
-        overlay.findViewById<Button>(R.id.feed_preview_mute).setOnClickListener { view ->
-            current.engine?.let { engine ->
-                engine.volume = if (engine.volume == 0f) 1f else 0f
-                (view as Button).setText(if (engine.volume == 0f) R.string.feed_preview_unmute else R.string.feed_preview_mute)
-            }
+        overlay.findViewById<Button>(R.id.feed_preview_mute).setOnClickListener {
+            current.muted = !current.muted
+            applyVolume(current)
         }
+        applyVolume(current)
         list.post(tick)
         current.request = Single.defer { load(stream) }.subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe({ source ->
             if (session !== current) return@subscribe
@@ -128,7 +138,7 @@ class FeedPreviewController(
             try {
                 val engine = ExoPlayer.Builder(list.context.applicationContext).setUsePlatformDiagnostics(false).build()
                 current.engine = engine
-                engine.volume = 0f
+                applyVolume(current)
                 engine.addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         if (session === current) fail()

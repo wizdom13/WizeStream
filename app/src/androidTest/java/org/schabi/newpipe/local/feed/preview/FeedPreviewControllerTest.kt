@@ -31,6 +31,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.about.AboutActivity
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.player.AppPlaybackMute
 
 @RunWith(AndroidJUnit4::class)
 class FeedPreviewControllerTest {
@@ -120,7 +121,18 @@ class FeedPreviewControllerTest {
                     assertEquals(0f, player.volume, 0f)
                     row.findViewById<View>(R.id.feed_preview_mute).performClick()
                     assertEquals(1f, player.volume, 0f)
-                    row.findViewById<View>(R.id.feed_preview_mute).performClick()
+                    val localMute = row.findViewById<View>(R.id.feed_preview_mute)
+                    val prefs = PreferenceManager.getDefaultSharedPreferences(row.context)
+                    AppPlaybackMute.toggle(prefs)
+                    try {
+                        assertEquals(0f, player.volume, 0f)
+                        assertFalse(localMute.isEnabled)
+                    } finally {
+                        AppPlaybackMute.toggle(prefs)
+                    }
+                    assertTrue(localMute.isEnabled)
+                    assertEquals(1f, player.volume, 0f)
+                    localMute.performClick()
                     assertEquals(0f, player.volume, 0f)
                     player.seekTo(1500)
                     val queue = controller.takeQueue(stream)

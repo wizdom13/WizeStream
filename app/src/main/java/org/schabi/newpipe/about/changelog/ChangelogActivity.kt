@@ -50,6 +50,7 @@ class ChangelogActivity : AppCompatActivity() {
         setContentView(binding.root)
         EdgeToEdgeHelper.applySystemBarPadding(binding.root)
         setSupportActionBar(binding.changelogToolbar)
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         val currentOnly = intent.getBooleanExtra(CURRENT_ONLY, false)
         title = getString(if (currentOnly) R.string.changelog_current_title else R.string.changelog_title)

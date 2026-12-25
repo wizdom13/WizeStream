@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.settings
 
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.ui.PlayerView
+import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,6 +30,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.local.history.IncognitoMode
+import org.schabi.newpipe.player.AppPlaybackMute
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.plugin.PluginSandboxExtractorWire.MediaKind
 import org.schabi.newpipe.plugin.PluginSandboxExtractorWire.Operation
@@ -59,6 +62,15 @@ internal class IsolatedPluginBrowser private constructor(owner: PluginServiceSet
     }
     private val video = PlayerView(context).apply { visibility = View.GONE }
     private var player: ExoPlayer? = null
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    private val muteListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AppPlaybackMute.KEY || key == null) applyVolume()
+    }
+
+    private fun applyVolume() {
+        player?.volume = if (AppPlaybackMute.enabled(preferences)) 0f else 1f
+    }
+
     private var busy = false
     private lateinit var dialog: AlertDialog
 
@@ -118,6 +130,8 @@ internal class IsolatedPluginBrowser private constructor(owner: PluginServiceSet
         request({ select(it.streams.open(url)) }) { source ->
             val current = ExoPlayer.Builder(context).build()
             player = current
+            preferences.registerOnSharedPreferenceChangeListener(muteListener)
+            applyVolume()
             video.player = current
             video.visibility = View.VISIBLE
             current.addListener(
@@ -161,6 +175,7 @@ internal class IsolatedPluginBrowser private constructor(owner: PluginServiceSet
     private fun stopPlayback() {
         video.visibility = View.GONE
         video.player = null
+        preferences.unregisterOnSharedPreferenceChangeListener(muteListener)
         player?.release()
         player = null
     }

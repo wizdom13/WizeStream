@@ -61,7 +61,7 @@
         android:icon="@drawable/ic_volume_off"
         android:title="@string/mute"
         android:visible="true"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_autoplay_preview"

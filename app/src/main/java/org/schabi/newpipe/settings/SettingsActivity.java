@@ -122,6 +122,7 @@ public class SettingsActivity extends AppCompatActivity implements
         binding.settingsNavigationHolder.setVisibility(twoPane ? View.VISIBLE : View.GONE);
         EdgeToEdgeHelper.applySystemBarPadding(binding.getRoot());
         setSupportActionBar(binding.settingsToolbarLayout.toolbar);
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this);
         final ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);

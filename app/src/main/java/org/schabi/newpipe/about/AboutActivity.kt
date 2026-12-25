@@ -38,6 +38,7 @@ class AboutActivity : AppCompatActivity() {
         setContentView(aboutBinding.root)
         EdgeToEdgeHelper.applySystemBarPadding(aboutBinding.root)
         setSupportActionBar(aboutBinding.aboutToolbar)
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         // Create the adapter that will return a fragment for each of the three

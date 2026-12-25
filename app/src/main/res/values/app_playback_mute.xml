@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <item name="action_app_mute" type="id" />
+    <string name="mute_app">Mute WizeStream</string>
+    <string name="unmute_app">Unmute WizeStream</string>
+</resources>

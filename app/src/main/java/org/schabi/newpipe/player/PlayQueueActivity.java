@@ -134,6 +134,7 @@ public final class PlayQueueActivity extends AppCompatActivity
                 && savedInstanceState.getBoolean(STATE_VISUALIZER_VISIBLE, false);
 
         setSupportActionBar(queueControlBinding.toolbar);
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setTitle(R.string.title_activity_play_queue);
@@ -878,7 +879,12 @@ public final class PlayQueueActivity extends AppCompatActivity
 
             //Change the mute-button item in ActionBar
             //1) Text change:
-            item.setTitle(player.isMuted() ? R.string.unmute : R.string.mute);
+            if (player.getHasChannelMuteIdentity()) {
+                item.setTitle(player.isMuted() ? R.string.channel_playback_unmute
+                        : R.string.channel_playback_mute);
+            } else {
+                item.setTitle(player.isMuted() ? R.string.unmute : R.string.mute);
+            }
 
             //2) Icon change accordingly to current App Theme
             // using rootView.getContext() because getApplicationContext() didn't work

@@ -59,6 +59,7 @@ public class DownloadActivity extends AppCompatActivity {
         EdgeToEdgeHelper.applySystemBarPadding(downloaderBinding.getRoot());
 
         setSupportActionBar(downloaderBinding.toolbarLayout.toolbar);
+        org.schabi.newpipe.player.ui.AppMuteToolbar.install(this);
 
         final ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
