@@ -5,7 +5,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.DialogInterface
 import android.os.Looper
+import android.view.ContextThemeWrapper
 import android.view.View
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.room.Room
 import org.junit.Assert.assertEquals
@@ -65,11 +67,25 @@ class ChannelNotificationsTest {
 
     @Test
     fun bellFollowsSubscriptionState() {
-        val bell = View(context)
-        ChannelNotificationBell.bind(bell, null)
-        assertEquals(View.GONE, bell.visibility)
-        ChannelNotificationBell.bind(bell, SubscriptionEntity(notificationMode = NotificationMode.KEYWORDS_ONLY))
-        assertEquals(View.VISIBLE, bell.visibility)
+        val states = listOf(
+            Triple(NotificationMode.DISABLED, R.drawable.ic_channel_bell_off, R.string.notification_mode_disabled),
+            Triple(NotificationMode.ENABLED, R.drawable.ic_channel_bell_ringing, R.string.notification_mode_all_uploads),
+            Triple(NotificationMode.KEYWORDS_ONLY, R.drawable.ic_channel_bell_filtered, R.string.notification_mode_keywords_only)
+        )
+        for (theme in listOf(R.style.BlackTheme, R.style.DarkTheme, R.style.LightTheme)) {
+            val bell = ImageButton(ContextThemeWrapper(context, theme))
+            ChannelNotificationBell.bind(bell, null)
+            assertEquals(View.GONE, bell.visibility)
+            for ((mode, icon, label) in states + states.first()) {
+                ChannelNotificationBell.bind(bell, SubscriptionEntity(notificationMode = mode))
+                assertEquals(View.VISIBLE, bell.visibility)
+                assertEquals(icon, Shadows.shadowOf(bell.drawable).createdFromResId)
+                assertEquals(1f, bell.alpha, 0f)
+                assertEquals(context.getString(R.string.channel_notification_state, context.getString(label)), bell.contentDescription)
+            }
+            ChannelNotificationBell.bind(bell, null)
+            assertEquals(View.GONE, bell.visibility)
+        }
     }
 
     @Test
