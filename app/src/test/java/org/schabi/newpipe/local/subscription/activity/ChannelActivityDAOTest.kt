@@ -89,11 +89,48 @@ class ChannelActivityDAOTest {
         assertTrue(database.channelActivityDAO().snapshot(profile, 0, channel).records.isEmpty())
     }
 
+    @Test
+    fun subscriptionListSeparatesPublicationDatesFromFailureAndRefreshDates() {
+        val now = OffsetDateTime.parse("2026-12-25T12:00:00Z")
+        val time = now.toInstant().toEpochMilli()
+        val local = subscription(profile, 0, 3)
+        subscription("other", 0, 1)
+        subscription(profile, 1, 1)
+        val dao = database.channelActivityDAO()
+        val feed = database.feedDAO()
+        val old = stream(0, "old")
+        val future = stream(0, "future", now.plusDays(1))
+        val scheduled = stream(0, "scheduled", now.minusDays(1), upcoming = true)
+        val synthetic = stream(0, "synthetic", now.minusDays(1), synthetic = true)
+        feed.insertAll(listOf(FeedEntity(old, local, 1), FeedEntity(future, local, 1), FeedEntity(scheduled, local, 1), FeedEntity(synthetic, local, 2)))
+        feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(local, 1, now))
+        feed.setLastUpdatedForSubscription(FeedLastUpdatedEntity(local, 2, null))
+
+        val video = dao.activity(profile, 0, 1, time).single()
+        assertEquals(local, video.channel.uid)
+        assertEquals(now.minusDays(35).toInstant().toEpochMilli(), video.latest)
+        assertEquals(time, video.refreshed)
+        assertEquals(ActivityQuality.CURRENT, SubscriptionActivityFilter(time, 1).quality(video))
+        val music = dao.activity(profile, 0, 2, time).single()
+        assertNull(music.latest)
+        assertTrue(music.undated)
+        assertTrue(music.failed)
+        assertEquals(ActivityQuality.FAILED, SubscriptionActivityFilter(time, 3).quality(dao.activity(profile, 0, 3, time).single()))
+        assertEquals(2, dao.activity(profile, -1, 3, time).size)
+        assertNull(dao.activity("other", 0, 1, time).single().latest)
+    }
+
     private fun subscription(profileId: String, service: Int, modes: Int): Long = database.subscriptionDAO().insert(
         SubscriptionEntity(serviceId = service, url = channel, name = "Shared display name", profileId = profileId, youtubeModeMask = modes)
     )
 
-    private fun stream(service: Int, id: String): Long = database.streamDAO().insert(
+    private fun stream(
+        service: Int,
+        id: String,
+        date: OffsetDateTime = OffsetDateTime.parse("2026-11-20T12:00:00Z"),
+        upcoming: Boolean = false,
+        synthetic: Boolean = false
+    ): Long = database.streamDAO().insert(
         StreamEntity(
             serviceId = service,
             url = "https://example.com/video/$id",
@@ -101,7 +138,9 @@ class ChannelActivityDAOTest {
             streamType = StreamType.VIDEO_STREAM,
             duration = 60,
             uploader = "Shared display name",
-            uploadDate = OffsetDateTime.parse("2026-11-20T12:00:00Z")
+            uploadDate = date,
+            upcomingStatus = upcoming,
+            isUploadDateApproximation = synthetic
         )
     )
 }

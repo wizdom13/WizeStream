@@ -10,6 +10,24 @@ This retains the existing fast-feed option, 13-week normal range, and optional
 26-week extended range. Full extraction still has a maximum of eight continuation
 pages per tab, or 24 with extended history, in addition to the first page.
 
+## Review subscriptions by last known post
+
+Open **Subscriptions → ⋮ → Subscription activity** outside edit mode. The list
+uses your current profile, service and search. Switch between newest and oldest
+first, or filter by 30, 90, 180, 365 or a custom number of days. Reviewing the list
+reads the saved feed without requesting every channel again.
+
+The date records the latest observed publication. Approximate dates are marked.
+Day filters require dated posts and a successful refresh in the past seven days.
+Check the other filters for missing dates, muted or stale feeds, unavailable
+channels and failed refreshes. A short retention window can leave an old channel
+without any dated posts. An unavailable channel may return.
+
+Use **Select all** to select the current results. Changing the order or filter
+clears the selection. Review the count before confirming. Bulk removal affects
+all memberships of a selected channel in this profile, including both YouTube
+and YouTube Music if you subscribed in both modes.
+
 ## Choosing a smaller result
 
 - Calendar choices include today, today and yesterday, seven days, and 30 days.

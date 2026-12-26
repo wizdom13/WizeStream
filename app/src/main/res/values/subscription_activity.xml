@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="subscriptions_activity_title">Subscription activity</string>
+    <string name="subscriptions_activity_info">Latest known posts from your saved feed. Day filters require a refresh within 7 days and dated posts.</string>
+    <string name="subscriptions_activity_all">All subscriptions</string>
+    <string name="subscriptions_activity_newest">Newest post first</string>
+    <string name="subscriptions_activity_oldest">Oldest post first</string>
+    <string name="subscriptions_activity_days">No known post in %1$d days</string>
+    <string name="subscriptions_activity_custom">Custom number of days</string>
+    <string name="subscriptions_activity_days_hint">Days without a known post</string>
+    <string name="subscriptions_activity_count">%1$d matches · %2$d selected</string>
+    <string name="subscriptions_activity_unavailable">Channel unavailable</string>
+    <string name="subscriptions_activity_failed">Refresh failed</string>
+    <string name="subscriptions_activity_stale">Refresh needed or muted</string>
+    <string name="subscriptions_activity_unknown">Missing post dates</string>
+    <string name="subscriptions_activity_approximate">About %1$s</string>
+</resources>

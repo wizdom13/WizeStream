@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/subscriptions_activity_info"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
+    <Spinner
+        android:id="@+id/activity_order"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="@string/sort_order" />
+
+    <Spinner
+        android:id="@+id/activity_filter"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="@string/subscriptions_activity_title" />
+
+    <EditText
+        android:id="@+id/activity_days"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:hint="@string/subscriptions_activity_days_hint"
+        android:inputType="number"
+        android:maxLength="5"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/activity_count"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <ListView
+        android:id="@+id/activity_channels"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:choiceMode="multipleChoice"
+        android:minHeight="96dp" />
+</LinearLayout>

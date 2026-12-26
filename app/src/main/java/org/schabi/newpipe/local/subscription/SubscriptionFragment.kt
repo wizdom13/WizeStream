@@ -271,6 +271,9 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
             muteFeedsMenuItem = null
             unmuteFeedsMenuItem = null
             buildGridColumnsMenu(menu)
+            setClickListenerToMenuItem(menu.add(R.string.subscriptions_activity_title)) {
+                bulkActions.showActivity(contextualSearchQuery, selectedServiceId, attentionOnly)
+            }
             return
         }
 

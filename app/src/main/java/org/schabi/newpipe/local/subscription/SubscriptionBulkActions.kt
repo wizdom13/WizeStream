@@ -6,14 +6,20 @@ import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.schedulers.Schedulers
+import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.error.ErrorInfo
 import org.schabi.newpipe.error.ErrorUtil
 import org.schabi.newpipe.error.UserAction
+import org.schabi.newpipe.local.feed.FeedAttention
+import org.schabi.newpipe.local.feed.FeedFailureReason
 import org.schabi.newpipe.local.feed.FeedScope
+import org.schabi.newpipe.local.subscription.activity.SubscriptionActivityDialog
+import org.schabi.newpipe.local.subscription.activity.SubscriptionActivityFilter
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.util.ServiceHelper
 
@@ -26,6 +32,54 @@ internal class SubscriptionBulkActions(
     private var busy = false
     private var generation = 0
     private val profileId = ProfileManager.getActiveProfileId(fragment.requireContext())
+
+    fun showActivity(query: String, serviceId: Int, attentionOnly: Boolean) {
+        if (busy || fragment.view == null) return
+        close()
+        val request = request(serviceId)
+        val scope = request.scope
+        val context = fragment.requireContext().applicationContext
+        val now = System.currentTimeMillis()
+        val modes = if (scope.serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID) {
+            scope.youtubeModeMask
+        } else {
+            SubscriptionEntity.YOUTUBE_MODE_ALL
+        }
+        busy = true
+        disposables.add(
+            Single.fromCallable {
+                val rows = NewPipeDatabase.getInstance(context).channelActivityDAO()
+                    .activity(profileId, scope.serviceId, modes, now)
+                    .filter { SubscriptionSearch.matches(query, it.channel) && (!attentionOnly || (it.failed && !it.channel.feedMuted)) }
+                val attention = FeedAttention(context, profileId)
+                val unavailable = rows.filter { row ->
+                    row.failed && listOf(SubscriptionEntity.YOUTUBE_MODE_REGULAR, SubscriptionEntity.YOUTUBE_MODE_MUSIC).any { mode ->
+                        row.failedModes and mode != 0 && when (attention.read(row.channel.uid, mode).reason) {
+                            FeedFailureReason.TERMINATED, FeedFailureReason.UNAVAILABLE -> true
+                            else -> false
+                        }
+                    }
+                }.mapTo(mutableSetOf()) { it.channel.uid }
+                rows to SubscriptionActivityFilter(now, modes, unavailable)
+            }
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe({ (rows, filter) ->
+                    if (request.generation != generation) return@subscribe
+                    busy = false
+                    if (!isCurrent(request)) return@subscribe
+                    dialog = SubscriptionActivityDialog.create(
+                        fragment.requireContext(),
+                        rows,
+                        filter
+                    ) { selected -> confirm(selected, request) }.also { it.show() }
+                }, { error ->
+                    if (request.generation != generation) return@subscribe
+                    busy = false
+                    if (isCurrent(request)) showError(error)
+                })
+        )
+    }
 
     fun show(query: String, serviceId: Int = SubscriptionServiceFilter.FOLLOW_SELECTED) {
         if (busy || fragment.view == null) return
