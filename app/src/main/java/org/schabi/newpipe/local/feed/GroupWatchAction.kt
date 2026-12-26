@@ -20,6 +20,7 @@ import org.schabi.newpipe.local.history.HistoryWriteScope
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.recommendations.RecommendationWorkDispatcher
 import org.schabi.newpipe.sync.RoomHistorySyncStore
 
 /** Owns the preview and confirmation only for the currently displayed named group. */
@@ -108,9 +109,13 @@ internal class GroupWatchAction(
                 check(FeedScope.forFeeds(capturedOwner.app) == snapshot.scope)
                 val tokens = writer.mark(snapshot, System.currentTimeMillis())
                 if (tokens.isNotEmpty()) {
+                    val batch = java.util.UUID.randomUUID().toString()
+                    RecommendationWorkDispatcher.groupWatched(capturedOwner.app, database, tokens, batch)
                     // Only application context and immutable undo data survive the fragment.
                     RecentUndoActions.recordBatch(snapshot.profileId, title, tokens.size) {
-                        writer.undo(tokens, System.currentTimeMillis())
+                        writer.undo(tokens, System.currentTimeMillis()).also { restored ->
+                            if (restored) RecommendationWorkDispatcher.undoGroupWatched(capturedOwner.app, capturedOwner.profile, batch)
+                        }
                     }
                 }
                 tokens.size

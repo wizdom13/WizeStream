@@ -188,6 +188,48 @@ class LocalRecommendationsTest {
     }
 
     @Test
+    fun togglingManualWatchRestoresExactScoresAndCandidatesEvenAfterMetadataChanges() {
+        enable()
+        val video = item("architecture")
+        LocalRecommendations.observe(context, listOf(video))
+        search("astronomy")
+        val prior = model().toString()
+        repeat(3) {
+            LocalRecommendations.manuallySetWatched(context, video, true, profile)
+            LocalRecommendations.manuallySetWatched(context, video, true, profile)
+            assertEquals(1, model().getJSONArray("manualWatches").length())
+            val taste = LocalRecommendations.tasteSummary(context)
+            assertTrue("architecture" in taste.interests)
+            assertTrue("Channel" in taste.channels)
+            LocalRecommendations.manuallySetWatched(context, item("architecture").apply { uploaderName = "Renamed" }, false, profile)
+            assertEquals(prior, model().toString())
+        }
+    }
+
+    @Test
+    fun undoRemovesOnlyTheMatchingBatchAndPreservesLaterPlaybackAndSearch() {
+        enable()
+        val earlier = item("earlier")
+        val marked = item("architecture")
+        val played = item("astronomy")
+        LocalRecommendations.manuallySetWatched(context, earlier, true, profile)
+        LocalRecommendations.markManual(context, profile, listOf(earlier, marked, played), "batch")
+        LocalRecommendations.watched(context, info("astronomy"), 30, profile)
+        search("history")
+        val playback = model().getJSONObject("weights").toString()
+        val channels = model().getJSONObject("channels").toString()
+        LocalRecommendations.undoManualBatch(context, profile, "stale")
+        assertEquals(3, model().getJSONArray("manualWatches").length())
+        LocalRecommendations.undoManualBatch(context, profile, "batch")
+        LocalRecommendations.undoManualBatch(context, profile, "batch")
+        assertEquals(1, model().getJSONArray("manualWatches").length())
+        assertEquals(playback, model().getJSONObject("weights").toString())
+        assertEquals(channels, model().getJSONObject("channels").toString())
+        assertEquals(listOf(marked.url), LocalRecommendations.rank(context, listOf(played, earlier, marked)).map { it.url })
+        assertFalse("architecture" in LocalRecommendations.tasteSummary(context).interests)
+    }
+
+    @Test
     fun manualWatchedActionsRespectPauseIncognitoAndProfileSeparation() {
         enable("paused" to true)
         val video = item("private-manual")

@@ -10,11 +10,13 @@ import android.util.Log
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import org.schabi.newpipe.database.AppDatabase
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
+import org.schabi.newpipe.sync.RoomHistorySyncStore
 
 /**
  * Keeps recommendation model serialization off the main thread.
@@ -131,6 +133,22 @@ object RecommendationWorkDispatcher {
                 LocalRecommendations.observe(it, batch.items.values.toList(), batch.profileId)
             }
         }
+    }
+
+    internal fun groupWatched(context: Context, database: AppDatabase, tokens: List<RoomHistorySyncStore.ProgressUndo>, batch: String) {
+        val profile = tokens.firstOrNull()?.profileId ?: return
+        val identities = tokens.take(MAX_PENDING_ITEMS).map { it.identity }
+        dispatch(context, profile) { app ->
+            if (!LocalRecommendations.enabled(app)) return@dispatch
+            val items = identities.groupBy { it.serviceId }.flatMap { (service, ids) ->
+                database.streamDAO().getStreamsByUrls(service, ids.map { it.url }).map { it.toStreamInfoItem() }
+            }
+            LocalRecommendations.markManual(app, profile, items, batch)
+        }
+    }
+
+    internal fun undoGroupWatched(context: Context, profile: String, batch: String) {
+        dispatch(context, profile) { LocalRecommendations.undoManualBatch(it, profile, batch) }
     }
 
     private fun dispatch(context: Context, profileId: String, action: (Context) -> Unit) {

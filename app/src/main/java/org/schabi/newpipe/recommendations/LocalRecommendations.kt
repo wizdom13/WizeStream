@@ -219,25 +219,56 @@ object LocalRecommendations {
         ) {
             return
         }
+        if (watched) {
+            markManual(context, profileId, listOf(item), "")
+            return
+        }
         val model = read(context, profileId)
         val streamId = id(item)
-        if (watched) {
-            if (!eligibility(context, profileId)(item)) return
-            val newWatch = model.watched.add(streamId)
-            model.candidates.remove(streamId)
-            if (newWatch && learns(context, profileId)) {
-                // A deliberate watched action is a modest interest signal; never count it twice.
-                addTerms(model, item.serviceId, "${item.name} ${item.uploaderName}", 1.0)
-                addChannel(model, item.serviceId, item.uploaderUrl, item.uploaderName, 0.75)
-            }
-        } else {
+        val manual = model.manual.remove(streamId)
+        if (manual == null) {
+            // A historical watch has no attributable manual contribution. Preserve the
+            // existing unwatch behavior without guessing at old aggregate weights.
             model.watched.remove(streamId)
             if (item.serviceId == 0) model.tagSignals.remove(item.url)
             if (learns(context, profileId) && eligibility(context, profileId)(item)) {
-                model.candidates[streamId] = Candidate.from(item)
+                model.candidates.putIfAbsent(streamId, Candidate.from(item))
             }
         }
         write(context, model, profileId)
+    }
+
+    /** Keep manual contributions separate from irreversible decay, pruning and score caps. */
+    @Synchronized
+    internal fun markManual(context: Context, profileId: String, items: List<StreamInfoItem>, batch: String) {
+        if (profileId != profile(context) || !enabled(context) ||
+            !PreferenceManager.getDefaultSharedPreferences(context).getBoolean(context.getString(R.string.enable_watch_history_key), true)
+        ) {
+            return
+        }
+        val model = read(context, profileId)
+        val learn = learns(context, profileId)
+        val eligible = eligibility(context, profileId)
+        for (item in items) {
+            val key = id(item)
+            if (key in model.watched || key in model.manual || !eligible(item)) continue
+            // A bulk operation must never evict an earlier action that its undo cannot restore.
+            if (batch.isNotEmpty() && model.manual.size >= MAX_CANDIDATES) break
+            model.manual[key] = ManualWatch(
+                batch,
+                if (learn) tokens("${item.name} ${item.uploaderName}") - model.ignoredInterests else emptySet(),
+                if (learn) channelId(item.serviceId, item.uploaderUrl, item.uploaderName) else null,
+                if (learn) item.uploaderName.orEmpty().take(200) else ""
+            )
+        }
+        write(context, model, profileId)
+    }
+
+    @Synchronized
+    internal fun undoManualBatch(context: Context, profileId: String, batch: String) {
+        if (batch.isEmpty() || profileId != profile(context) || IncognitoMode.isEnabled(context)) return
+        val model = read(context, profileId)
+        if (model.manual.entries.removeAll { it.value.batch == batch }) write(context, model, profileId)
     }
 
     @JvmStatic
@@ -264,7 +295,7 @@ object LocalRecommendations {
     @JvmStatic
     fun rank(context: Context, items: List<StreamInfoItem>): List<StreamInfoItem> {
         if (!enabled(context)) return items.toList()
-        return rankFromModel(context, read(context), items)
+        return rankFromModel(context, rankingModel(context), items)
     }
 
     private data class RankedCandidate(val item: StreamInfoItem, val tier: Int, val score: Double)
@@ -298,7 +329,7 @@ object LocalRecommendations {
 
     internal fun autoplayRank(context: Context, items: List<StreamInfoItem>, avoidWatched: Boolean): List<StreamInfoItem> {
         if (!enabled(context)) return emptyList()
-        return rankFromModel(context, read(context), items, avoidWatched)
+        return rankFromModel(context, rankingModel(context), items, avoidWatched)
     }
 
     /**
@@ -308,7 +339,7 @@ object LocalRecommendations {
     @JvmStatic
     fun relevanceOrder(context: Context, items: List<StreamInfoItem>): Map<String, Int> {
         if (!enabled(context)) return emptyMap()
-        val model = read(context)
+        val model = rankingModel(context)
         val options = rankingOptions(context, model)
         return items
             .map { id(it) to recommendationScore(model, it, options) }
@@ -322,7 +353,7 @@ object LocalRecommendations {
     fun feedSnapshot(context: Context, serviceId: Int): FeedSnapshot {
         if (!enabled(context)) return FeedSnapshot(emptyList(), emptyList())
         val profileId = profile(context)
-        val model = read(context, profileId)
+        val model = rankingModel(context, profileId)
         val candidates = model.candidates.values
             .filter { it.service == serviceId }
             .map { it.item() }
@@ -362,7 +393,7 @@ object LocalRecommendations {
         if (disclosurePenalty(item, setting(context, "reduce_disclosed_ai")) > 0) {
             return context.getString(R.string.local_recommendations_reason_provider_disclosure)
         }
-        val model = read(context)
+        val model = rankingModel(context)
         val channelKey = channelId(item.serviceId, item.uploaderUrl, item.uploaderName)
         val channelWeight = channelKey?.let {
             (model.channels[it] ?: 0.0) + (model.likeChannels[it] ?: 0.0)
@@ -390,7 +421,7 @@ object LocalRecommendations {
     @JvmStatic
     fun tasteSummary(context: Context): TasteSummary {
         val profileId = profile(context)
-        val model = read(context, profileId)
+        val model = rankingModel(context, profileId)
         val tags = tagTaste(context, profileId, model, emptyList())
         return summarize(model, tags.interests)
     }
@@ -562,6 +593,7 @@ object LocalRecommendations {
         val likeChannels: MutableMap<String, Double> = linkedMapOf(),
         val channelLabels: MutableMap<String, String> = linkedMapOf(),
         val liked: MutableSet<String> = linkedSetOf(),
+        val manual: LinkedHashMap<String, ManualWatch> = linkedMapOf(),
         val watched: MutableSet<String> = linkedSetOf(),
         val tagSignals: MutableMap<String, YoutubeTagTaste.Signal> = linkedMapOf(),
         val ignoredInterests: Set<String> = emptySet()
@@ -655,9 +687,36 @@ object LocalRecommendations {
             )
         }
     }
+
+    /** This derived view is never serialized. Playback, likes and searches keep their own history. */
+    private fun rankingModel(context: Context, profileId: String = profile(context)): Model {
+        val model = read(context, profileId)
+        for ((key, signal) in model.manual) {
+            model.watched.add(key)
+            model.candidates.remove(key)
+            val service = key.substringBefore(':')
+            for (term in signal.terms) {
+                val topic = "$service:$term"
+                model.weights[topic] = ((model.weights[topic] ?: 0.0) + 1.0).coerceAtMost(100.0)
+            }
+            signal.channel?.let { channel ->
+                model.channels[channel] = ((model.channels[channel] ?: 0.0) + 0.75).coerceAtMost(100.0)
+                if (signal.label.isNotBlank()) model.channelLabels.putIfAbsent(channel, signal.label)
+            }
+        }
+        return model
+    }
+
     private fun read(context: Context, profileId: String = profile(context)): Model = try {
         val json = JSONObject(prefs(context).getString("$profileId:model", "{}").orEmpty())
         val model = Model(ignoredInterests = ignoredInterests(context, profileId))
+        json.optJSONArray("manualWatches")?.let { array ->
+            for (i in 0 until minOf(array.length(), MAX_CANDIDATES)) {
+                val entry = array.optJSONObject(i) ?: continue
+                val key = entry.optString("id")
+                if (key.isNotBlank()) model.manual[key] = ManualWatch.parse(entry, model.ignoredInterests)
+            }
+        }
         json.optJSONArray("candidates")?.let { array ->
             for (i in 0 until minOf(array.length(), MAX_CANDIDATES)) {
                 val candidate = Candidate.parse(array.getJSONObject(i))
@@ -715,6 +774,10 @@ object LocalRecommendations {
                 .put("channelLabels", JSONObject(labels))
                 .put("liked", JSONArray(model.liked.toList().takeLast(MAX_CANDIDATES)))
                 .apply {
+                    if (model.manual.isNotEmpty()) {
+                        val entries = model.manual.entries.toList().takeLast(MAX_CANDIDATES)
+                        put("manualWatches", JSONArray(entries.map { it.value.json(it.key) }))
+                    }
                     if (model.tagSignals.isNotEmpty()) put("tagEngagement", YoutubeTagTaste.save(model.tagSignals, watched.toSet()))
                 }
                 .put("watched", JSONArray(watched)).toString()
