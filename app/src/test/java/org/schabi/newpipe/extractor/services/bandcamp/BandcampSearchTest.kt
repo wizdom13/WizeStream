@@ -46,6 +46,66 @@ class BandcampSearchTest {
         NewPipe.init(oldDownloader, oldLocalization, oldCountry)
     }
 
+    private fun releases(type: String, ids: List<Int>, embedded: String = ""): BandcampChannelTabHandler {
+        val rows = ids.joinToString(",") {
+            """{"item_type":"$type","item_id":$it,"band_id":1,"band_name":"Fixture","title":"Item $it","art_id":3,"bandcamp_url":"$embedded"}"""
+        }
+        val tab = if (type == "album") ChannelTabs.ALBUMS else ChannelTabs.TRACKS
+        return BandcampChannelTabHandler("https://fixture.bandcamp.com", "1", tab, JsonParser.array().from("[$rows]"))
+    }
+
+    @Test
+    fun pagedArtistTabsResolveDistinctIdsOnceAndContinueOnFreshExtractors() {
+        for (type in listOf("track", "album")) {
+            requests.clear()
+            val handler = releases(type, (1..12).toList() + 1 + 13)
+            response = """{"bandcamp_url":"https://fixture.bandcamp.com/$type/fixture"}"""
+            val extractor = ServiceList.Bandcamp.getChannelTabExtractor(handler)
+            extractor.fetchPage()
+            val first = extractor.initialPage
+            assertEquals((1..12).map { "Item $it" }, first.items.map { it.name })
+            assertTrue(extractor.initialPage.hasNextPage())
+            assertEquals(12, requests.size)
+            val second = ServiceList.Bandcamp.getChannelTabExtractor(handler).getPage(first.nextPage)
+            assertEquals("Item 13", second.items.single().name)
+            assertFalse(second.hasNextPage())
+            assertEquals(13, requests.size)
+            assertThrows(ParsingException::class.java) { extractor.getPage(Page("bad", "$type:1")) }
+        }
+    }
+
+    @Test
+    fun onlyCanonicalMatchingReleaseLinksSkipResolution() {
+        response = """{"bandcamp_url":"https://fixture.bandcamp.com/track/resolved"}"""
+        fun url(link: String): String {
+            val extractor = ServiceList.Bandcamp.getChannelTabExtractor(releases("track", listOf(1), link))
+            extractor.fetchPage()
+            return extractor.initialPage.items.single().url
+        }
+        assertEquals("https://fixture.bandcamp.com/track/test", url("http://fixture.bandcamp.com/track/test?ref=tab"))
+        assertTrue(requests.isEmpty())
+        for (other in listOf("https://example.org/track/test", "https://fixture.bandcamp.com/album/test", "/track/test")) {
+            assertEquals("https://fixture.bandcamp.com/track/resolved", url(other))
+        }
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun throttlingStopsFurtherLookupsAndAllowsARetryWithoutLosingSuccessfulItems() {
+        response = """{"bandcamp_url":"https://fixture.bandcamp.com/track/test"}"""
+        releaseResponses["tralbum_id=2&"] = 429 to ""
+        val extractor = ServiceList.Bandcamp.getChannelTabExtractor(releases("track", (1..15).toList()))
+        extractor.fetchPage()
+        val partial = extractor.initialPage
+        assertEquals(2, requests.size)
+        assertEquals("Item 1", partial.items.single().name)
+        assertTrue(partial.errors.single().message.orEmpty().contains("429"))
+        assertFalse(partial.hasNextPage())
+        releaseResponses.clear()
+        assertEquals(12, extractor.initialPage.items.size)
+        assertEquals(13, requests.size)
+    }
+
     @Test
     fun initialSearchAndPaginationSendCompatibilityCookieAndExtractResults() {
         response = """

@@ -14,6 +14,8 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
  * Try the newer mobile endpoint only when the legacy endpoint is missing or returns HTML.
  */
 internal object BandcampTralbumResolver {
+    class RateLimited : ParsingException("Bandcamp release details returned HTTP 429")
+
     @JvmStatic
     @Throws(ParsingException::class)
     fun resolve(bandId: Long, itemId: Long, itemType: String): String {
@@ -30,6 +32,7 @@ internal object BandcampTralbumResolver {
             } else {
                 legacy
             }
+            if (response.responseCode() == 429) throw RateLimited()
             if (response.responseCode() !in 200..299) {
                 throw ParsingException("Bandcamp release details returned HTTP ${response.responseCode()}")
             }

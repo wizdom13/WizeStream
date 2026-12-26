@@ -3,22 +3,19 @@ package org.schabi.newpipe.extractor.services.bandcamp.extractors;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import org.schabi.newpipe.extractor.InfoItem;
-import org.schabi.newpipe.extractor.MultiInfoItemsCollector;
 import org.schabi.newpipe.extractor.Page;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.channel.ChannelTabExtractor;
 import org.schabi.newpipe.extractor.downloader.Downloader;
-import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
-import org.schabi.newpipe.extractor.services.bandcamp.extractors.streaminfoitem.BandcampDiscographStreamInfoItemExtractor;
 import org.schabi.newpipe.extractor.services.bandcamp.linkHandler.BandcampChannelTabHandler;
 
 import javax.annotation.Nonnull;
-import java.io.IOException;
 
 public class BandcampChannelTabExtractor extends ChannelTabExtractor {
+    private final BandcampDiscography catalog = new BandcampDiscography();
     private JsonArray discography;
     private final String filter;
     public BandcampChannelTabExtractor(final StreamingService service,
@@ -58,39 +55,15 @@ public class BandcampChannelTabExtractor extends ChannelTabExtractor {
 
     @Nonnull
     @Override
-    public InfoItemsPage<InfoItem> getInitialPage() throws IOException, ExtractionException {
-        final MultiInfoItemsCollector collector = new MultiInfoItemsCollector(getServiceId());
-
-        for (final Object discograph : discography) {
-            // A discograph is as an item appears in a discography
-            if (!(discograph instanceof JsonObject)) {
-                continue;
-            }
-
-            final JsonObject discographJsonObject = (JsonObject) discograph;
-            final String itemType = discographJsonObject.getString("item_type", "");
-
-            if (!itemType.equals(filter)) {
-                continue;
-            }
-
-            switch (itemType) {
-                case "track":
-                    collector.commit(new BandcampDiscographStreamInfoItemExtractor(
-                            discographJsonObject, getUrl()));
-                    break;
-                case "album":
-                    collector.commit(new BandcampAlbumInfoItemExtractor(
-                            discographJsonObject, getUrl()));
-                    break;
-            }
-        }
-
-        return new InfoItemsPage<>(collector, null);
+    public InfoItemsPage<InfoItem> getInitialPage() throws ParsingException {
+        return getPage(null);
     }
 
     @Override
-    public InfoItemsPage<InfoItem> getPage(final Page page) {
-        return null;
+    public InfoItemsPage<InfoItem> getPage(final Page page) throws ParsingException {
+        if (discography == null) {
+            discography = getDiscographs();
+        }
+        return catalog.tab(getServiceId(), getUrl(), discography, filter, page);
     }
 }

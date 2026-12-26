@@ -14,11 +14,9 @@ import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
-import org.schabi.newpipe.extractor.services.bandcamp.extractors.streaminfoitem.BandcampDiscographStreamInfoItemExtractor;
 import org.schabi.newpipe.extractor.services.bandcamp.linkHandler.BandcampChannelTabHandler;
 import org.schabi.newpipe.extractor.services.bandcamp.linkHandler.BandcampChannelTabLinkHandlerFactory;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
-import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector;
 
 import javax.annotation.Nonnull;
 import java.io.IOException;
@@ -32,6 +30,7 @@ import static org.schabi.newpipe.extractor.utils.Utils.replaceHttpWithHttps;
 
 public class BandcampChannelExtractor extends ChannelExtractor {
 
+    private final BandcampDiscography catalog = new BandcampDiscography();
     private JsonObject channelInfo;
 
     public BandcampChannelExtractor(final StreamingService service,
@@ -132,28 +131,15 @@ public class BandcampChannelExtractor extends ChannelExtractor {
     @Nonnull
     @Override
     public InfoItemsPage<StreamInfoItem> getInitialPage() throws ParsingException {
-
-        final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
-
-        final JsonArray discography = channelInfo.getArray("discography");
-
-        for (int i = 0; i < discography.size(); i++) {
-            // A discograph is as an item appears in a discography
-            final JsonObject discograph = discography.getObject(i);
-
-            if (!discograph.getString("item_type").equals("track")) {
-                continue;
-            }
-
-            collector.commit(new BandcampDiscographStreamInfoItemExtractor(discograph, getUrl()));
-        }
-
-        return new InfoItemsPage<>(collector, null);
+        return getPage(null);
     }
 
     @Override
-    public InfoItemsPage<StreamInfoItem> getPage(final Page page) {
-        return null;
+    public InfoItemsPage<StreamInfoItem> getPage(final Page page) throws ParsingException {
+        if (channelInfo == null) {
+            channelInfo = BandcampExtractorHelper.getArtistDetails(getId());
+        }
+        return catalog.tracks(getServiceId(), getUrl(), channelInfo.getArray("discography"), page);
     }
 
     @Override
