@@ -5,13 +5,16 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.view.isVisible
+import androidx.preference.PreferenceManager
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import org.schabi.newpipe.MainActivity
+import org.schabi.newpipe.R
 import org.schabi.newpipe.ktx.AnimationType
 import org.schabi.newpipe.ktx.animate
+import org.schabi.newpipe.player.helper.PlayerHelper
 import org.schabi.newpipe.player.ui.PopupPlayerUi
 
 class PopupPlayerGestureListener(
@@ -33,6 +36,7 @@ class PopupPlayerGestureListener(
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         super.onTouch(v, event)
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) restoreHoldToSpeed()
         if (event.pointerCount == 2 && !isMoving && !isResizing) {
             if (DEBUG) {
                 Log.d(TAG, "onTouch() 2 finger pointer detected, enabling resizing.")
@@ -161,6 +165,14 @@ class PopupPlayerGestureListener(
     }
 
     override fun onLongPress(e: MotionEvent) {
+        if (isDetached || isMoving || isResizing || e.pointerCount != 1) return
+        val context = player.context
+        val speed = PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(context.getString(R.string.popup_hold_speed_key), false)
+        if (speed && PlayerHelper.isHoldToSpeedEnabled(context)) {
+            super.onLongPress(e)
+            return
+        }
         playerUi.updateScreenSize()
         playerUi.checkPopupPositionBounds()
         playerUi.changePopupSize(playerUi.screenWidth)

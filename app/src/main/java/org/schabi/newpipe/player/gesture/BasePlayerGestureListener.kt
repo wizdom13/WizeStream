@@ -25,6 +25,14 @@ abstract class BasePlayerGestureListener(
     protected val player: Player = playerUi.player
     protected val binding: PlayerBinding = playerUi.binding
 
+    protected var isDetached = false
+        private set
+
+    fun detach() {
+        isDetached = true
+        restoreHoldToSpeed()
+    }
+
     private var isHoldToSpeedActive = false
     private var previousPlaybackSpeed = 1.0f
 
@@ -128,7 +136,7 @@ abstract class BasePlayerGestureListener(
     }
 
     override fun onLongPress(e: MotionEvent) {
-        if (isHoldToSpeedActive || !PlayerHelper.isHoldToSpeedEnabled(player.context) ||
+        if (isDetached || isHoldToSpeedActive || !PlayerHelper.isHoldToSpeedEnabled(player.context) ||
             player.exoPlayerIsNull()
         ) {
             return

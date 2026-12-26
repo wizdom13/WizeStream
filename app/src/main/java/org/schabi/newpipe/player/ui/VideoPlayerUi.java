@@ -313,10 +313,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                     binding.playerOverlays.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
                             v.getPaddingRight(), v.getPaddingBottom());
 
-                    // If we added padding to the fast seek overlay, too, it would not go under the
-                    // system ui. Instead we apply negative margins equal to the window insets of
-                    // the opposite side, so that the view covers all of the player (overflowing on
-                    // some sides) and its center coincides with the center of other controls.
+                    // Opposite negative margins keep the overlay under system UI and centered.
                     final RelativeLayout.LayoutParams fastSeekParams = (RelativeLayout.LayoutParams)
                             binding.fastSeekOverlay.getLayoutParams();
                     fastSeekParams.leftMargin = -v.getPaddingRight();
@@ -345,6 +342,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackLiveSync.setOnLongClickListener(null);
         binding.getRoot().setOnTouchListener(null);
         binding.secondaryControls.setOnInteractionChanged(null);
+        if (playerGestureListener != null) {
+            playerGestureListener.detach();
+        }
         playerGestureListener = null;
         gestureDetector = null;
         binding.repeatButton.setOnClickListener(null);

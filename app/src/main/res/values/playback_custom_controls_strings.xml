@@ -13,4 +13,7 @@
     <string name="playback_hold_custom_title">Custom hold speed</string>
     <string name="playback_hold_custom_summary">Enter a speed from 0.10× to 10×, then choose Custom in Hold to speed up.</string>
     <string name="playback_hold_custom_invalid">Enter a speed from 0.10× to 10×.</string>
+    <string name="popup_hold_speed_key" translatable="false">popup_hold_speed</string>
+    <string name="popup_hold_speed_title">Hold to speed up in the popup</string>
+    <string name="popup_hold_speed_summary">Use the selected hold speed until you release. Pinch to resize. When hold speed is off, a long press enlarges the popup.</string>
 </resources>
