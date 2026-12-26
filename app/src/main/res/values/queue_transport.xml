@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.WizeStream.QueueAction" parent="Widget.Material3.Button">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">2dp</item>
+        <item name="android:insetBottom">2dp</item>
+        <item name="android:insetLeft">2dp</item>
+        <item name="android:insetRight">2dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:gravity">center</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconSize">24dp</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="iconTint">@color/queue_action_icon</item>
+        <item name="backgroundTint">@color/queue_action_fill</item>
+    </style>
+    <style name="Widget.WizeStream.QueueAction.Play">
+        <item name="iconSize">32dp</item>
+        <item name="cornerRadius">28dp</item>
+        <item name="iconTint">@color/queue_play_icon</item>
+        <item name="backgroundTint">@color/queue_play_fill</item>
+    </style>
+    <string name="queue_repeat_one">Repeat one</string>
+    <string name="queue_repeat_all">Repeat all</string>
+</resources>

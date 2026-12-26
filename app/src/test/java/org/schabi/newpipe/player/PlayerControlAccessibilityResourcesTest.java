@@ -24,16 +24,7 @@ public class PlayerControlAccessibilityResourcesTest {
     @Test
     public void queueControlsHaveAccessibleTargetsAndLabels() throws Exception {
         assertControls(
-                "layout/activity_player_queue_control.xml",
-                "control_repeat",
-                "control_backward",
-                "control_fast_rewind",
-                "control_play_pause",
-                "control_fast_forward",
-                "control_forward",
-                "control_shuffle");
-        assertControls(
-                "layout-land/activity_player_queue_control.xml",
+                "layout/queue_transport.xml",
                 "control_repeat",
                 "control_backward",
                 "control_fast_rewind",

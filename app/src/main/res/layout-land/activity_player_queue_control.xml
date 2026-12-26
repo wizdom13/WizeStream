@@ -71,7 +71,7 @@
             android:id="@+id/metadata"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_above="@+id/playback_controls_top"
+            android:layout_above="@+id/playback_controls"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
@@ -105,7 +105,7 @@
             android:id="@+id/seek_display"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_above="@+id/playback_controls_top"
+            android:layout_above="@+id/playback_controls"
             android:layout_centerInParent="true"
             android:background="#c0000000"
             android:paddingLeft="30dp"
@@ -120,162 +120,13 @@
             tools:text="1:06:29"
             tools:visibility="visible" />
 
-        <RelativeLayout
-            android:id="@+id/playback_controls_top"
+        <include
+            android:id="@+id/playback_controls"
+            layout="@layout/queue_transport"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:layout_above="@+id/playback_controls_bottom"
-            android:orientation="horizontal"
-            android:paddingTop="10dp"
-            tools:ignore="RtlHardcoded">
-
-            <ImageButton
-                android:id="@+id/control_fast_rewind"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_toLeftOf="@+id/control_play_pause"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:scaleType="fitCenter"
-                android:src="@drawable/exo_legacy_controls_rewind"
-                android:contentDescription="@string/rewind"
-                app:tint="?attr/colorPrimary" />
-
-            <ImageButton
-                android:id="@+id/control_play_pause"
-                android:layout_width="50dp"
-                android:layout_height="50dp"
-                android:layout_centerInParent="true"
-                android:layout_centerHorizontal="true"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_marginRight="5dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_pause"
-                android:contentDescription="@string/pause"
-                app:tint="?attr/colorPrimary" />
-
-            <ProgressBar
-                android:id="@+id/control_progress_bar"
-                style="?android:attr/progressBarStyleLargeInverse"
-                android:layout_width="50dp"
-                android:layout_height="50dp"
-                android:layout_centerInParent="true"
-                android:layout_centerHorizontal="true"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_marginRight="5dp"
-                android:background="#00000000"
-                android:clickable="false"
-                android:indeterminate="true"
-                android:padding="2dp"
-                android:scaleType="fitCenter"
-                android:tint="?attr/colorPrimary"
-                android:visibility="invisible" />
-
-            <ImageButton
-                android:id="@+id/control_fast_forward"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginRight="5dp"
-                android:layout_toRightOf="@+id/control_play_pause"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:scaleType="fitCenter"
-                android:src="@drawable/exo_legacy_controls_fastforward"
-                android:contentDescription="@string/forward"
-                app:tint="?attr/colorPrimary" />
-        </RelativeLayout>
-
-        <RelativeLayout
-            android:id="@+id/playback_controls_bottom"
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
-            android:orientation="horizontal"
-            android:paddingTop="10dp"
-            tools:ignore="RtlHardcoded">
-
-            <androidx.appcompat.widget.AppCompatImageButton
-                android:id="@+id/control_backward"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_marginRight="5dp"
-                android:layout_toLeftOf="@+id/control_repeat"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:minWidth="50dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_previous"
-                android:tint="?attr/colorPrimary"
-                android:contentDescription="@string/previous_stream" />
-
-            <ImageButton
-                android:id="@+id/control_repeat"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_toLeftOf="@+id/anchor"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:scaleType="fitXY"
-                android:src="@drawable/ic_repeat"
-                android:contentDescription="@string/notification_action_repeat"
-                app:tint="?attr/colorPrimary" />
-
-            <View
-                android:id="@+id/anchor"
-                android:layout_width="10dp"
-                android:layout_height="1dp"
-                android:layout_centerInParent="true" />
-
-            <ImageButton
-                android:id="@+id/control_shuffle"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginRight="5dp"
-                android:layout_toRightOf="@+id/anchor"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:scaleType="fitXY"
-                android:src="@drawable/ic_shuffle"
-                android:contentDescription="@string/notification_action_shuffle"
-                app:tint="?attr/colorPrimary" />
-
-            <androidx.appcompat.widget.AppCompatImageButton
-                android:id="@+id/control_forward"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_centerVertical="true"
-                android:layout_marginLeft="5dp"
-                android:layout_marginRight="5dp"
-                android:layout_toRightOf="@+id/control_shuffle"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:minWidth="50dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_next"
-                android:tint="?attr/colorPrimary"
-                android:contentDescription="@string/next_stream" />
-        </RelativeLayout>
+            android:layout_marginBottom="4dp" />
     </RelativeLayout>
 
     <!-- Playback time advances left to right, matching the rewind/forward controls. -->

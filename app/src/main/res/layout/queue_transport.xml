@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:layoutDirection="ltr"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_fast_rewind"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/rewind"
+            app:icon="@drawable/exo_legacy_controls_rewind" />
+
+        <FrameLayout
+            android:layout_width="96dp"
+            android:layout_height="60dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/control_play_pause"
+                android:layout_width="96dp"
+                android:layout_height="60dp"
+                style="@style/Widget.WizeStream.QueueAction.Play"
+                android:contentDescription="@string/pause"
+                app:icon="@drawable/ic_pause" />
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/control_progress_bar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:visibility="gone"
+                app:indicatorSize="36dp" />
+        </FrameLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_fast_forward"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/forward"
+            app:icon="@drawable/exo_legacy_controls_fastforward" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_repeat"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/notification_action_repeat"
+            app:icon="@drawable/ic_repeat" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_backward"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/previous_stream"
+            app:icon="@drawable/ic_previous" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_forward"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/next_stream"
+            app:icon="@drawable/ic_next" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/control_shuffle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            style="@style/Widget.WizeStream.QueueAction"
+            android:contentDescription="@string/notification_action_shuffle"
+            app:icon="@drawable/ic_shuffle" />
+    </LinearLayout>
+</LinearLayout>
