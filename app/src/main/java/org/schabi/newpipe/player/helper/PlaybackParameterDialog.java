@@ -455,13 +455,14 @@ public class PlaybackParameterDialog extends DialogFragment {
     }
 
     private Map<Float, TextView> getStepSizeComponentMappings() {
-        return Map.of(PlaybackParameterPreferences.STEP_1_PERCENT,
+        final float[] steps = PlaybackParameterPreferences.steps(binding.getRoot().getContext());
+        return Map.of(steps[0],
                 binding.stepSizeOnePercent,
-                PlaybackParameterPreferences.STEP_5_PERCENT,
+                steps[1],
                 binding.stepSizeFivePercent,
-                PlaybackParameterPreferences.STEP_10_PERCENT,
+                steps[2],
                 binding.stepSizeTenPercent,
-                PlaybackParameterPreferences.STEP_25_PERCENT,
+                steps[3],
                 binding.stepSizeTwentyFivePercent);
     }
 

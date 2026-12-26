@@ -50,6 +50,16 @@ object CustomPlaybackControls {
             }
         }
 
+        val steps = fragment.findPreference<EditTextPreference>(fragment.getString(R.string.playback_step_choices_key))
+        steps?.setOnPreferenceChangeListener { row, value ->
+            val valid = PlaybackParameterPreferences.parseSteps(value as? String) != null
+            if (!valid) Toast.makeText(row.context, R.string.playback_step_choices_hint, Toast.LENGTH_LONG).show()
+            valid
+        }
+        steps?.summaryProvider = Preference.SummaryProvider<EditTextPreference> { row ->
+            PlaybackParameterPreferences.steps(row.context).joinToString(" · ") { PlayerHelper.formatPitch(it.toDouble()) }
+        }
+
         val customSpeed = requireNotNull(
             fragment.findPreference<EditTextPreference>(fragment.getString(R.string.playback_hold_custom_key))
         )

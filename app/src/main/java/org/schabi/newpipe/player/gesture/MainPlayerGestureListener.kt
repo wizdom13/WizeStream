@@ -686,11 +686,11 @@ class MainPlayerGestureListener(
             if (pixelsPerStep <= 0f) {
                 return startSpeed.coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
             }
-            val sanitizedStep =
-                PlaybackParameterPreferences.sanitizeAdjustmentStep(adjustmentStep)
-            val rawSpeed = startSpeed +
-                verticalMovement / pixelsPerStep * sanitizedStep
-            return (round(rawSpeed / sanitizedStep) * sanitizedStep)
+            val step = adjustmentStep.takeIf { it in 0.01f..1f }
+                ?: PlaybackParameterPreferences.DEFAULT_ADJUSTMENT_STEP
+            // Keep 1x reachable even when the step does not divide 100 evenly.
+            val stepsFromNormal = (startSpeed - 1f) / step + verticalMovement / pixelsPerStep
+            return (1f + round(stepsFromNormal) * step)
                 .coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
         }
 

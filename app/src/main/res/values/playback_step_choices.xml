@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_step_choices_key" translatable="false">playback_step_choices</string>
+    <string name="playback_step_choices_title">Speed and pitch increments</string>
+    <string name="playback_step_choices_hint">Enter four different whole percentages from 1 to 100, separated by spaces. Leave blank to restore 1, 5, 10 and 25.</string>
+</resources>

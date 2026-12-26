@@ -19,14 +19,33 @@ object PlaybackParameterPreferences {
         STEP_25_PERCENT
     )
 
+    internal fun parseSteps(input: String?): FloatArray? {
+        if (input.isNullOrBlank()) return supportedAdjustmentSteps.copyOf()
+        val values = input.trim().split(Regex("[,،;；，\\s]+")).map {
+            it.toIntOrNull()?.takeIf { percent -> percent in 1..100 } ?: return null
+        }
+        if (values.size != 4 || values.distinct().size != 4) return null
+        return values.map { it / 100f }.toFloatArray()
+    }
+
+    @JvmStatic
+    fun steps(context: Context): FloatArray {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val entered = runCatching { preferences.getString(context.getString(R.string.playback_step_choices_key), null) }.getOrNull()
+        return parseSteps(entered) ?: supportedAdjustmentSteps.copyOf()
+    }
+
     /** Returns the selected adjustment step, falling back when stored data is unsupported. */
     @JvmStatic
     fun getAdjustmentStep(context: Context): Float {
-        val storedStep = PreferenceManager.getDefaultSharedPreferences(context).getFloat(
-            context.getString(R.string.adjustment_step_key),
-            DEFAULT_ADJUSTMENT_STEP
-        )
-        return sanitizeAdjustmentStep(storedStep)
+        val choices = steps(context)
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val stored = runCatching {
+            preferences.getFloat(context.getString(R.string.adjustment_step_key), choices.last())
+        }.getOrDefault(choices.last())
+        if (choices.any { it == stored }) return stored
+        if (choices.contentEquals(supportedAdjustmentSteps)) return sanitizeAdjustmentStep(stored)
+        return choices.last()
     }
 
     /** Restricts an adjustment step to the values exposed by the playback-parameter dialog. */
