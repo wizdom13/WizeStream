@@ -8,6 +8,22 @@ import org.schabi.newpipe.local.subscription.SubscriptionLayout.Entry
 
 class SubscriptionSortModelTest {
     @Test
+    fun invertingOnlyVisibleChannelsIsReversibleAndIgnoresSeparators() {
+        val model = SubscriptionSortModel()
+        val visible = (1..20).map { "channel-$it" }
+        model.replace(emptyList(), visible + "hidden")
+        model.putSeparator("separator:one", "One")
+        val initial = visible.take(5).toSet() + "hidden"
+        initial.forEach(model::toggle)
+        val keys = visible.toSet() + "separator:one" + "deleted"
+        model.invertVisible(keys)
+        assertEquals(visible.drop(5).toSet() + "hidden", model.selected)
+        model.invertVisible(emptySet())
+        model.invertVisible(keys)
+        assertEquals(initial, model.selected)
+    }
+
+    @Test
     fun bulkMovePreservesLayoutOrderOfSelectedChannelsAndAllUnselectedEntries() {
         val model = SubscriptionSortModel()
         model.replace(listOf(Entry("b"), Entry("separator:one", "One"), Entry("a"), Entry("hidden"), Entry("separator:two", "Two"), Entry("c")), listOf("a", "b", "hidden", "c"))

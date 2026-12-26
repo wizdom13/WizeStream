@@ -28,6 +28,14 @@ internal class SubscriptionSortModel {
         }
     }
 
+    fun invertVisible(keys: Set<String>) {
+        for (entry in entries) {
+            if (entry.separator == null && entry.key in keys && !selected.remove(entry.key)) {
+                selected.add(entry.key)
+            }
+        }
+    }
+
     fun move(fromKey: String, toKey: String): Boolean {
         val from = entries.indexOfFirst { it.key == fromKey }
         val to = entries.indexOfFirst { it.key == toKey }

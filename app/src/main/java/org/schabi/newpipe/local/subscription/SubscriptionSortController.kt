@@ -108,6 +108,10 @@ internal class SubscriptionSortController(
             model.selectVisible(rows.filter { it.separator == null }.map { it.key }.toSet())
             refresh()
         }
+        controls.subscriptionSortInvert.setOnClickListener {
+            model.invertVisible(rows.mapTo(hashSetOf()) { it.key })
+            refresh()
+        }
         controls.subscriptionSortMove.setOnClickListener { showMoveDialog() }
         controls.subscriptionSortCount.setOnClickListener {
             model.selected.clear()
@@ -254,6 +258,7 @@ internal class SubscriptionSortController(
         applyPendingAnchor()
         controls.subscriptionSortCount.text = context.getString(R.string.subscription_sort_selected, model.selected.size)
         controls.subscriptionSortSelect.isEnabled = loaded && rows.any { it.separator == null }
+        controls.subscriptionSortInvert.isEnabled = controls.subscriptionSortSelect.isEnabled
         controls.subscriptionSortMove.isEnabled = loaded && model.selected.isNotEmpty()
         onSelectionChanged()
     }
