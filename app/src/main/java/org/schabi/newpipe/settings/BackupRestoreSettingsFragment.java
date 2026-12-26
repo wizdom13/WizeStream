@@ -283,14 +283,14 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
         final Preference exportSubsPreference =
                 requirePreference(R.string.export_subscriptions_key);
         exportSubsPreference.setOnPreferenceClickListener(reference -> {
-            importExportHelper.onExportSelected();
+            importExportHelper.showExportFormats();
             return true;
         });
 
         final Preference importSubsPreference =
                 requirePreference(R.string.import_subscriptions_key);
         importSubsPreference.setOnPreferenceClickListener(preference -> {
-            importExportHelper.onImportPreviousSelected();
+            importExportHelper.showImportFormats();
             return true;
         });
 

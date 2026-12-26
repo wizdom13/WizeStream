@@ -278,12 +278,46 @@ class PodcastSubscriptionTransferTest {
     }
 
     @Test
+    fun importFormatsUseSeparatePickersAndRetainPodcastDestinationAcrossRecreation() {
+        org.schabi.newpipe.util.BridgeStateSaverInitializer.init(context)
+        val host = Robolectric.buildActivity(PodcastUrlDialogTest.Host::class.java).setup().visible()
+        try {
+            val fragment = TransferFragment()
+            host.get().supportFragmentManager.beginTransaction().add(fragment, "transfer").commitNow()
+            fragment.helper.showImportFormats().listView.performItemClick(null, 0, 0)
+            val json = requireNotNull(shadowOf(host.get()).nextStartedActivityForResult)
+            assertEquals(SubscriptionFragment.JSON_MIME_TYPE, json.intent.type)
+            host.get().activityResultRegistry.dispatchResult(json.requestCode, Activity.RESULT_CANCELED, null)
+
+            fragment.helper.showImportFormats().listView.performItemClick(null, 1, 1)
+            val opml = requireNotNull(shadowOf(host.get()).nextStartedActivityForResult)
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, opml.intent.action)
+            assertEquals("*/*", opml.intent.type)
+            val other = requireNotNull(ProfileManager.createProfile(context, "Other"))
+            assertTrue(ProfileManager.setActiveProfile(context, other.id))
+            host.recreate()
+            val uri = File(context.cacheDir, "AntennaPod.opml").toURI().toString().toUri()
+            assertTrue(host.get().activityResultRegistry.dispatchResult(opml.requestCode, Activity.RESULT_OK, Intent().setData(uri)))
+            val manager = host.get().supportFragmentManager
+            manager.executePendingTransactions()
+            val args = manager.fragments.filterIsInstance<ImportConfirmationDialog>().single().requireArguments()
+            assertEquals(profileId, args.getString("profile_id"))
+            assertEquals(
+                SubscriptionImportInput.InputStreamMode(ServiceList.Podcasts.serviceId, uri.toString()),
+                androidx.core.os.BundleCompat.getParcelable(args, "input", SubscriptionImportInput::class.java)
+            )
+        } finally {
+            host.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun exportPickerRecreationRetainsOpmlFormatAndItsOriginalProfile() {
         val host = Robolectric.buildActivity(PodcastUrlDialogTest.Host::class.java).setup().visible()
         try {
             val fragment = TransferFragment()
             host.get().supportFragmentManager.beginTransaction().add(fragment, "transfer").commitNow()
-            fragment.helper.onExportPodcastsSelected()
+            fragment.helper.showExportFormats().listView.performItemClick(null, 1, 1)
             val launched = requireNotNull(shadowOf(host.get()).nextStartedActivityForResult)
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, launched.intent.action)
             assertEquals("text/x-opml", launched.intent.type)

@@ -40,7 +40,11 @@ opening a show loads its normal RSS metadata before subscribing.
 
 ## Import and export OPML
 
-From the **Subscriptions** menu, choose **Import from → Podcasts** and select an OPML file.
+In **Subscriptions**, tap the pencil beside the channel list, open the overflow menu,
+choose **Import from → Podcasts (OPML)** and select an OPML file.
+In **Backup & Restore**, choose the subscription import or export action, then select
+**Podcasts (OPML)** for another podcast app or **WizeStream subscriptions (JSON)** for
+all services. The import shortcut in the groups row offers the same two formats.
 Import preserves existing subscriptions and ignores duplicate feed URLs. It reads the selected
 file locally; refresh **What's New** afterward to download episode metadata.
 

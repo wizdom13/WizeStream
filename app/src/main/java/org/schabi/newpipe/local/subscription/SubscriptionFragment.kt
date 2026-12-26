@@ -399,11 +399,15 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         // -- Import --
         val importSubMenu = menu.addSubMenu(R.string.import_from)
 
-        addMenuItemToSubmenu(importSubMenu, R.string.previous_export) { importExportHelper.onImportPreviousSelected() }
+        addMenuItemToSubmenu(importSubMenu, R.string.subscriptions_json) { importExportHelper.onImportPreviousSelected() }
             .setIcon(R.drawable.ic_backup)
 
-        // YouTube subscriptions are shared by its regular and Music browsing modes.
+        addMenuItemToSubmenu(importSubMenu, R.string.podcast_opml) { importExportHelper.onImportPodcastsSelected() }
+            .setIcon(R.drawable.ic_rss_feed)
+
+        // File transfers are available even when the Podcasts provider is hidden.
         for (service in ServiceHelper.getVisibleServices(requireContext())) {
+            if (service.serviceId == ServiceList.Podcasts.serviceId) continue
             val subscriptionExtractor = service.subscriptionExtractor ?: continue
 
             val supportedSources = subscriptionExtractor.supportedSources
@@ -418,7 +422,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         // -- Export --
         val exportSubMenu = menu.addSubMenu(R.string.export_to)
 
-        addMenuItemToSubmenu(exportSubMenu, R.string.file) { importExportHelper.onExportSelected() }
+        addMenuItemToSubmenu(exportSubMenu, R.string.subscriptions_json) { importExportHelper.onExportSelected() }
             .setIcon(R.drawable.ic_save)
         addMenuItemToSubmenu(exportSubMenu, R.string.podcast_opml) { importExportHelper.onExportPodcastsSelected() }
             .setIcon(R.drawable.ic_rss_feed)
@@ -667,7 +671,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                     is FeedGroupAddNewItem, is FeedGroupAddNewGridItem -> showCreateGroupDialog()
 
                     is FeedGroupImportItem, is FeedGroupImportGridItem ->
-                        importExportHelper.onImportPreviousSelected()
+                        importExportHelper.showImportFormats()
                 }
             }
             carouselAdapter.setOnItemLongClickListener { item, _ ->

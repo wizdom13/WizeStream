@@ -115,7 +115,12 @@ class SubscriptionImportShortcutTest {
                 val import = (0 until menu.size()).map(menu::getItem)
                     .single { it.title == activity.getString(R.string.import_from) }
                 assertTrue(import.hasSubMenu())
-                assertEquals(activity.getString(R.string.previous_export), import.subMenu!!.getItem(0).title)
+                val export = (0 until menu.size()).map(menu::getItem)
+                    .single { it.title == activity.getString(R.string.export_to) }
+                for (formats in listOf(import.subMenu!!, export.subMenu!!)) {
+                    assertEquals(activity.getString(R.string.subscriptions_json), formats.getItem(0).title)
+                    assertEquals(activity.getString(R.string.podcast_opml), formats.getItem(1).title)
+                }
             }
         }
     }
