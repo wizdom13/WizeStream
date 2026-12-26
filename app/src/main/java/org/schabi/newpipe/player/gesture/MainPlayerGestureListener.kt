@@ -99,6 +99,7 @@ class MainPlayerGestureListener(
         }
 
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            isPendingFullscreenSwipe = false
             initialTouchX = event.x
             initialTouchY = event.y
             singleFingerGestureClassifier.reset()
@@ -432,8 +433,11 @@ class MainPlayerGestureListener(
     override fun onScrollEnd(event: MotionEvent) {
         super.onScrollEnd(event)
         if (isPendingFullscreenSwipe) {
-            playerUi.toggleFullscreenWithOrientation()
             isPendingFullscreenSwipe = false
+            // Android can cancel a swipe to take over navigation to Home.
+            if (shouldCompleteFullscreenSwipe(event.actionMasked, playerUi.isFullscreen, playerSheet(binding.root)?.state)) {
+                playerUi.toggleFullscreenWithOrientation()
+            }
             return
         }
         if (isSwipeSeeking) {
@@ -694,19 +698,24 @@ class MainPlayerGestureListener(
                 .coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED)
         }
 
+        internal fun shouldCompleteFullscreenSwipe(action: Int, fullscreen: Boolean, sheetState: Int?): Boolean = action == MotionEvent.ACTION_UP && (fullscreen || sheetState == BottomSheetBehavior.STATE_EXPANDED)
+
         internal fun collapseUnclaimedPlayerSwipe(video: View) {
+            val sheet = playerSheet(video) ?: return
+            if (sheet.isDraggable && sheet.state == BottomSheetBehavior.STATE_EXPANDED) {
+                sheet.state = BottomSheetBehavior.STATE_COLLAPSED
+            }
+        }
+
+        private fun playerSheet(video: View): CustomBottomSheetBehavior? {
             var current: View? = video
             while (current != null) {
                 val params = current.layoutParams as? CoordinatorLayout.LayoutParams
                 val sheet = params?.behavior as? CustomBottomSheetBehavior
-                if (sheet != null) {
-                    if (sheet.isDraggable && sheet.state == BottomSheetBehavior.STATE_EXPANDED) {
-                        sheet.state = BottomSheetBehavior.STATE_COLLAPSED
-                    }
-                    return
-                }
+                if (sheet != null) return sheet
                 current = current.parent as? View
             }
+            return null
         }
 
         @JvmStatic
