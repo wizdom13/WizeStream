@@ -79,6 +79,7 @@ import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.KeyboardUtil;
 import org.schabi.newpipe.util.NavigationHelper;
+import org.schabi.newpipe.util.OpenServiceLinkDialog;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.ServiceSearchSupport;
 import org.schabi.newpipe.util.VimeoSearchSetupDialog;
@@ -923,13 +924,13 @@ public class MainFragment extends BaseFragment
         final String query = ContextualSearchHelper.normalizeQuery(
                 contextualSearchEditText == null ? "" : contextualSearchEditText.getText());
         try {
-            if (VimeoSearchSetupDialog.showIfRequired(getFM(),
-                    ServiceHelper.getSelectedServiceId(activity), query)) {
+            final int serviceId = ServiceHelper.getSelectedServiceId(activity);
+            if (OpenServiceLinkDialog.openVimeoLinkIfPresent(activity, serviceId, query)
+                    || VimeoSearchSetupDialog.showIfRequired(getFM(), serviceId, query)) {
                 return;
             }
             closeContextualSearch();
-            NavigationHelper.openSearchFragment(getFM(),
-                    ServiceHelper.getSelectedServiceId(activity), query);
+            NavigationHelper.openSearchFragment(getFM(), serviceId, query);
         } catch (final Exception e) {
             ErrorUtil.showUiErrorSnackbar(this, "Opening search fragment", e);
         }

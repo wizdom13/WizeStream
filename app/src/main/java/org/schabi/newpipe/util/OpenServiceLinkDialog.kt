@@ -1,6 +1,7 @@
 package org.schabi.newpipe.util
 
 import android.app.Dialog
+import android.content.Context
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
@@ -16,6 +17,8 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.local.subscription.PodcastUrlDialog
+import org.schabi.newpipe.profiles.KidsMode
+import org.schabi.newpipe.util.urlfinder.UrlFinder
 
 /** Link entry for services that offer public browsing but no anonymous keyword search. */
 class OpenServiceLinkDialog : DialogFragment() {
@@ -50,8 +53,8 @@ class OpenServiceLinkDialog : DialogFragment() {
             .create().apply {
                 setOnShowListener {
                     getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val url = editText.text.toString().trim()
-                        if (!acceptsLink(serviceId, url)) {
+                        val url = linkFromInput(serviceId, editText.text.toString())
+                        if (url == null) {
                             inputLayout.error = getString(R.string.unsupported_url)
                         } else {
                             NavigationHelper.openRouterActivity(requireContext(), url)
@@ -96,10 +99,30 @@ class OpenServiceLinkDialog : DialogFragment() {
                 OpenServiceLinkDialog().apply {
                     arguments = Bundle().apply {
                         putInt(SERVICE_ID, serviceId)
-                        putString(INPUT, query.takeIf { acceptsLink(serviceId, it) }.orEmpty())
+                        putString(INPUT, linkFromInput(serviceId, query).orEmpty())
                     }
                 }.show(manager, TAG)
             }
+        }
+
+        /** Vimeo public links use the same router as Share, even without keyword search access. */
+        @JvmStatic
+        fun openVimeoLinkIfPresent(context: Context, serviceId: Int, query: String): Boolean {
+            if (serviceId != ServiceList.Vimeo.serviceId || !KidsMode.isSearchAllowed(context, serviceId)) return false
+            val url = linkFromInput(serviceId, query) ?: return false
+            NavigationHelper.openRouterActivity(context, url)
+            return true
+        }
+
+        private fun linkFromInput(serviceId: Int, query: String): String? {
+            val text = query.trim()
+            if (text.isEmpty()) return null
+            val url = if (serviceId == ServiceList.Vimeo.serviceId && text.any { it.isWhitespace() }) {
+                UrlFinder.firstUrlFromInput(text) ?: return null
+            } else {
+                text
+            }
+            return url.takeIf { acceptsLink(serviceId, it) }
         }
 
         internal fun acceptsLink(serviceId: Int, url: String): Boolean = runCatching {

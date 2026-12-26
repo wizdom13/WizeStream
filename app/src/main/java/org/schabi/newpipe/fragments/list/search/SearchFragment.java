@@ -81,6 +81,7 @@ import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.KeyboardUtil;
 import org.schabi.newpipe.util.NavigationHelper;
+import org.schabi.newpipe.util.OpenServiceLinkDialog;
 import org.schabi.newpipe.util.ServiceHelper;
 
 import java.time.LocalDate;
@@ -1243,6 +1244,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             Log.d(TAG, "search() called with: query = [" + theSearchString + "]");
         }
         if (showKidsModeRestriction() || theSearchString.isEmpty()) {
+            return;
+        }
+
+        if (OpenServiceLinkDialog.openVimeoLinkIfPresent(activity, serviceId, theSearchString)) {
             return;
         }
 
