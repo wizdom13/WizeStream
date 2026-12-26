@@ -2,6 +2,8 @@ package org.schabi.newpipe.settings.tabs;
 
 import androidx.annotation.NonNull;
 
+import org.schabi.newpipe.extractor.ServiceList;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -12,6 +14,12 @@ public final class HomeDrawerPolicy {
 
     public static boolean shouldShow(@NonNull final Set<HomeDestinationKey> configured,
                                      @NonNull final HomeDestinationKey candidate) {
+        // Home's default tab follows the selected service. Many plugins publish only
+        // that kiosk, so removing it would leave no provider entry in the drawer.
+        if (candidate.getType() == HomeDestinationKey.Type.KIOSK
+                && candidate.getServiceId() >= ServiceList.FIRST_DYNAMIC_PLUGIN_ID) {
+            return true;
+        }
         return !configured.contains(candidate);
     }
 

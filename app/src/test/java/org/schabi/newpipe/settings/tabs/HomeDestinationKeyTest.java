@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+import org.schabi.newpipe.extractor.ServiceList;
 
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,36 @@ public class HomeDestinationKeyTest {
         assertTrue(HomeDrawerPolicy.shouldShow(configured, HomeDestinationKey.HISTORY));
         assertTrue(HomeDrawerPolicy.shouldShow(configured,
                 HomeDestinationKey.kiosk(1, "Trending")));
+    }
+
+    @Test
+    public void singlePluginKioskRemainsAccessibleWithDefaultHomeTab() {
+        final int service = ServiceList.FIRST_DYNAMIC_PLUGIN_ID;
+        final Set<HomeDestinationKey> home = HomeDestinationResolver.fromTabs(
+                List.of(Tab.Type.DEFAULT_KIOSK.getTab(), Tab.Type.TAGS.getTab()),
+                service, id -> "Videos");
+        assertTrue(home.contains(HomeDestinationKey.kiosk(service, "Videos")));
+        final Map<Integer, HomeDrawerPolicy.KioskTarget> targets =
+                HomeDrawerPolicy.assignKioskMenuIds(home, service, List.of("Videos"), 100);
+        assertEquals(1, targets.size());
+        assertEquals("Videos", targets.get(100).getKioskId());
+        assertEquals(service, targets.get(100).getServiceId());
+    }
+
+    @Test
+    public void pluginMenuPreservesOrderAndTargetsForPinnedAndUnpinnedKiosks() {
+        final int service = ServiceList.FIRST_DYNAMIC_PLUGIN_ID + 1;
+        final List<String> ids = List.of("Recently Added", "Popular", "Movies", "Audio");
+        final Set<HomeDestinationKey> home = HomeDestinationResolver.fromTabs(
+                List.of(Tab.Type.DEFAULT_KIOSK.getTab(), new Tab.KioskTab(service, "Movies")),
+                service, id -> "Recently Added");
+        final Map<Integer, HomeDrawerPolicy.KioskTarget> targets =
+                HomeDrawerPolicy.assignKioskMenuIds(home, service, ids, 100);
+        assertEquals(ids.size(), targets.size());
+        for (int i = 0; i < ids.size(); i++) {
+            assertEquals(ids.get(i), targets.get(100 + i).getKioskId());
+            assertEquals(service, targets.get(100 + i).getServiceId());
+        }
     }
 
     @Test
