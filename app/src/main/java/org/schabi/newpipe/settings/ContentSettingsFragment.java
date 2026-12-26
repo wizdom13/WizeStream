@@ -52,6 +52,7 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
 
         addPreferencesFromResourceRegistry();
 
+        org.schabi.newpipe.util.OfflineTranslator.bind(this);
         setupAppLanguagePreferences();
         setupImageQualityPref();
         setupInvidiousPreferences();

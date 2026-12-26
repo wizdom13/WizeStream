@@ -268,7 +268,8 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     }
 
     private void requestTranslationAvailability(@NonNull final CommentsInfoItem item) {
-        if (!CommentTranslationProvider.isAvailableOnPlatform()
+        if ((!CommentTranslationProvider.isAvailableOnPlatform()
+                && !org.schabi.newpipe.util.OfflineTranslator.enabled(itemBuilder.getContext()))
                 || originalCommentText == null
                 || originalCommentText.trim().isEmpty()) {
             return;

@@ -171,7 +171,7 @@ public abstract class BaseDescriptionFragment extends BaseFragment {
         binding.detailDescriptionView.setVisibility(View.VISIBLE);
         binding.detailSelectDescriptionButton.setVisibility(View.VISIBLE);
         binding.detailTranslateDescriptionButton.setVisibility(
-                ContentTranslationDialog.isAvailable() ? View.VISIBLE : View.GONE);
+                ContentTranslationDialog.isAvailable(getContext()) ? View.VISIBLE : View.GONE);
         binding.detailTranslateDescriptionButton.setOnClickListener(v ->
                 ContentTranslationDialog.show(this,
                         binding.detailDescriptionView.getText().toString()));

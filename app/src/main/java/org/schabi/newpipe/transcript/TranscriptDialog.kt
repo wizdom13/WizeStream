@@ -202,7 +202,7 @@ class TranscriptDialog : DialogFragment() {
         val actions = buildList {
             add(R.string.transcript_copy)
             if (info != null) add(R.string.transcript_save_note)
-            if (ContentTextActions.canTranslate(line.text)) add(R.string.comment_translate)
+            if (ContentTextActions.canTranslate(line.text, context)) add(R.string.comment_translate)
         }
         val menu = MaterialAlertDialogBuilder(requireContext())
             .setItems(actions.map { getString(it) }.toTypedArray()) { _, index ->

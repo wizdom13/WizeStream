@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.schabi.newpipe.fragments.detail
 
+import android.content.Context
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -12,7 +13,7 @@ import org.schabi.newpipe.util.external_communication.ShareUtils
 /** Reusable, explicit text actions for metadata and list headers. */
 object ContentTextActions {
     @JvmStatic
-    fun canTranslate(text: String?): Boolean = ContentTranslationDialog.isAvailable() && !text.isNullOrBlank()
+    fun canTranslate(text: String?, context: Context? = null): Boolean = ContentTranslationDialog.isAvailable(context) && !text.isNullOrBlank()
 
     @JvmStatic
     fun bindLongPress(owner: Fragment, view: TextView) {
@@ -23,7 +24,7 @@ object ContentTextActions {
     fun show(owner: Fragment, text: String?): Boolean {
         if (text.isNullOrBlank() || !owner.isAdded || owner.view == null) return false
         val context = owner.requireContext()
-        if (!canTranslate(text)) {
+        if (!canTranslate(text, owner.context)) {
             ShareUtils.copyToClipboard(context, text)
             return true
         }

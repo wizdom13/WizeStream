@@ -2,6 +2,8 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="local_recommendations.xml" />
+        <exclude domain="sharedpref" path="offline_translation_consent.xml" />
+        <exclude domain="sharedpref" path="offline_translation_consent.xml.bak" />
         <exclude domain="sharedpref" path="taste_playback_time.xml" />
         <exclude domain="sharedpref" path="taste_playback_time.xml.bak" />
         <exclude domain="sharedpref" path="offline_library_ownership.xml" />
@@ -23,6 +25,8 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="local_recommendations.xml" />
+        <exclude domain="sharedpref" path="offline_translation_consent.xml" />
+        <exclude domain="sharedpref" path="offline_translation_consent.xml.bak" />
         <exclude domain="sharedpref" path="taste_playback_time.xml" />
         <exclude domain="sharedpref" path="taste_playback_time.xml.bak" />
         <exclude domain="sharedpref" path="offline_library_ownership.xml" />

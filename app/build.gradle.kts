@@ -200,6 +200,7 @@ configure<ApplicationExtension> {
     }
 
     buildFeatures {
+        aidl = true
         viewBinding = true
         buildConfig = true
         resValues = true

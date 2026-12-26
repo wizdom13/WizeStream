@@ -54,6 +54,10 @@ public final class CommentTranslationProvider {
             @NonNull final Context context,
             @NonNull final String text,
             @NonNull final AvailabilityCallback callback) {
+        if (OfflineTranslator.enabled(context)) {
+            callback.onResult(OfflineTranslator.accepts(text));
+            return Disposable.disposed();
+        }
         if (!isAvailableOnPlatform() || text.trim().isEmpty()) {
             callback.onResult(false);
             return Disposable.disposed();
@@ -77,6 +81,17 @@ public final class CommentTranslationProvider {
      */
     @NonNull
     public static Disposable requestTranslation(
+            @NonNull final Context context,
+            @NonNull final String text,
+            @NonNull final Callback callback) {
+        if (OfflineTranslator.enabled(context)) {
+            return OfflineTranslator.translate(context, text, callback);
+        }
+        return requestPlatformTranslation(context, text, callback);
+    }
+
+    @NonNull
+    static Disposable requestPlatformTranslation(
             @NonNull final Context context,
             @NonNull final String text,
             @NonNull final Callback callback) {

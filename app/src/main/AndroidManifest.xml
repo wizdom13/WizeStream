@@ -31,6 +31,7 @@
 
     <!-- We need to be able to open links in the browser on API 30+ -->
     <queries>
+        <package android:name="dev.davidv.translator" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />

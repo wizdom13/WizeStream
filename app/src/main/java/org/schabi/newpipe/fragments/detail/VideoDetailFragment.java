@@ -1217,7 +1217,7 @@ public final class VideoDetailFragment
             } else {
                 final String timestampUrl = currentTimestampUrl(currentInfo);
                 final String originalTitle = binding.detailVideoTitleView.getText().toString();
-                final String[] actions = ContentTranslationDialog.isAvailable()
+                final String[] actions = ContentTranslationDialog.isAvailable(getContext())
                         ? new String[] {getString(R.string.copy_video_title),
                             getString(R.string.copy_timestamped_link),
                             getString(R.string.content_translate_title)}

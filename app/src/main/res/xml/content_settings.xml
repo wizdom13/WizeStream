@@ -3,6 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/content">
 
+    <SwitchPreferenceCompat
+        android:key="@string/external_translator_key"
+        android:persistent="false"
+        android:title="@string/external_translator_title"
+        android:summary="@string/external_translator_summary"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
     <Preference
         android:fragment="org.schabi.newpipe.settings.ManageServicesFragment"
         android:key="@string/manage_services_key"

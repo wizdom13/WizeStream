@@ -2,6 +2,7 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
 import android.os.Bundle
 import android.widget.TextView
@@ -14,6 +15,7 @@ import io.reactivex.rxjava3.disposables.Disposable
 import org.schabi.newpipe.R
 import org.schabi.newpipe.util.CommentTranslationProvider
 import org.schabi.newpipe.util.CommentTranslationProvider.Failure
+import org.schabi.newpipe.util.OfflineTranslator
 
 /** User-initiated, service-independent translation. Never replaces the source text or links. */
 class ContentTranslationDialog : DialogFragment() {
@@ -93,11 +95,12 @@ class ContentTranslationDialog : DialogFragment() {
         internal const val MAX_TEXT_LENGTH = 16_000
 
         @JvmStatic
-        fun isAvailable(): Boolean = CommentTranslationProvider.isAvailableOnPlatform()
+        fun isAvailable(context: Context?): Boolean = CommentTranslationProvider.isAvailableOnPlatform() ||
+            (context != null && OfflineTranslator.enabled(context))
 
         @JvmStatic
         fun show(owner: Fragment, text: String) {
-            if (!isAvailable() || !owner.isAdded) return
+            if (!isAvailable(owner.context) || !owner.isAdded) return
             // A DialogFragment may own a visible dialog without an inflated Fragment view.
             if (owner.view == null && (owner as? DialogFragment)?.dialog?.isShowing != true) return
             val manager = owner.childFragmentManager

@@ -244,7 +244,7 @@ class LiveChatFragment : Fragment() {
                 messagePopup?.dismiss()
                 messagePopup = PopupMenu(ContextThemeWrapper(requireContext(), R.style.WizeStreamPopupMenu), row).apply {
                     menu.add(0, android.R.id.copy, 0, android.R.string.copy)
-                    if (ContentTextActions.canTranslate(message.text)) {
+                    if (ContentTextActions.canTranslate(message.text, context)) {
                         menu.add(0, TRANSLATE_MESSAGE_ACTION, 1, R.string.comment_translate)
                     }
                     setOnMenuItemClickListener { item ->

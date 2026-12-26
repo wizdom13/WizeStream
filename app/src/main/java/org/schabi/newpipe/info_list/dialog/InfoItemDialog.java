@@ -477,7 +477,7 @@ public final class InfoItemDialog {
                     StreamDialogDefaultEntry.BLOCK_VIDEO,
                     StreamDialogDefaultEntry.BLOCK_CHANNEL
             );
-            if (ContentTextActions.canTranslate(infoItem.getName())) {
+            if (ContentTextActions.canTranslate(infoItem.getName(), context)) {
                 addEntry(StreamDialogDefaultEntry.TRANSLATE_TITLE);
             }
             addPlayWithKodiEntryIfNeeded();

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="external_translator_key" translatable="false">external_translator</string>
+    <string name="external_translator_title">Use Offline Translator</string>
+    <string name="external_translator_summary">Translate selected text with the Offline Translator app and its downloaded languages. Automatic translations still use Android.</string>
+    <string name="external_translator_consent">When you tap Translate, WizeStream will send that text to Offline Translator (dev.davidv.translator) on this device. It detects the source language and uses its configured target language. Only enable this for an app you trust. Applies to this profile outside incognito mode.</string>
+    <string name="external_translator_missing">Install Offline Translator and download the languages you need before enabling this option.</string>
+</resources>

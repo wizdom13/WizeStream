@@ -194,7 +194,7 @@ internal class RealtimeTranslationSession(
             val preferences = PreferenceManager.getDefaultSharedPreferences(appContext)
             return RealtimeTranslationSession(
                 { text, callback ->
-                    CommentTranslationProvider.requestTranslation(
+                    CommentTranslationProvider.requestPlatformTranslation(
                         appContext,
                         text,
                         object : Callback {

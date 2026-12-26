@@ -172,7 +172,8 @@ public final class CommentRepliesFragment
         binding.translateButton.setText(R.string.comment_translate);
         binding.translateButton.setOnClickListener(null);
 
-        if (!CommentTranslationProvider.isAvailableOnPlatform()
+        if ((!CommentTranslationProvider.isAvailableOnPlatform()
+                && !org.schabi.newpipe.util.OfflineTranslator.enabled(requireContext()))
                 || originalText == null
                 || originalText.trim().isEmpty()) {
             return;
