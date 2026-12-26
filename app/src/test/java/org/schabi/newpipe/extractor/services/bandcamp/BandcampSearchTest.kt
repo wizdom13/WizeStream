@@ -157,4 +157,38 @@ class BandcampSearchTest {
         assertEquals(1, requests.size)
         assertTrue(requests.single().url().contains("/tralbum_details"))
     }
+
+    @Test
+    fun albumRowsUseEmbeddedOrAlbumArtWithoutFetchingIndividualTracks() {
+        for (count in listOf(1, 5, 9, 10, 30)) {
+            requests.clear()
+            val tracks = (1..count).joinToString(",") {
+                val art = if (it == 1) "77" else "null"
+                """{"title":"Test $it","title_link":"track/test-$it","duration":100,"art_id":$art}"""
+            }
+            response = albumPage(tracks, "42")
+            val extractor = ServiceList.Bandcamp.getPlaylistExtractor("https://fixture.bandcamp.com/album/test")
+            extractor.fetchPage()
+            val page = extractor.initialPage
+            assertTrue(page.errors.isEmpty())
+            assertEquals(count, page.items.size)
+            assertEquals(BandcampExtractorHelper.getImageUrl(77, true), page.items.first().thumbnailUrl)
+            page.items.drop(1).forEach { assertEquals(BandcampExtractorHelper.getImageUrl(42, true), it.thumbnailUrl) }
+            assertEquals(1, requests.size)
+        }
+    }
+
+    @Test
+    fun missingAlbumArtDoesNotTriggerANetworkFallback() {
+        response = albumPage("""{"title":"Test","title_link":"track/test","duration":100}""", "null")
+        val extractor = ServiceList.Bandcamp.getPlaylistExtractor("https://fixture.bandcamp.com/album/test")
+        extractor.fetchPage()
+        assertTrue(extractor.initialPage.items.single().thumbnailUrl.isNullOrEmpty())
+        assertEquals(1, requests.size)
+    }
+
+    private fun albumPage(tracks: String, artId: String): String {
+        val data = """{"art_id":$artId,"trackinfo":[$tracks]}""".replace('"'.toString(), "&quot;")
+        return """<html><script data-tralbum="$data" data-embed="{&quot;album_title&quot;:&quot;Test&quot;}"></script></html>"""
+    }
 }

@@ -30,13 +30,6 @@ import javax.annotation.Nonnull;
 
 public class BandcampPlaylistExtractor extends PlaylistExtractor {
 
-    /**
-     * An arbitrarily chosen number above which cover arts won't be fetched individually for each
-     * track; instead, it will be assumed that every track has the same cover art as the album,
-     * which is not always the case.
-     */
-    private static final int MAXIMUM_INDIVIDUAL_COVER_ARTS = 10;
-
     private Document document;
     private JsonObject albumJson;
     private JsonArray trackInfo;
@@ -74,11 +67,8 @@ public class BandcampPlaylistExtractor extends PlaylistExtractor {
     @Nonnull
     @Override
     public String getThumbnailUrl() throws ParsingException {
-        if (albumJson.isNull("art_id")) {
-            return EMPTY_STRING;
-        } else {
-            return getImageUrl(albumJson.getLong("art_id"), true);
-        }
+        final long artId = albumJson.getLong("art_id", 0);
+        return artId > 0 ? getImageUrl(artId, true) : EMPTY_STRING;
     }
 
     @Override
@@ -117,18 +107,14 @@ public class BandcampPlaylistExtractor extends PlaylistExtractor {
 
         final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
 
+        final String albumCover = getThumbnailUrl();
+        final String uploaderUrl = getUploaderUrl();
         for (int i = 0; i < trackInfo.size(); i++) {
             final JsonObject track = trackInfo.getObject(i);
-
-            if (trackInfo.size() < MAXIMUM_INDIVIDUAL_COVER_ARTS) {
-                // Load cover art of every track individually
-                collector.commit(new BandcampPlaylistStreamInfoItemExtractor(
-                        track, getUploaderUrl(), getService()));
-            } else {
-                // Pretend every track has the same cover art as the album
-                collector.commit(new BandcampPlaylistStreamInfoItemExtractor(
-                        track, getUploaderUrl(), getThumbnailUrl()));
-            }
+            // Never open a track page just to render its row in the album.
+            final long artId = track.getLong("art_id", 0);
+            collector.commit(new BandcampPlaylistStreamInfoItemExtractor(
+                    track, uploaderUrl, artId > 0 ? getImageUrl(artId, true) : albumCover));
         }
 
         return new InfoItemsPage<>(collector, null);
