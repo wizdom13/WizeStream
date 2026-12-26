@@ -43,6 +43,8 @@ Please do not treat an opened issue or pull request as approval to implement bro
 
 ## What contributions are welcome?
 
+New here? Try a [Device Sync or Google TV check](../docs/contributor-device-checks.md) with a release build and share your findings.
+
 Good contribution types include:
 
 * Focused Material 3 UI polish

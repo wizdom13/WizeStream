@@ -37,6 +37,8 @@ Website source and its build instructions live in [web/](../web/README.md).
 
 ## Development and performance
 
+- [Device Sync or Google TV check](contributor-device-checks.md)
+
 - [Android 10 detail rendering](android10-detail-rendering.md)
 - [Progressive subscription refresh](progressive-subscription-refresh.md)
 - [Optimization audit](performance/optimization-audit.md)

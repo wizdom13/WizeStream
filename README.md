@@ -1155,6 +1155,8 @@ The [feature overview](#features) describes implemented capabilities. Follow
 
 ## Contributing
 
+New here? Try a [Device Sync or Google TV check](docs/contributor-device-checks.md) with a release build and share your findings.
+
 Contributions are welcome, especially focused Material 3 polish, playback and service fixes,
 local-first improvements, QA findings, documentation, and release-readiness work.
 
