@@ -85,6 +85,12 @@ public class MissionsFragment extends Fragment {
     private DownloadMission unsafeMissionTarget = null;
     private final ActivityResultLauncher<Intent> requestDownloadSaveAsLauncher =
             registerForActivityResult(new StartActivityForResult(), this::requestDownloadSaveAsResult);
+    private final org.schabi.newpipe.download.imports.DownloadImportController imports =
+            new org.schabi.newpipe.download.imports.DownloadImportController(this,
+                    () -> mBinder == null ? null : mBinder.getDownloadManager(),
+                    () -> {
+                        if (mAdapter != null) mAdapter.refreshImportedDownloads();
+                    });
     private final ServiceConnection mConnection = new ServiceConnection() {
 
         @Override
@@ -168,6 +174,7 @@ public class MissionsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull final View view, final Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        imports.restore(savedInstanceState);
         if (savedInstanceState != null && requireActivity() instanceof DownloadActivity) {
             mSearchQuery = ContextualSearchHelper.normalizeQuery(
                     savedInstanceState.getString(STATE_SEARCH_QUERY));
@@ -184,6 +191,7 @@ public class MissionsFragment extends Fragment {
         outState.putString(STATE_SEARCH_QUERY, mSearchQuery);
         outState.putBoolean(STATE_STANDALONE_SEARCH_EXPANDED,
                 mStandaloneSearchExpanded);
+        imports.save(outState);
         super.onSaveInstanceState(outState);
     }
 
@@ -215,6 +223,7 @@ public class MissionsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        imports.cancel();
         cleanupServiceBinding();
         super.onDestroyView();
     }
@@ -361,7 +370,10 @@ public class MissionsFragment extends Fragment {
 
     private boolean handleMenuItemSelected(final MenuItem item) {
         int itemId = item.getItemId();
-        if (itemId == R.id.offline_library_manage) {
+        if (itemId == R.id.import_existing_downloads) {
+            imports.start();
+            return true;
+        } else if (itemId == R.id.offline_library_manage) {
             if (mBinder != null) {
                 org.schabi.newpipe.download.offline.OfflineLibraryDialog.show(
                         (androidx.appcompat.app.AppCompatActivity) requireActivity(),

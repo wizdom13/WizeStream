@@ -28,6 +28,26 @@ Yes. They use different Android application IDs. WizeStream Nightly also has a s
 
 WizeStream supports compatible NewPipe backup data. Export from the source app, open WizeStream's **Settings > Backup and restore**, and select the exported ZIP. Keep a copy of the original backup until you have verified the imported data.
 
+## How can I add files downloaded with NewPipe or another app?
+
+1. Open **Downloads → ⋮ → Import existing downloads** in the profile you want to use.
+2. Choose the folder that directly contains your audio or video files. If Android
+   prevents selecting a top-level folder, choose a media subfolder. Scan each
+   folder separately.
+3. Review the files, deselect anything you want to skip and choose **Add selected**.
+   You can cancel the scan or preview. WizeStream skips duplicates it recognizes,
+   directories, empty files and files it cannot read.
+
+Imported files stay in place. Downloads shows the file name, type and an **Imported**
+label. Playback uses the original file, so storage must stay available. No source
+link is required. The list of imported files stays on this device in the current
+profile and is excluded from automatic cleanup and Device Sync.
+
+Choose **Remove from list** to forget one imported entry. This preserves the file.
+Clearing managed downloads leaves imported entries alone. If storage was disconnected,
+reconnect it. If folder access was revoked, import the same folder again to grant
+access. Files moved to a new location may need to be added again.
+
 ## Can I like videos without a service account?
 
 Builds containing local likes show **Like locally** on video details. Tap it to save the video in

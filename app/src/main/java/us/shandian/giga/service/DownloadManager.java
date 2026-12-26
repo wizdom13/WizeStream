@@ -542,6 +542,12 @@ public class DownloadManager {
         return new ArrayList<>(mMissionsPending);
     }
 
+    public synchronized List<Mission> importSnapshot() {
+        List<Mission> managed = new ArrayList<>(mMissionsFinished);
+        managed.addAll(mMissionsPending);
+        return managed;
+    }
+
     public MissionIterator getIterator() {
         mSelfMissionsControl = true;
         return new MissionIterator();
@@ -675,6 +681,8 @@ public class DownloadManager {
         boolean hasFinished = false;
         boolean hasLocalFinished = false;
         String searchQuery = "";
+        private final List<org.schabi.newpipe.download.imports.ImportedDownload> imported =
+                new ArrayList<>();
         private final ArrayList<FinishedMission> additionalFinished = new ArrayList<>();
 
         private MissionIterator() {
@@ -709,6 +717,16 @@ public class DownloadManager {
                     visibleMetadata.removeIf(mission -> !matchesSearchQuery(mission));
                 }
                 addMissingCompletedDownloadMetadata(pending, finished, visibleMetadata);
+                // Imported references participate in display and search only. They must
+                // never count toward owned files or be deduplicated by a source URL.
+                if (!imported.isEmpty()) {
+                    for (Mission item : imported) {
+                        if (!ContextualSearchHelper.isActive(searchQuery) || matchesSearchQuery(item)) {
+                            finished.add(item);
+                        }
+                    }
+                    finished.sort(Comparator.comparingLong(Mission::getTimestamp).reversed());
+                }
 
                 int fakeTotal = pending.size();
                 if (fakeTotal > 0) fakeTotal++;
@@ -735,6 +753,14 @@ public class DownloadManager {
         private boolean matchesSearchQuery(@NonNull final Mission mission) {
             return ContextualSearchHelper.matches(searchQuery,
                     mission.storage == null ? null : mission.storage.getName());
+        }
+
+        public void setImportedDownloads(
+                @NonNull final List<org.schabi.newpipe.download.imports.ImportedDownload> items) {
+            synchronized (DownloadManager.this) {
+                imported.clear();
+                imported.addAll(items);
+            }
         }
 
         public void setAdditionalFinishedMissions(

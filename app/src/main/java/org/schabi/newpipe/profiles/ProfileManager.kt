@@ -295,6 +295,7 @@ object ProfileManager {
     }
 
     private fun clearDeletedProfilePreferences(context: Context, profileId: String) {
+        org.schabi.newpipe.download.imports.ImportedDownloads.forgetProfile(context, profileId)
         org.schabi.newpipe.util.external_communication.ShareShortcut.forgetProfile(context, profileId)
         org.schabi.newpipe.shortcuts.LauncherShortcuts.forgetProfile(context, profileId)
         org.schabi.newpipe.local.subscription.PodcastEpisodeStorage.forgetProfile(context, profileId)

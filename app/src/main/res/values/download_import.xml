@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="download_import_title">Import existing downloads</string>
+    <string name="download_import_scanning">Checking audio and video in this folder…</string>
+    <string name="download_import_summary">%1$d available · %2$d duplicates · %3$d skipped</string>
+    <string name="download_import_add">Add selected</string>
+    <string name="download_import_empty">No new playable files here. Choose the folder containing the files directly. Subfolders are skipped.</string>
+    <string name="download_import_done">New entries in Downloads · %1$d</string>
+    <string name="download_import_error">Could not import files. Check folder access and try again.</string>
+    <string name="download_import_missing">File unavailable. Reconnect storage or import the folder again to restore access.</string>
+    <string name="download_import_remove">Remove from list</string>
+    <string name="download_import_remove_confirm">Remove “%1$s” from this profile’s Downloads? The original file stays in its folder.</string>
+    <string name="download_import_status">Imported</string>
+</resources>
