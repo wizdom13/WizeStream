@@ -196,6 +196,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     boolean downloadedOnly = false;
 
     @State
+    String loadedTypes = "";
+
+    @State
     int durationOrder = 0;
 
     @State
@@ -339,16 +342,20 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         searchFilterMemory.restore(this, service, savedInstanceState != null);
         PodcastSearchPresentation.configure(this, searchBinding);
         updateSearchFilterVisibility();
+        LoadedSearchFilters.bind(searchBinding, loadedTypes, selection -> {
+            loadedTypes = selection;
+            applyLocalFilters();
+        });
         searchBinding.searchDownloadedOnly.setChecked(downloadedOnly);
         searchBinding.searchDownloadedOnly.setOnCheckedChangeListener((chip, selected) -> {
             downloadedOnly = selected;
-            applyDownloadedOnlyFilter();
+            applyLocalFilters();
             SearchFilterMemorySession.remember(searchFilterMemory, this, service);
         });
         DownloadedAvailabilityIndex.INSTANCE.getUpdates().observe(getViewLifecycleOwner(),
                 ignored -> {
                     if (downloadedOnly && !collectedSearchItems.isEmpty()) {
-                        applyDownloadedOnlyFilter();
+                        applyLocalFilters();
                     }
                 });
         DownloadedAvailabilityIndex.requestRefresh(requireContext());
@@ -1443,18 +1450,19 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private void renderSearchItems() {
         final List<InfoItem> ordered = SearchResultOrdering.arrange(collectedSearchItems,
                 durationOrder, minimumDuration, maximumDuration);
+        final List<InfoItem> filtered = LoadedSearchFilters.filter(ordered, loadedTypes);
         final List<InfoItem> displayed = downloadedOnly
-                ? ordered.stream()
+                ? filtered.stream()
                         .filter(item -> item instanceof StreamInfoItem
                                 && DownloadedAvailabilityIndex.isAvailable(
                                         item.getServiceId(), item.getUrl()))
                         .collect(Collectors.toList())
-                : ordered;
+                : filtered;
         infoListAdapter.clearStreamItemList();
         infoListAdapter.addInfoItemList(displayed);
     }
 
-    private void applyDownloadedOnlyFilter() {
+    private void applyLocalFilters() {
         if (searchBinding == null || infoListAdapter == null) {
             return;
         }
@@ -1473,7 +1481,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
         final Context context = searchBinding.getRoot().getContext();
         searchBinding.deepSearchControls.setVisibility(
-                hasDurationOptions() || deepSearchRunning ? View.VISIBLE : View.GONE);
+                hasDurationOptions() || deepSearchRunning || !loadedTypes.isEmpty()
+                        ? View.VISIBLE : View.GONE);
         searchBinding.deepSearchButton.setText(deepSearchRunning
                 ? R.string.cancel : R.string.search_fetch_more);
         searchBinding.deepSearchButton.setEnabled(deepSearchRunning
@@ -1862,7 +1871,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         cacheSavedSearchResults(result.getItems(), false);
         showListFooter(false);
         final List<InfoItem> added = collectSearchItems(result.getItems());
-        if (hasDurationOptions() || downloadedOnly) {
+        if (hasDurationOptions() || downloadedOnly || !loadedTypes.isEmpty()) {
             renderSearchItems();
         } else {
             infoListAdapter.addInfoItemList(added);

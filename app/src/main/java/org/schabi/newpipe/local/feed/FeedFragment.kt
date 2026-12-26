@@ -553,7 +553,14 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         ListControlsHeader.setSortVisible(feedBinding.listControls, true)
         feedBinding.listControls.sortButton.setOnClickListener { showFeedSortDialog() }
         updateFeedSortHeader()
-        StreamFilterControls.bind(feedBinding.listControls.streamFilterChips, selectedStreamFilters, true) { selection ->
+        StreamFilterControls.bind(
+            feedBinding.listControls.streamFilterChips,
+            selectedStreamFilters,
+            showContentTypes = true,
+            showAudio = true,
+            showHistoryDetails = true,
+            showHistoryCategories = true
+        ) { selection ->
             selectedStreamFilters = selection
             PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
                 putString(streamFilterPreferenceKey(groupId), selectedStreamFilters)

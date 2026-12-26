@@ -97,7 +97,8 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         state: StreamStateEntity?,
         visibleCategories: Set<StreamListFilter>,
         showWatched: Boolean,
-        showPartiallyWatched: Boolean
+        showPartiallyWatched: Boolean,
+        contentCategory: String? = null
     ): Boolean {
         if (contentFilters.isEmpty() && StreamListFilter.categoryOf(stream) !in visibleCategories) return false
         if (watchFilters.isEmpty()) {
@@ -105,7 +106,12 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
             val partial = state?.isValid(stream.duration) == true && !finished
             if (finished && !showWatched || partial && !showPartiallyWatched) return false
         }
-        return matches(stream, state)
+        return matches(stream, state, includeAudio = true, contentCategory = contentCategory)
+    }
+
+    fun matchesLoaded(stream: StreamInfoItem, providerCategory: String?): Boolean {
+        val category = HistoryContentCategory.fromStream(stream.serviceId, stream.streamType, providerCategory, !stream.albumUrl.isNullOrBlank())
+        return matches(stream, null, includeAudio = true, contentCategory = category)
     }
 
     fun matches(entry: StreamStatisticsEntry): Boolean {

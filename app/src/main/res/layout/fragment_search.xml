@@ -57,6 +57,18 @@
                 android:layout_marginRight="8dp"
                 android:background="?attr/separator_color" />
 
+            <TextView
+                android:id="@+id/search_loaded_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/search_loaded_results"
+                android:textAppearance="?attr/textAppearanceLabelMedium" />
+
+            <include
+                android:id="@+id/search_loaded_filters"
+                layout="@layout/list_stream_filter_chips" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/search_downloaded_only"
                 style="@style/Widget.Material3.Chip.Filter"

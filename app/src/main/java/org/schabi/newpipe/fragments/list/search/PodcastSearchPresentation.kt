@@ -23,6 +23,7 @@ object PodcastSearchPresentation {
         val showSearch = fragment.serviceId == ServiceList.Podcasts.serviceId
         binding.searchDownloadedOnly.visibility = if (showSearch) View.GONE else View.VISIBLE
         if (showSearch) {
+            fragment.loadedTypes = ""
             fragment.downloadedOnly = false
             fragment.durationOrder = SearchResultOrdering.SERVICE_ORDER
             fragment.minimumDuration = 0

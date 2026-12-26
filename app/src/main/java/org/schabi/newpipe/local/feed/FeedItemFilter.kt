@@ -23,6 +23,6 @@ internal class FeedItemFilter(
         if (thresholdTime != null && stream.uploadDate?.offsetDateTime()?.isBefore(thresholdTime) == true) return false
         if (blockingRules.isBlocked(stream)) return false
         val state = item.stateProgressMillis?.let { StreamStateEntity(item.stream.uid, it) }
-        return selection.matchesVisible(stream, state, visibleCategories, showWatched, showPartiallyWatched)
+        return selection.matchesVisible(stream, state, visibleCategories, showWatched, showPartiallyWatched, item.stream.contentCategory)
     }
 }

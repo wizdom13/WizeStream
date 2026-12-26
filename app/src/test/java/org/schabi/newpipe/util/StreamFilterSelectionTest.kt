@@ -25,6 +25,22 @@ import org.schabi.newpipe.extractor.stream.StreamType
 @Config(sdk = [28], application = Application::class)
 class StreamFilterSelectionTest {
     @Test
+    fun feedUsesSavedCategoriesAndSearchUsesExplicitMetadataOnly() {
+        val video = stream()
+        val course = StreamFilterSelection.parse("COURSES")
+        assertTrue(course.matchesVisible(video, null, emptySet(), true, true, "COURSES"))
+        assertFalse(course.matchesVisible(video, null, emptySet(), true, true, null))
+        assertTrue(course.matchesLoaded(video, "course lesson"))
+        assertFalse(course.matchesLoaded(video, "education"))
+        val audio = stream(StreamType.AUDIO_STREAM)
+        assertTrue(StreamFilterSelection.parse("PODCASTS").matchesLoaded(audio, "podcast episode"))
+        assertFalse(StreamFilterSelection.parse("VIDEOS").matchesLoaded(audio, null))
+        assertTrue(StreamFilterSelection.parse("AUDIO,SHORTS").matchesLoaded(audio, null))
+        assertTrue(StreamFilterSelection.parse("AUDIO,SHORTS").matchesLoaded(stream(short = true), null))
+        assertTrue(StreamFilterSelection.parse("").matchesVisible(audio, null, setOf(StreamListFilter.VIDEOS), true, true))
+    }
+
+    @Test
     fun contentAndWatchStatusAreIntersectedWhileContentChoicesAreCombined() {
         val selection = StreamFilterSelection.parse("VIDEOS,SHORTS,UNWATCHED")
         assertTrue(selection.matches(stream(), null))
