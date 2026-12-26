@@ -31,6 +31,7 @@ class PopupPlaybackControls(private val binding: PlayerBinding, private val play
     }
 
     fun refresh() {
+        PortraitPlayerActions.apply(binding.secondaryControls)
         binding.listenModeButton.visibility = View.VISIBLE
         binding.volumeBoostButton.visibility = View.VISIBLE
         binding.audioVisualizer.setAudioProcessor(player.visualizerAudioProcessor)
