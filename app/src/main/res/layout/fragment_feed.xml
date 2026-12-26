@@ -105,6 +105,25 @@
                     android:background="?attr/colorSurfaceVariant" />
             </RelativeLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/load_group_playlists"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/feed_load_group_playlists"
+                android:visibility="gone" />
+
+            <org.schabi.newpipe.views.NewPipeTextView
+                android:id="@+id/hidden_group_playlists"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/feed_controls_row"
                 android:layout_width="match_parent"

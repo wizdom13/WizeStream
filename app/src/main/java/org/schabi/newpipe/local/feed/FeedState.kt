@@ -2,6 +2,7 @@ package org.schabi.newpipe.local.feed
 
 import androidx.annotation.StringRes
 import java.time.OffsetDateTime
+import org.schabi.newpipe.database.feed.dao.GroupPlaylistStatus
 import org.schabi.newpipe.local.feed.item.StreamItem
 
 sealed class FeedState {
@@ -19,7 +20,8 @@ sealed class FeedState {
         val itemsErrors: List<Throwable>,
         val progress: ProgressState? = null,
         val highlightAfter: OffsetDateTime? = null,
-        val refreshCompletion: FeedRefreshCompletion? = null
+        val refreshCompletion: FeedRefreshCompletion? = null,
+        val playlistStatus: GroupPlaylistStatus = GroupPlaylistStatus()
     ) : FeedState()
 
     data class ErrorState(

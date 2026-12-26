@@ -42,6 +42,18 @@ playlist keeps the link; deleting it clears that collection, and a later like cr
 A synced or imported ordinary playlist does not automatically become another device's local liked
 collection.
 
+## Why does a group show channel videos but no bookmarked playlist videos?
+
+Open the named group in What’s New and choose **Refresh group to load bookmarked
+playlists**. This loads the group’s sources, including its bookmarked remote
+playlists. Refreshing All channels only updates subscriptions. A group can show
+saved channel videos before the first playlist refresh.
+
+If the playlist belongs to a different service, switch to that service or turn on
+**Show feeds from all platforms** in Content settings. Check the current profile,
+visibility filters and any reported refresh errors. A video in both sources
+appears once. Videos follow the group’s sort order rather than the playlist order.
+
 ## How does device synchronization work?
 
 Open **Settings > Device synchronization** on two WizeStream devices, show the one-time QR code on

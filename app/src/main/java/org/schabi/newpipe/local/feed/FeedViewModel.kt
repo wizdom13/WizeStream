@@ -12,7 +12,6 @@ import androidx.preference.PreferenceManager
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Flowable
 import io.reactivex.rxjava3.disposables.Disposable
-import io.reactivex.rxjava3.functions.Function4
 import io.reactivex.rxjava3.functions.Function5
 import io.reactivex.rxjava3.processors.BehaviorProcessor
 import io.reactivex.rxjava3.schedulers.Schedulers
@@ -20,6 +19,7 @@ import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 import org.schabi.newpipe.App
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.feed.dao.GroupPlaylistStatus
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.ktx.throttleLatestDropOverflow
 import org.schabi.newpipe.local.feed.item.StreamItem
@@ -201,12 +201,26 @@ class FeedViewModel(
                 .observeOn(Schedulers.computation())
                 .map { streams -> streams.map(::StreamItem) }
 
+            val playlists = if (query.groupId > 0) {
+                feedDatabaseManager.database().remotePlaylistFeedDAO()
+                    .status(profileId, query.groupId, query.scope.serviceId)
+                    .distinctUntilChanged()
+            } else {
+                Flowable.just(GroupPlaylistStatus())
+            }
             Flowable.combineLatest(
                 FeedEventManager.events(query.scope, profileId),
                 items,
                 feedDatabaseManager.notLoadedCount(query.groupId, query.scope),
                 feedDatabaseManager.oldestSubscriptionUpdate(query.groupId, query.scope),
-                Function4 { event: FeedEventManager.Event, streamItems: List<StreamItem>, notLoadedCount: Long, oldestUpdate: List<OffsetDateTime?> ->
+                playlists,
+                Function5 {
+                        event: FeedEventManager.Event,
+                        streamItems: List<StreamItem>,
+                        notLoadedCount: Long,
+                        oldestUpdate: List<OffsetDateTime?>,
+                        playlistStatus: GroupPlaylistStatus
+                    ->
                     val highlightAfter = highlightBaselines.getOrPut(query.scope to query.groupId) { FeedHighlightBaseline() }
                         .update(oldestUpdate.firstOrNull(), event is ProgressEvent)
                     val state = when (event) {
@@ -225,7 +239,8 @@ class FeedViewModel(
                                     it.updateDescription
                                 )
                             },
-                            highlightAfter
+                            highlightAfter,
+                            playlistStatus = playlistStatus
                         )
                     }
                     FeedResult(query, event, state)

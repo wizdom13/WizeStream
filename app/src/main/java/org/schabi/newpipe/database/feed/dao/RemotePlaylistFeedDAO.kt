@@ -11,8 +11,26 @@ import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedEntity
 import org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistRemoteEntity
 
+data class GroupPlaylistStatus(val pending: Int = 0, val hidden: Int = 0)
+
 @Dao
 interface RemotePlaylistFeedDAO {
+    @Query(
+        """
+        SELECT
+            COUNT(CASE WHEN (:serviceId = -1 OR p.service_id = :serviceId)
+                AND u.last_updated IS NULL THEN 1 END) AS pending,
+            COUNT(CASE WHEN :serviceId <> -1 AND p.service_id <> :serviceId THEN 1 END) AS hidden
+        FROM remote_playlists p
+        JOIN feed_group_remote_playlist_join m ON m.playlist_id = p.uid
+        JOIN feed_group g ON g.uid = m.group_id
+        LEFT JOIN feed_remote_playlist_updated u ON u.playlist_id = p.uid
+        WHERE g.uid = :groupId AND g.profile_id = :profileId AND p.profile_id = :profileId
+        AND p.url IS NOT NULL AND p.url <> ''
+        """
+    )
+    fun status(profileId: String, groupId: Long, serviceId: Int): Flowable<GroupPlaylistStatus>
+
     @Query(
         """
         SELECT p.* FROM remote_playlists p

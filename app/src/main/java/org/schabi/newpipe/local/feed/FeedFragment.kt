@@ -414,6 +414,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         feedPreview?.stop()
         listState = null
         latestLoadedState = null
+        feedBinding.loadGroupPlaylists.isVisible = false
+        feedBinding.hiddenGroupPlaylists.isVisible = false
         oldestSubscriptionUpdate = null
         feedHasContent = null
         hideNewItemsLoaded(false)
@@ -463,6 +465,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         feedBinding.refreshRootView.setOnClickListener { reloadContent() }
         updateRefreshControls()
         feedBinding.refreshIcon.setOnClickListener { reloadContent() }
+        feedBinding.loadGroupPlaylists.setOnClickListener { reloadContent() }
+        feedBinding.hiddenGroupPlaylists.text = getString(R.string.feed_group_playlist_scope, getString(R.string.feed_all_platforms_title))
         feedBinding.feedFloatingRefresh.setOnClickListener {
             if (feedBinding.refreshProgressContainer.isVisible) {
                 feedBinding.cancelRefreshButton.performClick()
@@ -1093,6 +1097,10 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             updateFeedItems = false
             showFilteredFeedItems(loadedState, true)
         }
+
+        // The playlist cache is populated by a named group refresh, independently of channel freshness.
+        feedBinding.loadGroupPlaylists.isVisible = loadedState.playlistStatus.pending > 0 && loadedState.progress == null
+        feedBinding.hiddenGroupPlaylists.isVisible = loadedState.playlistStatus.hidden > 0
 
         val feedsNotLoaded = loadedState.notLoadedCount > 0
         feedBinding.refreshSubtitleText.isVisible = feedsNotLoaded

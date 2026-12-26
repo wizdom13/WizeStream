@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.schabi.newpipe.database.feed.dao.FeedDAO
+import org.schabi.newpipe.database.feed.dao.GroupPlaylistStatus
 import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.feed.model.FeedLastUpdatedEntity
@@ -856,18 +857,26 @@ class FeedDAOTest {
         val other = bookmark("https://example.com/other", ServiceList.SoundCloud.serviceId)
         val dao = db.remotePlaylistFeedDAO()
         fun dates(service: Int = serviceId, owner: String = profile) = dao.oldestUpdate(owner, group, service).blockingFirst()
+        fun status(service: Int = serviceId, owner: String = profile) = dao.status(owner, group, service).blockingFirst()
+        assertEquals(GroupPlaylistStatus(), status())
         assertTrue(dates().isEmpty())
         assertTrue(db.feedGroupDAO().updateRemotePlaylistsForGroupForProfile(profile, group, listOf(first, second, other)))
         assertEquals(listOf<OffsetDateTime?>(null), dates())
+        assertEquals(GroupPlaylistStatus(2, 1), status())
+        assertEquals(GroupPlaylistStatus(3, 0), status(-1))
+        assertEquals(GroupPlaylistStatus(), status(owner = "other-profile"))
         val now = OffsetDateTime.parse("2026-12-14T00:00:00Z")
         dao.setUpdated(org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity(first, now))
         assertEquals(listOf<OffsetDateTime?>(null), dates())
         dao.setUpdated(org.schabi.newpipe.database.feed.model.RemotePlaylistFeedUpdatedEntity(second, now.minusDays(1)))
+        assertEquals(GroupPlaylistStatus(0, 1), status())
+        assertEquals(GroupPlaylistStatus(1, 0), status(-1))
         assertEquals(listOf(now.minusDays(1)), dates())
         assertEquals(listOf<OffsetDateTime?>(null), dates(-1))
         assertTrue(dates(owner = "other-profile").isEmpty())
         assertTrue(db.feedGroupDAO().updateRemotePlaylistsForGroupForProfile(profile, group, emptyList()))
         assertTrue(dates().isEmpty())
+        assertEquals(GroupPlaylistStatus(), status())
     }
 
     @Test
@@ -943,16 +952,19 @@ class FeedDAOTest {
             )
         )
         assertTrue(db.feedGroupDAO().updateRemotePlaylistsForGroupForProfile(profile, groupId, listOf(playlistId)))
+        fun ids(owner: String, group: Long, offset: Int) = feedDAO.getStreams(
+            owner, group, true, true, null, serviceId,
+            SubscriptionEntity.YOUTUBE_MODE_REGULAR, limit = 2, offset = offset
+        ).blockingGet()!!.map { it.stream.uid }
+        // Saving membership alone leaves only the channel cache until the group is refreshed.
+        assertEquals(listOf(3L, 2L), ids(profile, groupId, 0))
+        assertEquals(1, db.remotePlaylistFeedDAO().status(profile, groupId, serviceId).blockingFirst().pending)
         db.remotePlaylistFeedDAO().insertItems(
             listOf(
                 org.schabi.newpipe.database.feed.model.RemotePlaylistFeedEntity(playlistId, 2, 100),
                 org.schabi.newpipe.database.feed.model.RemotePlaylistFeedEntity(playlistId, 5, 101)
             )
         )
-        fun ids(owner: String, group: Long, offset: Int) = feedDAO.getStreams(
-            owner, group, true, true, null, serviceId,
-            SubscriptionEntity.YOUTUBE_MODE_REGULAR, limit = 2, offset = offset
-        ).blockingGet()!!.map { it.stream.uid }
         assertEquals(listOf(5L, 3L), ids(profile, groupId, 0))
         assertEquals(listOf(2L, 1L), ids(profile, groupId, 2))
         assertTrue(ids("other-profile", groupId, 0).isEmpty())

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="feed_load_group_playlists">Refresh group to load bookmarked playlists</string>
+    <string name="feed_group_playlist_scope">Some playlists are on other platforms. To include them, enable “%1$s” in Content settings.</string>
     <string name="feed_refresh_all_now">Refresh all now</string>
 </resources>
