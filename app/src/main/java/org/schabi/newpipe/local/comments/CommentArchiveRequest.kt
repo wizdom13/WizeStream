@@ -27,7 +27,7 @@ class CommentArchiveRequest private constructor(context: Context) : AutoCloseabl
             invalidated.set(true)
         }
     }
-    private val profileId: String
+    internal val profileId: String
     private val enabledAtStart: Boolean
 
     init {
@@ -35,6 +35,9 @@ class CommentArchiveRequest private constructor(context: Context) : AutoCloseabl
         profileId = ProfileManager.getActiveProfileId(app)
         enabledAtStart = CommentArchive.isEnabled(app)
     }
+
+    internal fun isCurrent(): Boolean = enabledAtStart && !invalidated.get() &&
+        CommentArchive.isEnabled(app) && ProfileManager.getActiveProfileId(app) == profileId
 
     fun record(serviceId: Int, url: String, comments: List<CommentsInfoItem>, parentId: String?) {
         if (!enabledAtStart || invalidated.get()) return

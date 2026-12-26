@@ -90,7 +90,12 @@ object CommentArchive {
     @JvmStatic
     @Synchronized
     fun read(context: Context, serviceId: Int, url: String): List<CachedComment> {
-        val profileId = ProfileManager.getActiveProfileId(context)
+        return readForProfile(context, ProfileManager.getActiveProfileId(context), serviceId, url)
+    }
+
+    @Synchronized
+    internal fun readForProfile(context: Context, profileId: String, serviceId: Int, url: String): List<CachedComment> {
+        if (!isEnabled(context) || ProfileManager.getActiveProfileId(context) != profileId) return emptyList()
         val saved = retainedFile(context, profileId, serviceId, url)
         return readFile(if (saved.isFile) saved else archiveFile(context, profileId, serviceId, url))
     }

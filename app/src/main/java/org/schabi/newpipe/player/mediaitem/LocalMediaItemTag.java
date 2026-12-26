@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.extractor.stream.StreamSegment;
 import org.schabi.newpipe.extractor.stream.StreamType;
+import org.schabi.newpipe.local.comments.OfflineCommentSource;
 import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 
 import java.util.ArrayList;
@@ -19,10 +20,14 @@ public final class LocalMediaItemTag implements MediaItemTag {
     @Nullable
     private final Object extras;
     private final List<StreamSegment> chapters;
+    @Nullable
+    private final OfflineCommentSource commentSource;
 
     private LocalMediaItemTag(@NonNull final PlayQueueItem item,
                               @Nullable final Object extras,
-                              @NonNull final List<StreamSegment> chapters) {
+                              @NonNull final List<StreamSegment> chapters,
+                              @Nullable final OfflineCommentSource commentSource) {
+        this.commentSource = commentSource;
         this.item = item;
         this.extras = extras;
         this.chapters = Collections.unmodifiableList(new ArrayList<>(chapters));
@@ -36,10 +41,22 @@ public final class LocalMediaItemTag implements MediaItemTag {
     @NonNull
     public static LocalMediaItemTag of(@NonNull final PlayQueueItem item,
             @NonNull final List<StreamSegment> chapters) {
+        return of(item, chapters, null);
+    }
+
+    @Nullable
+    public OfflineCommentSource getCommentSource() {
+        return commentSource;
+    }
+
+    @NonNull
+    public static LocalMediaItemTag of(@NonNull final PlayQueueItem item,
+            @NonNull final List<StreamSegment> chapters,
+            @Nullable final OfflineCommentSource commentSource) {
         if (!item.isDirectMedia()) {
             throw new IllegalArgumentException("Expected a direct media queue item");
         }
-        return new LocalMediaItemTag(item, null, chapters);
+        return new LocalMediaItemTag(item, null, chapters, commentSource);
     }
 
     @Override
@@ -112,6 +129,6 @@ public final class LocalMediaItemTag implements MediaItemTag {
 
     @Override
     public LocalMediaItemTag withExtras(@NonNull final Object extra) {
-        return new LocalMediaItemTag(item, extra, chapters);
+        return new LocalMediaItemTag(item, extra, chapters, commentSource);
     }
 }

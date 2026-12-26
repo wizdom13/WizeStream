@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.LinearLayout
 import androidx.core.os.BundleCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.time.OffsetDateTime
@@ -23,6 +24,8 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.ProviderMusicMetadata
+import org.schabi.newpipe.local.comments.CommentArchive
+import org.schabi.newpipe.local.comments.OfflineCommentSource
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.profiles.ProfileManager
 import org.schabi.newpipe.transcript.TranscriptDialog
@@ -83,6 +86,19 @@ class LocalMediaDescriptionFragment : BaseDescriptionFragment() {
                         showPublishedDate(runCatching { Localization.formatDate(OffsetDateTime.parse(published)) }.getOrDefault(published))
                     }
                 }
+            }
+            val comments = OfflineCommentSource.from(offline)
+            if (comments != null && CommentArchive.isEnabled(appContext)) {
+                binding.detailMetadataLayout.addView(
+                    MaterialButton(requireContext()).apply {
+                        setText(R.string.comment_archive_view)
+                        setOnClickListener {
+                            comments.show(context, viewLifecycleOwner, item.url) {
+                                profileId == ProfileManager.getActiveProfileId(appContext)
+                            }
+                        }
+                    }
+                )
             }
             val localSidecars = withContext(Dispatchers.IO) {
                 LocalSubtitleMetadata.localSidecars(appContext, item.url, offline.subtitles.map { it.content }.toSet())

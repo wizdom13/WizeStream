@@ -11,10 +11,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.schabi.newpipe.R
+import org.schabi.newpipe.download.OfflineDownloadFixture
+import org.schabi.newpipe.download.OfflinePlaybackMetadata
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.local.history.IncognitoMode
 import org.schabi.newpipe.profiles.ProfileManager
@@ -47,6 +50,20 @@ class CommentArchiveRequestTest {
             originalArchive?.let { putBoolean(archiveKey, it) } ?: remove(archiveKey)
             originalIncognito?.let { putBoolean(IncognitoMode.KEY, it) } ?: remove(IncognitoMode.KEY)
         }.commit()
+    }
+
+    @Test
+    fun verifiedVideoReadsItsArchiveAndRejectsAReplacementFile() {
+        OfflineDownloadFixture(context).use { fixture ->
+            val profile = ProfileManager.getActiveProfileId(context)
+            fun resolve() = OfflinePlaybackMetadata.resolve(context, fixture.uri(), fixture.videoMission, fixture.missions)
+            val source = requireNotNull(OfflineCommentSource.from(resolve()))
+            assertTrue(source.read(context, profile).isEmpty())
+            CommentArchive.record(context, 0, fixture.source, listOf(comment("saved")), null)
+            assertEquals(listOf("saved"), source.read(context, profile).map { it.id })
+            fixture.video.appendBytes(byteArrayOf(1))
+            assertNull(OfflineCommentSource.from(resolve()))
+        }
     }
 
     @Test

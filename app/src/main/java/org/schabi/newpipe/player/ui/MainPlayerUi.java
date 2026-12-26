@@ -57,6 +57,8 @@ import org.schabi.newpipe.ktx.AnimationType;
 import org.schabi.newpipe.learning.LearningMode;
 import org.schabi.newpipe.learning.LearningNoteDialog;
 import org.schabi.newpipe.learning.LearningNoteManager;
+import org.schabi.newpipe.local.comments.CommentArchive;
+import org.schabi.newpipe.local.comments.OfflineCommentSource;
 import org.schabi.newpipe.local.dialog.PlaylistDialog;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.PlaybackPresentationMode;
@@ -72,6 +74,7 @@ import org.schabi.newpipe.player.helper.PlaybackParameterDialog;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.helper.SleepTimer;
 import org.schabi.newpipe.player.helper.SleepTimerDialog;
+import org.schabi.newpipe.player.mediaitem.LocalMediaItemTag;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueueAdapter;
@@ -752,6 +755,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void showOrHideButtons() {
         super.showOrHideButtons();
+        updateCommentsButton();
         @Nullable final PlayQueue playQueue = player.getPlayQueue();
         if (playQueue == null) {
             return;
@@ -1484,8 +1488,35 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     //region Video size, orientation, fullscreen
 
 
+    private void updateCommentsButton() {
+        final boolean local = player.getCurrentMetadata() instanceof LocalMediaItemTag;
+        final boolean available = !local || (localCommentSource() != null
+                && CommentArchive.isEnabled(context));
+        binding.commentsButton.setVisibility(isFullscreen && available ? View.VISIBLE : View.GONE);
+        binding.commentsButton.setContentDescription(context.getString(local
+                ? R.string.comment_archive_view : R.string.comments_tab_description));
+    }
+
+    @Nullable
+    private OfflineCommentSource localCommentSource() {
+        if (player.getCurrentMetadata() instanceof LocalMediaItemTag tag
+                && tag.getItem() == player.getCurrentItem()) {
+            return tag.getCommentSource();
+        }
+        return null;
+    }
+
     private void onCommentsClicked() {
         if (!isFullscreen) {
+            return;
+        }
+        if (player.getCurrentMetadata() instanceof LocalMediaItemTag tag) {
+            final OfflineCommentSource source = localCommentSource();
+            if (source != null) {
+                getParentActivity().ifPresent(activity -> source.show(activity, activity,
+                        tag.getItem().getUrl(), () -> isFullscreen && localCommentSource() == source
+                                && binding.getRoot().isAttachedToWindow()));
+            }
             return;
         }
         player.getCurrentStreamInfo().ifPresent(info ->
@@ -1641,7 +1672,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             setTouchLocked(false);
         }
         binding.touchLockButton.setVisibility(fullscreen ? View.VISIBLE : View.GONE);
-        binding.commentsButton.setVisibility(fullscreen ? View.VISIBLE : View.GONE);
+        updateCommentsButton();
         if (!fullscreen) {
             getParentActivity().ifPresent(FullscreenCommentsSidebar::hide);
         }

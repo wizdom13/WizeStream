@@ -17,6 +17,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.comments.OfflineCommentSource
 import org.schabi.newpipe.local.radio.secureRadioUrl
 import org.schabi.newpipe.player.helper.ChannelPlaybackProfileManager
 import org.schabi.newpipe.player.helper.PlayerDataSource
@@ -136,7 +137,7 @@ internal class PlayerStreamController(
         if (!item.isLocalMedia) return null
         val offline = org.schabi.newpipe.download.OfflinePlaybackMetadata.resolve(context, item.url)
         val media = dataSource.progressiveMediaSourceFactory
-            .createMediaSource(LocalMediaItemTag.of(item, offline.chapters).asMediaItem())
+            .createMediaSource(LocalMediaItemTag.of(item, offline.chapters, OfflineCommentSource.from(offline)).asMediaItem())
         return org.schabi.newpipe.player.resolver.OfflineSubtitleSources.merge(context, media, offline.subtitles)
     }
 
