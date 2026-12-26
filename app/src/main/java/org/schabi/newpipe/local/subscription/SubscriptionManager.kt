@@ -37,7 +37,7 @@ class SubscriptionManager @JvmOverloads constructor(
     private val subscriptionTable = database.subscriptionDAO()
     private val feedDatabaseManager = FeedDatabaseManager(context, profileId)
     private val currentScope = FeedScope.from(context)
-    private val currentYoutubeModeMask = currentScope.youtubeModeMask
+    internal val currentYoutubeModeMask = currentScope.youtubeModeMask
     private val subscriptionSyncStore by lazy {
         RoomSubscriptionSyncStore.get(context)
     }
@@ -277,7 +277,14 @@ class SubscriptionManager @JvmOverloads constructor(
     }
 
     /** Unsubscribes from the current service mode; other YouTube/Music memberships remain. */
-    fun deleteSubscription(serviceId: Int, url: String): Completable {
+    fun deleteSubscription(serviceId: Int, url: String): Completable = deleteSubscription(serviceId, url, currentYoutubeModeMask)
+
+    internal fun removeYoutubeMode(url: String, mode: Int): Completable {
+        require(mode == SubscriptionEntity.YOUTUBE_MODE_REGULAR || mode == SubscriptionEntity.YOUTUBE_MODE_MUSIC)
+        return deleteSubscription(SubscriptionEntity.YOUTUBE_SERVICE_ID, url, mode)
+    }
+
+    private fun deleteSubscription(serviceId: Int, url: String, mode: Int): Completable {
         return Completable.fromCallable {
             var updatedSubscription: SubscriptionEntity? = null
             var removedId: Long? = null
@@ -289,8 +296,8 @@ class SubscriptionManager @JvmOverloads constructor(
                 )
                     ?: return@runInTransaction
                 if (serviceId == SubscriptionEntity.YOUTUBE_SERVICE_ID) {
-                    val remainingModes =
-                        existing.youtubeModeMask and currentYoutubeModeMask.inv()
+                    if (existing.youtubeModeMask and mode == 0) return@runInTransaction
+                    val remainingModes = existing.youtubeModeMask and mode.inv()
                     if (remainingModes != 0) {
                         existing.youtubeModeMask = remainingModes
                         subscriptionTable.update(existing)

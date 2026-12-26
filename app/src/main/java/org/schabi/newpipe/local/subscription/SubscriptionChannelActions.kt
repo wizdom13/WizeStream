@@ -216,11 +216,11 @@ internal class SubscriptionChannelActions(
 
     private fun deleteChannel(selectedItem: ChannelInfoItem) {
         disposables.add(
-            subscriptionManager.deleteLibrarySubscription(selectedItem.serviceId, selectedItem.url)
+            SubscriptionRemoval.remove(fragment, subscriptionManager, profileId, selectedItem.serviceId, selectedItem.url, wholeLibrary = true)
                 .subscribe(
                     {
-                        if (fragment.view != null) {
-                            Toast.makeText(fragment.requireContext(), R.string.channel_unsubscribed, Toast.LENGTH_SHORT).show()
+                        if (hasCurrentView()) {
+                            Toast.makeText(fragment.requireContext(), it, Toast.LENGTH_SHORT).show()
                         }
                     },
                     { error ->

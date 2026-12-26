@@ -52,6 +52,7 @@ import org.schabi.newpipe.local.feed.notifications.NotificationHelper;
 import org.schabi.newpipe.local.search.ContextualSearchHelper;
 import org.schabi.newpipe.local.search.ChannelSearchResults;
 import org.schabi.newpipe.local.search.ContextualSearchable;
+import org.schabi.newpipe.local.subscription.StreamSubscriptionActions;
 import org.schabi.newpipe.local.subscription.SubscriptionManager;
 import org.schabi.newpipe.local.subscription.ChannelGroupCreation;
 import org.schabi.newpipe.profiles.ProfileManager;
@@ -507,13 +508,6 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         };
     }
 
-    private Function<Object, Object> mapOnUnsubscribe(final SubscriptionEntity subscription) {
-        return (@NonNull final Object o) -> {
-            subscriptionManager.deleteSubscription(subscription);
-            return o;
-        };
-    }
-
     private void updateSubscription(final ChannelInfo info) {
         if (DEBUG) {
             Log.d(TAG, "updateSubscription() called with: info = [" + info + "]");
@@ -534,8 +528,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 .subscribe(onComplete, onError));
     }
 
-    private Disposable monitorSubscribeButton(final Function<Object, Object> action,
-                                              final boolean saving) {
+    private Disposable monitorSubscribeButton(final Function<Object, Object> action) {
         final Consumer<Object> onNext = (@NonNull final Object o) -> {
             if (DEBUG) {
                 Log.d(TAG, "Changed subscription status to this channel!");
@@ -548,7 +541,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
 
         /* Emit clicks from main thread unto io thread */
         return RxView.clicks(binding.channelSubscribeButton)
-                .filter(ignored -> !saving || org.schabi.newpipe.local.history.IncognitoSavingPolicy
+                .filter(ignored -> org.schabi.newpipe.local.history.IncognitoSavingPolicy
                         .allowUserSave(requireContext()))
                 .subscribeOn(AndroidSchedulers.mainThread())
                 .observeOn(Schedulers.io())
@@ -591,15 +584,17 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 channelSubscription = null;
                 updateNotifyButton(null);
                 viewWork.replaceSubscribeButton(
-                        monitorSubscribeButton(mapOnSubscribe(channel), true));
+                        monitorSubscribeButton(mapOnSubscribe(channel)));
             } else {
                 if (DEBUG) {
                     Log.d(TAG, "Found subscription to this channel!");
                 }
                 channelSubscription = subscriptionEntities.get(0);
                 updateNotifyButton(channelSubscription);
-                viewWork.replaceSubscribeButton(
-                        monitorSubscribeButton(mapOnUnsubscribe(channelSubscription), false));
+                viewWork.replaceSubscribeButton(RxView.clicks(binding.channelSubscribeButton)
+                        .throttleFirst(BUTTON_DEBOUNCE_INTERVAL, TimeUnit.MILLISECONDS)
+                        .subscribe(ignored -> StreamSubscriptionActions.unsubscribe(
+                                this, info.getServiceId(), info.getUrl())));
             }
         };
     }

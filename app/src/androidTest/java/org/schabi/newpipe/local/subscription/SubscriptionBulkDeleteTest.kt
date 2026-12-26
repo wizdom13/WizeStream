@@ -137,6 +137,24 @@ class SubscriptionBulkDeleteTest {
         assertTrue(database.subscriptionSyncDAO().getAllRecords().isEmpty())
     }
 
+    @Test
+    fun choosingEitherYoutubeModePreservesTheOtherMembershipAndOtherProfiles() {
+        val profile = "11111111-1111-4111-8111-111111111111"
+        val other = "22222222-2222-4222-8222-222222222222"
+        val manager = SubscriptionManager(context, profile)
+        for (mode in listOf(SubscriptionEntity.YOUTUBE_MODE_REGULAR, SubscriptionEntity.YOUTUBE_MODE_MUSIC)) {
+            val name = "shared$mode"
+            val uid = insert(profile, name, SubscriptionEntity.YOUTUBE_MODE_ALL)
+            val otherId = insert(other, name, SubscriptionEntity.YOUTUBE_MODE_ALL)
+            val url = "https://example.com/$name"
+            repeat(2) { manager.removeYoutubeMode(url, mode).blockingAwait() }
+            assertEquals(SubscriptionEntity.YOUTUBE_MODE_ALL xor mode, database.subscriptionDAO().getSubscriptionForProfile(profile, uid)?.youtubeModeMask)
+            manager.deleteLibrarySubscription(0, url).blockingAwait()
+            assertNull(database.subscriptionDAO().getSubscriptionForProfile(profile, uid))
+            assertEquals(SubscriptionEntity.YOUTUBE_MODE_ALL, database.subscriptionDAO().getSubscriptionForProfile(other, otherId)?.youtubeModeMask)
+        }
+    }
+
     private fun insert(
         profile: String,
         name: String,

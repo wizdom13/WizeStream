@@ -100,6 +100,35 @@ class SubscriptionChannelActionsTest {
     }
 
     @Test
+    fun sharedSubscriptionOffersBothScopesAndCancellationDoesNothing() {
+        val row = SubscriptionEntity(uid = 1, serviceId = 0, url = channel.url, youtubeModeMask = SubscriptionEntity.YOUTUBE_MODE_ALL)
+        `when`(manager.getSubscriptionFlowable(0, channel.url)).thenReturn(Flowable.just(listOf(row)))
+        `when`(manager.removeYoutubeMode(channel.url, SubscriptionEntity.YOUTUBE_MODE_MUSIC)).thenReturn(Completable.complete())
+
+        fun openChoices() {
+            actions.show(channel)
+            shadowOf(Looper.getMainLooper()).idle()
+            val menu = latestDialog()
+            val index = labels(menu).indexOf(activity.getString(R.string.unsubscribe))
+            menu.listView.performItemClick(null, index, index.toLong())
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        openChoices()
+        val options = latestDialog()
+        assertEquals(
+            listOf(R.string.unsubscribe_youtube_only, R.string.unsubscribe_music_only, R.string.unsubscribe_youtube_both).map(activity::getString),
+            labels(options)
+        )
+        options.cancel()
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(manager, never()).removeYoutubeMode(anyString(), anyInt())
+        openChoices()
+        latestDialog().listView.performItemClick(null, 1, 1)
+        verify(manager).removeYoutubeMode(channel.url, SubscriptionEntity.YOUTUBE_MODE_MUSIC)
+        verify(manager, never()).deleteLibrarySubscription(0, channel.url)
+    }
+
+    @Test
     fun excludeFromAllCanBeReversedWithoutUnsubscribing() {
         val profileId = ProfileManager.getActiveProfileId(activity)
         val testChannel = ChannelInfoItem(0, "https://example.org/channel-exclusion", "Exclusion")

@@ -38,18 +38,18 @@ object StreamSubscriptionActions {
         return if (subscribed) R.string.unsubscribe else R.string.subscribe_button_title
     }
 
-    /** Remove only the current service/mode membership, preserving other profile memberships. */
+    /** Offer a choice when the channel also belongs to the other YouTube mode. */
     @JvmStatic
     fun unsubscribe(fragment: Fragment, serviceId: Int, channelUrl: String) {
-        if (!fragment.isAdded || channelUrl.isBlank()) return
+        if (!fragment.isAdded || fragment.view == null || channelUrl.isBlank()) return
         val context = fragment.requireContext()
         val profileId = ProfileManager.getActiveProfileId(context)
         val manager = SubscriptionManager(context.applicationContext, profileId)
-        val disposable = manager.deleteSubscription(serviceId, channelUrl)
+        val disposable = SubscriptionRemoval.remove(fragment, manager, profileId, serviceId, channelUrl)
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe({
-                if (fragment.isAdded) {
-                    Toast.makeText(context, R.string.channel_unsubscribed, Toast.LENGTH_SHORT).show()
+                if (fragment.isAdded && ProfileManager.getActiveProfileId(context) == profileId) {
+                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
                 }
             }, {
                 if (fragment.isAdded) {

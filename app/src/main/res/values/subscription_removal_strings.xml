@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unsubscribe_youtube_title">Unsubscribe from %1$s?</string>
+    <string name="unsubscribe_youtube_only">Remove from YouTube and keep YouTube Music</string>
+    <string name="unsubscribe_music_only">Remove from YouTube Music and keep YouTube</string>
+    <string name="unsubscribe_youtube_both">Remove from both YouTube and YouTube Music</string>
+</resources>
