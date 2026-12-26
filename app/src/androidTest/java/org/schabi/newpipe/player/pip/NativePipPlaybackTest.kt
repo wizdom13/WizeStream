@@ -2,20 +2,26 @@ package org.schabi.newpipe.player.pip
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.util.Base64
 import android.view.PixelCopy
 import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.media3.common.Player
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +40,7 @@ import org.junit.Test
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment
+import org.schabi.newpipe.player.PlayerType
 import org.schabi.newpipe.player.helper.PlayerHolder
 import org.schabi.newpipe.player.playqueue.LocalMediaPlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
@@ -44,6 +51,77 @@ import org.schabi.newpipe.util.NavigationHelper
 class NativePipPlaybackTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun directPopupBindsMiniPlayerTitleAndArtworkBeforeAnyRestart() {
+        val resolver = context.contentResolver
+        val title = "Direct popup ${System.nanoTime()}"
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "$title.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val uri = requireNotNull(resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values))
+        val pkg = context.packageName
+        val original = Regex("SYSTEM_ALERT_WINDOW: (\\w+)").find(shell("appops get $pkg SYSTEM_ALERT_WINDOW"))?.groupValues?.get(1) ?: "default"
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val prompt = "github_star_prompt_completed"
+        val oldPrompt = prefs.all[prompt] as? Boolean
+        val changelog = context.getSharedPreferences("changelog", Context.MODE_PRIVATE)
+        val previous = changelog.all["last_seen_release"] as? Int
+        try {
+            shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
+            prefs.edit().putBoolean(prompt, true).commit()
+            changelog.edit().putInt("last_seen_release", Int.MAX_VALUE).commit()
+            val encoded = instrumentation.context.assets.open("native-pip/portrait.mp4.base64").use { it.readBytes() }
+            requireNotNull(resolver.openOutputStream(uri)).use { it.write(Base64.decode(encoded, Base64.DEFAULT)) }
+            values.clear()
+            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            val item = PlayQueueItem.localMedia(title, uri.toString(), 8, "Test artist", "", "", "video/mp4", ContentUris.parseId(uri), true, null)
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)).use { scenario ->
+                try {
+                    // Start via the long-press action, without first opening this item's details.
+                    onActivity(scenario) { NavigationHelper.playOnPopupPlayer(it, LocalMediaPlayQueue(listOf(item), 0), false) }
+                    waitFor(scenario, "popup playback and mini-player metadata") { activity ->
+                        val player = PlayerHolder.getInstance().player.orElse(null) ?: return@waitFor false
+                        val view = detail(activity)?.view ?: return@waitFor false
+                        val label = view.findViewById<TextView>(R.id.overlay_title_text_view)
+                        val cover = view.findViewById<ImageView>(R.id.overlay_thumbnail)
+                        player.playerType == PlayerType.POPUP && player.getExoPlayer()?.isPlaying == true &&
+                            label.isShown && label.text.toString() == title && cover.isShown && showsPurpleFrame(cover)
+                    }
+                } finally {
+                    onActivity(scenario) { PlayerHolder.getInstance().stopService() }
+                }
+            }
+        } finally {
+            resolver.delete(uri, null, null)
+            shell("appops set $pkg SYSTEM_ALERT_WINDOW $original")
+            prefs.edit().apply { oldPrompt?.let { putBoolean(prompt, it) } ?: remove(prompt) }.commit()
+            changelog.edit().apply { previous?.let { putInt("last_seen_release", it) } ?: remove("last_seen_release") }.commit()
+        }
+    }
+
+    private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
+        instrumentation.uiAutomation.executeShellCommand(command)
+    ).bufferedReader().use { it.readText() }
+
+    private fun showsPurpleFrame(cover: ImageView): Boolean {
+        val drawable = cover.drawable ?: return false
+        val bounds = Rect(drawable.bounds)
+        val sample = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        try {
+            drawable.setBounds(0, 0, 8, 8)
+            drawable.draw(Canvas(sample))
+            val pixel = sample.getPixel(4, 4)
+            return Color.red(pixel) > 95 && Color.blue(pixel) > 95 && Color.green(pixel) < 70
+        } finally {
+            drawable.bounds = bounds
+            sample.recycle()
+        }
+    }
 
     @Test
     fun portraitVideoRemainsVisibleAcrossPipEntryExitAndFullscreenEntry() {
