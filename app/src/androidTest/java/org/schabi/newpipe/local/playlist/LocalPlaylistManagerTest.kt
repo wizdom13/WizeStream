@@ -16,6 +16,44 @@ import org.schabi.newpipe.testUtil.TestDatabase
 import org.schabi.newpipe.testUtil.TrampolineSchedulerRule
 
 class LocalPlaylistManagerTest {
+    @Test
+    fun pickerShowsProfileCountsAndServiceScopedDuplicatesBeforeReactiveBadges() {
+        val profile = "picker"
+        val url = "https://example.org/shared"
+        fun stream(service: Int) = database.streamDAO().insert(
+            StreamEntity(serviceId = service, url = url, title = "Test", streamType = StreamType.VIDEO_STREAM, duration = 60, uploader = "Creator")
+        )
+        val first = stream(0)
+        val second = stream(1)
+        fun playlist(name: String, owner: String = profile) = database.playlistDAO().insert(
+            PlaylistEntity(name = name, isThumbnailPermanent = false, thumbnailStreamId = first, displayIndex = 0, profileId = owner)
+        )
+        val mixed = playlist("B")
+        val empty = playlist("A")
+        val single = playlist("C")
+        playlist("Private", "other")
+        val dao = database.playlistStreamDAO()
+        dao.insertAllForProfile(profile, mixed, listOf(PlaylistStreamEntity(mixed, first, 0), PlaylistStreamEntity(mixed, first, 1), PlaylistStreamEntity(mixed, second, 2)))
+        dao.insertAllForProfile(profile, single, listOf(PlaylistStreamEntity(single, second, 0)))
+        val picker = LocalPlaylistManager(database, profile).getPlaylistDuplicates(0, url).test()
+        try {
+            picker.awaitCount(2).assertNoErrors()
+            val initial = picker.values().first()
+            assertEquals(listOf(empty, mixed, single), initial.map { it.uid })
+            assertEquals(listOf(0L, 3L, 1L), initial.map { it.streamCount })
+            assertEquals(listOf(0L, 2L, 0L), initial.map { it.timesStreamIsContained })
+            assertTrue(initial.all { it.serviceIdsCsv == null })
+            val complete = picker.values()[1]
+            assertEquals(initial, complete)
+            assertEquals(setOf("0", "1"), complete[1].serviceIdsCsv!!.split(',').toSet())
+            assertEquals("1", complete[2].serviceIdsCsv)
+            dao.insertAllForProfile(profile, empty, listOf(PlaylistStreamEntity(empty, first, 0)))
+            picker.awaitCount(3).assertNoErrors()
+            assertEquals(1L, picker.values().last().first().timesStreamIsContained)
+        } finally {
+            picker.cancel()
+        }
+    }
 
     private lateinit var manager: LocalPlaylistManager
     private lateinit var database: AppDatabase

@@ -314,30 +314,35 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
         streamUrl: String
     ): Flowable<MutableList<PlaylistDuplicatesEntry>>
 
-    @Transaction
+    // Resolve the selected stream through (service_id, url), then group just its occurrences.
+    // Counting each playlist can use the covering (playlist_id, join_index) index.
     @Query(
         """
-        SELECT playlists.uid, name, is_thumbnail_permanent, thumbnail_stream_id,
-        display_index,
-        (
-            SELECT thumbnail_url
-            FROM streams
-            WHERE streams.uid = thumbnail_stream_id
-        ) AS thumbnail_url,
-        COALESCE(COUNT(playlist_id), 0) AS streamCount,
-        GROUP_CONCAT(DISTINCT streams.service_id) AS serviceIds,
-        COALESCE(SUM(url = :streamUrl), 0) AS timesStreamIsContained
-        FROM playlists
-        LEFT JOIN playlist_stream_join ON playlists.uid = playlist_id
-        LEFT JOIN streams ON streams.uid = stream_id AND :streamUrl = :streamUrl
-        WHERE playlists.profile_id = :profileId
-        GROUP BY playlists.uid
-        ORDER BY display_index, name
+        WITH matches AS (
+            SELECT playlist_id, COUNT(*) AS occurrences
+            FROM playlist_stream_join
+            WHERE stream_id = (SELECT uid FROM streams WHERE service_id = :serviceId AND url = :streamUrl)
+            GROUP BY playlist_id
+        )
+        SELECT p.uid, p.name, p.is_thumbnail_permanent, p.thumbnail_stream_id, p.display_index,
+            (SELECT thumbnail_url FROM streams WHERE uid = p.thumbnail_stream_id) AS thumbnail_url,
+            (SELECT COUNT(*) FROM playlist_stream_join WHERE playlist_id = p.uid) AS streamCount,
+            CASE WHEN :includeServices THEN (
+                SELECT GROUP_CONCAT(DISTINCT s.service_id)
+                FROM playlist_stream_join j JOIN streams s ON s.uid = j.stream_id
+                WHERE j.playlist_id = p.uid
+            ) END AS serviceIds,
+            COALESCE(matches.occurrences, 0) AS timesStreamIsContained
+        FROM playlists p LEFT JOIN matches ON matches.playlist_id = p.uid
+        WHERE p.profile_id = :profileId
+        ORDER BY p.display_index, p.name, p.uid
         """
     )
     fun getPlaylistDuplicatesMetadataForProfile(
         profileId: String,
-        streamUrl: String
+        serviceId: Int,
+        streamUrl: String,
+        includeServices: Boolean
     ): Flowable<MutableList<PlaylistDuplicatesEntry>>
 
     @Transaction

@@ -150,14 +150,18 @@ public class LocalPlaylistManager {
     }
 
     /**
-     * Get playlists with attached information about how many times the provided stream is already
-     * contained in each playlist.
-     *
-     * @param streamUrl the stream url for which to check for duplicates
-     * @return a list of {@link PlaylistDuplicatesEntry}
+     * Show counts and duplicate warnings before scanning for mixed-service labels.
+     * @param serviceId service of the selected stream
+     * @param streamUrl URL of the selected stream
+     * @return profile playlists followed by updates with their service labels
      */
-    public Flowable<List<PlaylistDuplicatesEntry>> getPlaylistDuplicates(final String streamUrl) {
-        return playlistStreamTable.getPlaylistDuplicatesMetadataForProfile(profileId, streamUrl)
+    public Flowable<List<PlaylistDuplicatesEntry>> getPlaylistDuplicates(
+            final int serviceId, final String streamUrl) {
+        return playlistStreamTable.getPlaylistDuplicatesMetadataForProfile(
+                        profileId, serviceId, streamUrl, false)
+                .take(1)
+                .concatWith(playlistStreamTable.getPlaylistDuplicatesMetadataForProfile(
+                        profileId, serviceId, streamUrl, true))
                 .subscribeOn(Schedulers.io());
     }
 

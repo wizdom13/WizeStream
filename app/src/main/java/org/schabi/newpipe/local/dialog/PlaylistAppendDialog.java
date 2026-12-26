@@ -93,8 +93,9 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
         final View newPlaylistButton = view.findViewById(R.id.newPlaylist);
         newPlaylistButton.setOnClickListener(ignored -> openCreatePlaylistDialog());
 
+        final StreamEntity first = getStreamEntities().get(0);
         viewDisposables.add(playlistManager
-                .getPlaylistDuplicates(getStreamEntities().get(0).getUrl())
+                .getPlaylistDuplicates(first.getServiceId(), first.getUrl())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(this::onPlaylistsReceived));
     }
@@ -140,8 +141,21 @@ public final class PlaylistAppendDialog extends PlaylistDialog {
         if (playlistAdapter != null
                 && playlistRecyclerView != null
                 && playlistDuplicateIndicator != null) {
-            playlistAdapter.clearStreamItemList();
-            playlistAdapter.addItems(playlists);
+            // The data class compares constructor fields only. Update derived badges in
+            // place so a late service scan cannot reset the user's scroll position.
+            if (playlistAdapter.getItemsList().equals(playlists)) {
+                for (int i = 0; i < playlists.size(); i++) {
+                    final PlaylistDuplicatesEntry old = (PlaylistDuplicatesEntry)
+                            playlistAdapter.getItemsList().get(i);
+                    final String services = playlists.get(i).getServiceIdsCsv();
+                    if (!java.util.Objects.equals(old.getServiceIdsCsv(), services)) {
+                        old.setServiceIdsCsv(services);
+                        playlistAdapter.notifyItemChanged(i);
+                    }
+                }
+            } else {
+                playlistAdapter.replaceItemsAndSeparators(playlists, null, null);
+            }
             playlistRecyclerView.setVisibility(View.VISIBLE);
             playlistDuplicateIndicator.setVisibility(
                     anyPlaylistContainsDuplicates(playlists) ? View.VISIBLE : View.GONE);
