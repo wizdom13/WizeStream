@@ -11,11 +11,41 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
+import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.local.subscription.FeedGroupIcon
 
 class HomeTabGroupIconSyncTest {
     private val context = mock(Context::class.java)
+
+    @Test
+    fun explicitGroupNamesAreDistinctFromTheOrdinaryFeed() {
+        `when`(context.getString(R.string.all)).thenReturn("All")
+        `when`(context.getString(R.string.feed_group_ungrouped)).thenReturn("Ungrouped")
+        `when`(context.getString(R.string.fragment_feed_title)).thenReturn("What's New")
+        fun name(id: Long, saved: String) = Tab.FeedGroupTab(id, saved, Tab.DEFAULT_ICON_ID).getTabName(context)
+        assertEquals("All", name(FeedGroupEntity.GROUP_ALL_ID, "Previous locale"))
+        assertEquals("Ungrouped", name(FeedGroupEntity.GROUP_UNGROUPED_ID, "Previous locale"))
+        assertEquals("Cinema", name(7, "Cinema"))
+        assertEquals("What's New", name(7, " "))
+        assertEquals("What's New", Tab.FeedTab().getTabName(context))
+    }
+
+    @Test
+    fun renamedGroupUpdatesEvenWithCustomIconWithoutChangingSavedTab() {
+        val tab = Tab.FeedGroupTab(42L, "News", FeedGroupIcon.NEWS.drawableResource)
+        tab.setCustomIconId(FeedGroupIcon.MOVIE.id)
+        val tabs = listOf<Tab>(tab)
+        val saved = TabsJsonHelper.getJsonToSave(tabs)
+        val groups = listOf(FeedGroupEntity(42L, "Headlines", FeedGroupIcon.NEWS))
+        assertTrue(HomeTabGroupIconSync.apply(tabs, groups))
+        assertEquals("Headlines", tab.getTabName(context))
+        assertFalse(HomeTabGroupIconSync.apply(tabs, groups))
+        assertEquals(saved, TabsJsonHelper.getJsonToSave(tabs))
+        assertTrue(HomeTabGroupIconSync.apply(tabs, emptyList()))
+        assertEquals("News", tab.getTabName(context))
+    }
 
     @Test
     fun groupIconChangesFollowSourceUntilUserSelectsHomeOverride() {

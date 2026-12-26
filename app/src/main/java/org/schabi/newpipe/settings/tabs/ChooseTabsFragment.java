@@ -618,7 +618,7 @@ public class ChooseTabsFragment extends Fragment {
                         return serviceName + "/" + tab.getTabName(requireContext());
                     case FEEDGROUP:
                         return getString(R.string.feed_groups_header_title)
-                                + "/" + ((Tab.FeedGroupTab) tab).getFeedGroupName();
+                                + "/" + tab.getTabName(requireContext());
                     default:
                         return tab.getTabName(requireContext());
                 }

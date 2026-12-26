@@ -600,6 +600,12 @@ public class MainFragment extends BaseFragment
                 requireContext(), () -> tabsList, () -> {
                     if (binding != null && isAdded()) {
                         updateTabsIconAndDescription();
+                        updateBottomNavigationItems();
+                        final int current = binding.pager.getCurrentItem();
+                        if (ownsMainNavigation() && current >= 0 && current < tabsList.size()
+                                && tabsList.get(current) instanceof Tab.FeedGroupTab) {
+                            updateTitleForTab(current);
+                        }
                     }
                 });
     }

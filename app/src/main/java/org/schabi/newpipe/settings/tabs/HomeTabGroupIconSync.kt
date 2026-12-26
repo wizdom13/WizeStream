@@ -16,7 +16,7 @@ import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.profiles.ProfileManager
 
 /**
- * Inherit Channel Group icons for Home tabs, unless the user has selected a custom tab icon.
+ * Inherit group names and icons for Home tabs. Explicit tab overrides take priority.
  * Room observation reacts to local edits and synchronized group changes without UI-thread queries.
  */
 object HomeTabGroupIconSync {
@@ -38,11 +38,13 @@ object HomeTabGroupIconSync {
     }
 
     internal fun apply(tabs: List<Tab>, groups: List<FeedGroupEntity>): Boolean {
-        val icons = groups.associate { it.uid to it.icon.drawableResource }
+        val byId = groups.associateBy { it.uid }
         var updated = false
         tabs.forEach { tab ->
             if (tab is Tab.FeedGroupTab) {
-                val icon = tab.feedGroupId?.let { icons[it] } ?: Tab.DEFAULT_ICON_ID
+                val group = byId[tab.feedGroupId]
+                if (tab.setObservedGroupName(group?.name)) updated = true
+                val icon = group?.icon?.drawableResource ?: Tab.DEFAULT_ICON_ID
                 if (tab.setObservedGroupIcon(icon)) updated = true
             }
         }

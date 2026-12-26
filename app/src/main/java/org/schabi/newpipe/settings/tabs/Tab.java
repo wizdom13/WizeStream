@@ -15,6 +15,7 @@ import com.grack.nanojson.JsonStringWriter;
 
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.LocalItem.LocalItemType;
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity;
 import org.schabi.newpipe.error.ErrorInfo;
 import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.error.UserAction;
@@ -806,6 +807,8 @@ public abstract class Tab {
         private int iconId;
         // Live group icons are not serialized: a manual Home-tab override takes priority.
         private int observedGroupIconId = DEFAULT_ICON_ID;
+        @Nullable
+        private String observedGroupName;
 
         private FeedGroupTab() {
             this((long) -1, NO_NAME, R.drawable.ic_asterisk);
@@ -830,7 +833,22 @@ public abstract class Tab {
 
         @Override
         public String getTabName(final Context context) {
-            return context.getString(R.string.fragment_feed_title);
+            if (Objects.equals(feedGroupId, FeedGroupEntity.GROUP_ALL_ID)) {
+                return context.getString(R.string.all);
+            }
+            if (Objects.equals(feedGroupId, FeedGroupEntity.GROUP_UNGROUPED_ID)) {
+                return context.getString(R.string.feed_group_ungrouped);
+            }
+            final String name = observedGroupName == null ? feedGroupName : observedGroupName;
+            return name == null || name.trim().isEmpty() || NO_NAME.equals(name)
+                    ? context.getString(R.string.fragment_feed_title) : name;
+        }
+
+        // Keep the serialized fallback and startup-tab identity stable across group renames.
+        boolean setObservedGroupName(@Nullable final String name) {
+            final String previous = observedGroupName == null ? feedGroupName : observedGroupName;
+            observedGroupName = name;
+            return !Objects.equals(previous, name == null ? feedGroupName : name);
         }
 
         @DrawableRes
