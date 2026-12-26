@@ -170,6 +170,7 @@ class ChannelSubscriptionSplitButtonLayoutTest {
         binding.channelTitleView.text = "A channel with a longer name"
         binding.channelSubscriberView.text = "123,456 subscribers"
         binding.channelGroupButton.visibility = View.VISIBLE
+        if (case.name == "light") binding.channelNotificationButton.visibility = View.VISIBLE
         case.labelWidthDp?.let { binding.channelSubscribeButton.maxWidth = dp(palette, it) }
         return Fixture(binding, dp(palette, configuration.screenWidthDp), dp(palette, configuration.screenHeightDp), direction)
     }
@@ -210,6 +211,13 @@ class ChannelSubscriptionSplitButtonLayoutTest {
             assertContained(binding.channelMetadataRow, button)
             assertContained(binding.appBarLayout, button)
             assertMinimumTarget(button)
+            assertEquals(dp(button.context, 3), button.insetTop)
+            assertEquals(dp(button.context, 3), button.insetBottom)
+        }
+        if (binding.channelNotificationButton.visibility == View.VISIBLE) {
+            assertContained(split, binding.channelNotificationButton)
+            assertTrue(binding.channelNotificationButton.width >= dp(split.context, 48))
+            assertTrue(binding.channelNotificationButton.height >= dp(split.context, 48))
         }
         assertTextFits(binding.channelSubscribeButton)
     }
@@ -247,18 +255,20 @@ class ChannelSubscriptionSplitButtonLayoutTest {
                         canvas.translate(rectangle.left.toFloat(), rectangle.top.toFloat())
                         button.draw(canvas)
                         val band = maxOf(2, button.strokeWidth + 1)
+                        val topEdge = button.insetTop + band
+                        val bottomEdge = button.height - button.insetBottom - band
                         val edgePixels = IntArray(4)
                         for (y in 0 until button.height) {
                             for (x in 0 until button.width) {
-                                if (x >= band && x < button.width - band && y >= band && y < button.height - band) continue
+                                if (x >= band && x < button.width - band && y >= topEdge && y < bottomEdge) continue
                                 val rootX = rectangle.left + x
                                 val rootY = rectangle.top + y
                                 val expected = reference.getPixel(rootX, rootY)
                                 val actual = rendered.getPixel(rootX, rootY)
                                 assertTrue("The header must preserve ${button.resources.getResourceEntryName(button.id)} outline at ($x, $y): expected ${Integer.toHexString(expected)}, actual ${Integer.toHexString(actual)}", matchesRenderedColor(expected, actual))
                                 if (matchesRenderedColor(expected, background.getPixel(rootX, rootY))) continue
-                                if (y < band) edgePixels[0]++
-                                if (y >= button.height - band) edgePixels[1]++
+                                if (y < topEdge) edgePixels[0]++
+                                if (y >= bottomEdge) edgePixels[1]++
                                 if (x < band) edgePixels[2]++
                                 if (x >= button.width - band) edgePixels[3]++
                             }
