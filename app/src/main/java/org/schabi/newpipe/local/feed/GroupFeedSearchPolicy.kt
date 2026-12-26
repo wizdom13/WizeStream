@@ -1,10 +1,9 @@
 package org.schabi.newpipe.local.feed
 
-import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import androidx.fragment.app.Fragment
+import org.schabi.newpipe.fragments.MainFragment
 
-/** Home tabs provide contextual search; standalone group feeds need a menu action. */
+/** Home supplies its own Search action. Standalone feeds own theirs even when switching groups. */
 internal object GroupFeedSearchPolicy {
-    fun showLocalSearch(groupId: Long, insideHomeTab: Boolean): Boolean {
-        return groupId != FeedGroupEntity.GROUP_ALL_ID && !insideHomeTab
-    }
+    fun showLocalSearch(parent: Fragment?): Boolean = parent !is MainFragment
 }

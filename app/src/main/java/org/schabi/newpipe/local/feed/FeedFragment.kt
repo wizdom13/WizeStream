@@ -617,10 +617,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
         inflater.inflate(R.menu.menu_feed_fragment, menu)
         val localSearch = menu.findItem(R.id.menu_item_search_content)
-        localSearch.isVisible = GroupFeedSearchPolicy.showLocalSearch(
-            groupId,
-            parentFragment != null
-        )
+        localSearch.isVisible = GroupFeedSearchPolicy.showLocalSearch(parentFragment)
         if (localSearch.isVisible) {
             org.schabi.newpipe.util.ExpandableSearchViewHelper.configure(
                 localSearch,

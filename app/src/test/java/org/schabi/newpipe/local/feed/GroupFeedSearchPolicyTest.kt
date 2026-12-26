@@ -1,19 +1,21 @@
 package org.schabi.newpipe.local.feed
 
+import androidx.fragment.app.Fragment
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.schabi.newpipe.database.feed.model.FeedGroupEntity
+import org.mockito.Mockito.mock
+import org.schabi.newpipe.fragments.MainFragment
 
 class GroupFeedSearchPolicyTest {
     @Test
-    fun standaloneSubscriptionGroupHasSearchIcon() {
-        assertTrue(GroupFeedSearchPolicy.showLocalSearch(12, false))
+    fun standaloneAllAndNamedFeedsOwnSearchRegardlessOfSelection() {
+        assertTrue(GroupFeedSearchPolicy.showLocalSearch(null))
+        assertTrue(GroupFeedSearchPolicy.showLocalSearch(mock(Fragment::class.java)))
     }
 
     @Test
-    fun homeTabsAndAllFeedUseExistingSearchAction() {
-        assertFalse(GroupFeedSearchPolicy.showLocalSearch(12, true))
-        assertFalse(GroupFeedSearchPolicy.showLocalSearch(FeedGroupEntity.GROUP_ALL_ID, false))
+    fun homeAlreadyProvidesContextualSearch() {
+        assertFalse(GroupFeedSearchPolicy.showLocalSearch(mock(MainFragment::class.java)))
     }
 }
