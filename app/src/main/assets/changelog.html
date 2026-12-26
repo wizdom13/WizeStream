@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1070000">WizeStream 1.70.0</a></li>
 <li><a href="#release-1069000">WizeStream 1.69.0 (2026-12-23)</a></li>
 <li><a href="#release-1068000">WizeStream 1.68.0 (2026-12-22)</a></li>
 <li><a href="#release-1067001">WizeStream 1.67.1 (2026-12-21)</a></li>
@@ -148,6 +149,50 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1070000" data-version="1.70.0" data-version-code="1070000">
+<h2>WizeStream 1.70.0</h2>
+<div class="release-notes">
+<h3>Playback and the popup player</h3>
+<ul>
+<li>Mute WizeStream with the speaker button beside Search. Playback continues, your device volume stays the same and the app remembers the setting.</li>
+<li>Tap the headset in the popup to continue in the background with the same queue and position. Paused playback stays paused.</li>
+<li>The popup follows your saved player action order. Choose a custom hold speed for a long press and edit the steps for speed and pitch in Video &amp; Audio settings.</li>
+<li>The play queue has a larger play button and clearer repeat and shuffle controls in portrait and landscape.</li>
+<li>Use the expanded controls with a mouse in Samsung DeX or desktop windows. The mini-player ignores canceled fullscreen swipes and stays collapsed when you minimize the app.</li>
+<li>YouTube playback can resume a stalled transfer from the first unread byte and refresh a stream after repeated segment failures.</li>
+</ul>
+<h3>Subscriptions, groups and notifications</h3>
+<ul>
+<li>Open <strong>Subscription activity</strong> to sort by latest known post, filter by days without a post and review matching channels before unsubscribing. Missing dates and failed refreshes are listed separately.</li>
+<li>Search All subscriptions from its standalone screen. Use <strong>Needs attention</strong> to review failed feed refreshes and retry affected channels.</li>
+<li>Pinned group tabs show their names. Groups offer a first refresh for bookmarked playlists and explain when a platform filter hides them.</li>
+<li>More compact subscription buttons leave more room for channel details.</li>
+<li>When a channel belongs to both YouTube and YouTube Music, choose which subscription to remove or unsubscribe from both.</li>
+<li>Distinct bell icons show which channels send notifications. Invert the visible selection, confirm changes to multiple channels, or pause and resume notifications.</li>
+<li>What’s New recognizes more upcoming YouTube broadcasts and offers more filters for audio, past broadcasts, podcasts and courses. Filter loaded search results by type.</li>
+</ul>
+<h3>Podcasts, files and playlists</h3>
+<ul>
+<li>Open podcast feeds up to 20 MiB. BBC podcast playback, downloads and artwork use HTTPS.</li>
+<li>Choose Podcasts (OPML) or WizeStream subscriptions (JSON) in Backup &amp; Restore and the Subscriptions editor. The groups import shortcut also offers both formats.</li>
+<li>Import existing audio and video files into Downloads. Preview the selected folder and add files without moving them. Removing an imported entry leaves the file in place.</li>
+<li>Read previously saved comments offline when playing a verified download or opening its details.</li>
+<li>Add to playlist shows the available playlists and duplicate counts while service badges finish loading.</li>
+</ul>
+<h3>Discovery, recommendations and services</h3>
+<ul>
+<li>Tags follows your preferred video layout and collects local tags from more plugins. Find Tags after provider kiosks in the sidebar. Plugin kiosks remain available when pinned on Home.</li>
+<li>For You uses recent YouTube watch time and locally collected tags. Marking a video unwatched or undoing a group action reverses the corresponding manual recommendation signal.</li>
+<li>Open pasted Vimeo links without first configuring Vimeo search.</li>
+<li>Browse Bandcamp releases in pages and see track or album artwork without loading every track page.</li>
+<li>Optionally use the installed Offline Translator app for manual translations. Each profile chooses whether to share the requested text.</li>
+</ul>
+<h3>Testing and contributions</h3>
+<ul>
+<li>Added checks for popup titles and artwork and for returning to large History lists during playback. Contributor guides cover Device Sync and Google TV, and automated builds now verify public mirror updates.</li>
+</ul>
+</div>
+</section>
 <section id="release-1069000" data-version="1.69.0" data-version-code="1069000">
 <h2>WizeStream 1.69.0 (<time datetime="2026-12-23">2026-12-23</time>)</h2>
 <div class="release-notes">

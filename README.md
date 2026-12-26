@@ -122,14 +122,14 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest published release is **WizeStream 1.68.0 (22 December 2026)**, with Android
-version code `1068000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.68.0)
-· [Release notes](docs/changelogs.md#wizestream-1680-1068000)
+The latest published release is **WizeStream 1.69.0 (23 December 2026)**, with Android
+version code `1069000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.69.0)
+· [Release notes](docs/changelogs.md#wizestream-1690-1069000)
 
-**WizeStream 1.69.0 (`1069000`)** is in preparation. It adds separate layouts for playlists
-and For You, restores bookmarked playlists from NewPipe backups and shows premiere countdowns.
-It also improves History scrolling and YouTube playback recovery.
-[1.69.0 changelog](docs/changelogs.md#wizestream-1690-1069000)
+**WizeStream 1.70.0 (`1070000`)** is in preparation. Switch from popup video to background
+audio, mute the app beside Search, review subscription activity and add existing files to
+Downloads. Podcast transfers, larger feeds and BBC playback also improve.
+[1.70.0 changelog](docs/changelogs.md#wizestream-1700-1070000)
 
 The comparison below uses the reviewed 1.59.0 snapshot.
 

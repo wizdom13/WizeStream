@@ -4,6 +4,42 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.70.0 (`1070000`)
+
+### Playback and the popup player
+- Mute WizeStream with the speaker button beside Search. Playback continues, your device volume stays the same and the app remembers the setting.
+- Tap the headset in the popup to continue in the background with the same queue and position. Paused playback stays paused.
+- The popup follows your saved player action order. Choose a custom hold speed for a long press and edit the steps for speed and pitch in Video & Audio settings.
+- The play queue has a larger play button and clearer repeat and shuffle controls in portrait and landscape.
+- Use the expanded controls with a mouse in Samsung DeX or desktop windows. The mini-player ignores canceled fullscreen swipes and stays collapsed when you minimize the app.
+- YouTube playback can resume a stalled transfer from the first unread byte and refresh a stream after repeated segment failures.
+
+### Subscriptions, groups and notifications
+- Open **Subscription activity** to sort by latest known post, filter by days without a post and review matching channels before unsubscribing. Missing dates and failed refreshes are listed separately.
+- Search All subscriptions from its standalone screen. Use **Needs attention** to review failed feed refreshes and retry affected channels.
+- Pinned group tabs show their names. Groups offer a first refresh for bookmarked playlists and explain when a platform filter hides them.
+- More compact subscription buttons leave more room for channel details.
+- When a channel belongs to both YouTube and YouTube Music, choose which subscription to remove or unsubscribe from both.
+- Distinct bell icons show which channels send notifications. Invert the visible selection, confirm changes to multiple channels, or pause and resume notifications.
+- What’s New recognizes more upcoming YouTube broadcasts and offers more filters for audio, past broadcasts, podcasts and courses. Filter loaded search results by type.
+
+### Podcasts, files and playlists
+- Open podcast feeds up to 20 MiB. BBC podcast playback, downloads and artwork use HTTPS.
+- Choose Podcasts (OPML) or WizeStream subscriptions (JSON) in Backup & Restore and the Subscriptions editor. The groups import shortcut also offers both formats.
+- Import existing audio and video files into Downloads. Preview the selected folder and add files without moving them. Removing an imported entry leaves the file in place.
+- Read previously saved comments offline when playing a verified download or opening its details.
+- Add to playlist shows the available playlists and duplicate counts while service badges finish loading.
+
+### Discovery, recommendations and services
+- Tags follows your preferred video layout and collects local tags from more plugins. Find Tags after provider kiosks in the sidebar. Plugin kiosks remain available when pinned on Home.
+- For You uses recent YouTube watch time and locally collected tags. Marking a video unwatched or undoing a group action reverses the corresponding manual recommendation signal.
+- Open pasted Vimeo links without first configuring Vimeo search.
+- Browse Bandcamp releases in pages and see track or album artwork without loading every track page.
+- Optionally use the installed Offline Translator app for manual translations. Each profile chooses whether to share the requested text.
+
+### Testing and contributions
+- Added checks for popup titles and artwork and for returning to large History lists during playback. Contributor guides cover Device Sync and Google TV, and automated builds now verify public mirror updates.
+
 ## WizeStream 1.69.0 (`1069000`)
 
 ### Layouts, imports and History
