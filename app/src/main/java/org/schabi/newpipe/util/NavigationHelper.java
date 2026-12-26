@@ -199,12 +199,36 @@ public final class NavigationHelper {
     public static void playOnBackgroundPlayer(final Context context,
                                               final PlayQueue queue,
                                               final boolean resumePlayback) {
+        playOnBackgroundPlayer(context, queue, resumePlayback, true);
+    }
+
+    /**
+     * Change presentation while retaining the current queue and pause state.
+     *
+     * @param context context used to start the playback service
+     * @param player active player, if still attached
+     */
+    public static void switchToBackgroundPlayer(@NonNull final Context context,
+                                                @Nullable final Player player) {
+        final PlayQueue queue = player == null ? null : player.getPlayQueue();
+        if (queue == null || queue.isDisposed() || queue.getItem() == null) {
+            return;
+        }
+        final boolean playWhenReady = player.getPlayWhenReady();
+        player.setRecovery();
+        playOnBackgroundPlayer(context, queue, true, playWhenReady);
+    }
+
+    private static void playOnBackgroundPlayer(final Context context, final PlayQueue queue,
+                                               final boolean resumePlayback,
+                                               final boolean playWhenReady) {
         Toast.makeText(context, R.string.background_player_playing_toast, Toast.LENGTH_SHORT)
                 .show();
 
         final Intent intent = getPlayerIntent(context, PlayerService.class, queue,
                 PlayerIntentType.AllOthers)
                 .putExtra(Player.PLAYER_TYPE, PlayerType.AUDIO)
+                .putExtra(Player.PLAY_WHEN_READY, playWhenReady)
                 .putExtra(Player.RESUME_PLAYBACK, resumePlayback);
         ContextCompat.startForegroundService(context, intent);
     }

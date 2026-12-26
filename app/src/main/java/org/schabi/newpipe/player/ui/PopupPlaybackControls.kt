@@ -12,6 +12,7 @@ import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.boost.VolumeBoostDialog
 import org.schabi.newpipe.player.helper.PlaybackParameterDialog
 import org.schabi.newpipe.themes.ThemePlayerView
+import org.schabi.newpipe.util.NavigationHelper
 
 /** Dialogs belong to the attached overlay, not an activity that may be absent. */
 class PopupPlaybackControls(private val binding: PlayerBinding, private val player: Player) {
@@ -19,6 +20,9 @@ class PopupPlaybackControls(private val binding: PlayerBinding, private val play
     private val context get() = binding.root.context
 
     fun bind() {
+        binding.popupBackgroundButton.setOnClickListener {
+            NavigationHelper.switchToBackgroundPlayer(context, player)
+        }
         binding.listenModeButton.setOnClickListener {
             val listening = player.playbackPresentationMode == PlaybackPresentationMode.LISTEN_VISUALIZER
             player.setPlaybackPresentationMode(
@@ -31,6 +35,7 @@ class PopupPlaybackControls(private val binding: PlayerBinding, private val play
     }
 
     fun refresh() {
+        binding.popupBackgroundButton.visibility = View.VISIBLE
         PortraitPlayerActions.apply(binding.secondaryControls)
         binding.listenModeButton.visibility = View.VISIBLE
         binding.volumeBoostButton.visibility = View.VISIBLE
@@ -94,6 +99,8 @@ class PopupPlaybackControls(private val binding: PlayerBinding, private val play
 
     fun close() {
         dismissDialog()
+        binding.popupBackgroundButton.setOnClickListener(null)
+        binding.popupBackgroundButton.visibility = View.GONE
         binding.listenModeButton.setOnClickListener(null)
         binding.volumeBoostButton.setOnClickListener(null)
         binding.audioVisualizer.setAudioProcessor(null)

@@ -442,6 +442,20 @@
                             android:gravity="top"
                             android:orientation="horizontal">
 
+                            <androidx.appcompat.widget.AppCompatImageButton
+                                android:id="@+id/popupBackgroundButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/switch_to_background"
+                                android:focusable="true"
+                                android:padding="@dimen/player_main_icon_buttons_padding"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_headset"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
                             <org.schabi.newpipe.player.ui.PlayerActionTextView
                                 android:id="@+id/resizeTextView"
                                 android:contentDescription="@string/player_resize_help"

@@ -87,9 +87,13 @@ object PortraitPlayerActions {
 
         val wanted = PlayerLayoutEditor.session(controls)?.expanded ?: keys(controls.context)
         val extras = original.filterNot(byKey.values::contains)
-        val sorted = extras.filter { it.id == R.id.customize_player_button }.toMutableList()
+        // The shared layout also contains the popup button when the main player owns the row.
+        val (pinned, trailing) = extras.partition {
+            it.id == R.id.customize_player_button || (it.id == R.id.popupBackgroundButton && it.visibility == View.VISIBLE)
+        }
+        val sorted = pinned.toMutableList()
         sorted.addAll(wanted.mapNotNull(byKey::get))
-        sorted.addAll(extras.filterNot { it.id == R.id.customize_player_button })
+        sorted.addAll(trailing)
         val share = byKey["share"]
         val shortcut = extras.firstOrNull { it.id == R.id.share_shortcut }
         if (share != null && shortcut != null && share in sorted) {

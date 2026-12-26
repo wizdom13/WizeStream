@@ -274,8 +274,7 @@ public final class PlayQueueActivity extends AppCompatActivity
             }
             return true;
         } else if (itemId == R.id.action_switch_background) {
-            this.player.setRecovery();
-            NavigationHelper.playOnBackgroundPlayer(this, player.getPlayQueue(), true);
+            NavigationHelper.switchToBackgroundPlayer(this, player);
             return true;
         }
 
