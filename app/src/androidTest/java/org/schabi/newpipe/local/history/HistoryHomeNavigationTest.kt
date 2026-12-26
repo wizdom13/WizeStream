@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player as Media3Player
 import androidx.preference.PreferenceManager
@@ -45,6 +47,7 @@ import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.stream.StreamStatisticsEntry
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -245,6 +248,7 @@ class HistoryHomeNavigationTest {
                         assertTrue("Soak ended before the requested duration", elapsed >= soakMinutes * 60_000L)
                         trace.event("soak_finished requested_minutes=$soakMinutes active_elapsed_ms=$elapsed rounds=$round")
                     }
+                    if (!soak) verifyDeepHistoryReturns(owner, trace, playback)
                     selectStressTab(owner, trace, 0)
                     await(owner, trace, "History view retired") { activity ->
                         home(activity).childFragmentManager.fragments.none { it is StatisticsPlaylistFragment && it.view != null }
@@ -264,6 +268,52 @@ class HistoryHomeNavigationTest {
             }
             trace.memory("after Activity close")
         }
+    }
+
+    private fun verifyDeepHistoryReturns(owner: ActivityScenario<MainActivity>, trace: HistoryNavigationTrace, playback: Boolean) {
+        val index = streamCount / 2
+        fun list(activity: MainActivity): RecyclerView? = home(activity).childFragmentManager.fragments
+            .filterIsInstance<StatisticsPlaylistFragment>().singleOrNull { it.isResumed }?.view?.findViewById(R.id.items_list)
+
+        onActivity(owner, trace) { activity ->
+            val history = requireNotNull(list(activity))
+            val adapter = history.adapter as LocalItemListAdapter
+            history.scrollToPosition(adapter.getAdapterPositionForItemIndex(index))
+        }
+        // A window of placeholders can be visible before the metadata is ready.
+        // Require an attached, populated row and keep its identity across view recreation.
+        var anchor: Long? = null
+        fun awaitBoundRow() {
+            await(owner, trace, "bound History item $index, expected stream $anchor") { activity ->
+                val history = list(activity) ?: return@await false
+                val adapter = history.adapter as? LocalItemListAdapter ?: return@await false
+                val position = adapter.getAdapterPositionForItemIndex(index)
+                val row = history.findViewHolderForAdapterPosition(position)?.itemView ?: return@await false
+                val item = adapter.getItemAt(index) as? StreamStatisticsEntry ?: return@await false
+                val label = row.findViewById<TextView>(R.id.itemVideoTitleView)
+                if (!row.getLocalVisibleRect(Rect()) || label.text.toString() != item.streamEntity.title) return@await false
+                if (anchor == null) anchor = item.streamId
+                item.streamId == anchor && !history.isComputingLayout && !history.isLayoutRequested
+            }
+        }
+        awaitBoundRow()
+        for (away in listOf(4, 0, 4, 0)) {
+            selectStressTab(owner, trace, away)
+            await(owner, trace, "left History for tab $away") { activity ->
+                val main = home(activity)
+                val history = main.childFragmentManager.fragments.filterIsInstance<StatisticsPlaylistFragment>()
+                val settled = activity.findViewById<ViewPager>(R.id.pager).currentItem == away && history.none { it.isResumed }
+                settled && (away != 0 || history.none { it.view != null })
+            }
+            val start = SystemClock.elapsedRealtime()
+            selectStressTab(owner, trace, 5)
+            awaitHistory(owner, trace, "History return from $away", 5)
+            awaitBoundRow()
+            val elapsed = SystemClock.elapsedRealtime() - start
+            trace.event("history_return from=$away index=$index stream=$anchor ready_ms=$elapsed")
+            assertTrue("History return from tab $away took ${elapsed}ms, ${trace.summary()}", elapsed < 5_000)
+        }
+        if (playback) assertPlaybackAdvances(owner, trace)
     }
 
     private fun selectStressTab(scenario: ActivityScenario<MainActivity>, trace: HistoryNavigationTrace, position: Int) {
