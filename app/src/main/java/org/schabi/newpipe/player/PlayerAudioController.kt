@@ -7,6 +7,7 @@ package org.schabi.newpipe.player
 
 import android.content.SharedPreferences
 import androidx.media3.common.MediaItem
+import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.player.boost.VolumeBoostController
 import org.schabi.newpipe.player.equalizer.EqualizerController
@@ -29,7 +30,11 @@ internal class PlayerAudioController(private val player: Player) {
 
     private val channelMute = ChannelPlaybackMuteController(player.context, ::applyMute)
 
-    private val muteListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val alongsideKey = player.context.getString(R.string.play_alongside_other_apps_key)
+    private val outputListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == alongsideKey || key == null) {
+            player.audioReactor?.refreshAudioFocusPolicy(outputMuted)
+        }
         if (key == AppPlaybackMute.KEY || key == null) applyOutput()
     }
 
@@ -79,14 +84,14 @@ internal class PlayerAudioController(private val player: Player) {
         get() = volumeBoost.isOperational
 
     fun attachAudioSession(audioSessionId: Int) {
-        player.prefs.registerOnSharedPreferenceChangeListener(muteListener)
+        player.prefs.registerOnSharedPreferenceChangeListener(outputListener)
         volume.attach()
         equalizer.attachAudioSession(audioSessionId)
         volumeBoost.attachAudioSession(audioSessionId)
     }
 
     fun releaseAudioSession() {
-        player.prefs.unregisterOnSharedPreferenceChangeListener(muteListener)
+        player.prefs.unregisterOnSharedPreferenceChangeListener(outputListener)
         volume.detach()
         equalizer.releaseAudioSession()
         volumeBoost.releaseAudioSession()

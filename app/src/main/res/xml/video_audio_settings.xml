@@ -611,6 +611,16 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:disableDependentsState="true"
+            android:key="@string/play_alongside_other_apps_key"
+            android:summary="@string/play_alongside_other_apps_summary"
+            android:title="@string/play_alongside_other_apps_title"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:dependency="@string/play_alongside_other_apps_key"
             android:key="@string/resume_on_audio_focus_gain_key"
             android:summary="@string/resume_on_audio_focus_gain_summary"
             android:title="@string/resume_on_audio_focus_gain_title"

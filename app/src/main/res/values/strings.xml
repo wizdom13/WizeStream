@@ -342,6 +342,8 @@
     <string name="enable_playback_state_lists_summary">Show playback position indicators in lists</string>
     <string name="settings_category_clear_data_title">Clear data</string>
     <string name="enable_watch_history_summary">Keep track of watched videos</string>
+    <string name="play_alongside_other_apps_title">Play alongside other apps</string>
+    <string name="play_alongside_other_apps_summary">Let other apps play audio at the same time. Playback may continue during calls.</string>
     <string name="resume_on_audio_focus_gain_title">Resume playing</string>
     <string name="resume_on_audio_focus_gain_summary">Continue playing after interruptions (e.g. phonecalls)</string>
     <string name="download_dialog_title">Download</string>

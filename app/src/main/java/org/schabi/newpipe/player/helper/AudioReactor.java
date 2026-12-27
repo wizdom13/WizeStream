@@ -16,6 +16,9 @@ import androidx.media.AudioManagerCompat;
 
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.preference.PreferenceManager;
+
+import org.schabi.newpipe.R;
 
 import java.util.function.Consumer;
 
@@ -33,7 +36,7 @@ public class AudioReactor implements AudioManager.OnAudioFocusChangeListener, An
     private final Context context;
     private final AudioManager audioManager;
 
-    private final AudioFocusRequestCompat request;
+    private AudioFocusRequestCompat request;
     private final Consumer<Float> volumeMultiplierConsumer;
     private ValueAnimator audioAnimator;
 
@@ -46,16 +49,51 @@ public class AudioReactor implements AudioManager.OnAudioFocusChangeListener, An
         this.audioManager = ContextCompat.getSystemService(context, AudioManager.class);
         player.addAnalyticsListener(this);
 
-        request = new AudioFocusRequestCompat.Builder(FOCUS_GAIN_TYPE)
-                //.setAcceptsDelayedFocusGain(true)
+        if (!playAlongsideOtherApps()) {
+            request = createFocusRequest();
+        }
+    }
+
+    private boolean playAlongsideOtherApps() {
+        return PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(context.getString(R.string.play_alongside_other_apps_key), false);
+    }
+
+    private AudioFocusRequestCompat createFocusRequest() {
+        return new AudioFocusRequestCompat.Builder(FOCUS_GAIN_TYPE)
                 .setWillPauseWhenDucked(true)
-                .setOnAudioFocusChangeListener(this)
+                .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() {
+                    @Override
+                    public void onAudioFocusChange(final int change) {
+                        // A previous request can still have callbacks queued on the main thread.
+                        if (request != null && request.getOnAudioFocusChangeListener() == this) {
+                            AudioReactor.this.onAudioFocusChange(change);
+                        }
+                    }
+                })
                 .build();
+    }
+
+    public void refreshAudioFocusPolicy(final boolean muted) {
+        if (playAlongsideOtherApps()) {
+            abandonAudioFocus();
+            request = null;
+            cancelAudioAnimation();
+            volumeMultiplierConsumer.accept(1.0f);
+        } else if (request == null) {
+            request = createFocusRequest();
+            if (!muted && player.getPlayWhenReady()
+                    && (player.getPlaybackState() == ExoPlayer.STATE_READY
+                    || player.getPlaybackState() == ExoPlayer.STATE_BUFFERING)) {
+                requestAudioFocus();
+            }
+        }
     }
 
     public void dispose() {
         cancelAudioAnimation();
         abandonAudioFocus();
+        request = null;
         player.removeAnalyticsListener(this);
         notifyAudioSessionUpdate(false, player.getAudioSessionId());
     }
@@ -65,11 +103,15 @@ public class AudioReactor implements AudioManager.OnAudioFocusChangeListener, An
     //////////////////////////////////////////////////////////////////////////*/
 
     public void requestAudioFocus() {
-        AudioManagerCompat.requestAudioFocus(audioManager, request);
+        if (request != null) {
+            AudioManagerCompat.requestAudioFocus(audioManager, request);
+        }
     }
 
     public void abandonAudioFocus() {
-        AudioManagerCompat.abandonAudioFocusRequest(audioManager, request);
+        if (request != null) {
+            AudioManagerCompat.abandonAudioFocusRequest(audioManager, request);
+        }
     }
 
     public int getVolume() {
@@ -90,6 +132,9 @@ public class AudioReactor implements AudioManager.OnAudioFocusChangeListener, An
 
     @Override
     public void onAudioFocusChange(final int focusChange) {
+        if (request == null) {
+            return;
+        }
         Log.d(TAG, "onAudioFocusChange() called with: focusChange = [" + focusChange + "]");
         switch (focusChange) {
             case AudioManager.AUDIOFOCUS_GAIN:
