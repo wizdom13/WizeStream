@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only ADB capture of matched 30/60-minute playback workloads."""
+"""Read-only ADB capture of matched short and extended playback workloads."""
 import argparse
 import csv
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -13,10 +14,13 @@ import time
 
 FIELDS = ("phase", "elapsed_s", "phase_s", "pid", "status", "pss_kib",
           "java_pss_kib", "native_pss_kib", "graphics_pss_kib", "cpu_percent",
-          "battery_deci_c", "thermal_status", "frames", "janky_frames")
+          "battery_deci_c", "thermal_status", "frames", "janky_frames",
+          "interval_frames", "interval_janky_percent", "timed_frames",
+          "frame_p95_ms", "frame_max_ms", "cache_kib", "code_cache_kib",
+          "images_kib", "player_kib")
 METRICS = FIELDS[5:]
 MATCH = ("package", "model", "sdk", "fingerprint", "workload", "case_id",
-         "mode", "minutes", "interval", "idle_minutes", "recovery_minutes", "cache")
+         "mode", "minutes", "interval", "idle_minutes", "recovery_minutes", "cache", "interaction")
 
 
 def number(pattern, text, cast=int):
@@ -62,7 +66,50 @@ class Adb:
         return None
 
 
-def snapshot(adb, package, pid):
+class FrameWindow:
+    """Keep only the previous counters and timestamp, never window names or dumps."""
+
+    def __init__(self):
+        self.previous = None
+        self.latest = None
+
+    def sample(self, graphics, row):
+        counts = row["frames"], row["janky_frames"]
+        previous, self.previous = self.previous, counts
+        if previous and None not in counts + previous:
+            total, janky = (a - b for a, b in zip(counts, previous))
+            if 0 <= janky <= total:
+                row["interval_frames"] = total
+                if total:
+                    row["interval_janky_percent"] = round(100 * janky / total, 2)
+
+        # The platform retains a small rolling history. Each window may have a
+        # different column layout. Skip incomplete, flagged and repeated frames.
+        durations = []
+        newest = self.latest
+        for block in graphics.split("---PROFILEDATA---")[1::2]:
+            rows = csv.DictReader(block.strip().splitlines())
+            for frame in rows:
+                try:
+                    start = int(frame["IntendedVsync"])
+                    end = int(frame["FrameCompleted"])
+                    if int(frame["Flags"]) or not 0 < start < end < 2**63 - 1:
+                        continue
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if self.latest is None or start > self.latest:
+                    durations.append((end - start) / 1_000_000)
+                    newest = max(newest or 0, start)
+        # First snapshot in each phase is the baseline, including idle frames.
+        if self.latest is not None and durations:
+            durations.sort()
+            row["timed_frames"] = len(durations)
+            row["frame_p95_ms"] = round(durations[math.ceil(len(durations) * .95) - 1], 2)
+            row["frame_max_ms"] = round(durations[-1], 2)
+        self.latest = newest
+
+
+def snapshot(adb, package, pid, window=None, cache=False):
     before = adb.pid(package)
     if before != pid:
         return {"pid": before, "status": "process_changed"}
@@ -71,9 +118,13 @@ def snapshot(adb, package, pid):
     result["cpu_percent"] = number(r"^\s*([\d.]+)%\s+" + str(pid) + r"/" + re.escape(package) + r":", cpu, float)
     result["battery_deci_c"] = number(r"^\s*temperature:\s*(-?\d+)", adb.shell("dumpsys", "battery"))
     result["thermal_status"] = number(r"^\s*Thermal Status:\s*([0-6])\b", adb.shell("dumpsys", "thermalservice"))
-    graphics = adb.shell("dumpsys", "gfxinfo", package)
+    graphics = adb.shell("dumpsys", "gfxinfo", package, "framestats")
     result["frames"] = number(r"^\s*Total frames rendered:\s*(\d+)", graphics)
     result["janky_frames"] = number(r"^\s*Janky frames:\s*(\d+)", graphics)
+    if window is not None:
+        window.sample(graphics, result)
+    if cache:
+        result.update({key + "_kib": value for key, value in cache_sizes(adb, package).items()})
     after = adb.pid(package)
     if after != pid:
         return {"pid": after, "status": "process_changed"}
@@ -81,18 +132,25 @@ def snapshot(adb, package, pid):
 
 
 def cache_sizes(adb, package):
-    text = adb.shell("run-as", package, "du", "-sk", "cache", "code_cache")
-    return {name: number(r"^\s*(\d+)\s+" + name + r"\s*$", text) for name in ("cache", "code_cache")}
+    paths = {"cache": "cache", "code_cache": "code_cache", "images": "cache/image_cache",
+             "player": f"/sdcard/Android/data/{package}/cache/exoplayer"}
+    # One missing folder must not turn other readings into zero or hide them.
+    result = {}
+    for key, path in paths.items():
+        output = adb.shell("run-as", package, "du", "-sk", path)
+        result[key] = number(r"^\s*(\d+)\s+" + re.escape(path) + r"\s*$", output)
+    return result
 
 
 def phase(adb, args, writer, stream, pid, start, name, minutes):
     phase_start = time.monotonic()
     duration = minutes * 60
+    window = FrameWindow()
     target = 0
     while True:
         time.sleep(max(0, phase_start + target - time.monotonic()))
         at = time.monotonic()
-        row = snapshot(adb, args.package, pid)
+        row = snapshot(adb, args.package, pid, window, args.cache)
         writer.writerow(dict(row, phase=name, elapsed_s=round(at - start, 1),
                              phase_s=round(at - phase_start, 1)))
         stream.flush()
@@ -154,12 +212,13 @@ def summary(directory):
     meta = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     with (directory / "samples.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
+    meta.setdefault("interaction", "steady")
     phases = {}
     for phase_name in ("idle", "playback", "recovery"):
         phase_rows = [row for row in rows if row["phase"] == phase_name and row["status"] != "process_changed"]
         metrics = {}
         for key in METRICS:
-            values = [float(row[key]) for row in phase_rows if row[key] != ""]
+            values = [float(row[key]) for row in phase_rows if row.get(key) not in (None, "")]
             if values:
                 metrics[key] = {"count": len(values), "median": statistics.median(values),
                                 "max": max(values), "first": values[0], "last": values[-1]}
@@ -189,13 +248,14 @@ def main():
     record.add_argument("--package", default="org.wisso.newpipematerial")
     record.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
     record.add_argument("--expected-version-code", type=int)
-    record.add_argument("--workload", choices=("local720p", "youtube720p"), required=True)
+    record.add_argument("--workload", choices=("local720p", "youtube720p", "live720p"), required=True)
+    record.add_argument("--interaction", choices=("steady", "tabs", "scroll"), default="steady")
     record.add_argument("--mode", choices=("inline", "fullscreen", "popup"), required=True)
-    record.add_argument("--minutes", type=int, choices=(30, 60), default=30)
+    record.add_argument("--minutes", type=int, choices=(5, 30, 60, 480), default=30)
     record.add_argument("--interval", type=int, choices=(30, 60), default=30)
     record.add_argument("--idle-minutes", type=int, choices=(5, 10), default=5)
     record.add_argument("--recovery-minutes", type=int, choices=(5, 10), default=5)
-    record.add_argument("--cache", action="store_true", help="Attempt debug-only cache directory sizes before/after")
+    record.add_argument("--cache", action="store_true", help="Sample debug-only cache sizes throughout the run")
     compare_parser = commands.add_parser("compare")
     compare_parser.add_argument("baseline", type=Path)
     compare_parser.add_argument("candidate", type=Path)

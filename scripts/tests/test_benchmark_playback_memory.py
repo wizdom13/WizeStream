@@ -44,5 +44,50 @@ class BenchmarkTest(unittest.TestCase):
             self.assertNotIn("pss_kib", row)
 
 
+class FrameWindowTest(unittest.TestCase):
+    @staticmethod
+    def sample(window, lines, frames=100, janky=5):
+        row = {"frames": frames, "janky_frames": janky}
+        text = "---PROFILEDATA---\nFlags,IntendedVsync,Other,FrameCompleted,\n"
+        window.sample(text + lines + "\n---PROFILEDATA---", row)
+        return row
+
+    def test_rolling_buffer_and_counter_reset(self):
+        window = benchmark.FrameWindow()
+        first = "0,1000000,0,6000000,"
+        self.assertNotIn("frame_p95_ms", self.sample(window, first))
+        lines = first + "\n0,12000000,0,42000000,\n1,16000000,0,99000000,\nbad"
+        row = self.sample(window, lines, 120, 7)
+        self.assertEqual(row["interval_janky_percent"], 10)
+        self.assertEqual(row["timed_frames"], 1)
+        self.assertEqual(row["frame_p95_ms"], 30)
+        repeat = self.sample(window, lines, 2, 1)
+        self.assertNotIn("frame_max_ms", repeat)
+        self.assertNotIn("interval_frames", repeat)
+
+    def test_percentile_excludes_tail_and_unfinished_rows(self):
+        window = benchmark.FrameWindow()
+        self.sample(window, "0,1,0,100,")
+        lines = [f"0,{i},0,{i + i * 1000000}," for i in range(2, 22)]
+        lines.extend(["0,22,0,9223372036854775807,", "0,23,0,1,"])
+        row = self.sample(window, "\n".join(lines))
+        self.assertEqual(row["frame_p95_ms"], 20)
+        self.assertEqual(row["frame_max_ms"], 21)
+        self.assertNotIn("interval_janky_percent", row)
+
+    def test_cache_is_opt_in_and_missing_sizes_are_unknown(self):
+        class CacheAdb(FakeAdb):
+            def shell(self, *args):
+                if args[0] == "run-as":
+                    return "123 cache/image_cache" if args[-1] == "cache/image_cache" else ""
+                return super().shell(*args)
+
+        adb = CacheAdb([42] * 4)
+        self.assertNotIn("images_kib", benchmark.snapshot(adb, "org.example.app", 42))
+        row = benchmark.snapshot(adb, "org.example.app", 42, cache=True)
+        self.assertEqual(row["images_kib"], 123)
+        self.assertIsNone(row["player_kib"])
+
+
 if __name__ == "__main__":
     unittest.main()
