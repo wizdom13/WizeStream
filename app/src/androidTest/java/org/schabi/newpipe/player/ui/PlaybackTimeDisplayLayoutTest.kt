@@ -4,6 +4,7 @@
 package org.schabi.newpipe.player.ui
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.SystemClock
@@ -37,6 +38,7 @@ class PlaybackTimeDisplayLayoutTest {
         val oldRemaining = preferences.all[PlaybackTimeDisplay.REMAINING_KEY] as? Boolean
         try {
             ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+                awaitPlayerHost(scenario)
                 listOf(Case(360, 800, false), Case(640, 360, false), Case(360, 800, true)).forEach { case ->
                     listOf(false, true).forEach { bottom ->
                         lateinit var binding: PlayerBinding
@@ -103,6 +105,24 @@ class PlaybackTimeDisplayLayoutTest {
                 oldRemaining?.let { putBoolean(PlaybackTimeDisplay.REMAINING_KEY, it) } ?: remove(PlaybackTimeDisplay.REMAINING_KEY)
             }.commit()
         }
+    }
+
+    // The previous TV test can leave a rotation pending. A recreated activity would detach
+    // the tap target. Keep the host stable while measure() exercises both player orientations.
+    private fun awaitPlayerHost(scenario: ActivityScenario<AboutActivity>) {
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        val deadline = SystemClock.uptimeMillis() + 5_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var ready = false
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                ready = activity.hasWindowFocus() && decor.isLaidOut && decor.height >= decor.width &&
+                    activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            }
+            if (ready) return
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("Player host did not finish rotating to portrait")
     }
 
     private fun measure(root: View, case: Case) {
