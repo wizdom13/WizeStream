@@ -422,6 +422,11 @@ public class MainFragment extends BaseFragment
                     && !hasFloatingSubscriptionSearch());
         }
 
+        if (prefersGlobalSearch() && getCurrentContextualSearchable() instanceof FeedFragment
+                && ownsMainNavigation() && !contextualSearchOpen) {
+            menu.add(Menu.NONE, R.id.action_search_feed, Menu.NONE, R.string.search_this_feed)
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
         updateContextualSearchToolbar(false);
 
         final ActionBar supportActionBar = activity.getSupportActionBar();
@@ -432,6 +437,11 @@ public class MainFragment extends BaseFragment
 
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
+        if (item.getItemId() == R.id.action_search_feed && ownsMainNavigation()
+                && getCurrentContextualSearchable() instanceof FeedFragment feed) {
+            openContextualSearch(feed);
+            return true;
+        }
         if (item.getItemId() == R.id.action_search) {
             performConfiguredSearchAction();
             return true;
