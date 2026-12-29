@@ -383,8 +383,8 @@
     <string name="per_channel_playback_profiles_title">Remember playback settings per channel</string>
     <string name="per_channel_playback_profiles_summary">Remember playback speed, video quality, and subtitle preference separately for each channel</string>
     <string name="pin_video_while_scrolling_key">pin_video_while_scrolling</string>
-    <string name="pin_video_while_scrolling_title">Keep video visible while scrolling</string>
-    <string name="pin_video_while_scrolling_summary">Pin the playing video above comments, related videos, and the description.</string>
+    <string name="pin_video_while_scrolling_title">Scroll below the player</string>
+    <string name="pin_video_while_scrolling_summary">On phones, keep the player above the scrolling details. Turn this off to scroll the player and details together.</string>
     <string name="settings_category_video_audio_title">Video and audio</string>
     <string name="settings_category_video_audio_summary">Playback, resolution, formats, and audio behavior</string>
     <string name="settings_category_downloads_summary">Download folders, file names, and download options</string>
