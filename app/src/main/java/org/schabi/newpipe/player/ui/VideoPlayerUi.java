@@ -248,7 +248,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         playerGestureListener = buildGestureListener();
         gestureDetector = new GestureDetector(context, playerGestureListener);
         binding.getRoot().setOnTouchListener(playerGestureListener);
-        binding.secondaryControls.bindTimeout(controlsVisibilityHandler, () -> {
+        binding.getRoot().bindTimeout(controlsVisibilityHandler, () -> {
             if (player.getCurrentState() == STATE_PLAYING && !isSomePopupMenuVisible
                     && isControlsVisible()) {
                 scheduleControlsAutoHide(true);
@@ -338,7 +338,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackLiveSync.setOnClickListener(null);
         binding.playbackLiveSync.setOnLongClickListener(null);
         binding.getRoot().setOnTouchListener(null);
-        binding.secondaryControls.setOnInteractionChanged(null);
+        binding.getRoot().setOnInteractionChanged(null);
         if (playerGestureListener != null) {
             playerGestureListener.detach();
         }
@@ -805,12 +805,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     private void scheduleControlsAutoHide(final boolean touch) {
-        if (binding.secondaryControls.getInteracting()) {
-            return;
-        }
         final long delay = PlayerControlsTimeout.delayMillis(context, player.getPrefs(), touch,
                 binding.secondaryControls.getVisibility() == View.VISIBLE);
-        if (delay >= 0) {
+        if (delay >= 0 && !binding.getRoot().isInteracting() && !isSomePopupMenuVisible) {
             hideControls(DEFAULT_CONTROLS_DURATION, delay);
         } else {
             controlsVisibilityHandler.removeCallbacksAndMessages(null);
@@ -822,6 +819,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
         controlsVisibilityHandler.removeCallbacksAndMessages(null);
         controlsVisibilityHandler.postDelayed(() -> {
+            if (delay > 0 && (binding.getRoot().isInteracting() || isSomePopupMenuVisible)) {
+                return;
+            }
             tvDirectionalSeek = false;
             final long fade = ControlFade.duration(player.getPrefs(), false, duration);
             showHideShadow(false, fade);

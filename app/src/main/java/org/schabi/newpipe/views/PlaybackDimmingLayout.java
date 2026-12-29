@@ -24,6 +24,9 @@ public final class PlaybackDimmingLayout extends RelativeLayout {
     private boolean active;
     private boolean dimmed;
     private boolean swallowingTouch;
+    private boolean interacting;
+    @Nullable
+    private Runnable onInteractionChanged;
     private int swallowingKey = KeyEvent.KEYCODE_UNKNOWN;
     private long delayMillis = 60_000;
     @Nullable
@@ -149,7 +152,45 @@ public final class PlaybackDimmingLayout extends RelativeLayout {
             }
             return true;
         }
-        return super.dispatchTouchEvent(event);
+        // Observe the complete gesture even when a child button or slider consumes it.
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            setInteracting(true);
+        }
+        final boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                || (action == MotionEvent.ACTION_DOWN && !handled)) {
+            setInteracting(false);
+        }
+        return handled;
+    }
+
+    public boolean isInteracting() {
+        return interacting;
+    }
+
+    private void setInteracting(final boolean value) {
+        if (interacting != value) {
+            interacting = value;
+            if (onInteractionChanged != null) {
+                onInteractionChanged.run();
+            }
+        }
+    }
+
+    public void setOnInteractionChanged(@Nullable final Runnable listener) {
+        onInteractionChanged = listener;
+    }
+
+    public void bindTimeout(@NonNull final android.os.Handler handler,
+                            @NonNull final Runnable resume) {
+        setOnInteractionChanged(() -> {
+            if (interacting) {
+                handler.removeCallbacksAndMessages(null);
+            } else {
+                resume.run();
+            }
+        });
     }
 
     @Override
@@ -175,6 +216,7 @@ public final class PlaybackDimmingLayout extends RelativeLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        interacting = false;
         active = false;
         wake();
         super.onDetachedFromWindow();

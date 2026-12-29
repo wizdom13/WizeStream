@@ -12,12 +12,6 @@ class ExpandedControlsScrollView(context: Context, attrs: AttributeSet?) : Horiz
     var interacting = false
         private set
 
-    fun bindTimeout(handler: android.os.Handler, resume: Runnable) {
-        onInteractionChanged = Runnable {
-            if (interacting) handler.removeCallbacksAndMessages(null) else resume.run()
-        }
-    }
-
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) setActive(true)
         val handled = super.dispatchTouchEvent(event)
