@@ -11,10 +11,11 @@
     android:minWidth="@dimen/channel_item_grid_min_width"
     android:padding="@dimen/channel_item_grid_padding">
 
-    <com.google.android.material.imageview.ShapeableImageView
+    <org.schabi.newpipe.views.GridChannelAvatar
         android:id="@+id/itemThumbnailView"
-        android:layout_width="@dimen/channel_item_grid_thumbnail_image_size"
-        android:layout_height="@dimen/channel_item_grid_thumbnail_image_size"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:scaleType="centerCrop"
         android:layout_centerHorizontal="true"
         android:layout_margin="2dp"
         android:contentDescription="@string/detail_uploader_thumbnail_view_description"
