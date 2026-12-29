@@ -115,6 +115,63 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
+    fun recurringLowBufferAudio403PreservesDvrAndBoundsReloads() = forVideoPlayers { fixture ->
+        val looper = shadowOf(Looper.getMainLooper())
+        val engine = fixture.engine
+        val controller = fixture.controller
+        `when`(fixture.player.isNormalLive()).thenReturn(false)
+        `when`(fixture.resolver.isDvrRequiredForLiveStream(fixture.item.url)).thenReturn(true)
+        `when`(engine.isPlaying).thenReturn(true)
+        fixture.state(Media3Player.STATE_READY)
+        val cache = mock(InfoCache::class.java)
+        mockStatic(InfoCache::class.java).use { cacheClass ->
+            cacheClass.`when`<InfoCache> { InfoCache.getInstance() }.thenReturn(cache)
+            // Three clusters from #2444, separated by roughly 33 seconds. No compatible
+            // manifest is available in this fixture, so recovery must save the playhead.
+            listOf(1_699L, 1_166L, 1_795L).forEachIndexed { cycle, remaining ->
+                val start = 14_461_194L + 33_000 * cycle
+                `when`(engine.totalBufferedDuration).thenReturn(remaining)
+                controller.onLiveMediaSegmentRejected(engine, C.TRACK_TYPE_AUDIO, start)
+                looper.idleFor(Duration.ofMillis(144))
+                verify(fixture.player, times(cycle)).reloadPlayQueueManager()
+                controller.onLiveMediaSegmentRejected(engine, C.TRACK_TYPE_AUDIO, start)
+                looper.idle()
+                verify(fixture.player, times(cycle + 1)).setRecovery()
+                verify(fixture.player, times(cycle + 1)).reloadPlayQueueManager()
+
+                // Further retries of this chunk must not cause another reload.
+                repeat(2) {
+                    looper.idleFor(Duration.ofMillis(500))
+                    controller.onLiveMediaSegmentRejected(engine, C.TRACK_TYPE_AUDIO, start)
+                    looper.idle()
+                }
+                verify(fixture.player, times(cycle + 1)).reloadPlayQueueManager()
+                for (part in 0..6) {
+                    if (part > 0) looper.idleFor(Duration.ofSeconds(5))
+                    val position = start + 5_000L * part
+                    `when`(engine.currentPosition).thenReturn(position)
+                    controller.onLiveMediaSegmentLoaded(engine, C.TRACK_TYPE_AUDIO, position)
+                }
+                looper.idleFor(Duration.ofMillis(1_856))
+            }
+            verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
+            verify(fixture.queue, never()).unsetRecovery(0)
+            verify(engine, never()).pause()
+        }
+    }
+
+    @Test
+    fun normalLiveDoesNotUseUrgentFullLiveAudioRetries() = forVideoPlayers { fixture ->
+        fixture.state(Media3Player.STATE_READY)
+        `when`(fixture.engine.totalBufferedDuration).thenReturn(415L)
+        repeat(2) {
+            fixture.controller.onLiveMediaSegmentRejected(fixture.engine, C.TRACK_TYPE_AUDIO, 14_461_194)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(144))
+        }
+        verify(fixture.player, never()).reloadPlayQueueManager()
+    }
+
+    @Test
     fun fatal403CannotCancelPendingEarlySegmentRecovery() {
         val fixture = Fixture()
         fixture.state(Media3Player.STATE_READY)

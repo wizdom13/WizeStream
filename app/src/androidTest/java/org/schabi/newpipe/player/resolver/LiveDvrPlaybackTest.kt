@@ -74,23 +74,29 @@ class LiveDvrPlaybackTest {
                 var position = 0L
                 var rendered = 0
                 val counters = arrayOfNulls<androidx.media3.exoplayer.DecoderCounters>(1)
-                instrumentation.runOnMainSync {
-                    position = engine.currentPosition
-                    counters[0] = engine.videoDecoderCounters
-                    rendered = requireNotNull(counters[0]).renderedOutputBufferCount
-                    states.clear()
-                    requireNotNull((fixture.preparedSource as YoutubeLiveMediaSource).dashForRefresh())
-                        .replaceManifestUri(Uri.parse("https://example.test/rotated.mpd"))
-                }
-                awaitProgress(engine) {
-                    fixture.rotatedLoads.get() > 0 && it.currentPosition >= position + 1_500 &&
-                        (it.videoDecoderCounters?.renderedOutputBufferCount ?: 0) >= rendered + 3
-                }
-                instrumentation.runOnMainSync {
-                    assertSame(counters[0], engine.videoDecoderCounters)
-                    assertTrue(engine.isPlaying)
-                    assertFalse(states.contains(Media3Player.STATE_IDLE))
-                    assertFalse(states.contains(Media3Player.STATE_BUFFERING))
+                // Exercise the compatible-manifest path independently of the rejection policy.
+                // Require a load of each new URI, not another refresh of the previous URL.
+                for (cycle in 1..3) {
+                    instrumentation.runOnMainSync {
+                        position = engine.currentPosition
+                        counters[0] = engine.videoDecoderCounters
+                        rendered = requireNotNull(counters[0]).renderedOutputBufferCount
+                        states.clear()
+                        requireNotNull((fixture.preparedSource as YoutubeLiveMediaSource).dashForRefresh())
+                            .replaceManifestUri(Uri.parse("https://example.test/rotated.mpd?cycle=$cycle"))
+                    }
+                    awaitProgress(engine) {
+                        fixture.rotatedCycle.get() == cycle && it.currentPosition >= position + 1_500 &&
+                            (it.videoDecoderCounters?.renderedOutputBufferCount ?: 0) >= rendered + 3
+                    }
+                    instrumentation.runOnMainSync {
+                        assertSame(counters[0], engine.videoDecoderCounters)
+                        assertTrue(engine.isPlaying)
+                        assertTrue(engine.totalBufferedDuration > 0)
+                        assertTrue(engine.currentPosition < position + 10_000)
+                        assertFalse(states.contains(Media3Player.STATE_IDLE))
+                        assertFalse(states.contains(Media3Player.STATE_BUFFERING))
+                    }
                 }
                 assertEquals(0, fixture.hlsLoads.get())
             } finally {
@@ -363,7 +369,7 @@ class LiveDvrPlaybackTest {
         val segmentCount = AtomicInteger(8)
         val dashLoads = AtomicInteger()
         val hlsLoads = AtomicInteger()
-        val rotatedLoads = AtomicInteger()
+        val rotatedCycle = AtomicInteger()
         lateinit var preparedSource: MediaSource
         private val implicitPeriodStart by lazy { Instant.now().epochSecond - 16 }
 
@@ -427,7 +433,7 @@ class LiveDvrPlaybackTest {
                             }
 
                             "rotated.mpd" -> {
-                                rotatedLoads.incrementAndGet()
+                                rotatedCycle.set(requireNotNull(dataSpec.uri.getQueryParameter("cycle")).toInt())
                                 manifest()
                             }
 
