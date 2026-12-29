@@ -41,18 +41,15 @@
 
         <ImageView
             android:id="@+id/detail_select_description_button"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:contentDescription="@string/description_select_enable"
             android:focusable="true"
-            android:padding="5dp"
+            android:padding="12dp"
             android:src="@drawable/ic_select_all"
-            app:layout_constraintBottom_toTopOf="@+id/barrier"
-            app:layout_constraintDimensionRatio="1"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/learning_playlist_panel" />
 
@@ -61,8 +58,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:barrierAllowsGoneWidgets="false"
-            app:barrierDirection="top"
-            app:constraint_referenced_ids="detail_description_note_view,detail_description_view" />
+            app:barrierDirection="bottom"
+            app:constraint_referenced_ids="detail_upload_date_view,detail_select_description_button" />
 
         <org.schabi.newpipe.views.NewPipeTextView
             android:id="@+id/detail_description_note_view"
@@ -78,7 +75,7 @@
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/detail_upload_date_view"
+            app:layout_constraintTop_toBottomOf="@id/barrier"
             tools:visibility="visible" />
 
         <org.schabi.newpipe.views.NewPipeTextView
