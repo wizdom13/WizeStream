@@ -86,7 +86,13 @@ class ShareShortcutButton(context: Context, attrs: AttributeSet) :
             if (component == ShareShortcut.current(context)) {
                 target = component
                 contentDescription = context.getString(R.string.share_shortcut_description, label)
-                setImageDrawable(icon)
+                // Preserve the app's full-color icon, including adaptive icon backgrounds.
+                imageTintList = null
+                clearColorFilter()
+                val original = icon.mutate()
+                original.setTintList(null)
+                original.clearColorFilter()
+                setImageDrawable(original)
                 visibility = VISIBLE
             }
         }, { clearTarget() })
