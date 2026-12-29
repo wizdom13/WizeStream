@@ -19,6 +19,7 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
+<li><a href="#release-1071000">WizeStream 1.71.0</a></li>
 <li><a href="#release-1070000">WizeStream 1.70.0</a></li>
 <li><a href="#release-1069000">WizeStream 1.69.0 (2026-12-23)</a></li>
 <li><a href="#release-1068000">WizeStream 1.68.0 (2026-12-22)</a></li>
@@ -149,6 +150,43 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1071000" data-version="1.71.0" data-version-code="1071000">
+<h2>WizeStream 1.71.0</h2>
+<div class="release-notes">
+<h3>Playback and video details</h3>
+<ul>
+<li>Turn on <strong>Play alongside other apps</strong> in <strong>Settings → Video and audio</strong> to keep listening when another app plays sound. This option is off by default. It stops WizeStream from requesting audio focus, so playback may continue during calls. Turn it off to restore normal audio focus and your saved resume setting.</li>
+<li>Prefer AV1 when your device supports it at the same quality and frame rate. Manual quality choices still take priority.</li>
+<li>Play queue controls use the available width more evenly and keep the play button centered.</li>
+<li>Filter loaded comments by the video creator in both the regular and fullscreen views. Edited comments show a label when the provider confirms an edit.</li>
+<li>Open recognized YouTube video, live and replay links from descriptions in WizeStream. The text selection button is easier to tap on small screens and with large fonts.</li>
+<li>Sharing shortcuts keep the selected app’s original icon colors.</li>
+<li>NicoNico reports live access denials separately from missing replay audio. When a replay lists an unusable audio entry, WizeStream looks for a valid one.</li>
+</ul>
+<h3>Subscriptions, channels and search</h3>
+<ul>
+<li>Pull down to refresh the selected subscription group, including Ungrouped, even after a recent refresh. Background refresh limits stay in place.</li>
+<li>Open saved search feeds from the subscription menu while browsing or editing subscriptions.</li>
+<li>When upcoming videos are hidden, a feed refresh checks channels with cached YouTube broadcasts so completed streams can appear as replays.</li>
+<li>Upcoming stream dates have room to wrap in channel and feed cards. Channel tabs adjust to the visible header so you can reach the last row.</li>
+<li>Subscription avatars fit narrow grid cells. Subscriber labels wrap on cards and in grids when you enlarge the text.</li>
+<li>On narrow phones, the search field has more space. Find mute, voice search and provider filters in the overflow menu while searching.</li>
+<li>Recent Actions uses the same five-minute undo window for group and individual watch actions.</li>
+</ul>
+<h3>Settings, profiles and services</h3>
+<ul>
+<li>Search for settings to pin to the main settings screen. Each profile keeps its own shortcuts.</li>
+<li>Preview profile icons in the picker and see the active profile’s icon on the quick switch button.</li>
+<li>Open the PeerTube directory and instance addresses in a browser. The instance selector appears only when there are at least two choices.</li>
+<li>About shows GitHub stars, community ratings and review counts, plus total downloads across GitHub, IzzyOnDroid and direct downloads when the figures are available.</li>
+</ul>
+<h3>Testing and diagnostics</h3>
+<ul>
+<li>Extended playback benchmarks can record frame timing and optional cache measurements during live and long sessions. The ARM MP3 benchmark can measure a full track and record individual trial results.</li>
+<li>Added regression tests for repeated live audio failures, DASH stream changes and Incognito transitions across app restarts.</li>
+</ul>
+</div>
+</section>
 <section id="release-1070000" data-version="1.70.0" data-version-code="1070000">
 <h2>WizeStream 1.70.0</h2>
 <div class="release-notes">

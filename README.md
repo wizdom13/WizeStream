@@ -122,14 +122,14 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest published release is **WizeStream 1.69.0 (23 December 2026)**, with Android
-version code `1069000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.69.0)
-· [Release notes](docs/changelogs.md#wizestream-1690-1069000)
+The latest published release is **WizeStream 1.70.0 (27 December 2026)**, with Android
+version code `1070000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.70.0)
+· [Release notes](docs/changelogs.md#wizestream-1700-1070000)
 
-**WizeStream 1.70.0 (`1070000`)** is in preparation. Switch from popup video to background
-audio, mute the app beside Search, review subscription activity and add existing files to
-Downloads. Podcast transfers, larger feeds and BBC playback also improve.
-[1.70.0 changelog](docs/changelogs.md#wizestream-1700-1070000)
+**WizeStream 1.71.0 (`1071000`)** is in preparation. Pin frequently used settings,
+play audio alongside other apps and find comments by the video creator. The update
+also improves channel browsing, subscription grids and upcoming stream dates.
+[1.71.0 changelog](docs/changelogs.md#wizestream-1710-1071000)
 
 The comparison below uses the reviewed 1.59.0 snapshot.
 

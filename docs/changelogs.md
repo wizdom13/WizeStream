@@ -4,6 +4,36 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.71.0 (`1071000`)
+
+### Playback and video details
+- Turn on **Play alongside other apps** in **Settings → Video and audio** to keep listening when another app plays sound. This option is off by default. It stops WizeStream from requesting audio focus, so playback may continue during calls. Turn it off to restore normal audio focus and your saved resume setting.
+- Prefer AV1 when your device supports it at the same quality and frame rate. Manual quality choices still take priority.
+- Play queue controls use the available width more evenly and keep the play button centered.
+- Filter loaded comments by the video creator in both the regular and fullscreen views. Edited comments show a label when the provider confirms an edit.
+- Open recognized YouTube video, live and replay links from descriptions in WizeStream. The text selection button is easier to tap on small screens and with large fonts.
+- Sharing shortcuts keep the selected app’s original icon colors.
+- NicoNico reports live access denials separately from missing replay audio. When a replay lists an unusable audio entry, WizeStream looks for a valid one.
+
+### Subscriptions, channels and search
+- Pull down to refresh the selected subscription group, including Ungrouped, even after a recent refresh. Background refresh limits stay in place.
+- Open saved search feeds from the subscription menu while browsing or editing subscriptions.
+- When upcoming videos are hidden, a feed refresh checks channels with cached YouTube broadcasts so completed streams can appear as replays.
+- Upcoming stream dates have room to wrap in channel and feed cards. Channel tabs adjust to the visible header so you can reach the last row.
+- Subscription avatars fit narrow grid cells. Subscriber labels wrap on cards and in grids when you enlarge the text.
+- On narrow phones, the search field has more space. Find mute, voice search and provider filters in the overflow menu while searching.
+- Recent Actions uses the same five-minute undo window for group and individual watch actions.
+
+### Settings, profiles and services
+- Search for settings to pin to the main settings screen. Each profile keeps its own shortcuts.
+- Preview profile icons in the picker and see the active profile’s icon on the quick switch button.
+- Open the PeerTube directory and instance addresses in a browser. The instance selector appears only when there are at least two choices.
+- About shows GitHub stars, community ratings and review counts, plus total downloads across GitHub, IzzyOnDroid and direct downloads when the figures are available.
+
+### Testing and diagnostics
+- Extended playback benchmarks can record frame timing and optional cache measurements during live and long sessions. The ARM MP3 benchmark can measure a full track and record individual trial results.
+- Added regression tests for repeated live audio failures, DASH stream changes and Incognito transitions across app restarts.
+
 ## WizeStream 1.70.0 (`1070000`)
 
 ### Playback and the popup player
