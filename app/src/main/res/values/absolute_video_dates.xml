@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="absolute_video_dates_title">Show calendar dates on video cards when known</string>
+</resources>

@@ -39,6 +39,7 @@ import org.schabi.newpipe.util.ShortsThumbnailPolicy
 import org.schabi.newpipe.util.StreamTypeUtil
 import org.schabi.newpipe.util.ThemeHelper.resolveDrawable
 import org.schabi.newpipe.util.UpcomingStreamCountdown
+import org.schabi.newpipe.util.VideoCardDate
 import org.schabi.newpipe.util.image.CoilHelper
 import org.schabi.newpipe.util.image.ImageStrategy
 
@@ -264,6 +265,7 @@ data class StreamItem(
         if (stream.hasSyntheticUploadDate) return null
         val uploadDate = stream.uploadDate
         return if (uploadDate != null) {
+            VideoCardDate.absolute(context, uploadDate, stream.isUploadDateApproximation != false)?.let { return it }
             var formattedRelativeTime = Localization.relativeTime(uploadDate)
 
             if (MainActivity.DEBUG) {

@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.info_list.InfoItemBuilder;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.util.Localization;
+import org.schabi.newpipe.util.VideoCardDate;
 
 /*
  * Created by Christian Schabesberger on 01.08.16.
@@ -78,7 +79,7 @@ public class StreamInfoItemHolder extends StreamMiniInfoItemHolder {
             }
         }
 
-        final String uploadDate = Localization.relativeTimeOrTextual(itemBuilder.getContext(),
+        final String uploadDate = VideoCardDate.display(itemBuilder.getContext(),
                 infoItem.getUploadDate(),
                 infoItem.getTextualUploadDate());
         if (!TextUtils.isEmpty(uploadDate)) {
