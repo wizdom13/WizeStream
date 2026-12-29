@@ -169,7 +169,7 @@ class NewSettingsTracker(context: Context) {
         fun addOverview(screen: PreferenceScreen): Preference = Preference(screen.context).apply {
             key = "settings_new_overview"
             isPersistent = false
-            order = -1
+            order = -4
             fragment = NewSettingsFragment::class.java.name
             setTitle(R.string.settings_new_title)
             setIcon(R.drawable.ic_settings)

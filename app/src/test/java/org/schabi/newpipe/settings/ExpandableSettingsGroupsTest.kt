@@ -18,6 +18,32 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28], application = Application::class)
 class ExpandableSettingsGroupsTest {
     @Test
+    fun pinsAreLinksToExistingSettingsAndCollapseIndependently() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("settings_navigation_groups", Context.MODE_PRIVATE)
+        val owner = org.schabi.newpipe.profiles.ProfileManager.getActiveProfileId(context)
+        val item = SettingsIndicatorIndex.entries(context).first { it.hasData() }
+        val id = context.resources.getResourceEntryName(item.searchIndexItemResId) + ":" + item.key
+        prefs.edit().clear().putStringSet("pins:$owner", setOf(id, "obsolete:missing")).putBoolean("expanded:pins:$owner", true).commit()
+        val screen = PreferenceManager(context).createPreferenceScreen(context)
+        val original = Preference(context).apply { key = item.key }
+        screen.addPreference(original)
+        val opened = mutableListOf<String>()
+        PinnedSettings(screen) { opened.add(it.key) }
+        assertEquals(4, screen.preferenceCount)
+        val link = screen.getPreference(1)
+        assertEquals(item.title, link.title)
+        link.onPreferenceClickListener!!.onPreferenceClick(link)
+        assertEquals(listOf(item.key), opened)
+        val header = screen.getPreference(0)
+        header.onPreferenceClickListener!!.onPreferenceClick(header)
+        assertEquals(3, screen.preferenceCount)
+        assertTrue(original.isVisible)
+        assertFalse(screen.getPreference(1).isVisible)
+        prefs.edit().clear().commit()
+    }
+
+    @Test
     fun expandsActualDestinationRowsIncludingUnclassifiedSettings() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("settings_navigation_groups", Context.MODE_PRIVATE).edit().clear().commit()

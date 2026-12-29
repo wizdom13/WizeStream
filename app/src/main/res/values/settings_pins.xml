@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_pins">Pinned settings</string>
+    <string name="settings_manage_pins">Manage pinned settings</string>
+</resources>

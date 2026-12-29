@@ -21,6 +21,11 @@ public class MainSettingsFragment extends BasePreferenceFragment {
         }
         groups = new ExpandableSettingsGroups(getPreferenceScreen());
         newSettings = NewSettingsTracker.addOverview(getPreferenceScreen());
+        new PinnedSettings(getPreferenceScreen(), item -> {
+            if (getActivity() instanceof SettingsActivity settings) {
+                settings.onSearchResultClicked(item);
+            }
+        });
     }
 
     @Override
