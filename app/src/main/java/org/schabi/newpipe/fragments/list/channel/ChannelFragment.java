@@ -1047,6 +1047,16 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         }
     }
 
+    public boolean hasScopedSearchTab() {
+        if (binding == null || tabAdapter == null) {
+            return false;
+        }
+        final int index = binding.viewPager.getCurrentItem();
+        return index >= 0 && index < tabAdapter.getCount()
+                && tabAdapter.getItem(index) instanceof ChannelTabFragment tab
+                && tab.hasScopedSearchContent();
+    }
+
     private void applySearchToTab(final int position) {
         if (tabAdapter == null || position < 0 || position >= tabAdapter.getCount()) {
             return;

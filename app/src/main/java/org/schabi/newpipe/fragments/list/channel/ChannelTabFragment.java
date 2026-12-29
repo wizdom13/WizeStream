@@ -234,6 +234,12 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
                 .show();
     }
 
+    boolean hasScopedSearchContent() {
+        final String current = ChannelTabHelper.getTabName(tabHandler);
+        return current != null && !ChannelTabs.VIDEOS.equals(current)
+                && !ChannelTabs.SEARCH.equals(current) && !ChannelTabs.LIVESTREAMS.equals(current);
+    }
+
     private void applyChannelVideoSort(final int selectedIndex) {
         if (channelTabLinkHandlerFactory == null
                 || selectedIndex < 0
