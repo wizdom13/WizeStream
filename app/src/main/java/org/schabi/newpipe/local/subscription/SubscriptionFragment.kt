@@ -262,7 +262,10 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
         activity.supportActionBar?.setDisplayShowTitleEnabled(true)
         activity.supportActionBar?.setTitle(R.string.tab_subscriptions)
 
-        // Browsing overflow keeps only presentation settings. Editing owns management actions.
+        setClickListenerToMenuItem(menu.add(R.string.saved_search_feeds)) {
+            showSavedSearchFeedsDialog()
+        }.setIcon(R.drawable.ic_search)
+        // Saved searches are readable without entering subscription management.
         if (!sortingEnabled) {
             bulkUnsubscribeMenuItem = null
             addToGroupsMenuItem = null
@@ -302,9 +305,6 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
                 PodcastUrlDialog.showDialog(parentFragmentManager, activeProfileId)
             }.setIcon(R.drawable.ic_podcasts)
         }
-        setClickListenerToMenuItem(menu.add(R.string.saved_search_feeds)) {
-            showSavedSearchFeedsDialog()
-        }.setIcon(R.drawable.ic_search)
         setClickListenerToMenuItem(menu.add(R.string.feed_exclusions_title)) {
             FeedExclusionsDialog.newInstance(activeProfileId).show(parentFragmentManager, "feed_exclusions")
         }

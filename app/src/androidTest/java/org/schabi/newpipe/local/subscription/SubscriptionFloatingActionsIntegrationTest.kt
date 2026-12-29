@@ -88,6 +88,21 @@ class SubscriptionFloatingActionsIntegrationTest {
     }
 
     @Test
+    fun savedSearchesAreAvailableOnceWhileBrowsing() {
+        ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.supportFragmentManager.beginTransaction().add(android.R.id.content, ActionsHostFragment(), HOST_TAG).commitNow()
+            }
+            scenario.onActivity { activity ->
+                val menu = android.widget.PopupMenu(activity, activity.window.decorView).menu
+                host(activity).subscriptions().onCreateOptionsMenu(menu, activity.menuInflater)
+                val entries = (0 until menu.size()).map { menu.getItem(it) }
+                assertEquals(1, entries.count { it.isVisible && it.title == activity.getString(R.string.saved_search_feeds) })
+            }
+        }
+    }
+
+    @Test
     fun livePresentationChangesKeepGroupsAndTheConfiguredSearchRouteAcrossRecreation() {
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
