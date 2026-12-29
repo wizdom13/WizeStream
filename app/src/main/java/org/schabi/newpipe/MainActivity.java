@@ -163,6 +163,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean servicesShown = false;
     private boolean contextualSearchToolbarActive;
     private boolean quickProfileToolbarEnabled;
+    private boolean listQuickFilters;
     private boolean activityStarted;
 
     private BroadcastReceiver broadcastReceiver;
@@ -301,6 +302,7 @@ public class MainActivity extends AppCompatActivity {
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
         sharedPrefEditor = sharedPreferences.edit();
         activeKidsMode = KidsMode.isEnabled(this);
+        listQuickFilters = org.schabi.newpipe.util.ListControlsHeader.globallyEnabled(this);
 
         drawerLayoutBinding = mainBinding.drawerLayout;
         drawerHeaderBinding = DrawerHeaderBinding.bind(drawerLayoutBinding.navigation
@@ -999,6 +1001,11 @@ public class MainActivity extends AppCompatActivity {
             invalidateOptionsMenu();
         }
         LearningReminders.initialize(this);
+
+        if (listQuickFilters != org.schabi.newpipe.util.ListControlsHeader.globallyEnabled(this)) {
+            ActivityCompat.recreate(this);
+            return;
+        }
 
         if (activeKidsMode != KidsMode.isEnabled(this)) {
             if (DEBUG) {

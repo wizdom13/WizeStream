@@ -442,7 +442,8 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     }
 
     private String effectiveStreamFilters() {
-        return ListControlsHeader.effectiveSelection(selectedStreamFilters, quickFiltersEnabled);
+        return ListControlsHeader.effectiveSelection(selectedStreamFilters,
+                quickFiltersEnabled && ListControlsHeader.globallyEnabled(getContext()));
     }
 
     private void applyStreamFilter() {

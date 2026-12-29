@@ -36,8 +36,11 @@ class ListControlsHeader @JvmOverloads constructor(
 
     fun update(enabled: Boolean, collapsed: Boolean, available: Boolean) {
         val context = panel.context
-        panel.isVisible = available
-        chips.root.isVisible = available && (!collapsed || collapseRowsOnly)
+        val show = globallyEnabled(context)
+        enabledControl.isVisible = show
+        expandControl.isVisible = show
+        panel.isVisible = available && (show || panel.findViewById<View>(R.id.sortButton)?.isVisible == true)
+        chips.root.isVisible = show && available && (!collapsed || collapseRowsOnly)
         if (collapseRowsOnly) {
             chips.streamFilterScroll.isVisible = available && !collapsed
             chips.watchFilterScroll.isVisible = available && !collapsed
@@ -56,6 +59,10 @@ class ListControlsHeader @JvmOverloads constructor(
     }
 
     companion object {
+        @JvmStatic
+        fun globallyEnabled(context: android.content.Context?): Boolean = context != null &&
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("show_list_quick_filters", true)
+
         @JvmStatic
         @JvmOverloads
         fun of(binding: ListControlsHeaderBinding, collapseRowsOnly: Boolean = false) = ListControlsHeader(

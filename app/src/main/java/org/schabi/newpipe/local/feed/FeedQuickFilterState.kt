@@ -16,6 +16,7 @@ internal class FeedQuickFilterState(
     var enabled = savedInstanceState?.getBundle(SAVED_STATE)?.takeIf {
         it.getString(PROFILE) == profileId && it.getLong(GROUP) == groupId
     }?.getBoolean(ENABLED, true) ?: true
+        get() = field && preferences.getBoolean("show_list_quick_filters", true)
 
     var collapsed = preferences.getBoolean(collapsedPreferenceKey(profileId, groupId), false)
         private set
@@ -29,6 +30,7 @@ internal class FeedQuickFilterState(
         .forWatchHistory(preferences.getBoolean("enable_watch_history", true))
 
     fun save(outState: Bundle) {
+        if (!preferences.getBoolean("show_list_quick_filters", true)) return
         outState.putBundle(
             SAVED_STATE,
             Bundle().apply {

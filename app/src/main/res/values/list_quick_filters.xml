@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_quick_filters_summary">Show quick filters in feeds, channels, playlists and history. Hiding them pauses your selections and keeps sorting available.</string>
+</resources>

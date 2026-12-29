@@ -285,7 +285,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
     private String effectiveStreamFilters() {
         return PlaylistQuickFilterControls.effectiveSelection(
-                selectedStreamFilters, playlistQuickFiltersEnabled);
+                selectedStreamFilters,
+                playlistQuickFiltersEnabled && ListControlsHeader.globallyEnabled(getContext()));
     }
 
     @Override

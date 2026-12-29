@@ -270,7 +270,8 @@ public class StatisticsPlaylistFragment
 
     private String effectiveStreamFilters() {
         return HistoryQuickFilterControls.effectiveSelection(
-                selectedStreamFilters, historyQuickFiltersEnabled);
+                selectedStreamFilters,
+                historyQuickFiltersEnabled && ListControlsHeader.globallyEnabled(getContext()));
     }
 
     private void bindHistoryQuickFilters() {

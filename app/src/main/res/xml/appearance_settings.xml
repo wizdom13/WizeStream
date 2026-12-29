@@ -52,6 +52,13 @@
             app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="show_list_quick_filters"
+        android:title="@string/feed_quick_filters"
+        android:summary="@string/list_quick_filters_summary"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
             android:key="liquid_appearance_blur"
             android:title="@string/liquid_blur"
             android:summary="@string/liquid_blur_summary"

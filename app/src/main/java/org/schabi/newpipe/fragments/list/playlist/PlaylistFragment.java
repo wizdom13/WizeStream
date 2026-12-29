@@ -731,7 +731,8 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     }
 
     private String effectiveStreamFilters() {
-        return ListControlsHeader.effectiveSelection(selectedStreamFilters, quickFiltersEnabled);
+        return ListControlsHeader.effectiveSelection(selectedStreamFilters,
+                quickFiltersEnabled && ListControlsHeader.globallyEnabled(getContext()));
     }
 
     private boolean filterNeedsStreamStates() {
