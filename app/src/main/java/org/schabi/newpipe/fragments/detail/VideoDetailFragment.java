@@ -2063,7 +2063,7 @@ public final class VideoDetailFragment
         }
 
         if (pageAdapter.getCount() == 0) {
-            pageAdapter.addFragment(EmptyFragment.newInstance(true), EMPTY_TAB_TAG);
+            pageAdapter.addFragment(EmptyFragment.newInstance(showComments), EMPTY_TAB_TAG);
         }
         pageAdapter.notifyDataSetUpdate();
         updateDetailNavigationItems();
@@ -2133,7 +2133,7 @@ public final class VideoDetailFragment
         } else if (chatIndex >= 0) {
             pageAdapter.removeItemByTitle(VideoDetailNavigationMapper.LIVE_CHAT_TAB_TAG);
             if (pageAdapter.getCount() == 0) {
-                pageAdapter.addFragment(EmptyFragment.newInstance(true), EMPTY_TAB_TAG);
+                pageAdapter.addFragment(EmptyFragment.newInstance(showComments), EMPTY_TAB_TAG);
             }
         }
         updateDetailNavigationItems();
