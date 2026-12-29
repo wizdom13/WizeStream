@@ -1017,6 +1017,20 @@ resolved.
 
 Install WizeStream through an F-Droid-compatible client from the IzzyOnDroid repository.
 
+If WizeStream is missing or an update looks late in Droid-ify or another client, check the
+[IzzyOnDroid package page](https://apt.izzysoft.de/packages/org.wisso.newpipematerial)
+and compare its version with the [latest WizeStream release](https://github.com/wizdom13/WizeStream/releases/latest).
+The package version and the independent reproducible-build report are separate. A missing
+report alone does not tell you whether the package is available.
+
+1. Confirm the [IzzyOnDroid repository](https://apt.izzysoft.de/fdroid/) is enabled and refresh
+   the repository indexes. Check for a refresh error before searching again.
+2. Search for `org.wisso.newpipematerial`. Check device compatibility filters and whether
+   the installed build belongs to the stable or nightly channel.
+3. If the package page has a newer compatible release but the client still cannot find it,
+   include the client and Android versions, device architecture, listed version and last
+   successful refresh when reporting the discrepancy. Remove private repository URLs from logs.
+
 ### Release APK
 
 <a href="https://github.com/wizdom13/WizeStream/releases"><img src="https://i.ibb.co/q0mdc4Z/get-it-on-github.png" height="80" alt="Get it on GitHub"></a>
