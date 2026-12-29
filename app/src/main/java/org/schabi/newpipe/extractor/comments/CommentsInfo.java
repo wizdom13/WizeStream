@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.extractor.utils.ExtractorHelper;
 
 import java.io.IOException;
+import java.util.Collections;
 
 public final class CommentsInfo extends ListInfo<CommentsInfoItem> {
     private CommentSortOrder sortOrder = CommentSortOrder.TOP;
@@ -32,16 +33,24 @@ public final class CommentsInfo extends ListInfo<CommentsInfoItem> {
 
     public static CommentsInfo getInfo(final StreamingService service, final String url)
             throws ExtractionException, IOException {
-        return getInfo(service.getCommentsExtractor(url));
+        return getInfo(service, url, CommentSortOrder.TOP);
     }
 
     public static CommentsInfo getInfo(final StreamingService service, final String url,
                                       final CommentSortOrder sortOrder)
             throws ExtractionException, IOException {
         final CommentsExtractor extractor = service.getCommentsExtractor(url);
-        if (extractor != null) {
-            extractor.setSortOrder(sortOrder);
+        if (extractor == null) {
+            // Restored requests may outlive the UI that checked provider capabilities.
+            final ListLinkHandler target = new ListLinkHandler(url, url, url,
+                    Collections.emptyList(), Collections.emptyList());
+            final CommentsInfo disabled = new CommentsInfo(service.getServiceId(), target, "");
+            disabled.setCommentsDisabled(true);
+            disabled.setRelatedItems(Collections.emptyList());
+            disabled.sortOrder = sortOrder;
+            return disabled;
         }
+        extractor.setSortOrder(sortOrder);
         return getInfo(extractor);
     }
 
@@ -96,7 +105,9 @@ public final class CommentsInfo extends ListInfo<CommentsInfoItem> {
             final StreamingService service,
             final String url,
             final Page page) throws IOException, ExtractionException {
-        return ExtractorHelper.getMoreItems(service.getCommentsExtractor(url), page);
+        final CommentsExtractor extractor = service.getCommentsExtractor(url);
+        return extractor == null ? InfoItemsPage.emptyPage()
+                : ExtractorHelper.getMoreItems(extractor, page);
     }
 
     private transient CommentsExtractor commentsExtractor;

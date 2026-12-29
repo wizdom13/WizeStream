@@ -1491,8 +1491,12 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     private void updateCommentsButton() {
         final boolean local = player.getCurrentMetadata() instanceof LocalMediaItemTag;
-        final boolean available = !local || (localCommentSource() != null
-                && CommentArchive.isEnabled(context));
+        final boolean available = local
+                ? localCommentSource() != null && CommentArchive.isEnabled(context)
+                : player.getCurrentStreamInfo().filter(info ->
+                        org.schabi.newpipe.player.LiveChatRepository.supports(info)
+                                || FullscreenCommentsSidebar.supports(info.getServiceId(),
+                                info.getUrl())).isPresent();
         binding.commentsButton.setVisibility(isFullscreen && available ? View.VISIBLE : View.GONE);
         binding.commentsButton.setContentDescription(context.getString(local
                 ? R.string.comment_archive_view : R.string.comments_tab_description));
@@ -1525,7 +1529,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                     if (org.schabi.newpipe.player.LiveChatRepository.supports(info)) {
                         FullscreenCommentsSidebar.showLiveChat(activity, info.getServiceId(),
                                 info.getUrl(), info.getName());
-                    } else {
+                    } else if (FullscreenCommentsSidebar.supports(info.getServiceId(),
+                            info.getUrl())) {
                         FullscreenCommentsSidebar.show(activity, info.getServiceId(),
                                 info.getUrl(), info.getName(), info.getUploaderUrl());
                     }
