@@ -23,6 +23,7 @@ object PortraitPlayerActions {
         Action("cast", R.id.castToPairedDevice, R.string.device_cast_title),
         Action("browser", R.id.openInBrowser, R.string.open_in_browser),
         Action("share", R.id.share, R.string.share),
+        Action("copy_time", R.id.copy_playback_time, R.string.copy_timestamped_link),
         Action("screenshot", R.id.videoScreenshotButton, R.string.video_screenshot_title),
         Action("info", R.id.playbackInformationButton, R.string.playback_information),
         Action("seek_back", R.id.seekHistoryBack, R.string.seek_history_back),

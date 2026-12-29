@@ -265,14 +265,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 makeOnClickListener(this::onMoreOptionsClicked));
         binding.shareShortcut.setOnClickListener(makeOnClickListener(
                 () -> binding.shareShortcut.shareCurrent(player)));
+        binding.copyPlaybackTime.setOnClickListener(makeOnClickListener(
+                () -> PlaybackLinkAction.copy(player)));
         binding.share.setOnClickListener(makeOnClickListener(this::onShareClicked));
-        binding.share.setOnLongClickListener(v -> {
-            if (player.getCurrentItem() == null) {
-                return false;
-            }
-            ShareUtils.copyToClipboard(context, player.getVideoUrlAtCurrentTime());
-            return true;
-        });
+        binding.share.setOnLongClickListener(v -> PlaybackLinkAction.copyCurrent(player));
         binding.fullScreenButton.setOnClickListener(makeOnClickListener(() -> {
             player.setRecovery();
             NavigationHelper.playOnMainPlayer(context,
@@ -357,6 +353,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.moreOptionsButton.setOnClickListener(null);
         binding.sponsorBlockContributeButton.setOnClickListener(null);
         binding.moreOptionsButton.setOnLongClickListener(null);
+        binding.copyPlaybackTime.setOnClickListener(null);
         binding.shareShortcut.setOnClickListener(null);
         binding.share.setOnClickListener(null);
         binding.share.setOnLongClickListener(null);
@@ -842,6 +839,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     protected void showOrHideButtons() {
+        PlaybackLinkAction.update(player, binding.copyPlaybackTime);
         PortraitPlayerActions.apply(binding.secondaryControls);
         PlayerNavigationButtons.updateVisibility(player, binding);
     }

@@ -611,6 +611,18 @@
                                 app:tint="@color/white"
                                 tools:ignore="RtlHardcoded" />
 
+                            <org.schabi.newpipe.player.ui.PlayerActionImageButton
+                                android:id="@+id/copy_playback_time"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/copy_timestamped_link"
+                                android:focusable="true"
+                                android:padding="@dimen/player_main_icon_buttons_padding"
+                                android:src="@drawable/ic_link"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
                             <org.schabi.newpipe.util.external_communication.ShareShortcutButton
                                 android:id="@+id/share_shortcut"
                                 android:layout_width="48dp"
