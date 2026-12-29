@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="codec_priority_title">Video codec order at equal quality</string>
+    <string-array name="codec_priority_labels">
+        <item>Automatic</item>
+        <item>AV1 → H.264 → VP9 → H.265</item>
+        <item>AV1 → H.264 → H.265 → VP9</item>
+        <item>AV1 → VP9 → H.264 → H.265</item>
+        <item>AV1 → VP9 → H.265 → H.264</item>
+        <item>AV1 → H.265 → H.264 → VP9</item>
+        <item>AV1 → H.265 → VP9 → H.264</item>
+        <item>H.264 → AV1 → VP9 → H.265</item>
+        <item>H.264 → AV1 → H.265 → VP9</item>
+        <item>H.264 → VP9 → AV1 → H.265</item>
+        <item>H.264 → VP9 → H.265 → AV1</item>
+        <item>H.264 → H.265 → AV1 → VP9</item>
+        <item>H.264 → H.265 → VP9 → AV1</item>
+        <item>VP9 → AV1 → H.264 → H.265</item>
+        <item>VP9 → AV1 → H.265 → H.264</item>
+        <item>VP9 → H.264 → AV1 → H.265</item>
+        <item>VP9 → H.264 → H.265 → AV1</item>
+        <item>VP9 → H.265 → AV1 → H.264</item>
+        <item>VP9 → H.265 → H.264 → AV1</item>
+        <item>H.265 → AV1 → H.264 → VP9</item>
+        <item>H.265 → AV1 → VP9 → H.264</item>
+        <item>H.265 → H.264 → AV1 → VP9</item>
+        <item>H.265 → H.264 → VP9 → AV1</item>
+        <item>H.265 → VP9 → AV1 → H.264</item>
+        <item>H.265 → VP9 → H.264 → AV1</item>
+    </string-array>
+    <string-array name="codec_priority_values" translatable="false">
+        <item>auto</item>
+        <item>av1,avc,vp9,hevc</item>
+        <item>av1,avc,hevc,vp9</item>
+        <item>av1,vp9,avc,hevc</item>
+        <item>av1,vp9,hevc,avc</item>
+        <item>av1,hevc,avc,vp9</item>
+        <item>av1,hevc,vp9,avc</item>
+        <item>avc,av1,vp9,hevc</item>
+        <item>avc,av1,hevc,vp9</item>
+        <item>avc,vp9,av1,hevc</item>
+        <item>avc,vp9,hevc,av1</item>
+        <item>avc,hevc,av1,vp9</item>
+        <item>avc,hevc,vp9,av1</item>
+        <item>vp9,av1,avc,hevc</item>
+        <item>vp9,av1,hevc,avc</item>
+        <item>vp9,avc,av1,hevc</item>
+        <item>vp9,avc,hevc,av1</item>
+        <item>vp9,hevc,av1,avc</item>
+        <item>vp9,hevc,avc,av1</item>
+        <item>hevc,av1,avc,vp9</item>
+        <item>hevc,av1,vp9,avc</item>
+        <item>hevc,avc,av1,vp9</item>
+        <item>hevc,avc,vp9,av1</item>
+        <item>hevc,vp9,av1,avc</item>
+        <item>hevc,vp9,avc,av1</item>
+    </string-array>
+</resources>

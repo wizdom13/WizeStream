@@ -271,10 +271,13 @@ class Player(
     private fun qualityResolver() = object : VideoPlaybackResolver.QualityResolver {
         override fun getDefaultResolutionIndex(
             sortedVideos: MutableList<VideoStream>
-        ): Int = if (videoPlayerSelected()) {
-            ListHelper.getDefaultResolutionIndex(appContext, sortedVideos)
-        } else {
-            ListHelper.getPopupDefaultResolutionIndex(appContext, sortedVideos)
+        ): Int {
+            val selected = if (videoPlayerSelected()) {
+                ListHelper.getDefaultResolutionIndex(appContext, sortedVideos)
+            } else {
+                ListHelper.getPopupDefaultResolutionIndex(appContext, sortedVideos)
+            }
+            return org.schabi.newpipe.player.resolver.CodecOrder.select(appContext, sortedVideos, selected)
         }
 
         override fun getOverrideResolutionIndex(
@@ -289,7 +292,8 @@ class Player(
         override fun getAutoFallbackResolutionIndex(
             sortedVideos: MutableList<VideoStream>
         ): Int {
-            return ListHelper.getAutoResolutionFallbackIndex(appContext, sortedVideos)
+            val selected = ListHelper.getAutoResolutionFallbackIndex(appContext, sortedVideos)
+            return org.schabi.newpipe.player.resolver.CodecOrder.select(appContext, sortedVideos, selected)
         }
 
         override fun isDefaultAutoQuality(): Boolean {

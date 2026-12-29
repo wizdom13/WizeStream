@@ -262,6 +262,15 @@
         app:iconSpaceReserved="false"
         app:useSimpleSummaryProvider="true" />
 
+    <ListPreference
+        android:key="video_codec_priority"
+        android:defaultValue="auto"
+        android:title="@string/codec_priority_title"
+        android:entries="@array/codec_priority_labels"
+        android:entryValues="@array/codec_priority_values"
+        app:iconSpaceReserved="false"
+        app:useSimpleSummaryProvider="true" />
+
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="@string/allow_av1_key"

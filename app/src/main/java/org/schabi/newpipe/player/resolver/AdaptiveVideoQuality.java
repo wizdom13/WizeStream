@@ -23,7 +23,8 @@ final class AdaptiveVideoQuality {
     @NonNull
     static List<VideoStream> youtubeCandidates(@NonNull final Context context,
                                                @NonNull final List<VideoStream> streams) {
-        return youtubeCandidates(streams, ListHelper.getResolutionLimitForPlayback(context));
+        final String limit = ListHelper.getResolutionLimitForPlayback(context);
+        return CodecOrder.adaptive(context, streams, limit, youtubeCandidates(streams, limit));
     }
 
     @NonNull
