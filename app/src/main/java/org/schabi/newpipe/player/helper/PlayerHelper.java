@@ -309,6 +309,10 @@ public final class PlayerHelper {
 
     @NonNull
     public static CaptionStyleCompat getCaptionStyle(@NonNull final Context context) {
+        final SubtitleAppearance custom = SubtitleAppearance.read(context);
+        if (custom != null) {
+            return custom.style();
+        }
         final CaptioningManager captioningManager = ContextCompat.getSystemService(context,
                 CaptioningManager.class);
         if (captioningManager == null || !captioningManager.isEnabled()) {
@@ -333,6 +337,10 @@ public final class PlayerHelper {
      * @return caption scaling
      */
     public static float getCaptionScale(@NonNull final Context context) {
+        final SubtitleAppearance custom = SubtitleAppearance.read(context);
+        if (custom != null) {
+            return custom.getPercent() / 100f;
+        }
         final CaptioningManager captioningManager = ContextCompat.getSystemService(context,
                 CaptioningManager.class);
         if (captioningManager == null || !captioningManager.isEnabled()) {

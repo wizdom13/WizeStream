@@ -31,6 +31,11 @@ public class AppearanceSettingsFragment extends BasePreferenceFragment {
         org.schabi.newpipe.settings.appearance.NavigationAppearanceSettings.bind(this);
         org.schabi.newpipe.settings.appearance.LiquidAppearancePreferences.bind(this);
 
+        findPreference("subtitle_appearance").setOnPreferenceClickListener(pref -> {
+            SubtitleAppearanceDialog.show(requireContext());
+            return true;
+        });
+
         final String themeKey = getString(R.string.theme_key);
         final ListPreference themes = findPreference(themeKey);
         final CharSequence[] entries = java.util.Arrays.copyOf(themes.getEntries(),

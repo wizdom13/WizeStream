@@ -3,6 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/settings_category_appearance_title">
 
+    <Preference
+        android:key="subtitle_appearance"
+        android:title="@string/subtitle_appearance_title"
+        android:summary="@string/subtitle_appearance_summary"
+        app:iconSpaceReserved="false" />
+
     <ListPreference
         android:key="launcher_icon"
         android:title="@string/launcher_icon_title"

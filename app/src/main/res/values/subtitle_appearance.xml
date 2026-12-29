@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_appearance_title">Subtitle style</string>
+    <string name="subtitle_appearance_summary">Preview text size, color and background or restore Android settings</string>
+    <string name="subtitle_appearance_sample">A quiet evening by the sea</string>
+    <string name="subtitle_appearance_size">Text size (%1$d%%)</string>
+    <string name="subtitle_appearance_color">Text color (#RRGGBB)</string>
+    <string name="subtitle_appearance_invalid">Enter six hexadecimal digits, for example #FFFFFF</string>
+    <string name="subtitle_appearance_reset">Use Android settings</string>
+    <string-array name="subtitle_appearance_backgrounds">
+        <item>No background</item>
+        <item>Translucent background</item>
+        <item>Solid background</item>
+    </string-array>
+</resources>
