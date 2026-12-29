@@ -26,6 +26,7 @@ internal class FeedQuickFilterState(
     }
 
     fun selection(saved: String): StreamFilterSelection = StreamFilterSelection.parse(if (enabled) saved else "")
+        .forWatchHistory(preferences.getBoolean("enable_watch_history", true))
 
     fun save(outState: Bundle) {
         outState.putBundle(

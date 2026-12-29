@@ -328,6 +328,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     override fun onResume() {
         super.onResume()
+        feedBinding.listControls.streamFilterChips.watchFilterChipGroup.isVisible =
+            PreferenceManager.getDefaultSharedPreferences(requireContext()).getBoolean(getString(R.string.enable_watch_history_key), true)
         val activeProfile = ProfileManager.getActiveProfileId(requireContext())
         if (quickFilters.profileId != activeProfile) {
             quickFilters = FeedQuickFilterState(PreferenceManager.getDefaultSharedPreferences(requireContext()), activeProfile, groupId)

@@ -185,6 +185,12 @@ class StreamFilterSelection private constructor(val filters: Set<StreamListFilte
         )
     }
 
+    fun forWatchHistory(enabled: Boolean): StreamFilterSelection = if (enabled || watchFilters.isEmpty()) {
+        this
+    } else {
+        StreamFilterSelection(filters - watchFilters)
+    }
+
     fun encode(): String = StreamListFilter.entries.filter { it in filters }.joinToString(",") { it.name }
 
     companion object {

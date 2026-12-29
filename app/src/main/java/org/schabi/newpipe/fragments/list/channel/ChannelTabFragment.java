@@ -423,6 +423,24 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
                 }, throwable -> Log.w(TAG, "Unable to load channel stream states", throwable));
     }
 
+    private boolean watchHistoryEnabled() {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(requireContext())
+                .getBoolean(getString(R.string.enable_watch_history_key), true);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (binding != null) {
+            final View row = binding.listControls.streamFilterChips.watchFilterChipGroup;
+            final int visibility = watchHistoryEnabled() ? View.VISIBLE : View.GONE;
+            if (row.getVisibility() != visibility) {
+                row.setVisibility(visibility);
+                applyStreamFilter();
+            }
+        }
+    }
+
     private String effectiveStreamFilters() {
         return ListControlsHeader.effectiveSelection(selectedStreamFilters, quickFiltersEnabled);
     }
@@ -434,7 +452,8 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
             return;
         }
         final StreamFilterSelection selection =
-                StreamFilterSelection.parse(effectiveStreamFilters());
+                StreamFilterSelection.parse(effectiveStreamFilters())
+                        .forWatchHistory(watchHistoryEnabled());
         final List<InfoItem> displayedItems = unfilteredItems.stream()
                 .filter(item -> !selection.isActive()
                         || item instanceof StreamInfoItem
