@@ -19,6 +19,7 @@ import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.services.media_ccc.linkHandler.MediaCCCConferenceLinkHandlerFactory;
 import org.schabi.newpipe.extractor.services.media_ccc.linkHandler.MediaCCCStreamLinkHandlerFactory;
 import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.AudioTrackType;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamType;
@@ -94,6 +95,40 @@ public class MediaCCCStreamExtractor extends StreamExtractor {
         return conferenceData.getString("logo_url");
     }
 
+    static void applyLanguage(final AudioStream.Builder builder, final String language,
+                              final String original) {
+        final Locale locale = recordingLocale(language);
+        if (locale == null) {
+            return;
+        }
+        builder.setAudioTrackId("ccc:" + locale.getLanguage())
+                .setAudioLocale(locale.getLanguage())
+                .setAudioTrackName(locale.getDisplayLanguage(Locale.ENGLISH));
+        final Locale source = recordingLocale(original);
+        if (source != null) {
+            builder.setAudioTrackType(source.equals(locale)
+                    ? AudioTrackType.ORIGINAL : AudioTrackType.DUBBED);
+        }
+    }
+
+    private static Locale recordingLocale(final String value) {
+        if (value == null) {
+            return null;
+        }
+        final String code = value.trim().toLowerCase(Locale.ROOT);
+        if (code.matches("[a-z]{2}")) {
+            return Locale.forLanguageTag(code);
+        }
+        if (code.matches("[a-z]{3}")) {
+            try {
+                return Localization.getLocaleFromThreeLetterCode(code);
+            } catch (final ParsingException ignored) {
+                // A missing or unknown language must not discard a playable recording.
+            }
+        }
+        return null;
+    }
+
     @Override
     public List<AudioStream> getAudioStreams() throws ExtractionException {
         final JsonArray recordings = data.getArray("recordings");
@@ -117,12 +152,14 @@ public class MediaCCCStreamExtractor extends StreamExtractor {
                 // Not checking containsSimilarStream here, since MediaCCC does not provide enough
                 // information to decide whether two streams are similar. Hence that method would
                 // always return false, e.g. even for different language variations.
-                audioStreams.add(new AudioStream.Builder()
+                final AudioStream.Builder builder = new AudioStream.Builder()
                         .setId(recording.getString("filename", ID_UNKNOWN))
                         .setContent(recording.getString("recording_url"), true)
                         .setMediaFormat(mediaFormat)
-                        .setAverageBitrate(UNKNOWN_BITRATE)
-                        .build());
+                        .setAverageBitrate(UNKNOWN_BITRATE);
+                applyLanguage(builder, recording.getString("language"),
+                        data.getString("original_language"));
+                audioStreams.add(builder.build());
             }
         }
         return audioStreams;

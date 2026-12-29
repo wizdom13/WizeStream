@@ -6,6 +6,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import androidx.media3.common.C;
+import androidx.media3.exoplayer.source.FilteringMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 
@@ -200,18 +202,25 @@ public class VideoPlaybackResolver implements PlaybackResolver {
             }
         }
 
+        final boolean separateCccAudio = useCccAudio(info.getServiceId(), audioStreamsList,
+                audio);
         if (!adaptiveQualityActive && video != null) {
             try {
                 final MediaSource streamSource = PlaybackResolver.buildMediaSource(
                         dataSource, video, info, PlaybackResolver.cacheKeyOf(info, video), tag);
-                mediaSources.add(streamSource);
+                // A muxed CCC video can default to a different translation. Exclude embedded
+                // audio so Media3 cannot pick it over the selected standalone recording.
+                mediaSources.add(separateCccAudio
+                        ? new FilteringMediaSource(streamSource, C.TRACK_TYPE_VIDEO)
+                        : streamSource);
             } catch (final ResolverException e) {
                 Log.e(TAG, "Unable to create video source", e);
                 return null;
             }
         }
 
-        if (audio != null && (video == null || video.isVideoOnly() || audioTrack != null)) {
+        if (audio != null && (video == null || video.isVideoOnly()
+                || audioTrack != null || separateCccAudio)) {
             try {
                 final MediaSource audioSource = PlaybackResolver.buildMediaSource(
                         dataSource, audio, info, PlaybackResolver.cacheKeyOf(info, audio), tag);
@@ -248,6 +257,14 @@ public class VideoPlaybackResolver implements PlaybackResolver {
         return av1.size() >= 2 && initial.stream().allMatch(original -> av1.stream().anyMatch(
                 candidate -> candidate.getHeight() == original.getHeight()
                         && candidate.getFps() == original.getFps())) ? av1 : initial;
+    }
+
+    static boolean useCccAudio(final int serviceId, final List<AudioStream> tracks,
+                               @Nullable final AudioStream selected) {
+        return serviceId == ServiceList.MediaCCC.getServiceId() && selected != null
+                && selected.getAudioLocale() != null && tracks.stream().anyMatch(track ->
+                track.getAudioLocale() != null
+                        && !track.getAudioLocale().equals(selected.getAudioLocale()));
     }
 
     private void addSubtitleSources(@NonNull final StreamInfo info,
