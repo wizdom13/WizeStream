@@ -306,6 +306,12 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     @Override
     public void onPrepareOptionsMenu(@NonNull final Menu menu) {
         super.onPrepareOptionsMenu(menu);
+        final MenuItem shuffle = menu.findItem(R.id.menu_item_shuffle_playlist);
+        if (shuffle != null) {
+            shuffle.setEnabled(currentInfo != null && infoListAdapter != null
+                    && infoListAdapter.getItemsList().stream()
+                    .filter(StreamInfoItem.class::isInstance).limit(2).count() > 1);
+        }
         final MenuItem cloneItem = menu.findItem(R.id.menu_item_clone_playlist);
         if (cloneItem != null) {
             cloneItem.setEnabled(currentInfo != null && playlistSaveController != null);
@@ -402,6 +408,16 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
 
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
+        if (item.getItemId() == R.id.menu_item_shuffle_playlist) {
+            if (currentInfo != null) {
+                final PlayQueue queue = getPlayQueue();
+                if (queue.size() > 1) {
+                    queue.shuffleFromStart();
+                    NavigationHelper.playOnMainPlayer(requireContext(), queue, false);
+                }
+            }
+            return true;
+        }
         if (item.getItemId() == R.id.menu_item_learning_review) {
             LearningReviewDialog.show(getParentFragmentManager(),
                     LearningContentManager.remotePlaylistSourceId(serviceId, url),
