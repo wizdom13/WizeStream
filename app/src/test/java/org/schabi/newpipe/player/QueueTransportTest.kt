@@ -48,6 +48,17 @@ class QueueTransportTest {
                     assertTrue(it.width >= (48 * density).toInt() && it.height >= (48 * density).toInt())
                     assertTrue(!it.contentDescription.isNullOrBlank())
                 }
+                val gaps = listOf(
+                    controls.controlBackward.left - controls.controlRepeat.right,
+                    controls.controlForward.left - controls.controlBackward.right,
+                    controls.controlShuffle.left - controls.controlForward.right
+                )
+                assertTrue(gaps.all { it >= 0 })
+                assertTrue(gaps.max() - gaps.min() <= 1)
+                if (orientation == Configuration.ORIENTATION_PORTRAIT) {
+                    assertTrue(gaps.min() > 16 * density)
+                    assertTrue(controls.controlFastRewind.left > 16 * density)
+                }
                 QueueTransport.updatePlayback(controls, Player.STATE_BUFFERING)
                 assertFalse(controls.controlPlayPause.isEnabled)
                 assertEquals(View.VISIBLE, controls.controlProgressBar.visibility)
