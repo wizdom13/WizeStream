@@ -68,7 +68,9 @@ public class YoutubeMusicSearchChipsTest {
         assertTrue(searchFragment.contains(
                 "applySearchFilters((String) selectedChip.getTag(), Collections.emptyList())"));
         assertTrue(searchFragment.contains(
-                "searchFilter.setVisibility(hasFilters && !showMusicFilterChips"));
+                "available = hasFilters && !showMusicFilterChips"));
+        assertTrue(searchFragment.contains(
+                "searchFilter.setVisibility(filtersAvailable && !compactSearch"));
     }
 
     private static List<FilterItem> musicFilters() {

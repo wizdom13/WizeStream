@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.Html;
@@ -237,6 +238,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private EditText searchEditText;
     private View searchClear;
     private View searchFilter;
+    private boolean filtersAvailable;
+    private boolean compactSearch;
     private View searchMusicFilters;
     private ChipGroup searchMusicFilterChipGroup;
 
@@ -386,6 +389,14 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
     }
 
+    @Override
+    public void onConfigurationChanged(@NonNull final Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (searchBinding != null) {
+            updateSearchFilterVisibility();
+        }
+    }
+
     private void updateSearchFilterVisibility() {
         if (searchFilter == null || searchEditText == null) {
             return;
@@ -399,8 +410,17 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         final boolean showMusicFilterChips = shouldShowMusicFilterChips(
                 serviceId == ServiceList.YouTube.getServiceId(), youtubeMusicMode,
                 !musicFilters.isEmpty());
-        searchFilter.setVisibility(hasFilters && !showMusicFilterChips
-                ? View.VISIBLE : View.GONE);
+        final boolean compact = SearchToolbarActions.useOverflow(
+                getResources().getConfiguration().screenWidthDp,
+                DeviceUtils.isTv(requireContext()));
+        final boolean available = hasFilters && !showMusicFilterChips;
+        if (compactSearch != compact || filtersAvailable != available) {
+            compactSearch = compact;
+            filtersAvailable = available;
+            voiceSearch.setInOverflow(compact);
+            activity.invalidateOptionsMenu();
+        }
+        searchFilter.setVisibility(filtersAvailable && !compactSearch ? View.VISIBLE : View.GONE);
         updateMusicFilterChips(showMusicFilterChips ? musicFilters : Collections.emptyList());
     }
 
@@ -732,6 +752,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
         super.onCreateOptionsMenu(menu, inflater);
 
+        if (compactSearch) {
+            SearchToolbarActions.addToOverflow(menu, filtersAvailable,
+                    this::showSearchFilterDialog, voiceSearch);
+        }
         menu.add(Menu.NONE, MENU_CLEAR_SEARCH_HISTORY, Menu.NONE,
                         R.string.clear_search_history_title)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);

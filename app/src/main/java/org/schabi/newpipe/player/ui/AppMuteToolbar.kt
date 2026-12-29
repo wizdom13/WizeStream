@@ -42,12 +42,13 @@ class AppMuteToolbar private constructor(private val activity: AppCompatActivity
         val search = menu.findItem(R.id.action_search) ?: menu.findItem(R.id.menu_item_search_content)
         action = menu.findItem(R.id.action_app_mute)
             ?: menu.add(Menu.NONE, R.id.action_app_mute, search?.order ?: 1, R.string.mute_app).apply {
-                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
                 setOnMenuItemClickListener {
                     AppPlaybackMute.toggle(preferences)
                     true
                 }
             }
+        val compactSearch = menu.findItem(R.id.toolbar_search_voice) != null
+        action?.setShowAsAction(if (compactSearch) MenuItem.SHOW_AS_ACTION_NEVER else MenuItem.SHOW_AS_ACTION_ALWAYS)
         update()
     }
 

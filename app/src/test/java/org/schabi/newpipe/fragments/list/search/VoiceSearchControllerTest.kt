@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.PopupMenu
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import org.junit.Assert.assertEquals
@@ -28,6 +29,23 @@ import org.schabi.newpipe.R
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class VoiceSearchControllerTest {
+    @Test
+    fun overflowUsesTheSameRecognizerAndCanReturnToInlineVoice() = withScreen { activity, fragment ->
+        val toolbar = fragment.requireView()
+        val button = toolbar.findViewById<View>(R.id.toolbar_search_voice)
+        val menu = PopupMenu(activity, toolbar).menu
+        fragment.voiceSearch.inOverflow = true
+        SearchToolbarActions.addToOverflow(menu, false, {}, fragment.voiceSearch)
+        assertEquals(View.GONE, button.visibility)
+        assertTrue(menu.performIdentifierAction(R.id.toolbar_search_voice, 0))
+        val request = shadowOf(activity).nextStartedActivityForResult
+        assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, request.intent.action)
+        activity.activityResultRegistry.dispatchResult(request.requestCode, Activity.RESULT_OK, speech("  music live  "))
+        assertEquals(listOf("music live"), fragment.queries)
+        fragment.voiceSearch.inOverflow = false
+        assertEquals(View.VISIBLE, button.visibility)
+    }
+
     @Test
     fun microphoneLaunchesRecognizerAndSubmitsTrimmedSpeech() = withScreen { activity, fragment ->
         fragment.requireView().findViewById<View>(R.id.toolbar_search_voice).performClick()
@@ -121,7 +139,7 @@ class VoiceSearchControllerTest {
 
     class TestFragment : Fragment() {
         val queries = mutableListOf<String>()
-        private val voiceSearch = VoiceSearchController(this) { queries.add(it) }
+        val voiceSearch = VoiceSearchController(this) { queries.add(it) }
 
         override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = FrameLayout(requireContext()).apply {
             addView(EditText(context).apply { id = R.id.toolbar_search_edit_text })

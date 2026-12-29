@@ -2,7 +2,7 @@
 <resources>
     <string name="show_voice_search_button_key" translatable="false">show_voice_search_button</string>
     <string name="show_voice_search_button_title">Show voice search button</string>
-    <string name="show_voice_search_button_summary">Show the microphone beside the search field</string>
+    <string name="show_voice_search_button_summary">Show the microphone beside the search field or in the menu on narrow screens</string>
 
     <string name="toolbar_title_alignment_key" translatable="false">toolbar_title_alignment</string>
     <string name="toolbar_title_alignment_title">Toolbar title alignment</string>

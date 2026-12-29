@@ -28,8 +28,20 @@ class VoiceSearchController(
     private var preferences: SharedPreferences? = null
     private var visibilityKey: String? = null
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == visibilityKey) updateVisibility()
+        if (key == null || key == visibilityKey) {
+            updateVisibility()
+            if (inOverflow) fragment.activity?.invalidateOptionsMenu()
+        }
     }
+    var inOverflow = false
+        set(value) {
+            field = value
+            updateVisibility()
+        }
+
+    val isEnabled: Boolean
+        get() = visibilityKey?.let { preferences?.getBoolean(it, true) } == true
+
     private var pendingQuery: String? = null
     private val launcher = fragment.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         pendingQuery = recognizedQuery(result.resultCode, result.data)
@@ -54,22 +66,7 @@ class VoiceSearchController(
         input = toolbar.findViewById(R.id.toolbar_search_edit_text)
         button = toolbar.findViewById<View>(R.id.toolbar_search_voice).apply {
             TooltipCompat.setTooltipText(this, context.getString(R.string.voice_search))
-            setOnClickListener {
-                KeyboardUtil.hideKeyboard(fragment.activity, input)
-                try {
-                    launcher.launch(
-                        recognitionIntent(
-                            context.getString(R.string.voice_search),
-                            DeviceUtils.isTv(context),
-                            context.packageName
-                        )
-                    )
-                } catch (_: ActivityNotFoundException) {
-                    showUnavailable()
-                } catch (_: SecurityException) {
-                    showUnavailable()
-                }
-            }
+            setOnClickListener { launch() }
         }
         visibilityKey = toolbar.context.getString(R.string.show_voice_search_button_key)
         preferences = PreferenceManager.getDefaultSharedPreferences(toolbar.context).also {
@@ -89,8 +86,20 @@ class VoiceSearchController(
     }
 
     private fun updateVisibility() {
-        val key = visibilityKey ?: return
-        button?.visibility = if (preferences?.getBoolean(key, true) != false) View.VISIBLE else View.GONE
+        button?.visibility = if (isEnabled && !inOverflow) View.VISIBLE else View.GONE
+    }
+
+    fun launch() {
+        val context = input?.context ?: return
+        if (!isEnabled) return
+        KeyboardUtil.hideKeyboard(fragment.activity, input)
+        try {
+            launcher.launch(recognitionIntent(context.getString(R.string.voice_search), DeviceUtils.isTv(context), context.packageName))
+        } catch (_: ActivityNotFoundException) {
+            showUnavailable()
+        } catch (_: SecurityException) {
+            showUnavailable()
+        }
     }
 
     private fun showUnavailable() {
