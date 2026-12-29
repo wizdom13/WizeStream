@@ -490,6 +490,7 @@ class SubscriptionFragment : BaseStateFragment<SubscriptionState>(), ContextualS
 
         applySubscriptionLayout()
         binding.itemsList.adapter = groupAdapter
+        org.schabi.newpipe.views.JumpToTop.attach(binding.itemsList)
         // Keep the drag surface below the collapsible group header so its
         // right-hand expand button remains tappable even for long subscription lists.
         fastScroller = ListFastScroller.attach(

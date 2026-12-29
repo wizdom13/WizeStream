@@ -88,6 +88,7 @@ class LiveTvFragment : Fragment(R.layout.fragment_live_tv) {
         progress = view.findViewById(R.id.tv_progress)
         channels = TvChannelAdapter({ play(it) }, ::channelActions)
         view.findViewById<RecyclerView>(R.id.tv_stations).adapter = channels
+        org.schabi.newpipe.views.JumpToTop.attach(view.findViewById(R.id.tv_stations))
         view.findViewById<View>(R.id.tv_station_status).setOnClickListener {
             if (ownsLibrary(profile) && work?.isActive != true) {
                 availability.show(

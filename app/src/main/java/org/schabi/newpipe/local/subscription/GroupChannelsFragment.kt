@@ -89,6 +89,7 @@ class GroupChannelsFragment : Fragment() {
             }
         }
         binding.itemsList.adapter = adapter
+        org.schabi.newpipe.views.JumpToTop.attach(binding.itemsList)
         fastScroller = ListFastScroller.attach(binding.itemsList)
 
         viewModel = ViewModelProvider(this)[GroupChannelsViewModel::class.java]

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jump_to_top_enabled_title">Show a jump-to-top button in long lists</string>
+    <string name="jump_to_top_action">Jump to top</string>
+    <item name="jump_to_top_listener" type="id" />
+</resources>

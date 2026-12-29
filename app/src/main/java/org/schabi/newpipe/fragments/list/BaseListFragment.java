@@ -293,6 +293,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         infoListAdapter.setHeaderSupplier(listHeaderSupplier);
 
         itemsList.setAdapter(infoListAdapter);
+        org.schabi.newpipe.views.JumpToTop.attach(itemsList);
     }
 
     protected void onItemSelected(final InfoItem selectedItem) {

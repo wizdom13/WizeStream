@@ -147,6 +147,7 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
         itemListAdapter.setFooter(footer.getRoot());
 
         itemsList.setAdapter(itemListAdapter);
+        org.schabi.newpipe.views.JumpToTop.attach(itemsList);
     }
 
     @Override

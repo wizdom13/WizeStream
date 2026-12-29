@@ -133,6 +133,7 @@ class RadioFragment : Fragment(R.layout.fragment_radio) {
         progress = view.findViewById(R.id.radio_progress)
         stations = RadioStationAdapter(::play, ::showStationActions)
         stationList = view.findViewById<RecyclerView>(R.id.radio_stations).apply {
+            org.schabi.newpipe.views.JumpToTop.attach(this)
             adapter = stations
         }
         libraryManagement.onViewCreated()

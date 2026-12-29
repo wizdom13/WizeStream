@@ -1050,6 +1050,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     private void buildQueue() {
         binding.itemsList.setAdapter(playQueueAdapter);
+        org.schabi.newpipe.views.JumpToTop.attach(binding.itemsList);
         binding.itemsList.setClickable(true);
         binding.itemsList.setLongClickable(true);
 

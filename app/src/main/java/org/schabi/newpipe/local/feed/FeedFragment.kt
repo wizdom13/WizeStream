@@ -291,6 +291,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         })
 
         feedBinding.itemsList.adapter = groupAdapter
+        org.schabi.newpipe.views.JumpToTop.attach(feedBinding.itemsList)
         fastScroller = org.schabi.newpipe.local.history.ListFastScroller.attach(feedBinding.itemsList)
         idleAnimator = feedBinding.itemsList.itemAnimator
         feedQuickAdd = org.schabi.newpipe.local.feed.quickadd.FeedQuickAddController(feedBinding.itemsList)
