@@ -20,6 +20,7 @@ import androidx.preference.PreferenceManager;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.util.MediaTextSize;
 import org.schabi.newpipe.util.MediaTextWeight;
+import org.schabi.newpipe.util.UpcomingStreamCountdown;
 
 /** Opt-in title/channel/metadata sizing that also updates already visible and recycled items. */
 public final class MediaTextView extends NewPipeTextView {
@@ -64,6 +65,14 @@ public final class MediaTextView extends NewPipeTextView {
             defaultSizeSp = getTextSize() / getResources().getDisplayMetrics().scaledDensity;
         }
         applyTextSize();
+    }
+
+    @Override
+    protected void onMeasure(final int widthMeasureSpec, final int heightMeasureSpec) {
+        if (getId() == R.id.itemAdditionalDetails) {
+            UpcomingStreamCountdown.fitToWidth(this, MeasureSpec.getSize(widthMeasureSpec));
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     @Override

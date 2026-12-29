@@ -1,9 +1,11 @@
 package org.schabi.newpipe.util
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.text.format.DateUtils
 import android.view.View
 import android.widget.TextView
+import androidx.preference.PreferenceManager
 import org.schabi.newpipe.R
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -18,15 +20,31 @@ object UpcomingStreamCountdown {
         nowMillis: Long = System.currentTimeMillis()
     ): String? {
         val futureStart = futureStartMillis(stream, nowMillis) ?: return null
-        return describe(context, futureStart, nowMillis)
+        return describe(context, futureStart, nowMillis, displayMode(context)).inlineText
     }
 
-    private fun describe(context: Context, futureStart: Long, nowMillis: Long): String {
+    private fun displayMode(context: Context) = PreferenceManager.getDefaultSharedPreferences(context)
+        .getString(context.getString(R.string.scheduled_card_display_key), "both")
+
+    private data class Label(val inlineText: String, val stackedText: String? = null)
+
+    private fun describe(context: Context, futureStart: Long, nowMillis: Long, mode: String?): Label {
+        fun localTime() = DateUtils.formatDateTime(context, futureStart, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        if (mode == "date") return Label(localTime())
         val remaining = (futureStart - nowMillis - 1) / 1000 + 1
         val countdown = context.getString(R.string.scheduled_countdown, DateUtils.formatElapsedTime(remaining))
-        val local = DateUtils.formatDateTime(context, futureStart, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
-        // Compact channel and feed rows ellipsize the end of their metadata line.
-        return context.getString(R.string.scheduled_card_time, countdown, local)
+        if (mode == "countdown") return Label(countdown)
+        val local = localTime()
+        return Label(
+            context.getString(R.string.scheduled_card_time, countdown, local),
+            context.getString(R.string.scheduled_card_time_stacked, countdown, local)
+        )
+    }
+
+    /** Pick the line break before TextView measures height, including the first grid layout. */
+    @JvmStatic
+    fun fitToWidth(view: TextView, width: Int) {
+        (view.getTag(R.id.scheduled_card_clock) as? Clock)?.fit(width)
     }
 
     @JvmStatic
@@ -40,18 +58,50 @@ object UpcomingStreamCountdown {
         }
         val clock = Clock(view, start)
         view.setTag(R.id.scheduled_card_clock, clock)
-        view.addOnAttachStateChangeListener(clock)
-        clock.run()
+        clock.bind()
     }
 
     fun clear(view: TextView) {
         val clock = view.getTag(R.id.scheduled_card_clock) as? Clock ?: return
-        view.removeCallbacks(clock)
-        view.removeOnAttachStateChangeListener(clock)
+        clock.unbind()
         view.setTag(R.id.scheduled_card_clock, null)
     }
 
     private class Clock(private val view: TextView, private val start: Long) : Runnable, View.OnAttachStateChangeListener {
+        private val originalLines = view.maxLines
+        private val originalEllipsize = view.ellipsize
+        private val prefs = PreferenceManager.getDefaultSharedPreferences(view.context)
+        private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == view.context.getString(R.string.scheduled_card_display_key)) run()
+        }
+        private var label: Label? = null
+
+        fun fit(width: Int) {
+            val current = label ?: return
+            val available = width - view.compoundPaddingLeft - view.compoundPaddingRight
+            val text = if (current.stackedText != null && available > 0 && view.paint.measureText(current.inlineText) > available) {
+                current.stackedText
+            } else {
+                current.inlineText
+            }
+            if (text != view.text.toString()) view.text = text
+        }
+
+        fun bind() {
+            // Even a single localized date can need more than one line with large fonts.
+            view.maxLines = Int.MAX_VALUE
+            view.ellipsize = null
+            view.addOnAttachStateChangeListener(this)
+            if (view.isAttachedToWindow) onViewAttachedToWindow(view) else run()
+        }
+
+        fun unbind() {
+            onViewDetachedFromWindow(view)
+            view.removeOnAttachStateChangeListener(this)
+            view.maxLines = originalLines
+            view.ellipsize = originalEllipsize
+        }
+
         override fun run() {
             view.removeCallbacks(this)
             val now = System.currentTimeMillis()
@@ -61,13 +111,22 @@ object UpcomingStreamCountdown {
                 clear(view)
                 return
             }
-            view.text = describe(view.context, start, now)
-            if (view.isAttachedToWindow) view.postDelayed(this, (start - now - 1) % 1000 + 1)
+            val mode = displayMode(view.context)
+            label = describe(view.context, start, now, mode)
+            fit(view.width)
+            if (view.isAttachedToWindow) {
+                val delay = if (mode == "date") start - now else (start - now - 1) % 1000 + 1
+                view.postDelayed(this, delay)
+            }
         }
 
-        override fun onViewAttachedToWindow(v: View) = run()
+        override fun onViewAttachedToWindow(v: View) {
+            prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
+            run()
+        }
 
         override fun onViewDetachedFromWindow(v: View) {
+            prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener)
             v.removeCallbacks(this)
         }
     }

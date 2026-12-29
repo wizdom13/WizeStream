@@ -5,4 +5,17 @@
     <string name="scheduled_card_badge">Upcoming</string>
     <string name="scheduled_card_time">%1$s · %2$s</string>
     <string name="scheduled_countdown">Starts in %1$s</string>
+    <string name="scheduled_card_time_stacked">%1$s\n%2$s</string>
+    <string name="scheduled_card_display_key" translatable="false">scheduled_card_display</string>
+    <string name="scheduled_card_display_title">Upcoming stream times</string>
+    <string-array name="scheduled_card_display_entries">
+        <item>Both countdown and start time</item>
+        <item>Countdown only</item>
+        <item>Date and time only</item>
+    </string-array>
+    <string-array name="scheduled_card_display_values" translatable="false">
+        <item>both</item>
+        <item>countdown</item>
+        <item>date</item>
+    </string-array>
 </resources>

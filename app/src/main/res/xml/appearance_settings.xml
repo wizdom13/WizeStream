@@ -353,6 +353,16 @@
         app:useSimpleSummaryProvider="true" />
 
     <ListPreference
+        android:defaultValue="both"
+        android:entries="@array/scheduled_card_display_entries"
+        android:entryValues="@array/scheduled_card_display_values"
+        android:key="@string/scheduled_card_display_key"
+        android:title="@string/scheduled_card_display_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
         android:defaultValue="compact"
         android:entries="@array/tv_related_sidebar_width_description"
         android:entryValues="@array/tv_related_sidebar_width_values"
