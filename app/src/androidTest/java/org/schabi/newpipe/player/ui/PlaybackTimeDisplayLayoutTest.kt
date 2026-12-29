@@ -13,10 +13,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.widget.doAfterTextChanged
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,17 +60,19 @@ class PlaybackTimeDisplayLayoutTest {
                             display = PlaybackTimeDisplay(binding.playbackEndTime) { PlaybackTimeDisplay.Reading(2_700_000, 605_000) }
                         }
                         try {
+                            val labelChanged = CountDownLatch(1)
                             scenario.onActivity {
                                 measure(binding.root, case)
                                 val seekBefore = bounds(binding.root, binding.playbackSeekBar)
                                 val button = bounds(binding.root, binding.playbackEndTime)
                                 assertTrue("Duration target must be 48dp in $case, bottom=$bottom: $button", button.height() >= (48 * binding.root.resources.displayMetrics.density).toInt())
                                 assertFalse(Rect.intersects(seekBefore, button))
+                                binding.playbackEndTime.doAfterTextChanged { labelChanged.countDown() }
                                 tap(binding.root, button.exactCenterX(), button.exactCenterY())
                             }
-                            // A TextView posts the click after ACTION_UP; the next main-thread
-                            // callback runs after that work instead of asserting inside dispatch.
-                            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                            // The click is posted after ACTION_UP. Wait off the UI thread for
+                            // its effect, even if the main queue goes idle before delivery.
+                            assertTrue("No duration change after tap in $case, bottom=$bottom", labelChanged.await(5, TimeUnit.SECONDS))
                             scenario.onActivity {
                                 val label = binding.playbackEndTime
                                 assertEquals(label.context.getString(R.string.playback_time_remaining_value, "10:05"), label.text.toString())

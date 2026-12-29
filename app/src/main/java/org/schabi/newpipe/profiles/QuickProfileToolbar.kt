@@ -43,7 +43,8 @@ object QuickProfileToolbar {
             R.id.action_quick_profile_selector,
             2,
             R.string.profiles_title
-        ).setIcon(R.drawable.ic_person)
+        )
+        item.setIcon(ProfileManager.getActiveProfile(context).iconRes)
         // Keep search accessible and let narrow toolbars use their normal overflow.
         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         item.isVisible = true
