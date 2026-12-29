@@ -19,12 +19,36 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.util.KEY_URL
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class DescriptionWebLinksTest {
+    @Test
+    fun descriptionOpensYoutubeVideoDetailsAndLeavesUnrelatedWebLinksExternal() {
+        val intents = mutableListOf<Intent>()
+        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun startActivity(intent: Intent) {
+                intents.add(intent)
+            }
+        }
+        val view = TextView(context).apply { id = R.id.detail_description_view }
+        val id = "abcdefghijk"
+        for (link in listOf("https://youtube.com/live/$id", "https://www.youtube.com/live/$id?si=abc", "https://youtu.be/$id")) {
+            UrlLongPressClickableSpan(context, link).onClick(view)
+            val intent = intents.removeAt(0)
+            assertEquals(MainActivity::class.java.name, intent.component?.className)
+            assertEquals("https://www.youtube.com/watch?v=$id", intent.getStringExtra(KEY_URL))
+        }
+        for (link in listOf("https://youtube.com.example.org/live/$id", "https://youtube.com/live/bad", "https://youtube.com/@owner")) {
+            UrlLongPressClickableSpan(context, link).onClick(view)
+            assertEquals(link, intents.removeAt(0).dataString)
+        }
+    }
+
     @Test
     fun htmlKeepsExplicitAnchorAndMakesBareUrlClickable() {
         val linked = HtmlWebLinks.addMissingWebLinks(
