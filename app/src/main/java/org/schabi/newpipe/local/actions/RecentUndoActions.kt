@@ -67,7 +67,7 @@ internal object RecentUndoActions {
         return store.record(profile, title, undo, SystemClock.elapsedRealtime())
     }
 
-    fun recordBatch(profile: String, title: String, weight: Int, undo: () -> Boolean): Long = store.record(profile, title, undo, System.currentTimeMillis(), weight)
+    fun recordBatch(profile: String, title: String, weight: Int, undo: () -> Boolean): Long = store.record(profile, title, undo, SystemClock.elapsedRealtime(), weight)
 
     @JvmStatic
     fun snapshot(profile: String): List<UndoHistory.Summary> {
