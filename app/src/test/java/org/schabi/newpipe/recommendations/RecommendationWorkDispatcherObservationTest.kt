@@ -79,6 +79,33 @@ class RecommendationWorkDispatcherObservationTest {
     }
 
     @Test
+    fun privateAndDelayedLearningLeaveTheExistingModelIntact() {
+        LocalRecommendations.configure(context, mapOf("enabled" to true), "")
+        val owner = ProfileManager.getActiveProfileId(context)
+        val preferences = context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
+        fun info(id: String) = StreamInfo(0, id, "https://example.org/$id", id).apply {
+            streamType = StreamType.VIDEO_STREAM
+            duration = 120
+            uploaderName = id
+        }
+        val token = requireNotNull(RecommendationWorkDispatcher.captureLearningToken(context, owner))
+        RecommendationWorkDispatcher.watched(context, info("public"), 45L, token)
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        val before = requireNotNull(preferences.all["$owner:model"])
+        try {
+            IncognitoMode.setEnabled(context, true)
+            assertTrue(RecommendationWorkDispatcher.captureLearningToken(context, owner) == null)
+            RecommendationWorkDispatcher.watched(context, info("private"), 45L, owner)
+            IncognitoMode.setEnabled(context, false)
+            RecommendationWorkDispatcher.watched(context, info("late"), 45L, token)
+            assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+            assertEquals(before, preferences.all["$owner:model"])
+        } finally {
+            IncognitoMode.setEnabled(context, false)
+        }
+    }
+
+    @Test
     fun relatedVideoObservationEventuallyAppearsInLocalRecommendations() {
         LocalRecommendations.configure(context, mapOf("enabled" to true), "")
         val related = StreamInfoItem(

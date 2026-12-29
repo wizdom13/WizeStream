@@ -39,3 +39,8 @@ timeout --signal=TERM --kill-after=30s "${CONNECTED_TEST_TIMEOUT:-20m}" \
     "$ROOT_DIR/scripts/build.sh" connected --max-workers=2 \
     '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED' \
     "$@"
+
+# Run once on a disposable full-suite emulator, after Gradle uninstalls its APKs.
+if [[ "${GITHUB_ACTIONS:-}" == true && " $* " == *" -Pandroid.testInstrumentationRunnerArguments.shardIndex=0 "* ]]; then
+    bash "$ROOT_DIR/scripts/check-incognito-restart.sh"
+fi

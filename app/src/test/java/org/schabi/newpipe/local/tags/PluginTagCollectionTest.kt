@@ -136,6 +136,10 @@ class PluginTagCollectionTest {
                 IncognitoMode.setEnabled(app, true)
                 assertNull(TagCollector.capture(app, serviceId))
                 assertEquals(1, collect().size)
+                IncognitoMode.setEnabled(app, false)
+                // The old extractor callback must remain retired after returning to public.
+                assertEquals("example", collect().single().tagKey)
+                assertNotNull(TagCollector.capture(app, serviceId))
             }
         } finally {
             ServiceList.unregister(serviceId)
