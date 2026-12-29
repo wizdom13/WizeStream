@@ -389,6 +389,27 @@
 
     <SwitchPreferenceCompat
         android:defaultValue="true"
+        android:key="full_detail_views"
+        android:title="@string/full_detail_views_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="full_card_views"
+        android:title="@string/full_card_views_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="full_reaction_counts"
+        android:title="@string/full_reaction_counts_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
         android:key="@string/show_dislike_key"
         android:summary="@string/show_dislikes_summary"
         android:title="@string/show_dislikes_title"

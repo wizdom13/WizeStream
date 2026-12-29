@@ -74,7 +74,7 @@ public class StreamInfoItemHolder extends StreamMiniInfoItemHolder {
                         .shortWatchingCount(itemBuilder.getContext(), infoItem.getViewCount());
             } else {
                 viewsAndDate = Localization
-                        .shortViewCount(itemBuilder.getContext(), infoItem.getViewCount());
+                        .videoViews(itemBuilder.getContext(), infoItem.getViewCount(), false);
             }
         }
 

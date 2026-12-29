@@ -246,7 +246,7 @@ data class StreamItem(
             viewsAndDate = when (stream.streamType) {
                 AUDIO_LIVE_STREAM -> Localization.listeningCount(context, viewCount)
                 LIVE_STREAM -> Localization.shortWatchingCount(context, viewCount)
-                else -> Localization.shortViewCount(context, viewCount)
+                else -> Localization.videoViews(context, viewCount, false)
             }
         }
         val uploadDate = getFormattedRelativeUploadDate(context)

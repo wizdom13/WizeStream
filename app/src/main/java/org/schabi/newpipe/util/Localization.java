@@ -221,6 +221,19 @@ public final class Localization {
                 shortCount(context, watchingCount));
     }
 
+    public static String videoViews(final Context context, final long count,
+                                    final boolean detail) {
+        final String key = detail ? "full_detail_views" : "full_card_views";
+        return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(key, detail)
+                ? localizeViewCount(context, count) : shortViewCount(context, count);
+    }
+
+    public static String videoReactions(final Context context, final long count) {
+        return PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean("full_reaction_counts", false)
+                ? localizeNumber(count) : shortCount(context, count);
+    }
+
     public static String shortViewCount(@NonNull final Context context, final long viewCount) {
         return getQuantity(context, R.plurals.views, R.string.no_views, viewCount,
                 shortCount(context, viewCount));

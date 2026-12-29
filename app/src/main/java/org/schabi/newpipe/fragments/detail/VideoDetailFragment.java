@@ -3189,7 +3189,7 @@ public final class VideoDetailFragment
                         .localizeWatchingCount(activity, info.getViewCount()));
             } else {
                 binding.detailViewCountView.setText(Localization
-                        .localizeViewCount(activity, info.getViewCount()));
+                        .videoViews(activity, info.getViewCount(), true));
             }
             binding.detailViewCountView.setVisibility(View.VISIBLE);
         } else {
@@ -3287,8 +3287,8 @@ public final class VideoDetailFragment
 
         final boolean likesAvailable = info.getLikeCount() >= 0;
         if (likesAvailable) {
-            binding.detailThumbsUpCountView.setText(Localization.shortCount(activity,
-                    info.getLikeCount()));
+            binding.detailThumbsUpCountView.setText(Localization
+                    .videoReactions(activity, info.getLikeCount()));
         }
         binding.detailThumbsUpCountView.setVisibility(likesAvailable ? View.VISIBLE : View.GONE);
         binding.detailThumbsUpImgView.setVisibility(likesAvailable ? View.VISIBLE : View.GONE);
@@ -3296,7 +3296,7 @@ public final class VideoDetailFragment
         final boolean dislikesAvailable = showDislikes && info.getDislikeCount() >= 0;
         if (dislikesAvailable) {
             binding.detailThumbsDownCountView.setText(Localization
-                    .shortCount(activity, info.getDislikeCount()));
+                    .videoReactions(activity, info.getDislikeCount()));
         }
         binding.detailThumbsDownCountView.setVisibility(
                 dislikesAvailable ? View.VISIBLE : View.GONE);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="full_detail_views_title">Full view counts below the player</string>
+    <string name="full_card_views_title">Full view counts on video cards</string>
+    <string name="full_reaction_counts_title">Full like and dislike counts</string>
+</resources>
