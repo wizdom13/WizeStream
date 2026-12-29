@@ -90,6 +90,15 @@ public final class ProfilesSettingsFragment extends BasePreferenceFragment {
                 }));
     }
 
+    @Override
+    public void onDisplayPreferenceDialog(@NonNull final Preference preference) {
+        if (preference != iconPreference) {
+            super.onDisplayPreferenceDialog(preference);
+            return;
+        }
+        ProfileIconPicker.show(requireContext(), iconPreference);
+    }
+
     private void configureIconPreference() {
         final ProfileIcon[] icons = ProfileIcon.values();
         final CharSequence[] entries = new CharSequence[icons.length];
@@ -328,6 +337,7 @@ public final class ProfilesSettingsFragment extends BasePreferenceFragment {
                 ? getString(R.string.profile_description_summary)
                 : active.getDescription());
 
+        iconPreference.setIcon(active.getIconRes());
         iconPreference.setValue(active.getIconKey());
         iconPreference.setSummary(iconPreference.getEntry());
 
