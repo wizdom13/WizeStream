@@ -93,6 +93,22 @@ public class NiconicoPlaybackAuthorizationTest {
     }
 
     @Test
+    public void distinguishMissingAndUnusableAudioFromLaterPlayableTracks() throws Exception {
+        assertTrue(assertThrows(ContentNotAvailableException.class,
+                () -> NiconicoStreamExtractor.requireAvailableDomandAudioId(
+                        JsonParser.array().from("[]"))).getMessage().contains("no on-demand"));
+        assertTrue(assertThrows(ContentNotAvailableException.class,
+                () -> NiconicoStreamExtractor.requireAvailableDomandAudioId(
+                        JsonParser.array().from("""
+                                [{"id":" ","isAvailable":true}]
+                                """))).getMessage().contains("missing on-demand audio ID"));
+        assertEquals("usable", NiconicoStreamExtractor.requireAvailableDomandAudioId(
+                JsonParser.array().from("""
+                        [{"id":" ","isAvailable":true},{"id":"usable","isAvailable":true}]
+                        """)));
+    }
+
+    @Test
     public void unavailableDomandAudioReportsAPlaybackAvailabilityError() throws Exception {
         final ContentNotAvailableException error = assertThrows(
                 ContentNotAvailableException.class,

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="niconico_live_denied">NicoNico denied playback of this live source (HTTP 403). Check whether the broadcast is still available.</string>
+</resources>

@@ -1039,7 +1039,11 @@ internal class PlayerErrorController(
         recoveryDiagnostic: String? = null,
         toastMessageRes: Int = R.string.error_report_notification_toast
     ) {
+        val metadata = player.currentMetadata
+        val liveDenied = metadata?.serviceId == org.schabi.newpipe.extractor.ServiceList.NicoNico.serviceId &&
+            metadata.streamType == StreamType.LIVE_STREAM && PlayerHttpErrorRecovery.findInvalidResponseCode(error) == 403
         val diagnosticSuffix = buildString {
+            if (liveDenied) append(" [NicoNico live source returned HTTP 403]")
             PlayerHttpErrorRecovery.buildSafeErrorContext(error)?.let { safeErrorContext ->
                 append(" [$safeErrorContext]")
             }
@@ -1056,7 +1060,6 @@ internal class PlayerErrorController(
             }
         }
 
-        val metadata = player.currentMetadata
         val errorInfo = if (metadata == null) {
             ErrorInfo(
                 error,
@@ -1074,7 +1077,12 @@ internal class PlayerErrorController(
                 metadata.streamUrl
             )
         }
-        ErrorUtil.createNotification(player.context, errorInfo, toastMessageRes)
+        val message = if (liveDenied && toastMessageRes == R.string.error_report_notification_toast) {
+            R.string.niconico_live_denied
+        } else {
+            toastMessageRes
+        }
+        ErrorUtil.createNotification(player.context, errorInfo, message)
     }
 
     private companion object {

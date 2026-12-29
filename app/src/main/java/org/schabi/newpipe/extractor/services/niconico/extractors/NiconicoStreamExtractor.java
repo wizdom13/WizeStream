@@ -447,14 +447,24 @@ public class NiconicoStreamExtractor extends StreamExtractor {
 
     static String requireAvailableDomandAudioId(final JsonArray audios)
             throws ContentNotAvailableException {
+        if (audios.isEmpty()) {
+            throw new ContentNotAvailableException(
+                    "No playable NicoNico audio track: no on-demand audio tracks were listed");
+        }
+        boolean available = false;
         for (int i = 0; i < audios.size(); i++) {
             final JsonObject audio = audios.getObject(i);
-            if (audio.getBoolean("isAvailable") && !Utils.isNullOrEmpty(audio.getString("id"))) {
-                return audio.getString("id");
+            if (audio.getBoolean("isAvailable")) {
+                available = true;
+                final String id = audio.getString("id");
+                if (!Utils.isNullOrEmpty(id) && !id.trim().isEmpty()) {
+                    return id;
+                }
             }
         }
         throw new ContentNotAvailableException(
-                "No playable NicoNico audio track is available");
+                available ? "No playable NicoNico audio track: missing on-demand audio ID"
+                        : "No playable NicoNico audio track: all on-demand tracks unavailable");
     }
 
     static String requireLiveStreamUrl(final String url) throws ParsingException {
