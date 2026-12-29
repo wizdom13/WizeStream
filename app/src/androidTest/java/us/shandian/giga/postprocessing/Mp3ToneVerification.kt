@@ -32,7 +32,7 @@ internal object Mp3ToneVerification {
                 decoder.configure(format, null, null, 0)
                 decoder.start()
                 val tones = List(channels) { Tone(if (it == 0) 220 else 330) }
-                decode(extractor, decoder, tones)
+                decode(extractor, decoder, tones, seconds)
                 return tones.map { it.verify(seconds) }
             } finally {
                 decoder.release()
@@ -42,8 +42,8 @@ internal object Mp3ToneVerification {
         }
     }
 
-    private fun decode(extractor: MediaExtractor, decoder: MediaCodec, tones: List<Tone>) {
-        val deadline = SystemClock.elapsedRealtime() + 60_000L
+    private fun decode(extractor: MediaExtractor, decoder: MediaCodec, tones: List<Tone>, seconds: Int) {
+        val deadline = SystemClock.elapsedRealtime() + maxOf(60_000L, seconds * 2_000L)
         val info = MediaCodec.BufferInfo()
         var done = false
         while (true) {
