@@ -352,6 +352,7 @@ class Player(
     }
 
     fun initPlayback(queue: PlayQueue, playOnReady: Boolean) {
+        cancelFiniteRepeats()
         queueRecovery.checkpoint(true)
         lifecycleController.initPlayback(queue, playOnReady)
     }
@@ -389,6 +390,7 @@ class Player(
         if (org.schabi.newpipe.BuildConfig.DEBUG) {
             org.schabi.newpipe.player.diagnostics.ProcessPerformanceDiagnostics.engineDetached(media3Player)
         }
+        finiteRepeats.clear()
         media3Player = null
     }
 
@@ -539,9 +541,26 @@ class Player(
     val repeatMode: Int
         get() = queueModeController.getRepeatMode()
 
-    fun cycleNextRepeatMode() = queueModeController.cycleNextRepeatMode()
+    internal val finiteRepeats = FiniteRepeats()
 
-    override fun onRepeatModeChanged(repeatMode: Int) = queueModeController.onRepeatModeChanged(repeatMode)
+    internal val hasFiniteRepeat: Boolean
+        get() = finiteRepeats.remaining > 0
+
+    fun cycleNextRepeatMode() {
+        if (finiteRepeats.remaining > 0) cancelFiniteRepeats() else queueModeController.cycleNextRepeatMode()
+    }
+
+    private fun cancelFiniteRepeats() {
+        if (finiteRepeats.remaining > 0) {
+            finiteRepeats.clear()
+            media3Player?.repeatMode = Media3Player.REPEAT_MODE_OFF
+        }
+    }
+
+    override fun onRepeatModeChanged(repeatMode: Int) {
+        if (repeatMode != Media3Player.REPEAT_MODE_ONE) finiteRepeats.clear()
+        queueModeController.onRepeatModeChanged(repeatMode)
+    }
 
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = queueModeController.onShuffleModeEnabledChanged(shuffleModeEnabled)
 
@@ -655,6 +674,13 @@ class Player(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         pauseForMissingVpn()
+        if (finiteRepeats.remaining > 0) {
+            if (reason != Media3Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || mediaItem == null) {
+                cancelFiniteRepeats()
+            } else if (finiteRepeats.consume()) {
+                media3Player?.repeatMode = Media3Player.REPEAT_MODE_OFF
+            }
+        }
         audioController.onMediaItemTransition(mediaItem)
         radioNowPlayingController.synchronize()
     }
@@ -688,6 +714,7 @@ class Player(
     override fun onCues(cueGroup: CueGroup) = media3ListenerController.onCues(cueGroup)
 
     override fun onPlayerError(error: PlaybackException) {
+        cancelFiniteRepeats()
         learningQueueStart.cancelIdlePreparation()
         radioNowPlayingController.clearTrack()
         errorController.onPlayerError(error)
@@ -786,6 +813,7 @@ class Player(
         get() = metadataController.thumbnail()
 
     fun selectQueueItem(item: PlayQueueItem) {
+        cancelFiniteRepeats()
         val queue = activePlayQueue ?: return
         val exoPlayer = media3Player ?: return
         val index = queue.indexOf(item)
@@ -805,6 +833,7 @@ class Player(
     }
 
     override fun onPlayQueueEdited() {
+        cancelFiniteRepeats()
         sleepTimerController.onQueueEdited()
         notifyPlaybackUpdateToListeners()
         notifySleepTimerUpdateToListeners()

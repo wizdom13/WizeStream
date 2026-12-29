@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="additional_plays">Additional plays</string>
+    <string name="repeat_forever">Repeat indefinitely</string>
+</resources>

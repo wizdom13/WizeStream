@@ -85,6 +85,14 @@ class PreviousPlaybackViewModelTest {
     }
 
     @Test
+    fun finiteRepeatDoesNotBecomeInfiniteAfterRestore() {
+        begin(queue(1, 2), 85_432, playing = true, repeat = androidx.media3.common.Player.REPEAT_MODE_ONE)
+        `when`(player.hasFiniteRepeat).thenReturn(true)
+        model.beforeSelection(player, PlayQueueItem.LOCAL_SERVICE_ID, "content://media/9")
+        assertEquals(androidx.media3.common.Player.REPEAT_MODE_OFF, model.takePrevious()!!.repeatMode)
+    }
+
+    @Test
     fun capturePrecedesServiceStopAndExactQueueRestoresAcrossViewRecreation() {
         val original = queue(1, 2, 3).apply { index = 1 }
         begin(original, 85_432, playing = false, repeat = REPEAT_MODE_ALL)

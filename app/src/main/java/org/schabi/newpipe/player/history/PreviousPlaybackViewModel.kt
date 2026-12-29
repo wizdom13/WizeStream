@@ -18,6 +18,7 @@ import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.recovery.QueueRecovery
+import org.schabi.newpipe.player.restorableRepeatMode
 import org.schabi.newpipe.profiles.KidsMode
 import org.schabi.newpipe.profiles.ProfileManager
 
@@ -144,7 +145,7 @@ class PreviousPlaybackViewModel(application: Application) : AndroidViewModel(app
                 ?: item?.recoveryPosition?.takeIf { it != PlayQueueItem.RECOVERY_UNSET }
                 ?: checkpointMillis.takeIf { checkpointItem === item && checkpointIndex == activeQueue.index }
                 ?: 0L
-            history.push(activeQueue, position, player.playWhenReady, player.repeatMode)
+            history.push(activeQueue, position, player.playWhenReady, player.restorableRepeatMode)
         }
         forgetCheckpoint()
         // Rapid taps while a replacement is loading must not capture the old player twice.

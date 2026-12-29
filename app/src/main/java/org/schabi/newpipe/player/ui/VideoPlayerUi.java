@@ -255,6 +255,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             }
         });
         binding.repeatButton.setOnClickListener(v -> onRepeatClicked());
+        binding.repeatButton.setOnLongClickListener(v -> RepeatPicker.show(v, player));
         binding.shuffleButton.setOnClickListener(v -> onShuffleClicked());
         binding.playPauseButton.setOnClickListener(makeOnClickListener(player::playPause));
         binding.playPreviousButton.setOnClickListener(
@@ -344,6 +345,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         playerGestureListener = null;
         gestureDetector = null;
         binding.repeatButton.setOnClickListener(null);
+        binding.repeatButton.setOnLongClickListener(null);
         binding.shuffleButton.setOnClickListener(null);
 
         binding.playPauseButton.setOnClickListener(null);

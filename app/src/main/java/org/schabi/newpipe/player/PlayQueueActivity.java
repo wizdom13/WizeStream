@@ -483,6 +483,8 @@ public final class PlayQueueActivity extends AppCompatActivity
 
     private void buildControls() {
         transport.controlRepeat.setOnClickListener(this);
+        transport.controlRepeat.setOnLongClickListener(v ->
+                org.schabi.newpipe.player.ui.RepeatPicker.show(v, player));
         transport.controlBackward.setOnClickListener(this);
         transport.controlFastRewind.setOnClickListener(this);
         transport.controlPlayPause.setOnClickListener(this);

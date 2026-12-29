@@ -122,7 +122,7 @@ internal class PlayerLifecycleController(
         val previous = player.getExoPlayer() ?: return
         val playOnReady = previous.playWhenReady
         val parameters = previous.playbackParameters
-        val repeatMode = previous.repeatMode
+        val repeatMode = player.restorableRepeatMode
         val shuffle = previous.shuffleModeEnabled
         val trackSelectionParameters = player.getTrackSelectorForLifecycle()?.parameters
         PlaybackCheckpointPosition.read(player, queue, previous)?.let { queue.setRecovery(queue.index, it) }
