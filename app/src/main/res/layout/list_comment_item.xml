@@ -45,11 +45,22 @@
         android:textSize="@dimen/comment_item_title_text_size"
         tools:text="Author Name, Lorem ipsum • 5 months ago" />
 
+    <Button
+        android:id="@+id/comment_position"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/itemTitleView"
+        android:layout_toEndOf="@id/itemThumbnailView"
+        android:minHeight="48dp"
+        android:visibility="gone"
+        tools:text="01:43" />
+
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/itemCommentContentView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/itemTitleView"
+        android:layout_below="@id/comment_position"
         android:layout_marginTop="6dp"
         android:layout_toEndOf="@+id/itemThumbnailView"
         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"

@@ -34,7 +34,7 @@ public class CommentsInfoItem extends InfoItem {
     private boolean heartedByUploader;
     private boolean pinned;
     private boolean edited;
-    private int streamPosition;
+    private int streamPosition = NO_STREAM_POSITION;
     private int replyCount;
     @Nullable
     private Page replies;

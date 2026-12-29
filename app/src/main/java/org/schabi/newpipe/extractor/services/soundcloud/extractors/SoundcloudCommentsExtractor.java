@@ -74,7 +74,8 @@ public class SoundcloudCommentsExtractor extends CommentsExtractor {
 
     private void collectStreamsFrom(final CommentsInfoItemsCollector collector,
                                     final JsonArray entries) throws ParsingException {
-        final String url = getUrl();
+        // Comment actions belong to the public track, not the paginated API endpoint.
+        final String url = getOriginalUrl();
         for (final Object comment : entries) {
             collector.commit(new SoundcloudCommentsInfoItemExtractor((JsonObject) comment, url));
         }

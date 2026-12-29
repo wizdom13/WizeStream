@@ -129,6 +129,7 @@ public class CommentInfoItemHolder extends InfoItemHolder {
             return;
         }
 
+        CommentPosition.bind(itemRoot.findViewById(R.id.comment_position), item);
         CommentTextSizeHelper.applyCommentTextSize(itemContentView);
 
         // load the author avatar
@@ -216,6 +217,7 @@ public class CommentInfoItemHolder extends InfoItemHolder {
     @Override
     public void recycle() {
         cancelTranslationRequest();
+        CommentPosition.bind(itemRoot.findViewById(R.id.comment_position), null);
         boundComment = null;
         originalCommentText = null;
         translatedCommentText = null;

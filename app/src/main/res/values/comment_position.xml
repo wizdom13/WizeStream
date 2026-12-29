@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="comment_position_seek">Go to %1$s in this track</string>
+    <string name="comment_position_inactive">Play this track first to jump to the comment time.</string>
+</resources>

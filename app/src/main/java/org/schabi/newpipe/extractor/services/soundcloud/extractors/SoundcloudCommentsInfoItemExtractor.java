@@ -1,6 +1,7 @@
 package org.schabi.newpipe.extractor.services.soundcloud.extractors;
 
 import com.grack.nanojson.JsonObject;
+import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItemExtractor;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.localization.DateWrapper;
@@ -45,7 +46,13 @@ public class SoundcloudCommentsInfoItemExtractor implements CommentsInfoItemExtr
 
     @Override
     public int getStreamPosition() throws ParsingException {
-        return json.getInt("timestamp") / 1000; // convert milliseconds to seconds
+        final Object raw = json.get("timestamp");
+        if (!(raw instanceof Number number)) {
+            return CommentsInfoItem.NO_STREAM_POSITION;
+        }
+        final long millis = number.longValue();
+        return millis < 0 || millis / 1000 > Integer.MAX_VALUE
+                ? CommentsInfoItem.NO_STREAM_POSITION : (int) (millis / 1000);
     }
 
     @Override
