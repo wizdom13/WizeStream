@@ -94,7 +94,7 @@ class VideoNoteBadges @JvmOverloads constructor(
 
     fun bindOnline(root: View, item: InfoItem) {
         if (item is StreamInfoItem) {
-            bind(root, item.serviceId, item.url, item.name)
+            bind(root, item.serviceId, item.url.orEmpty(), item.name.orEmpty())
         } else {
             clear(root)
         }

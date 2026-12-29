@@ -24,12 +24,22 @@ public class MediaCCCLiveStreamKioskExtractor implements StreamInfoItemExtractor
 
     @Override
     public String getName() throws ParsingException {
-        return roomInfo.getObject("talks").getObject("current").getString("title");
+        // Between talks, CCC still lists the room but omits the current title.
+        final String title = roomInfo.getObject("talks").getObject("current").getString("title");
+        if (title != null && !title.trim().isEmpty()) {
+            return title;
+        }
+        final String room = roomInfo.getString("display");
+        return room == null || room.trim().isEmpty() ? getUrl() : room;
     }
 
     @Override
     public String getUrl() throws ParsingException {
-        return roomInfo.getString("link");
+        final String link = roomInfo.getString("link");
+        if (link == null || link.trim().isEmpty()) {
+            throw new ParsingException("Missing live room link");
+        }
+        return link;
     }
 
     @Override
