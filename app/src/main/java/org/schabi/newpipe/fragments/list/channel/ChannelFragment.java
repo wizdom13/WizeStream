@@ -195,8 +195,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                             channelSearchQuery = ContextualSearchHelper.normalizeQuery(query);
                             applySearchToCurrentTab();
                         },
-                        query -> ChannelSearchResults.open(
-                                ChannelFragment.this, currentInfo, query),
+                        ChannelFragment.this::submitChannelSearch,
                         expanded -> channelSearchExpanded = expanded);
                 restore.applyTo(searchItem);
 
@@ -1013,6 +1012,33 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             binding.tabLayout.selectTab(ltab);
         }
         applySearchToCurrentTab();
+    }
+
+    private boolean hasSelectedSort(@Nullable final String tab) {
+        return ChannelTabs.VIDEOS.equals(tab) && selectedChannelVideoSort != null
+                || ChannelTabs.LIVESTREAMS.equals(tab) && selectedChannelLiveSort != null;
+    }
+
+    private void submitChannelSearch(@NonNull final String query) {
+        if (binding == null || currentInfo == null || query.trim().isEmpty()) {
+            return;
+        }
+        final int index = binding.viewPager.getCurrentItem();
+        if (index >= 0 && index < tabAdapter.getCount()
+                && tabAdapter.getItem(index) instanceof ChannelTabFragment tab
+                && hasSelectedSort(ChannelTabHelper.getTabName(tab.tabHandler))
+                && ChannelSearchResults.handlerFor(serviceId, currentInfo.getId(), query) != null
+                && KidsMode.isSearchAllowed(requireContext(), serviceId)) {
+            // The query callback already filtered the loaded page in its selected order.
+            Snackbar.make(binding.getRoot(), R.string.channel_sorted_matches,
+                    Snackbar.LENGTH_LONG).setAction(R.string.channel_search_broader, ignored -> {
+                        if (isResumed() && !getParentFragmentManager().isStateSaved()) {
+                            ChannelSearchResults.open(this, currentInfo, query);
+                        }
+                    }).show();
+            return;
+        }
+        ChannelSearchResults.open(this, currentInfo, query);
     }
 
     private void applySearchToCurrentTab() {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_sorted_matches">Showing loaded matches in the selected order</string>
+    <string name="channel_search_broader">Search all</string>
+</resources>
