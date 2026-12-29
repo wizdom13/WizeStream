@@ -1877,14 +1877,14 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         if (item == null) {
             return;
         }
-        final java.util.function.Supplier<String> timestamped =
-                () -> CurrentPlaybackShare.timestampedUrlForItem(player, item);
+        final java.util.function.Supplier<String> timestamped = () ->
+                CurrentPlaybackShare.timestampedUrlForItem(player, item);
         final Runnable share = () -> {
             final String url = timestamped.get();
             ShareUtils.shareText(context, item.getTitle(), url == null ? item.getUrl() : url,
                     ExtractorImageCompat.thumbnailImages(item));
         };
-        if (timestamped.get() == null) {
+        if (PlaybackShareMenu.direct(context) || timestamped.get() == null) {
             share.run();
         } else {
             showPopupMenu(PlaybackShareMenu.create(binding.share, share, timestamped),

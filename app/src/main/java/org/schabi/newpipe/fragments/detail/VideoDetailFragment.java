@@ -1193,7 +1193,8 @@ public final class VideoDetailFragment
         }
         final java.util.function.Supplier<String> timestamped = () ->
                 org.schabi.newpipe.player.CurrentPlaybackShare.timestampedUrlForItem(player, item);
-        if (timestamped.get() == null) {
+        if (org.schabi.newpipe.player.ui.PlaybackShareMenu.direct(requireContext())
+                || timestamped.get() == null) {
             share.run();
         } else {
             org.schabi.newpipe.player.ui.PlaybackShareMenu.create(

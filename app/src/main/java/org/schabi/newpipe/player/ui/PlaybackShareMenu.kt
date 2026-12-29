@@ -12,6 +12,9 @@ import org.schabi.newpipe.util.external_communication.ShareUtils
 /** The supplier is evaluated at selection, so a retired queue item cannot acquire a new position. */
 object PlaybackShareMenu {
     @JvmStatic
+    fun direct(context: android.content.Context) = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("direct_video_share", false)
+
+    @JvmStatic
     fun create(anchor: View, share: Runnable, timestampedUrl: Supplier<String?>): PopupMenu = PopupMenu(anchor.context, anchor).apply {
         menu.add(Menu.NONE, 1, Menu.NONE, R.string.share).setOnMenuItemClickListener {
             share.run()
