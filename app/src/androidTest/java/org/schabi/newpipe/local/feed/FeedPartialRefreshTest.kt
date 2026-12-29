@@ -20,6 +20,34 @@ import org.schabi.newpipe.util.StreamListFilter
 @RunWith(AndroidJUnit4::class)
 class FeedPartialRefreshTest {
     @Test
+    fun completingABroadcastRetiresOnlyItsScopedLiveMembership() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = TestDatabase.createReplacingNewPipeDatabase()
+        try {
+            val profile = SubscriptionEntity.DEFAULT_PROFILE_ID
+            val subscription = database.subscriptionDAO().insert(
+                SubscriptionEntity(serviceId = 0, url = "https://example.com/channel", name = "Channel", profileId = profile)
+            )
+            val manager = FeedDatabaseManager(context, profile)
+            val dao = database.feedDAO()
+            val mode = SubscriptionEntity.YOUTUBE_MODE_REGULAR
+            manager.upsertAll(subscription, listOf(stream("event", StreamType.LIVE_STREAM)))
+            assertTrue(dao.hasLiveMembership(profile, subscription, mode))
+            assertFalse(dao.hasLiveMembership("other-profile", subscription, mode))
+            assertFalse(dao.hasLiveMembership(profile, subscription, SubscriptionEntity.YOUTUBE_MODE_MUSIC))
+            val original = dao.getMemberships(subscription).single()
+            manager.upsertAll(subscription, listOf(stream("event", StreamType.POST_LIVE_STREAM)))
+            assertFalse(dao.hasLiveMembership(profile, subscription, mode))
+            assertEquals(original.streamId, dao.getMemberships(subscription).single().streamId)
+            val stored = requireNotNull(database.streamDAO().getStreamDirect(original.streamId)).toStreamInfoItem()
+            assertEquals(StreamType.POST_LIVE_STREAM, stored.streamType)
+            assertEquals(StreamListFilter.VIDEOS, StreamListFilter.categoryOf(stored))
+        } finally {
+            TestDatabase.closeReplacingNewPipeDatabase(database)
+        }
+    }
+
+    @Test
     fun undatedPremiereSurvivesFeedStorageAndHonorsUpcomingVisibilityAfterReload() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = TestDatabase.createReplacingNewPipeDatabase()

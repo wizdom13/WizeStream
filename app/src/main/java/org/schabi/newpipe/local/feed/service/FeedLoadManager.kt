@@ -302,8 +302,10 @@ class FeedLoadManager @JvmOverloads constructor(
                         mode,
                         showUpcoming,
                         fetchOptions.tabs,
-                        fromFeedScreen = upcomingRequested == true
-                    )
+                        fromFeedScreen = upcomingRequested != null
+                    ) {
+                        feedDatabaseManager.database().feedDAO().hasLiveMembership(profileId, subscriptionEntity.uid, mode)
+                    }
                 }
             )
         } catch (error: Throwable) {

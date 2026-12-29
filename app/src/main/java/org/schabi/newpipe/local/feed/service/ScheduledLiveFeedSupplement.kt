@@ -27,12 +27,22 @@ internal object ScheduledLiveFeedSupplement {
         mode: Int,
         showUpcoming: Boolean,
         enabledTabs: Set<String>,
-        fromFeedScreen: Boolean
+        fromFeedScreen: Boolean,
+        hasCachedLive: () -> Boolean = { false }
     ): Set<String> {
         if (serviceId != SubscriptionEntity.YOUTUBE_SERVICE_ID ||
-            mode != SubscriptionEntity.YOUTUBE_MODE_REGULAR || !showUpcoming
+            mode != SubscriptionEntity.YOUTUBE_MODE_REGULAR
         ) {
             return emptySet()
+        }
+        if (!showUpcoming) {
+            // Live-only filters hide scheduled items but still need authoritative replay
+            // metadata. Only refresh the streams tab for channels with a live membership.
+            return if (fromFeedScreen && ChannelTabs.LIVESTREAMS in enabledTabs && hasCachedLive()) {
+                setOf(ChannelTabs.LIVESTREAMS)
+            } else {
+                emptySet()
+            }
         }
         return buildSet {
             if (ChannelTabs.LIVESTREAMS in enabledTabs) add(ChannelTabs.LIVESTREAMS)

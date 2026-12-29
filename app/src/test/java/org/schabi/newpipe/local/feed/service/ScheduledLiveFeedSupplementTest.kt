@@ -15,6 +15,22 @@ import org.schabi.newpipe.extractor.stream.StreamType
 
 class ScheduledLiveFeedSupplementTest {
     @Test
+    fun liveOnlyRefreshChecksTheStreamsTabOnlyForCachedBroadcasts() {
+        val tabs = setOf(ChannelTabs.LIVESTREAMS, ChannelTabs.VIDEOS)
+        val regular = SubscriptionEntity.YOUTUBE_MODE_REGULAR
+        val loader = ScheduledLiveFeedSupplement
+        assertEquals(setOf(ChannelTabs.LIVESTREAMS), loader.requestedTabs(0, regular, false, tabs, true) { true })
+        assertTrue(loader.requestedTabs(0, regular, false, tabs, true) { false }.isEmpty())
+        assertTrue(loader.requestedTabs(0, regular, false, tabs, false) { error("background") }.isEmpty())
+        assertTrue(loader.requestedTabs(0, regular, false, setOf(ChannelTabs.VIDEOS), true) { error("disabled") }.isEmpty())
+        assertTrue(loader.requestedTabs(1, regular, false, tabs, true) { error("other service") }.isEmpty())
+        val active = item("stream", false, StreamType.LIVE_STREAM)
+        val replay = item("stream", false, StreamType.POST_LIVE_STREAM)
+        assertEquals(listOf(active), loader.merge(listOf(active), emptyList()))
+        assertEquals(listOf(replay), loader.merge(listOf(active), listOf(replay)))
+    }
+
+    @Test
     fun upcomingRespectsSelectedTabsAndKeepsBackgroundPollingBounded() {
         val regular = SubscriptionEntity.YOUTUBE_MODE_REGULAR
         val both = setOf(ChannelTabs.LIVESTREAMS, ChannelTabs.VIDEOS)

@@ -398,6 +398,20 @@ abstract class FeedDAO {
     )
     abstract fun unlinkOldLivestreams(subscriptionId: Long, youtubeModeMask: Int)
 
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM feed f
+            JOIN subscriptions sub ON sub.uid = f.subscription_id
+            JOIN streams s ON s.uid = f.stream_id
+            WHERE sub.profile_id = :profileId AND f.subscription_id = :subscriptionId
+            AND (f.youtube_mode_mask & :modeMask) <> 0
+            AND s.stream_type IN ('LIVE_STREAM', 'AUDIO_LIVE_STREAM')
+        )
+        """
+    )
+    abstract fun hasLiveMembership(profileId: String, subscriptionId: Long, modeMask: Int): Boolean
+
     @Query("SELECT * FROM feed WHERE subscription_id = :subscriptionId")
     abstract fun getMemberships(subscriptionId: Long): List<FeedEntity>
 
