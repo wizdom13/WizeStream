@@ -113,6 +113,7 @@ object CoilHelper {
     }
 
     fun clearAvatar(target: ImageView) {
+        AvatarShape.bind(target)
         ImageViewCompat.setImageTintList(target, null)
         target.clearColorFilter()
         avatarRequestTokens[target] = Any()

@@ -27,6 +27,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.preference.PreferenceManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.shape.ShapeAppearanceModel
 import java.util.Optional
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.Mockito.CALLS_REAL_METHODS
 import org.mockito.Mockito.RETURNS_DEFAULTS
+import org.mockito.Mockito.RETURNS_SELF
 import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doNothing
@@ -224,6 +226,9 @@ class FullscreenCallbackIntegrationTest {
         ).forEach { mockField(PlayerBinding::class.java, playerBinding, it) }
         // Title binding now reads the optional title-restoration preference from the view context.
         `when`(playerBinding.titleTextView.context).thenReturn(activity)
+        // The shared avatar binder reads the view's preferences and original Material shape.
+        `when`(playerBinding.channelAvatarView.context).thenReturn(activity)
+        `when`(playerBinding.channelAvatarView.shapeAppearanceModel).thenReturn(mock(ShapeAppearanceModel::class.java, RETURNS_SELF))
         setField(PlayerUi::class.java, ui, "player", player)
         setField(PlayerUi::class.java, ui, "context", activity)
         setField(VideoPlayerUi::class.java, ui, "binding", playerBinding)

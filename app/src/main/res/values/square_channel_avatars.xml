@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="square_channel_avatars_title">Square channel and comment avatars</string>
+    <item name="avatar_shape_listener" type="id" />
+</resources>
