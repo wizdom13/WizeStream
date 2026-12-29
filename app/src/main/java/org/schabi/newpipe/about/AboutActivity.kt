@@ -11,10 +11,17 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
+import java.math.RoundingMode
+import java.text.NumberFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.R
+import org.schabi.newpipe.about.AboutStatistics.Source
 import org.schabi.newpipe.about.changelog.ChangelogActivity
 import org.schabi.newpipe.about.changelog.ChangelogPreferences
 import org.schabi.newpipe.databinding.ActivityAboutBinding
@@ -66,6 +73,53 @@ class AboutActivity : AppCompatActivity() {
      * A placeholder fragment containing a simple view.
      */
     class AboutFragment : Fragment() {
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+            val binding = FragmentAboutBinding.bind(view)
+            val app = requireContext().applicationContext
+            binding.aboutReviewsBadge.badgeLabel.setText(R.string.community_reviews_title)
+            binding.aboutReviewsBadge.root.setOnClickListener { CommunityReviews.openPage(requireContext()) }
+            binding.aboutDownloadsBadge.badgeLabel.setText(R.string.about_total_downloads)
+            binding.aboutDownloadsBadge.root.setOnClickListener {
+                ShareUtils.openUrlInBrowser(requireContext(), AboutStatistics.DOWNLOADS_PAGE)
+            }
+            for (source in Source.entries) {
+                AboutStatistics.cached(app, source)?.let { display(binding, source, it) }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) { AboutStatistics.refresh(app, source) }
+                    if (result != null) display(binding, source, result)
+                }
+            }
+        }
+
+        internal fun display(binding: FragmentAboutBinding, source: Source, result: AboutStatistics.Result) {
+            val context = binding.root.context
+            val count = NumberFormat.getIntegerInstance().format(result.count)
+            when (source) {
+                Source.STARS -> {
+                    binding.aboutStarGithubLink.text = context.getString(R.string.github_star_count, context.getString(R.string.github_star_prompt_action), count)
+                }
+
+                Source.DOWNLOADS -> binding.aboutDownloadsBadge.apply {
+                    badgeValue.text = count
+                    root.visibility = View.VISIBLE
+                }
+
+                Source.REVIEWS -> binding.aboutReviewsBadge.apply {
+                    val reviews = context.resources.getQuantityString(R.plurals.about_review_count, result.count.toInt(), count)
+                    val rating = NumberFormat.getNumberInstance().apply {
+                        minimumFractionDigits = 1
+                        maximumFractionDigits = 1
+                        roundingMode = RoundingMode.HALF_UP
+                    }
+                    badgeValue.text = result.average?.let {
+                        context.getString(R.string.about_rating_count, rating.format(it.toBigDecimal()), reviews)
+                    } ?: reviews
+                    root.visibility = View.VISIBLE
+                }
+            }
+        }
+
         private fun Button.openLink(@StringRes url: Int) {
             setOnClickListener {
                 ShareUtils.openUrlInApp(context, requireContext().getString(url))

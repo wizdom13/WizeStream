@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_star_count">%1$s (%2$s)</string>
+    <string name="about_total_downloads">Total downloads</string>
+    <string name="about_rating_count">%1$s/5 · %2$s</string>
+    <plurals name="about_review_count">
+        <item quantity="one">%1$s review</item>
+        <item quantity="other">%1$s reviews</item>
+    </plurals>
+</resources>

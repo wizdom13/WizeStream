@@ -41,6 +41,14 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             tools:text="0.9.9" />
 
+        <include
+            android:id="@+id/about_reviews_badge"
+            layout="@layout/about_statistics_badge" />
+
+        <include
+            android:id="@+id/about_downloads_badge"
+            layout="@layout/about_statistics_badge" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/about_current_release_link"
             style="@style/Widget.Material3.Button.TextButton"
