@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_fade_in">Player controls fade-in</string>
+    <string name="control_fade_out">Player controls fade-out</string>
+    <string name="control_fade_in_duration">Custom fade-in (ms)</string>
+    <string name="control_fade_out_duration">Custom fade-out (ms)</string>
+    <string-array name="control_fade_names">
+        <item>Default</item>
+        <item>Instant</item>
+        <item>Fast (150 ms)</item>
+        <item>Gradual (600 ms)</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="control_fade_modes" translatable="false">
+        <item>default</item>
+        <item>instant</item>
+        <item>fast</item>
+        <item>gradual</item>
+        <item>custom</item>
+    </string-array>
+</resources>

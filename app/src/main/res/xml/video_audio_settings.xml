@@ -11,6 +11,42 @@
 
     <ListPreference
         android:defaultValue="default"
+        android:entries="@array/control_fade_names"
+        android:entryValues="@array/control_fade_modes"
+        android:key="player_fade_in"
+        android:title="@string/control_fade_in"
+        app:iconSpaceReserved="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <SeekBarPreference
+        android:defaultValue="300"
+        android:key="player_fade_in_ms"
+        android:max="2000"
+        android:title="@string/control_fade_in_duration"
+        app:iconSpaceReserved="false"
+        app:seekBarIncrement="50"
+        app:showSeekBarValue="true" />
+
+    <ListPreference
+        android:defaultValue="default"
+        android:entries="@array/control_fade_names"
+        android:entryValues="@array/control_fade_modes"
+        android:key="player_fade_out"
+        android:title="@string/control_fade_out"
+        app:iconSpaceReserved="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <SeekBarPreference
+        android:defaultValue="300"
+        android:key="player_fade_out_ms"
+        android:max="2000"
+        android:title="@string/control_fade_out_duration"
+        app:iconSpaceReserved="false"
+        app:seekBarIncrement="50"
+        app:showSeekBarValue="true" />
+
+    <ListPreference
+        android:defaultValue="default"
         android:entries="@array/player_controls_timeout_entries"
         android:entryValues="@array/player_controls_timeout_values"
         android:key="@string/player_controls_timeout_key"

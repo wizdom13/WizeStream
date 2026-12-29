@@ -772,38 +772,37 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         showControlsThenHide();
     }
     //endregion
-    // Controls showing / hiding
     //region Controls showing / hiding
 
     public boolean isControlsVisible() {
         return binding != null && binding.playbackControlRoot.getVisibility() == View.VISIBLE;
     }
 
-    public void showControlsThenHide() {
+    private void prepareControls() {
         tvDirectionalSeek = false;
         updateFullscreenOverlayInsets();
         applyPlayerSeekBarColor();
-
         showOrHideButtons();
         showSystemUIPartially();
-
-        final boolean touch = binding.playbackControlRoot.isInTouchMode();
         controlsVisibilityHandler.removeCallbacksAndMessages(null);
-        showHideShadow(true, DEFAULT_CONTROLS_DURATION);
-        animate(binding.playbackControlRoot, true, DEFAULT_CONTROLS_DURATION,
+    }
+
+    public void showControlsThenHide() {
+        prepareControls();
+        final boolean touch = binding.playbackControlRoot.isInTouchMode();
+        final long fade = ControlFade.duration(player.getPrefs(), true,
+                DEFAULT_CONTROLS_DURATION);
+        showHideShadow(true, fade);
+        animate(binding.playbackControlRoot, true, fade,
                 AnimationType.ALPHA, 0, () -> scheduleControlsAutoHide(touch));
     }
 
     public void showControls(final long duration) {
-        tvDirectionalSeek = false;
         chapterOverlay.update();
-        updateFullscreenOverlayInsets();
-        applyPlayerSeekBarColor();
-        showOrHideButtons();
-        showSystemUIPartially();
-        controlsVisibilityHandler.removeCallbacksAndMessages(null);
-        showHideShadow(true, duration);
-        animate(binding.playbackControlRoot, true, duration);
+        prepareControls();
+        final long fade = ControlFade.duration(player.getPrefs(), true, duration);
+        showHideShadow(true, fade);
+        animate(binding.playbackControlRoot, true, fade);
     }
 
     private void scheduleControlsAutoHide(final boolean touch) {
@@ -820,14 +819,14 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     public void hideControls(final long duration, final long delay) {
-
         showOrHideButtons();
 
         controlsVisibilityHandler.removeCallbacksAndMessages(null);
         controlsVisibilityHandler.postDelayed(() -> {
             tvDirectionalSeek = false;
-            showHideShadow(false, duration);
-            animate(binding.playbackControlRoot, false, duration, AnimationType.ALPHA,
+            final long fade = ControlFade.duration(player.getPrefs(), false, duration);
+            showHideShadow(false, fade);
+            animate(binding.playbackControlRoot, false, fade, AnimationType.ALPHA,
                     0, this::hideSystemUIIfNeeded);
         }, delay);
     }
@@ -1752,8 +1751,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 return;
             }
             controlsVisibilityHandler.removeCallbacksAndMessages(null);
-            showHideShadow(true, DEFAULT_CONTROLS_DURATION);
-            animate(binding.playbackControlRoot, true, DEFAULT_CONTROLS_DURATION,
+            final long fade = ControlFade.duration(player.getPrefs(), true,
+                    DEFAULT_CONTROLS_DURATION);
+            showHideShadow(true, fade);
+            animate(binding.playbackControlRoot, true, fade,
                     AnimationType.ALPHA, 0, () -> {
                         if (player.getCurrentState() == STATE_PLAYING && !isSomePopupMenuVisible) {
                             if (v == binding.playPauseButton
