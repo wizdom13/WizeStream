@@ -691,6 +691,11 @@ entry stays visible. Both entry points retain the existing parent-access check i
 - Save playback speed, quality, and caption choices in per-channel playback profiles
 - Configure per-channel intro and outro skip durations
 - Adjust SDR video brightness, contrast, saturation, and color inversion, with Remember and Reset controls
+- In builds that include **Play alongside other apps**, open **Settings → Video and audio**
+  and enable it to listen to WizeStream while another app plays audio. It is off by default.
+  WizeStream stops requesting audio focus, so it may keep playing during calls.
+  **Resume on audio focus gain** is unavailable while this option is on. Turn the option
+  off to restore normal audio focus handling. Other apps can still control their own playback.
 - Set independent player volume and optionally dim fullscreen playback after inactivity while audio continues
 - Retain playback speed for live streams; accelerated DVR playback returns to normal at the live
   edge, including Go live and behind-window recovery, while preserving the saved speed preference
