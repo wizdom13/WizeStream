@@ -33,6 +33,7 @@ public class CommentsInfoItem extends InfoItem {
     private String textualLikeCount;
     private boolean heartedByUploader;
     private boolean pinned;
+    private boolean edited;
     private int streamPosition;
     private int replyCount;
     @Nullable
@@ -156,6 +157,14 @@ public class CommentsInfoItem extends InfoItem {
 
     public boolean isHeartedByUploader() {
         return this.heartedByUploader;
+    }
+
+    public boolean isEdited() {
+        return edited;
+    }
+
+    public void setEdited(final boolean edited) {
+        this.edited = edited;
     }
 
     public boolean isPinned() {

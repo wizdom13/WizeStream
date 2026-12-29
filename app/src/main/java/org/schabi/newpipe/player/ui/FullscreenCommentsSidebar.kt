@@ -7,12 +7,13 @@ object FullscreenCommentsSidebar {
     const val TAG = "fullscreen_comments_sidebar"
 
     @JvmStatic
-    fun show(activity: FragmentActivity, serviceId: Int, url: String, title: String) {
+    @JvmOverloads
+    fun show(activity: FragmentActivity, serviceId: Int, url: String, title: String, creatorUrl: String? = null) {
         val manager = activity.supportFragmentManager
         if (manager.isStateSaved || manager.isDestroyed) return
         val current = manager.findFragmentByTag(TAG) as? FullscreenCommentsDialog
         if (current?.dialog?.isShowing == true) return
-        FullscreenCommentsDialog.newInstance(serviceId, url, title).show(manager, TAG)
+        FullscreenCommentsDialog.newInstance(serviceId, url, title, creatorUrl = creatorUrl).show(manager, TAG)
     }
 
     @JvmStatic

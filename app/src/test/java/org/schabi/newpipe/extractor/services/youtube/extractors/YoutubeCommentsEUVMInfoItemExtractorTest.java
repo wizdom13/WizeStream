@@ -13,6 +13,17 @@ import static org.mockito.Mockito.mock;
 
 class YoutubeCommentsEUVMInfoItemExtractorTest {
     @Test
+    void onlyExplicitEditMetadataMarksAnEdit() throws Exception {
+        final CommentsInfoItemsCollector collector = new CommentsInfoItemsCollector(0);
+        assertEquals(true, collector.extract(createExtractor("""
+                {"properties":{"isEdited":true}}
+                """)).isEdited());
+        assertEquals(false, collector.extract(createExtractor("""
+                {"properties":{"publishedTime":"edited"}}
+                """)).isEdited());
+    }
+
+    @Test
     void extractsAvatarThumbnailUrlFromCurrentAuthorPayload() throws Exception {
         final YoutubeCommentsEUVMInfoItemExtractor extractor = createExtractor("""
                 {

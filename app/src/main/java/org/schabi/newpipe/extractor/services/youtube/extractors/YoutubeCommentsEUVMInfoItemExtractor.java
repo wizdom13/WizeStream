@@ -226,6 +226,11 @@ class YoutubeCommentsEUVMInfoItemExtractor implements CommentsInfoItemExtractor 
     }
 
     @Override
+    public boolean isEdited() {
+        return commentEntityPayload.getObject(PROPERTIES).getBoolean("isEdited");
+    }
+
+    @Override
     public boolean isPinned() {
         return commentViewModel.has("pinnedText");
     }

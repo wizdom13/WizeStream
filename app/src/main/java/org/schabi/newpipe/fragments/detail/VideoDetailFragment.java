@@ -2109,6 +2109,11 @@ public final class VideoDetailFragment
                 shouldShowRelatedItems(), binding.relatedItemsLayout != null)) {
             initTabs();
         }
+        final int commentsIndex = pageAdapter.getItemPositionByTitle(COMMENTS_TAB_TAG);
+        if (commentsIndex >= 0
+                && pageAdapter.getItem(commentsIndex) instanceof CommentsFragment comments) {
+            comments.setCreator(info.getServiceId(), info.getUploaderUrl());
+        }
         final boolean supportsLiveChat = LiveChatRepository.supports(info);
         final int chatIndex = pageAdapter.getItemPositionByTitle(
                 VideoDetailNavigationMapper.LIVE_CHAT_TAB_TAG);

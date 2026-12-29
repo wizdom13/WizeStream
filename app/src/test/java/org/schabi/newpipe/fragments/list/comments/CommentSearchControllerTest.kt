@@ -56,6 +56,35 @@ class CommentSearchControllerTest {
         assertEquals(listOf(pinned, normal), state.matches())
     }
 
+    @Test
+    fun creatorUsesServiceAndChannelAcrossPagesAndCombinesWithOtherFilters() {
+        val channel = "https://www.youtube.com/channel/UCabc"
+        val creator = comment("One", "Owner").apply { uploaderUrl = "$channel/" }
+        val pinned = comment("Two", "Owner").apply {
+            uploaderId = "UCabc"
+            isPinned = true
+        }
+        val viewer = comment("Two", "Owner").apply {
+            uploaderUrl = "https://www.youtube.com/channel/UCABC"
+            isHeartedByUploader = true
+            isPinned = true
+        }
+        val other = CommentsInfoItem(1, "url", "Other").apply { uploaderUrl = channel }
+        val state = CommentSearchController()
+        state.setCreator(0, channel)
+        state.creatorOnly = true
+        state.initial(listOf(viewer, other, creator))
+        state.append(listOf(pinned))
+        assertEquals(listOf(creator, pinned), state.matches())
+        state.pinnedOnly = true
+        assertEquals(listOf(pinned), state.matches())
+        state.query = "One"
+        assertEquals(emptyList<CommentsInfoItem>(), state.matches())
+        state.query = ""
+        state.setCreator(0, null)
+        assertEquals(listOf(viewer, pinned), state.matches())
+    }
+
     private fun comment(text: String, author: String) = CommentsInfoItem(0, "https://example.org/$author", text).apply {
         setCommentText(text)
         uploaderName = author

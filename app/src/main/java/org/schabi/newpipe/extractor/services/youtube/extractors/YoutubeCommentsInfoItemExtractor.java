@@ -219,6 +219,11 @@ public class YoutubeCommentsInfoItemExtractor implements CommentsInfoItemExtract
     }
 
     @Override
+    public boolean isEdited() {
+        return commentRenderer.getBoolean("isEdited");
+    }
+
+    @Override
     public boolean isPinned() {
         return commentRenderer.has("pinnedCommentBadge");
     }

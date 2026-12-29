@@ -20,6 +20,7 @@ class CompactCommentsHeaderTest {
         val sort = find("comment_sort")
         val filters = sort.parentNode
         assertEquals(filters, find("comments_pinned_only").parentNode)
+        assertEquals(filters, find("comments_creator_only").parentNode)
         assertEquals(filters, find("comments_date_toggle").parentNode)
         val scroll = filters.parentNode as Element
         assertEquals("HorizontalScrollView", scroll.tagName)

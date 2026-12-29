@@ -145,7 +145,9 @@ class FullscreenCommentsDialog : DialogFragment() {
                 if (args.getBoolean(CHAT)) {
                     LiveChatFragment.newInstance(args.getInt(SERVICE), args.getString(URL).orEmpty())
                 } else {
-                    CommentsFragment.getInstance(args.getInt(SERVICE), args.getString(URL).orEmpty(), args.getString(TITLE).orEmpty())
+                    CommentsFragment.getInstance(args.getInt(SERVICE), args.getString(URL).orEmpty(), args.getString(TITLE).orEmpty()).apply {
+                        setCreator(args.getInt(SERVICE), args.getString(CREATOR))
+                    }
                 }
             ).commitNow()
         }
@@ -312,16 +314,18 @@ class FullscreenCommentsDialog : DialogFragment() {
         private const val CHAT = "live_chat"
         private const val SERVICE = "service"
         private const val URL = "url"
+        private const val CREATOR = "creator"
         private const val TITLE = "title"
         private const val WIDTH_RATIO_KEY = "fullscreen_comments_width_ratio"
         private const val HEIGHT_RATIO_KEY = "fullscreen_comments_height_ratio"
 
-        fun newInstance(serviceId: Int, url: String, title: String, liveChat: Boolean = false) = FullscreenCommentsDialog().apply {
+        fun newInstance(serviceId: Int, url: String, title: String, liveChat: Boolean = false, creatorUrl: String? = null) = FullscreenCommentsDialog().apply {
             arguments = Bundle().apply {
                 putBoolean(CHAT, liveChat)
                 putInt(SERVICE, serviceId)
                 putString(URL, url)
                 putString(TITLE, title)
+                putString(CREATOR, creatorUrl)
             }
         }
     }

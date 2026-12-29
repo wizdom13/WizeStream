@@ -14,6 +14,28 @@ class CommentSearchController {
     var query: String = ""
     var expanded: Boolean = false
     var pinnedOnly: Boolean = false
+    var creatorOnly: Boolean = false
+    private var creatorService = -1
+    var creatorUrl: String? = null
+        private set
+
+    fun setCreator(service: Int, url: String?) {
+        creatorService = service
+        creatorUrl = url?.trimEnd('/')?.takeIf { it.isNotBlank() }
+        if (creatorUrl == null) creatorOnly = false
+    }
+
+    private fun byCreator(item: CommentsInfoItem): Boolean {
+        val channel = creatorUrl ?: return false
+        if (item.serviceId != creatorService) return false
+        // Compare extractor channel URLs, keeping the host and case-sensitive channel ID.
+        // Some YouTube comments supply just the ID.
+        val author = item.uploaderUrl?.trimEnd('/')
+        if (!author.isNullOrBlank()) return author == channel
+        val id = item.uploaderId?.takeIf { it.isNotBlank() && '/' !in it } ?: return false
+        return channel == "https://www.youtube.com/channel/$id"
+    }
+
     private var root: View? = null
 
     fun initial(items: List<CommentsInfoItem>) {
@@ -32,7 +54,7 @@ class CommentSearchController {
         loaded.addAll(items)
     }
     fun matches(): List<CommentsInfoItem> = loaded.filter {
-        (!pinnedOnly || it.isPinned) &&
+        (!pinnedOnly || it.isPinned) && (!creatorOnly || byCreator(it)) &&
             ContextualSearchHelper.matches(query, it.commentTextContent, it.uploaderName)
     }
 
@@ -57,7 +79,7 @@ class CommentSearchController {
 
     fun updatePagination(hasMore: Boolean, loading: Boolean) {
         root?.findViewById<View>(R.id.comments_load_more)?.apply {
-            isVisible = expanded && hasMore
+            isVisible = (expanded || creatorOnly || pinnedOnly) && hasMore
             isEnabled = !loading
         }
     }

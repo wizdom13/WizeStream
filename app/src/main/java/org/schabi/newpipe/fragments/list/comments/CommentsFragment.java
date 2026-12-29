@@ -56,6 +56,28 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
         return instance;
     }
 
+    public void setCreator(final int service, @Nullable final String channelUrl) {
+        if (service != serviceId) {
+            return;
+        }
+        commentSearch.setCreator(service, channelUrl);
+        final View root = getView();
+        if (root != null) {
+            bindCreator(root);
+            applyCommentSearch();
+        }
+    }
+
+    private void bindCreator(final View root) {
+        final Chip chip = root.findViewById(R.id.comments_creator_only);
+        chip.setVisibility(commentSearch.getCreatorUrl() == null ? View.GONE : View.VISIBLE);
+        chip.setChecked(commentSearch.getCreatorOnly());
+        chip.setOnCheckedChangeListener((button, checked) -> {
+            commentSearch.setCreatorOnly(checked);
+            applyCommentSearch();
+        });
+    }
+
     public CommentsFragment() {
         super(UserAction.REQUESTED_COMMENTS);
     }
@@ -73,6 +95,11 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
 
         emptyStateDesc = rootView.findViewById(R.id.empty_state_desc);
         if (savedInstanceState != null) {
+            if (commentSearch.getCreatorUrl() == null) {
+                commentSearch.setCreator(serviceId, savedInstanceState.getString("creator_url"));
+            }
+            commentSearch.setCreatorOnly(commentSearch.getCreatorUrl() != null
+                    && savedInstanceState.getBoolean("creator_only"));
             commentSearch.setQuery(savedInstanceState.getString("comment_query", ""));
             commentSearch.setExpanded(savedInstanceState.getBoolean("comment_search_expanded"));
             commentSearch.setPinnedOnly(savedInstanceState.getBoolean("comments_pinned_only"));
@@ -83,6 +110,7 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
                 ? View.VISIBLE : View.GONE);
         cachedAction.setOnClickListener(v -> CachedCommentsDialog.show(
                 requireContext(), serviceId, url));
+        bindCreator(rootView);
         final Chip pinnedOnly = rootView.findViewById(R.id.comments_pinned_only);
         pinnedOnly.setChecked(commentSearch.getPinnedOnly());
         pinnedOnly.setOnCheckedChangeListener((button, checked) -> {
@@ -197,15 +225,15 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
         }
         infoListAdapter.clearStreamItemList();
         infoListAdapter.addInfoItemList(commentSearch.matches());
-        showListFooter(hasMoreItems() && commentSearch.getQuery().trim().isEmpty());
+        final boolean filtered = !commentSearch.getQuery().trim().isEmpty()
+                || commentSearch.getPinnedOnly() || commentSearch.getCreatorOnly();
+        showListFooter(hasMoreItems() && !filtered);
         commentSearch.updatePagination(hasMoreItems(), isLoading.get());
         if (infoListAdapter.getItemsList().isEmpty()) {
             showEmptyState();
             emptyStateDesc.setText(currentInfo.isCommentsDisabled()
                     ? R.string.comments_are_disabled
-                    : commentSearch.getQuery().trim().isEmpty()
-                            && !commentSearch.getPinnedOnly()
-                    ? R.string.no_comments : R.string.comments_search_no_matches);
+                    : filtered ? R.string.comments_search_no_matches : R.string.no_comments);
         } else {
             hideLoading();
         }
@@ -220,6 +248,8 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
     @Override
     public void onSaveInstanceState(@NonNull final Bundle state) {
         super.onSaveInstanceState(state);
+        state.putString("creator_url", commentSearch.getCreatorUrl());
+        state.putBoolean("creator_only", commentSearch.getCreatorOnly());
         state.putBoolean("comments_newest", sortOrder == CommentSortOrder.NEWEST);
         state.putBoolean("comments_pinned_only", commentSearch.getPinnedOnly());
         state.putString("comment_query", commentSearch.getQuery());

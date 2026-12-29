@@ -1526,7 +1526,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                                 info.getUrl(), info.getName());
                     } else {
                         FullscreenCommentsSidebar.show(activity, info.getServiceId(),
-                                info.getUrl(), info.getName());
+                                info.getUrl(), info.getName(), info.getUploaderUrl());
                     }
                     hideControls(0, 0);
                 }));

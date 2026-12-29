@@ -6,6 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.util.Localization
 
@@ -26,6 +27,11 @@ object CommentDatePresentation {
 
     @JvmStatic
     fun label(context: Context, item: CommentsInfoItem): String {
+        val date = dateLabel(context, item)
+        return if (item.isEdited) context.getString(R.string.post_edited, date) else date
+    }
+
+    private fun dateLabel(context: Context, item: CommentsInfoItem): String {
         val relative = Localization.relativeTimeOrTextual(
             context,
             item.uploadDate,

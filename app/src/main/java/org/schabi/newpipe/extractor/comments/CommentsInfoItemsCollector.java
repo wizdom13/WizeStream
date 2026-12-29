@@ -86,6 +86,12 @@ public final class CommentsInfoItemsCollector
         }
 
         try {
+            resultItem.setEdited(extractor.isEdited());
+        } catch (final Exception e) {
+            addError(e);
+        }
+
+        try {
             resultItem.setPinned(extractor.isPinned());
         } catch (final Exception e) {
             addError(e);

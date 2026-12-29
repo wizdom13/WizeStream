@@ -110,6 +110,11 @@ public interface CommentsInfoItemExtractor extends InfoItemExtractor {
         return false;
     }
 
+    /** True only when the provider explicitly marks an edit. */
+    default boolean isEdited() throws ParsingException {
+        return false;
+    }
+
     /**
      * Whether the comment is pinned
      */
