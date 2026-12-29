@@ -2,9 +2,13 @@
 package org.schabi.newpipe.local.feed
 
 import androidx.core.view.isVisible
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.databinding.FragmentFeedBinding
 
 internal object FeedRefreshControls {
+    // A deliberate group gesture has the same scope as its Refresh all now action.
+    fun forceGroupSwipe(groupId: Long): Boolean = groupId != FeedGroupEntity.GROUP_ALL_ID
+
     fun update(binding: FragmentFeedBinding, floating: Boolean, pullToRefresh: Boolean) {
         val refreshing = binding.refreshProgressContainer.isVisible
         binding.feedFloatingRefresh.isVisible = floating

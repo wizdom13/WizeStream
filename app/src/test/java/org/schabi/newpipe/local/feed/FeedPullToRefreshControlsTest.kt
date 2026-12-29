@@ -13,12 +13,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.databinding.FragmentFeedBinding
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class FeedPullToRefreshControlsTest {
     private fun binding() = FragmentFeedBinding.inflate(LayoutInflater.from(ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.LightTheme)))
+
+    @Test
+    fun onlyScopedSwipesBypassTheAggregateThreshold() {
+        assertTrue(FeedRefreshControls.forceGroupSwipe(42L))
+        assertTrue(FeedRefreshControls.forceGroupSwipe(FeedGroupEntity.GROUP_UNGROUPED_ID))
+        assertFalse(FeedRefreshControls.forceGroupSwipe(FeedGroupEntity.GROUP_ALL_ID))
+    }
 
     @Test
     fun disablingTheGestureKeepsTheManualRefreshActionAvailable() {

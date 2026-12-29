@@ -475,7 +475,9 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             }
         }
         feedBinding.refreshSubtitleText.setOnClickListener { showNotLoadedSubscriptions() }
-        feedBinding.swipeRefreshLayout.setOnRefreshListener { reloadContent() }
+        feedBinding.swipeRefreshLayout.setOnRefreshListener {
+            refreshFeed(ignoreOutdatedThreshold = FeedRefreshControls.forceGroupSwipe(groupId))
+        }
         // Match the native pull gesture indicator to the active Material theme.
         feedBinding.swipeRefreshLayout.setColorSchemeColors(
             com.google.android.material.color.MaterialColors.getColor(
