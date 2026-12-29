@@ -33,7 +33,7 @@ class ListHeaderViewportBehavior(context: Context, attrs: AttributeSet?) :
             parentHeightMeasureSpec,
             heightUsed
         )
-        val header = parent.getDependencies(child).filterIsInstance<CollapsibleListHeader>().firstOrNull()
+        val header = parent.getDependencies(child).filterIsInstance<AppBarLayout>().firstOrNull()
         if (!handled || header == null) {
             collapsedHeight = null
             return handled
@@ -57,7 +57,7 @@ class ListHeaderViewportBehavior(context: Context, attrs: AttributeSet?) :
     ): Boolean {
         val changed = super.onDependentViewChanged(parent, child, dependency)
         val fullHeight = collapsedHeight
-        if (dependency is CollapsibleListHeader && fullHeight != null &&
+        if (dependency is AppBarLayout && fullHeight != null &&
             child.visibility != View.GONE && child.measuredHeight != viewportHeight(dependency, fullHeight)
         ) {
             // Coalesce offset changes into the next normal measure/layout pass.
@@ -66,7 +66,7 @@ class ListHeaderViewportBehavior(context: Context, attrs: AttributeSet?) :
         return changed
     }
 
-    private fun viewportHeight(header: CollapsibleListHeader, fullHeight: Int): Int {
+    private fun viewportHeight(header: AppBarLayout, fullHeight: Int): Int {
         val params = header.layoutParams as CoordinatorLayout.LayoutParams
         val offset = (params.behavior as? AppBarLayout.Behavior)?.topAndBottomOffset ?: 0
         val visibleRange = (header.totalScrollRange + offset).coerceIn(0, header.totalScrollRange)

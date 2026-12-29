@@ -125,6 +125,12 @@ class ChannelHeaderLayoutTest {
         assertTrue(appBar.totalScrollRange <= bannerContainer.height)
         assertTrue(appBar.height - appBar.totalScrollRange >= metadataRow.height)
         assertTrue(metadataRow.bottom <= appBar.height)
+        // The outer pager must fit even when the inner tab has consumed the scroll
+        // and the banner is still expanded.
+        val pager = root.findViewById<View>(R.id.view_pager)
+        val container = pager.parent as View
+        assertTrue(container.top + pager.bottom <= root.height)
+        assertTrue(pager.height > 0)
         assertEquals(ImageView.ScaleType.CENTER_CROP, avatar.scaleType)
         assertTrue(subscriptionActions.right < metadataRow.width)
 
