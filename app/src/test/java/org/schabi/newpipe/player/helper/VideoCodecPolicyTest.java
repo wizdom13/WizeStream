@@ -26,6 +26,27 @@ import java.util.List;
 @Config(sdk = {23, 35})
 public class VideoCodecPolicyTest {
     @Test
+    public void preferenceIsOptInAndOnlyReplacesSupportedEquivalentVideo() throws Exception {
+        final Context context = RuntimeEnvironment.getApplication();
+        assertFalse(VideoCodecPolicy.prefersAv1(context));
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putBoolean(context.getString(R.string.prefer_av1_key), true).commit();
+        assertTrue(VideoCodecPolicy.prefersAv1(context));
+        final var avc = stream(299, "avc1", 60);
+        final var av1 = stream(399, "av01", 60);
+        final var streams = List.of(avc, stream(398, "av01", 60),
+                stream(399, "av01", 30), av1);
+        assertEquals(3, VideoCodecPolicy.preferSupportedAv1(streams, 0, item -> true));
+        assertEquals(0, VideoCodecPolicy.preferSupportedAv1(streams, 0, item -> false));
+        assertEquals(-1, VideoCodecPolicy.preferSupportedAv1(streams, -1, item -> true));
+        setAllowed(context, false);
+        assertFalse(VideoCodecPolicy.prefersAv1(context));
+        setAllowed(context, true);
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .remove(context.getString(R.string.prefer_av1_key)).commit();
+    }
+
+    @Test
     public void disablingAv1PreservesAvcAndVp9AtSixtyFps() throws Exception {
         final Context context = RuntimeEnvironment.getApplication();
         final var av1 = stream(399, "av01.0.08M.08", 60);

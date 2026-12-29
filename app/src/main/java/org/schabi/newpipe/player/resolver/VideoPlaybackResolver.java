@@ -142,10 +142,11 @@ public class VideoPlaybackResolver implements PlaybackResolver {
                 audioOverride != null ? audioOverride.getSelectedAudioStreamIndex()
                         : ListHelper.getAudioFormatIndex(context, audioStreamsList, audioTrack);
 
+        final boolean preferAv1 = qualityOverride == null
+                && VideoCodecPolicy.prefersAv1(context);
         final List<VideoStream> adaptiveCandidates = autoRequested
                 && info.getServiceId() == ServiceList.YouTube.getServiceId()
-                ? AdaptiveVideoQuality.youtubeCandidates(context, videoStreamsList)
-                : List.of();
+                ? adaptiveStreams(videoStreamsList, preferAv1) : List.of();
         final boolean useAdaptiveSource = adaptiveCandidates.size() >= 2;
 
         int videoIndex = -1;
@@ -165,6 +166,10 @@ public class VideoPlaybackResolver implements PlaybackResolver {
             }
         }
 
+        if (preferAv1 && !useAdaptiveSource) {
+            videoIndex = VideoCodecPolicy.preferSupportedAv1(videoStreamsList, videoIndex,
+                    stream -> VideoCodecPolicy.supportedAv1(context, stream));
+        }
         MediaItemTag tag = useAdaptiveSource
                 ? StreamInfoTag.adaptive(info, videoStreamsList, audioStreamsList, audioIndex)
                 : StreamInfoTag.of(
@@ -228,6 +233,21 @@ public class VideoPlaybackResolver implements PlaybackResolver {
         return mediaSources.size() == 1
                 ? mediaSources.get(0)
                 : new MergingMediaSource(true, mediaSources.toArray(new MediaSource[0]));
+    }
+
+    private List<VideoStream> adaptiveStreams(final List<VideoStream> streams,
+                                              final boolean preferAv1) {
+        final List<VideoStream> initial = AdaptiveVideoQuality.youtubeCandidates(context, streams);
+        if (!preferAv1 || initial.size() < 2) {
+            return initial;
+        }
+        final List<VideoStream> av1 = AdaptiveVideoQuality.youtubeCandidates(context,
+                streams.stream().filter(stream -> VideoCodecPolicy.supportedAv1(context, stream))
+                        .collect(Collectors.toList()));
+        // Never trade away a quality rung to change codec.
+        return av1.size() >= 2 && initial.stream().allMatch(original -> av1.stream().anyMatch(
+                candidate -> candidate.getHeight() == original.getHeight()
+                        && candidate.getFps() == original.getFps())) ? av1 : initial;
     }
 
     private void addSubtitleSources(@NonNull final StreamInfo info,
