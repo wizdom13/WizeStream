@@ -60,10 +60,14 @@ class FeedDAOTest {
     @Before
     fun createDb() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Finish snapshot queries and invalidations before teardown closes the connection pool.
         db = Room.inMemoryDatabaseBuilder(
             context,
             AppDatabase::class.java
-        ).build()
+        )
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
+            .build()
         feedDAO = db.feedDAO()
         streamDAO = db.streamDAO()
         subscriptionDAO = db.subscriptionDAO()

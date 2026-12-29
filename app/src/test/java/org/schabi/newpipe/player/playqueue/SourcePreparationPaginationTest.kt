@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.Schedulers
+import io.reactivex.rxjava3.subjects.SingleSubject
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +83,29 @@ class SourcePreparationPaginationTest {
         assertSame(second, playQueue.item)
     }
 
+    @Test
+    fun selectionDuringSourceReplacementWaitsForTimelineCommit() {
+        val result = SingleSubject.create<StreamInfo>()
+        val second = RecordingItem("second", result)
+        val playQueue = IncompleteQueue(listOf(RecordingItem("first"), second, RecordingItem("third")), emptyList())
+        queue = playQueue
+        playQueue.init()
+        val selections = mutableListOf<PlayQueueItem>()
+        val listener = object : PlaybackListener by NoPlayback {
+            override fun onPlaybackSynchronize(item: PlayQueueItem, wasBlocked: Boolean) {
+                selections.add(item)
+            }
+        }
+        manager = MediaSourceManager(listener, playQueue) { 1 }
+        settle()
+        // SELECT crosses both the queue and manager dispatchers. Resolve the adjacent
+        // source in the same turn so SELECT arrives while its replacement is in flight.
+        playQueue.index = 1
+        result.onError(IllegalStateException("offline"))
+        settle()
+        assertEquals(listOf<PlayQueueItem>(second), selections)
+    }
+
     private fun start(firstPage: List<PlayQueueItem>, nextPage: List<PlayQueueItem>, ahead: Int): IncompleteQueue {
         val playQueue = IncompleteQueue(firstPage, nextPage)
         queue = playQueue
@@ -103,12 +127,13 @@ class SourcePreparationPaginationTest {
         }
     }
 
-    private class RecordingItem(name: String) : PlayQueueItem(StreamInfoItem(0, "https://example.com/$name", name, StreamType.VIDEO_STREAM)) {
+    private class RecordingItem(name: String, private val result: Single<StreamInfo> = Single.never()) :
+        PlayQueueItem(StreamInfoItem(0, "https://example.com/$name", name, StreamType.VIDEO_STREAM)) {
         var sourceRequests = 0
         override fun getStream(): Single<StreamInfo> {
             sourceRequests++
             // Keep source extraction pending so this tests queue pagination without network/decoders.
-            return Single.never()
+            return result
         }
     }
 

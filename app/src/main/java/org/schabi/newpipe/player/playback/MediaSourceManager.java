@@ -23,6 +23,8 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ReorderEvent;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -109,6 +111,11 @@ public class MediaSourceManager {
     @NonNull
     private ManagedMediaSourcePlaylist playlist;
 
+    // SELECT can arrive after the playlist exposes a new source but before Media3 commits
+    // the replacement. Seeking then targets the old placeholder, which is about to disappear.
+    private final Set<ManagedMediaSource> pendingReplacements =
+            Collections.newSetFromMap(new IdentityHashMap<>());
+
     private final Handler removeMediaSourceHandler = new Handler();
     private final AtomicBoolean disposed = new AtomicBoolean(false);
     private long sourceGeneration;
@@ -177,6 +184,7 @@ public class MediaSourceManager {
             return;
         }
         removeMediaSourceHandler.removeCallbacksAndMessages(null);
+        pendingReplacements.clear();
         if (DEBUG) {
             Log.d(TAG, "close() called.");
         }
@@ -306,7 +314,8 @@ public class MediaSourceManager {
             return false;
         }
 
-        return mediaSource.isStreamEqual(playQueueItem);
+        return !pendingReplacements.contains(mediaSource)
+                && mediaSource.isStreamEqual(playQueueItem);
     }
 
     private void maybeBlock() {
@@ -543,7 +552,9 @@ public class MediaSourceManager {
                         + "title=[" + item.getTitle() + "] at url=[" + item.getUrl() + "]");
             }
             final ManagedMediaSourcePlaylist target = playlist;
+            pendingReplacements.add(mediaSource);
             target.update(itemIndex, mediaSource, removeMediaSourceHandler, () -> {
+                pendingReplacements.remove(mediaSource);
                 if (!disposed.get() && target == playlist) {
                     maybeSynchronizePlayer();
                 }
@@ -618,6 +629,7 @@ public class MediaSourceManager {
             Log.d(TAG, "resetSources() called.");
         }
         sourceGeneration++;
+        pendingReplacements.clear();
         loaderReactor.clear();
         playlist = new ManagedMediaSourcePlaylist();
     }

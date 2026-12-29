@@ -38,6 +38,7 @@ import org.schabi.newpipe.util.Constants;
 import org.schabi.newpipe.util.PeertubeHelper;
 import org.schabi.newpipe.util.PeertubeInstanceUrl;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.util.external_communication.ShareUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -90,6 +91,8 @@ public class PeertubeInstanceListFragment extends Fragment {
 
         binding.instanceHelpTV.setText(getString(R.string.peertube_instance_url_help,
                 getString(R.string.peertube_instance_list_url)));
+        binding.instanceHelpTV.setOnClickListener(v -> ShareUtils.openUrlInBrowser(
+                v.getContext(), getString(R.string.peertube_instance_list_url)));
         binding.addInstanceButton.setOnClickListener(v -> showAddItemDialog(requireContext()));
         binding.instances.setLayoutManager(new LinearLayoutManager(requireContext()));
 
@@ -395,6 +398,11 @@ public class PeertubeInstanceListFragment extends Fragment {
                 final PeertubeInstance instance = getItem(position);
                 itemBinding.instanceName.setText(instance.getName());
                 itemBinding.instanceUrl.setText(instance.getUrl());
+                final String origin = PeertubeInstanceUrl.normalize(instance.getUrl());
+                itemBinding.instanceUrl.setOnClickListener(origin == null ? null
+                        : v -> ShareUtils.openUrlInBrowser(v.getContext(), origin));
+                itemBinding.instanceUrl.setClickable(origin != null);
+                itemBinding.instanceUrl.setFocusable(origin != null);
                 itemBinding.selectInstanceRB.setOnCheckedChangeListener(null);
                 if (selectedInstance.getUrl().equals(instance.getUrl())) {
                     if (lastChecked != null && lastChecked != itemBinding.selectInstanceRB) {

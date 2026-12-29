@@ -220,7 +220,14 @@ class FullscreenCommentsSidebarIntegrationTest {
         try {
             val orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
             onActivity(scenario) { it.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-            waitFor(scenario, "requested orientation $orientation") { it.resources.configuration.orientation == orientation }
+            // Resources can rotate before the old window is replaced. Attach the player
+            // only once the focused activity has a layout in the requested orientation.
+            waitFor(scenario, "focused window in orientation $orientation") { activity ->
+                val decor = activity.window.decorView
+                activity.resources.configuration.orientation == orientation &&
+                    activity.hasWindowFocus() && decor.isLaidOut &&
+                    (if (landscape) decor.width > decor.height else decor.height >= decor.width)
+            }
             lateinit var binding: PlayerBinding
             val clicks = AtomicInteger()
             onActivity(scenario) { activity ->
