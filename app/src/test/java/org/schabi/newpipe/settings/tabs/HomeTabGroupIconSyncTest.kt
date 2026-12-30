@@ -19,6 +19,38 @@ import org.schabi.newpipe.local.subscription.FeedGroupIcon
 class HomeTabGroupIconSyncTest {
     private val context = mock(Context::class.java)
 
+    private fun legacyTab(icon: Int, extra: String = "") = TabsJsonHelper.getTabsFromJson(
+        """{"tabs":[{"tab_id":9,"feed_group_id":42,"feed_group_name":"News","feed_group_icon":$icon$extra}]}"""
+    ).single() as Tab.FeedGroupTab
+
+    @Test
+    fun missingLegacyDrawableSurvivesStartupAndResavesWithStableId() {
+        val tab = legacyTab(0x7f080177)
+        assertEquals(42L, tab.feedGroupId.toLong())
+        assertEquals("News", tab.feedGroupName)
+        assertEquals(R.drawable.ic_asterisk, tab.getTabIconRes(context))
+        val saved = TabsJsonHelper.getJsonToSave(listOf(tab))
+        assertFalse(saved.contains("\"feed_group_icon\""))
+        assertTrue(saved.contains("\"feed_group_icon_id\":0"))
+        assertEquals(tab, TabsJsonHelper.getTabsFromJson(saved).single())
+        assertTrue(HomeTabGroupIconSync.apply(listOf(tab), listOf(FeedGroupEntity(42L, "News", FeedGroupIcon.NEWS))))
+        assertEquals(FeedGroupIcon.NEWS.drawableResource, tab.getTabIconRes(context))
+    }
+
+    @Test
+    fun recognizedLegacyIconMigratesAndStableIdsTakePrecedence() {
+        val music = FeedGroupIcon.MUSIC
+        val tab = legacyTab(music.drawableResource)
+        val saved = TabsJsonHelper.getJsonToSave(listOf(tab))
+        assertTrue(saved.contains("\"feed_group_icon_id\":${music.id}"))
+        val restored = legacyTab(
+            music.drawableResource,
+            ""","feed_group_icon_id":${FeedGroupIcon.NEWS.id},"custom_icon_id":${FeedGroupIcon.MOVIE.id}"""
+        )
+        assertEquals(FeedGroupIcon.NEWS.drawableResource, restored.iconId)
+        assertEquals(FeedGroupIcon.MOVIE.drawableResource, restored.getTabIconRes(context))
+    }
+
     @Test
     fun explicitGroupNamesAreDistinctFromTheOrdinaryFeed() {
         `when`(context.getString(R.string.all)).thenReturn("All")

@@ -10,6 +10,7 @@ import static com.google.android.material.tabs.TabLayout.INDICATOR_GRAVITY_TOP;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.os.BadParcelableException;
 import android.os.Bundle;
 import android.os.Handler;
@@ -672,7 +673,14 @@ public class MainFragment extends BaseFragment
 
     private int getSafeTabIconRes(final Tab tab) {
         final int iconRes = tab.getTabIconRes(requireContext());
-        return iconRes > 0 ? iconRes : R.drawable.ic_asterisk;
+        try {
+            if (iconRes > 0 && "drawable".equals(getResources().getResourceTypeName(iconRes))) {
+                return iconRes;
+            }
+        } catch (final Resources.NotFoundException ignored) {
+            // An unavailable icon must not prevent Home from opening.
+        }
+        return R.drawable.ic_asterisk;
     }
 
     private boolean ownsMainNavigation() {

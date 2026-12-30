@@ -125,7 +125,7 @@ public class TabsJsonHelperTest {
                 666, "https://example.org", "testName");
         final Tab.KioskTab kioskTab = new Tab.KioskTab(123, "trending_key");
         final Tab.FeedGroupTab feedGroupTab = new Tab.FeedGroupTab(
-                1L, "x", 123);
+                1L, "x", R.drawable.ic_music_note);
 
         final List<Tab> tabs = Arrays.asList(
                 blankTab, defaultKioskTab, subscriptionsTab, channelTab, kioskTab, feedGroupTab);

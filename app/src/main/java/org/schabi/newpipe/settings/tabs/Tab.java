@@ -804,7 +804,7 @@ public abstract class Tab {
         private static final String JSON_FEED_GROUP_ICON_ID_KEY = "feed_group_icon_id";
         private Long feedGroupId;
         private String feedGroupName;
-        private int iconId;
+        private FeedGroupIcon savedIcon;
         // Live group icons are not serialized: a manual Home-tab override takes priority.
         private int observedGroupIconId = DEFAULT_ICON_ID;
         @Nullable
@@ -818,8 +818,7 @@ public abstract class Tab {
                             final int iconId) {
             this.feedGroupId = feedGroupId;
             this.feedGroupName = feedGroupName;
-            this.iconId = iconId;
-
+            savedIcon = resolveLegacyIcon(iconId);
         }
 
         public FeedGroupTab(final JsonObject jsonObject) {
@@ -854,8 +853,7 @@ public abstract class Tab {
         @DrawableRes
         @Override
         protected int getDefaultTabIconRes(final Context context) {
-            final int defaultIcon = observedGroupIconId > 0 ? observedGroupIconId : iconId;
-            return defaultIcon > 0 ? defaultIcon : R.drawable.ic_asterisk;
+            return observedGroupIconId > 0 ? observedGroupIconId : savedIcon.getDrawableResource();
         }
 
         /**
@@ -884,14 +882,15 @@ public abstract class Tab {
 
         @Override
         protected void writeDataToJson(final JsonStringWriter writerSink) {
-            final FeedGroupIcon stableIcon = FeedGroupIcon.fromDrawableResource(iconId);
             writerSink.value(JSON_FEED_GROUP_ID_KEY, feedGroupId)
-                    .value(JSON_FEED_GROUP_NAME_KEY, feedGroupName);
-            if (stableIcon == null) {
-                writerSink.value(JSON_FEED_GROUP_ICON_KEY, iconId);
-            } else {
-                writerSink.value(JSON_FEED_GROUP_ICON_ID_KEY, stableIcon.getId());
-            }
+                    .value(JSON_FEED_GROUP_NAME_KEY, feedGroupName)
+                    .value(JSON_FEED_GROUP_ICON_ID_KEY, savedIcon.getId());
+        }
+
+        private static FeedGroupIcon resolveLegacyIcon(final int drawable) {
+            // Raw resource IDs can disappear or be reassigned between builds.
+            final FeedGroupIcon icon = FeedGroupIcon.fromDrawableResource(drawable);
+            return icon == null ? FeedGroupIcon.ALL : icon;
         }
 
         @Override
@@ -901,19 +900,8 @@ public abstract class Tab {
             final int stableIconId = jsonObject.getInt(
                     JSON_FEED_GROUP_ICON_ID_KEY, DEFAULT_ICON_ID);
             final FeedGroupIcon stableIcon = FeedGroupIcon.fromId(stableIconId);
-            if (stableIcon != null) {
-                iconId = stableIcon.getDrawableResource();
-                return;
-            }
-
-            final int storedIconId = jsonObject.getInt(
-                    JSON_FEED_GROUP_ICON_KEY, R.drawable.ic_asterisk);
-            final FeedGroupIcon legacyIcon = FeedGroupIcon.fromDrawableResource(storedIconId);
-            if (legacyIcon == null) {
-                iconId = storedIconId > 0 ? storedIconId : R.drawable.ic_asterisk;
-            } else {
-                iconId = legacyIcon.getDrawableResource();
-            }
+            savedIcon = stableIcon != null ? stableIcon
+                    : resolveLegacyIcon(jsonObject.getInt(JSON_FEED_GROUP_ICON_KEY, 0));
         }
 
         @Override
@@ -925,12 +913,12 @@ public abstract class Tab {
             return super.equals(obj)
                     && feedGroupId.equals(other.feedGroupId)
                     && feedGroupName.equals(other.feedGroupName)
-                    && iconId == other.iconId;
+                    && savedIcon == other.savedIcon;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(getTabId(), feedGroupId, feedGroupName, iconId);
+            return Objects.hash(getTabId(), feedGroupId, feedGroupName, savedIcon);
         }
 
         public Long getFeedGroupId() {
@@ -942,7 +930,7 @@ public abstract class Tab {
         }
 
         public int getIconId() {
-            return iconId;
+            return savedIcon.getDrawableResource();
         }
     }
 }
