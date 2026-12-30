@@ -422,10 +422,25 @@ public class MainFragment extends BaseFragment
                     && !hasFloatingSubscriptionSearch());
         }
 
-        if (prefersGlobalSearch() && getCurrentContextualSearchable() instanceof FeedFragment
-                && ownsMainNavigation() && !contextualSearchOpen) {
-            menu.add(Menu.NONE, R.id.action_search_feed, Menu.NONE, R.string.search_this_feed)
-                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        final ContextualSearchable target = getCurrentContextualSearchable();
+        final boolean dual = showBothSearchActions();
+        if (target != null && ownsMainNavigation() && !contextualSearchOpen
+                && (dual || prefersGlobalSearch() && target instanceof FeedFragment)) {
+            final String label = target instanceof FeedFragment
+                    ? getString(R.string.search_this_feed)
+                    : getString(R.string.search_button_behavior_current_tab);
+            final MenuItem local = menu.add(Menu.NONE, R.id.action_search_feed, 2, label);
+            if (dual) {
+                local.setIcon(R.drawable.ic_search_list);
+                local.setShowAsAction(localSearchPlacement(
+                        getResources().getConfiguration().screenWidthDp));
+                if (searchItem != null && configuredActionUsesSearch()) {
+                    searchItem.setTitle(getString(R.string.search_with_service_name,
+                            ServiceHelper.getSelectedServiceName(requireContext())));
+                }
+            } else {
+                local.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            }
         }
         updateContextualSearchToolbar(false);
 
@@ -438,8 +453,12 @@ public class MainFragment extends BaseFragment
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
         if (item.getItemId() == R.id.action_search_feed && ownsMainNavigation()
-                && getCurrentContextualSearchable() instanceof FeedFragment feed) {
-            openContextualSearch(feed);
+                && !contextualSearchOpen) {
+            final ContextualSearchable target = getCurrentContextualSearchable();
+            if (target == null || !(showBothSearchActions() || target instanceof FeedFragment)) {
+                return false;
+            }
+            openContextualSearch(target);
             return true;
         }
         if (item.getItemId() == R.id.action_search) {
@@ -529,13 +548,22 @@ public class MainFragment extends BaseFragment
         }
     }
 
+    static int localSearchPlacement(final int widthDp) {
+        return widthDp >= 360 ? MenuItem.SHOW_AS_ACTION_IF_ROOM
+                : MenuItem.SHOW_AS_ACTION_NEVER;
+    }
+
+    private boolean showBothSearchActions() {
+        return getString(R.string.search_button_behavior_both_value).equals(
+                prefs.getString(getString(R.string.search_button_behavior_key), null));
+    }
+
     private boolean prefersGlobalSearch() {
         final String defaultValue =
                 getString(R.string.search_button_behavior_current_service_value);
         final String configuredValue = prefs.getString(
                 getString(R.string.search_button_behavior_key), defaultValue);
-        return getString(R.string.search_button_behavior_current_service_value)
-                .equals(configuredValue);
+        return defaultValue.equals(configuredValue) || showBothSearchActions();
     }
 
     static boolean shouldUseContextualSearch(final boolean preferGlobalSearch,

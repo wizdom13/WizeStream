@@ -25,6 +25,19 @@ public class MainFragmentSearchBehaviorTest {
     }
 
     @Test
+    public void optionalSecondActionUsesAvailableRoomAndRetainsCompactOverflow()
+            throws Exception {
+        assertTrue(MainFragment.localSearchPlacement(359)
+                == android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+        assertTrue(MainFragment.localSearchPlacement(360)
+                == android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        final String keys = Files.readString(
+                resourcesDirectory.resolve("values/settings_keys.xml"));
+        assertTrue(keys.contains("<item>@string/search_button_behavior_both_value</item>"));
+        assertTrue(keys.contains("<item>@string/search_button_behavior_both</item>"));
+    }
+
+    @Test
     public void contentSettingsExposeSearchButtonBehavior() throws Exception {
         final String settings = Files.readString(
                 resourcesDirectory.resolve("xml/content_settings.xml"));
