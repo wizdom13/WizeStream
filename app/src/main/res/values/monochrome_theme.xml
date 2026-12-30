@@ -8,6 +8,8 @@
     <color name="monochrome_text_secondary">#CCCCCC</color>
 
     <style name="Base.MonochromeTheme" parent="BlackTheme">
+        <item name="drawerHeaderBackground">?attr/colorSurface</item>
+        <item name="drawerHeaderForeground">?attr/colorOnSurface</item>
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="colorTertiary">#DDDDDD</item>

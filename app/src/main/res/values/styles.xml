@@ -16,6 +16,8 @@
 
     <!-- Base Theme -->
     <style name="Base.V21" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="drawerHeaderBackground">?attr/colorPrimary</item>
+        <item name="drawerHeaderForeground">?attr/colorOnPrimary</item>
         <item name="viewInflaterClass">org.schabi.newpipe.util.AppFontViewInflater</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay_wizestream_MaterialAlertDialog</item>
         <!-- Standalone AppCompat ActionMode uses this instead of Toolbar.popupTheme. -->
