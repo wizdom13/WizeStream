@@ -327,14 +327,15 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             return;
         }
 
+        final boolean tv = DeviceUtils.isTv(activity);
         final boolean largeScreenDevice = DeviceUtils.isTablet(activity)
-                || DeviceUtils.isTv(activity)
                 || DeviceUtils.isDesktopMode(activity);
-        final boolean compactLandscape = shouldUseCompactLandscapeHeader(
+        final boolean compactLandscape = tv || shouldUseCompactLandscapeHeader(
                 getResources().getConfiguration().orientation, largeScreenDevice);
         final boolean wasCompact = Boolean.TRUE.equals(lastCompactLandscapeHeader);
         if (lastCompactLandscapeHeader == null || wasCompact != compactLandscape) {
-            pendingLandscapeHeaderCollapse = compactLandscape;
+            // On TV keep the subscription actions reachable until the remote enters the list.
+            pendingLandscapeHeaderCollapse = compactLandscape && !tv;
             lastCompactLandscapeHeader = compactLandscape;
         }
 

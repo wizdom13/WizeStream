@@ -622,7 +622,7 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
                 }
             }
             builder.addEntry(new StreamDialogEntry(R.string.stream_select,
-                            (fragment, selected) -> streamSelection.start(selected)))
+                            (fragment, selected) -> startStreamSelection(selected)))
                     .create().show();
         } catch (final IllegalArgumentException e) {
             InfoItemDialog.Builder.reportErrorDuringInitialization(e, item);
@@ -666,6 +666,10 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     }
 
     private StreamSelectionController streamSelection;
+
+    protected void startStreamSelection(final StreamInfoItem selected) {
+        streamSelection.start(selected);
+    }
 
     protected boolean hasActiveStreamSelection() {
         return streamSelection != null && streamSelection.isActive();

@@ -40,6 +40,7 @@ import org.schabi.newpipe.player.playqueue.ChannelTabPlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.profiles.ProfileManager;
 import org.schabi.newpipe.util.ChannelTabHelper;
+import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.ContentBlockingHelper;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.PlayButtonHelper;
@@ -83,6 +84,8 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     protected String contextualSearchQuery = "";
 
     private FragmentChannelTabBinding binding;
+    @Nullable
+    private TvChannelFocus tvFocus;
     private PlaylistControlBinding playlistControlBinding;
     private final List<InfoItem> unfilteredItems = new ArrayList<>();
     private final Map<String, StreamStateEntity> streamStates = new HashMap<>();
@@ -148,7 +151,7 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
         if (!quickFilterOwner.equals(owner)
                 || !org.schabi.newpipe.local.history.IncognitoMode.isEnabled(requireContext())) {
             quickFiltersCollapsed = QuickFilterVisibilityPreferences.remoteCollapsed(
-                    requireContext(), owner, serviceId, true);
+                    requireContext(), owner, serviceId, true, DeviceUtils.isTv(requireContext()));
         }
         quickFilterOwner = owner;
         final boolean showStreamFilters = ChannelTabHelper.isStreamsTab(tabHandler);
@@ -300,7 +303,20 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     }
 
     @Override
+    protected void startStreamSelection(final StreamInfoItem selected) {
+        super.startStreamSelection(selected);
+        if (tvFocus != null && hasActiveStreamSelection()) {
+            tvFocus.restoreSelection(position ->
+                    infoListAdapter.getStreamAtPosition(position) == selected);
+        }
+    }
+
+    @Override
     public void onPause() {
+        if (tvFocus != null) {
+            tvFocus.detach();
+            tvFocus = null;
+        }
         if (binding != null) {
             binding.channelTabRefresh.setRefreshing(false);
         }
@@ -445,6 +461,13 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     public void onResume() {
         super.onResume();
         if (binding != null) {
+            if (getParentFragment() instanceof ChannelFragment channel
+                    && DeviceUtils.isTv(requireContext())) {
+                final View page = channel.requireView();
+                tvFocus = new TvChannelFocus(itemsList, binding.listControlsHeader,
+                        page.findViewById(R.id.app_bar_layout), page.findViewById(R.id.tab_layout));
+                tvFocus.attach();
+            }
             final View row = binding.listControls.streamFilterChips.watchFilterChipGroup;
             final int visibility = watchHistoryEnabled() ? View.VISIBLE : View.GONE;
             if (row.getVisibility() != visibility) {

@@ -33,20 +33,22 @@ object QuickFilterVisibilityPreferences {
     private fun remoteKey(profileId: String, serviceId: Int, channel: Boolean) = "$profileId:remote:$serviceId:${if (channel) "channel" else "playlist"}"
 
     @JvmStatic
-    fun remoteCollapsed(context: Context, profileId: String, serviceId: Int, channel: Boolean): Boolean = preferences(context).getBoolean(remoteKey(profileId, serviceId, channel), false)
+    @JvmOverloads
+    fun remoteCollapsed(context: Context, profileId: String, serviceId: Int, channel: Boolean, tv: Boolean = false): Boolean = preferences(context).getBoolean(remoteKey(profileId, serviceId, channel), channel && tv)
 
     @JvmStatic
     fun setRemoteCollapsed(context: Context, profileId: String, serviceId: Int, channel: Boolean, collapsed: Boolean) {
-        setCollapsed(context, profileId, remoteKey(profileId, serviceId, channel), collapsed)
+        setCollapsed(context, profileId, remoteKey(profileId, serviceId, channel), collapsed, keepExpanded = channel)
     }
 
-    private fun setCollapsed(context: Context, profileId: String, key: String, collapsed: Boolean) {
+    private fun setCollapsed(context: Context, profileId: String, key: String, collapsed: Boolean, keepExpanded: Boolean = false) {
         if (IncognitoMode.isEnabled(context) || ProfileManager.getActiveProfileId(context) != profileId) {
             return
         }
         val editor = preferences(context).edit()
-        if (collapsed) {
-            editor.putBoolean(key, true)
+        // On TV an absent channel preference means collapsed. Record an explicit expansion.
+        if (collapsed || keepExpanded) {
+            editor.putBoolean(key, collapsed)
         } else {
             editor.remove(key)
         }

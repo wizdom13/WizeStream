@@ -62,6 +62,15 @@ class QuickFilterVisibilityPreferencesTest {
     }
 
     @Test
+    fun tvChannelsStartCompactButRespectExplicitExpansion() {
+        val profile = ProfileManager.getActiveProfileId(context)
+        assertTrue(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, channel = true, tv = true))
+        assertFalse(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, channel = false, tv = true))
+        QuickFilterVisibilityPreferences.setRemoteCollapsed(context, profile, 0, true, false)
+        assertFalse(QuickFilterVisibilityPreferences.remoteCollapsed(context, profile, 0, channel = true, tv = true))
+    }
+
+    @Test
     fun remotePresentationIsScopedByProfileServiceAndSurfaceAndPrivateChangesAreTransient() {
         val profile = ProfileManager.getActiveProfileId(context)
         QuickFilterVisibilityPreferences.setRemoteCollapsed(context, profile, 0, false, true)
