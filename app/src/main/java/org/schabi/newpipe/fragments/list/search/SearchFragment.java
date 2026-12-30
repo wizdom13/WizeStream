@@ -240,6 +240,12 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private View searchFilter;
     private boolean filtersAvailable;
     private boolean compactSearch;
+    private final View.OnLayoutChangeListener toolbarResize =
+            (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (right - left != oldRight - oldLeft && searchBinding != null) {
+                    updateSearchFilterVisibility();
+                }
+            };
     private View searchMusicFilters;
     private ChipGroup searchMusicFilterChipGroup;
 
@@ -420,8 +426,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 serviceId == ServiceList.YouTube.getServiceId(), youtubeMusicMode,
                 !musicFilters.isEmpty());
         final boolean compact = SearchToolbarActions.useOverflow(
-                getResources().getConfiguration().screenWidthDp,
-                DeviceUtils.isTv(requireContext()));
+                searchToolbarContainer, DeviceUtils.isTv(requireContext()));
         final boolean available = hasFilters && !showMusicFilterChips;
         if (compactSearch != compact || filtersAvailable != available) {
             compactSearch = compact;
@@ -950,6 +955,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         if (DEBUG) {
             Log.d(TAG, "initSearchListeners() called");
         }
+        searchToolbarContainer.addOnLayoutChangeListener(toolbarResize);
         voiceSearch.bind(searchToolbarContainer);
         searchClear.setOnClickListener(v -> {
             if (DEBUG) {
@@ -1065,6 +1071,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         if (DEBUG) {
             Log.d(TAG, "unsetSearchListeners() called");
         }
+        searchToolbarContainer.removeOnLayoutChangeListener(toolbarResize);
         voiceSearch.unbind();
         searchClear.setOnClickListener(null);
         searchClear.setOnLongClickListener(null);

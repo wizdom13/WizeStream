@@ -24,8 +24,8 @@
             android:background="?attr/selectableItemBackgroundBorderless" />
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_close"
@@ -35,7 +35,7 @@
     <org.schabi.newpipe.views.SearchQueryEditText
         android:id="@+id/contextual_search_edit_text"
         android:layout_width="0dp"
-        android:layout_height="40dp"
+        android:layout_height="48dp"
         android:layout_weight="1"
         android:background="@drawable/search_toolbar_field_background"
         android:focusable="true"
@@ -44,7 +44,8 @@
         android:imeOptions="actionDone|flagNoFullscreen"
         android:inputType="textFilter|textNoSuggestions"
         android:maxLines="1"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
         android:textColor="?attr/colorOnSurface"
         android:textColorHint="?attr/colorOnSurfaceVariant"
         android:theme="@style/ToolbarSearchInputTheme" />

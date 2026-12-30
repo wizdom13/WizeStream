@@ -35,6 +35,37 @@ class SearchToolbarActionsTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h1024dp-port-mdpi")
+    fun narrowToolbarOnWideScreenUsesOverflowAndKeepsClearTarget() {
+        val host = Robolectric.buildActivity(AppCompatActivity::class.java)
+        val activity = host.get()
+        activity.setTheme(R.style.LightTheme)
+        host.setup()
+        try {
+            activity.setContentView(R.layout.toolbar_layout)
+            val toolbar = requireNotNull(activity.findViewById<Toolbar>(R.id.toolbar))
+            val field = toolbar.findViewById<View>(R.id.toolbar_search_container)
+            field.visibility = View.VISIBLE
+            toolbar.setNavigationIcon(R.drawable.ic_close)
+            fun resize(width: Int) {
+                toolbar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(56, View.MeasureSpec.EXACTLY))
+                toolbar.layout(0, 0, width, 56)
+            }
+            resize(320)
+            assertTrue(SearchToolbarActions.useOverflow(field, false))
+            assertFalse(SearchToolbarActions.useOverflow(field, true))
+            val input = field.findViewById<EditText>(R.id.toolbar_search_edit_text)
+            assertTrue(input.width - input.paddingStart - input.paddingEnd >= 180)
+            assertEquals(48, field.findViewById<View>(R.id.toolbar_search_clear).width)
+            assertEquals(20, field.findViewById<View>(R.id.toolbar_search_clear_icon).width)
+            resize(800)
+            assertFalse(SearchToolbarActions.useOverflow(field, false))
+        } finally {
+            host.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun compactMenuKeepsActionsAccessibleAndRestoresMuteAfterSearch() {
         val host = Robolectric.buildActivity(AppCompatActivity::class.java)
         val activity = host.get()
