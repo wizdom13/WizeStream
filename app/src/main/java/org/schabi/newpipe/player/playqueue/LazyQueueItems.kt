@@ -184,6 +184,8 @@ class LazyQueueItems private constructor(private val slots: ArrayList<Slot>) : A
         private fun writeReplace(): Any = if (compactCacheCopy.get() == true) this else Collections.unmodifiableList(items.persistentItems())
     }
 
+    internal fun sameSlot(index: Int, other: LazyQueueItems, otherIndex: Int): Boolean = slots[index] === other.slots[otherIndex]
+
     fun copyForQueue(): LazyQueueItems = LazyQueueItems(ArrayList(slots))
 
     private fun appendSlots(other: LazyQueueItems) {

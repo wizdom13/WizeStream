@@ -16,11 +16,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.local.radio.RadioStationArtwork;
-import org.schabi.newpipe.player.playqueue.PlayQueueEvent.AppendEvent;
-import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ErrorEvent;
-import org.schabi.newpipe.player.playqueue.PlayQueueEvent.MoveEvent;
-import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
-import org.schabi.newpipe.player.playqueue.PlayQueueEvent.SelectEvent;
 import org.schabi.newpipe.util.FallbackViewHolder;
 
 import java.util.List;
@@ -36,6 +31,7 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     private final PlayQueueItemBuilder playQueueItemBuilder;
     private final PlayQueue playQueue;
+    private QueueRows rows;
     private boolean showFooter = false;
     private View footer = null;
 
@@ -48,6 +44,7 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
         this.playQueueItemBuilder = new PlayQueueItemBuilder(context);
         this.playQueue = playQueue;
+        rows = QueueRows.capture(playQueue);
 
         playQueue.getBroadcastReceiver().toObservable().subscribe(getReactor());
     }
@@ -81,40 +78,12 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
     }
 
     private void onPlayQueueChanged(final PlayQueueEvent message) {
-        switch (message.type()) {
-            case RECOVERY:
-                // Do nothing.
-                break;
-            case SELECT:
-                final SelectEvent selectEvent = (SelectEvent) message;
-                notifyItemChanged(selectEvent.getOldIndex());
-                notifyItemChanged(selectEvent.getNewIndex());
-                break;
-            case APPEND:
-                final AppendEvent appendEvent = (AppendEvent) message;
-                notifyItemRangeInserted(playQueue.size() - appendEvent.getAmount(),
-                        appendEvent.getAmount());
-                break;
-            case ERROR:
-                final ErrorEvent errorEvent = (ErrorEvent) message;
-                notifyItemChanged(errorEvent.getErrorIndex());
-                notifyItemChanged(errorEvent.getQueueIndex());
-                break;
-            case REMOVE:
-                final RemoveEvent removeEvent = (RemoveEvent) message;
-                notifyItemRemoved(removeEvent.getRemoveIndex());
-                notifyItemChanged(removeEvent.getQueueIndex());
-                break;
-            case MOVE:
-                final MoveEvent moveEvent = (MoveEvent) message;
-                notifyItemMoved(moveEvent.getFromIndex(), moveEvent.getToIndex());
-                break;
-            case INIT:
-            case REORDER:
-            default:
-                notifyDataSetChanged();
-                break;
+        if (message.type() == PlayQueueEvent.Type.RECOVERY) {
+            return;
         }
+        final QueueRows old = rows;
+        rows = QueueRows.capture(playQueue);
+        rows.dispatchFrom(old, this);
     }
 
     public void dispose() {
@@ -133,22 +102,35 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
     }
 
     public void setFooter(final View footer) {
+        final boolean visible = showFooter && this.footer != null;
         this.footer = footer;
-        notifyItemChanged(playQueue.size());
+        updateFooter(visible);
     }
 
     public void showFooter(final boolean show) {
+        final boolean visible = showFooter && footer != null;
         showFooter = show;
-        notifyItemChanged(playQueue.size());
+        updateFooter(visible);
+    }
+
+    private void updateFooter(final boolean wasVisible) {
+        final boolean visible = showFooter && footer != null;
+        if (visible && wasVisible) {
+            notifyItemChanged(getItems().size());
+        } else if (visible) {
+            notifyItemInserted(getItems().size());
+        } else if (wasVisible) {
+            notifyItemRemoved(getItems().size());
+        }
     }
 
     public List<PlayQueueItem> getItems() {
-        return playQueue.getStreams();
+        return rows.getItems();
     }
 
     @Override
     public int getItemCount() {
-        int count = playQueue.getStreams().size();
+        int count = getItems().size();
         if (footer != null && showFooter) {
             count++;
         }
@@ -157,7 +139,7 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     @Override
     public int getItemViewType(final int position) {
-        if (footer != null && position == playQueue.getStreams().size() && showFooter) {
+        if (footer != null && position == getItems().size() && showFooter) {
             return FOOTER_VIEW_TYPE_ID;
         }
 
@@ -189,12 +171,12 @@ public class PlayQueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             // Build the list item
             playQueueItemBuilder
                     .buildStreamInfoItem(itemHolder, LazyQueueItems.bindRow(
-                            playQueue.getStreams(), position));
+                            getItems(), position));
 
             // Check if the current item should be selected/highlighted
-            final boolean isSelected = playQueue.getIndex() == position;
+            final boolean isSelected = rows.getSelected() == position;
             itemHolder.itemView.setSelected(isSelected);
-        } else if (holder instanceof HFHolder && position == playQueue.getStreams().size()
+        } else if (holder instanceof HFHolder && position == getItems().size()
                 && footer != null && showFooter) {
             ((HFHolder) holder).view = footer;
         }
