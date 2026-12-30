@@ -215,6 +215,7 @@ public class NewPipeTextView extends AppCompatTextView {
             actionView.superSetOnLongClickListener(popupLongClickListener);
             actionView.superSetOnTouchListener(popupTouchListener);
         }
+        MediaActionRow.sizeIcon(actionView);
     }
 
     private void superSetOnClickListener(@Nullable final OnClickListener listener) {
