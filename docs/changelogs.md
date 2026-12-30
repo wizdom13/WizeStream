@@ -4,6 +4,26 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.72.0 (`1072000`)
+
+### Home, search and discovery
+- Home can open with a saved group icon from an older release, even if the icon is no longer available.
+- Choose **Show both search actions** to search the current Home tab or the selected service. Narrow toolbars leave more room for the query.
+- Moving the cursor away from a word being composed keeps subsequent typing at the new position. Pasted queries use plain text.
+- Browsing a channel no longer fills For You with its entire catalog. Trained feeds also limit repeated suggestions from unfamiliar channels.
+- YouTube channel cards can recover missing premiere times when the service supplies a schedule.
+- Filter loaded SoundCloud tracks by genre and tag. View possible comment replies grouped from the available track and comment details.
+
+### Playback and navigation
+- The play queue keeps row order and selection together during automatic additions and rapid edits.
+- Video and playlist actions use smaller icons while keeping their touch targets. Extra video actions scroll when space is tight.
+- Quick filters in What’s New and History share a row when space allows. History keeps sorting and date navigation near the filters.
+- The Monochrome navigation drawer header uses a black background with white text and icons.
+
+### Android TV
+- Channel headers make room for the stream list as focus moves down. Selected streams stay visible during multi-select.
+- Move past the last column of a stream row to reach the mini-player Close button. Press Up to return to the row.
+
 ## WizeStream 1.71.0 (`1071000`)
 
 ### Playback and video details

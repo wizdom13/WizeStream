@@ -122,14 +122,14 @@ This README describes the current `pipe` branch; recently merged features may ar
 release. See the [release history](docs/changelogs.md) and [published releases](https://github.com/wizdom13/WizeStream/releases)
 for version-specific availability.
 
-The latest published release is **WizeStream 1.70.0 (27 December 2026)**, with Android
-version code `1070000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.70.0)
-· [Release notes](docs/changelogs.md#wizestream-1700-1070000)
+The latest published release is **WizeStream 1.71.0 (29 December 2026)**, with Android
+version code `1071000`. [Published APKs](https://github.com/wizdom13/WizeStream/releases/tag/v1.71.0)
+· [Release notes](docs/changelogs.md#wizestream-1710-1071000)
 
-**WizeStream 1.71.0 (`1071000`)** is in preparation. Pin frequently used settings,
-play audio alongside other apps and find comments by the video creator. The update
-also improves channel browsing, subscription grids and upcoming stream dates.
-[1.71.0 changelog](docs/changelogs.md#wizestream-1710-1071000)
+**WizeStream 1.72.0 (`1072000`)** is in preparation. Search your current Home tab
+or the selected service, browse SoundCloud by tag and reach the mini-player
+with a TV remote. The update also improves Home startup and play queue stability.
+[1.72.0 changelog](docs/changelogs.md#wizestream-1720-1072000)
 
 The comparison below uses the reviewed 1.59.0 snapshot.
 

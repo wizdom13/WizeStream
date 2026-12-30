@@ -35,8 +35,8 @@
   "releaseDate": "2026-12-02",
   "releaseCommit": "d97287cd142496a81ee97f09ef53830844696869",
   "comparisonReviewed": "2026-11-30",
-  "latestPublishedRelease": "1.70.0",
-  "latestPublishedReleaseDate": "2026-12-27",
-  "latestPublishedReleaseCommit": "563bcef9ae1eb8fa7a1238d0c263a18d53da2e74",
+  "latestPublishedRelease": "1.71.0",
+  "latestPublishedReleaseDate": "2026-12-29",
+  "latestPublishedReleaseCommit": "eb4f2020ea3a42ad720ae22fb5fd39327330f7b6",
   "baseUrl": "https://wizestream.org/"
 }
