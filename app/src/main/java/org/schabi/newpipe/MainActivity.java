@@ -219,12 +219,16 @@ public class MainActivity extends AppCompatActivity {
     // Activity's LifeCycle
     //////////////////////////////////////////////////////////////////////////*/
 
+    @Nullable
+    private org.schabi.newpipe.player.ui.TvMiniPlayerNavigation miniPlayerNavigation;
     private final TvRemoteKeyDispatcher remoteKeys = new TvRemoteKeyDispatcher(this);
 
     @Override
     public boolean dispatchKeyEvent(final KeyEvent event) {
         return (!profileRestartPending && !profileRecreationRequested
-                && remoteKeys.dispatch(event)) || super.dispatchKeyEvent(event);
+                && (remoteKeys.dispatch(event)
+                    || (miniPlayerNavigation != null && miniPlayerNavigation.dispatch(event))))
+                || super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -353,6 +357,8 @@ public class MainActivity extends AppCompatActivity {
         }
         if (DeviceUtils.isTv(this)) {
             FocusOverlayView.setupFocusObserver(this);
+            miniPlayerNavigation = new org.schabi.newpipe.player.ui.TvMiniPlayerNavigation(
+                    mainBinding.fragmentHolder, mainBinding.fragmentPlayerHolder);
         }
         if (PermissionHelper.checkPostNotificationsPermission(this,
                 PermissionHelper.POST_NOTIFICATIONS_REQUEST_CODE)) {
