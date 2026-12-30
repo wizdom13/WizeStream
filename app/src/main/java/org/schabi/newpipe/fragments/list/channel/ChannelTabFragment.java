@@ -364,6 +364,13 @@ public class ChannelTabFragment extends BaseListInfoFragment<InfoItem, ChannelTa
     }
 
     @Override
+    protected List<InfoItem> getDisplayItems(final List<InfoItem> items) {
+        // Browsing a channel (including continuation pages) must not flood the shared
+        // recommendation buffer. Watches, likes and related videos have separate paths.
+        return items;
+    }
+
+    @Override
     public void handleResult(@NonNull final ChannelTabInfo result) {
         if (binding != null) {
             binding.channelTabRefresh.setRefreshing(false);

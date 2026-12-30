@@ -360,10 +360,25 @@ object LocalRecommendations {
         val tags = if (serviceId == 0) tagTaste(context, profileId, model, candidates) else YoutubeTagTaste.Matches()
         if (profile(context) != profileId || !enabled(context)) return FeedSnapshot(emptyList(), emptyList())
         return FeedSnapshot(
-            rankFromModel(context, model, candidates, tags = tags),
+            diversifyFeed(model, rankFromModel(context, model, candidates, tags = tags)),
             summarize(model, tags.interests).interests,
             tags.byUrl
         )
+    }
+
+    // Limit unfamiliar channels only in a trained For You feed. This also handles
+    // existing profiles whose candidate pool already contains a whole channel.
+    private fun diversifyFeed(model: Model, ranked: List<StreamInfoItem>): List<StreamInfoItem> {
+        val familiar = model.channels.keys + model.likeChannels.keys
+        if (familiar.isEmpty() && model.weights.isEmpty() && model.likeWeights.isEmpty()) return ranked
+        val counts = mutableMapOf<String, Int>()
+        return ranked.filter { item ->
+            val key = channelId(item.serviceId, item.uploaderUrl, item.uploaderName)
+            if (key == null || key in familiar) return@filter true
+            val count = counts.getOrDefault(key, 0)
+            counts[key] = count + 1
+            count < 3
+        }
     }
 
     @JvmStatic

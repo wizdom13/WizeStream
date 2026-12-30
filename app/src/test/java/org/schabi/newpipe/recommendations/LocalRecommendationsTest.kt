@@ -347,6 +347,30 @@ class LocalRecommendationsTest {
     }
 
     @Test
+    fun trainedFeedLimitsUnfamiliarCatalogsWithoutChangingSearchOrAutoplay() {
+        enable()
+        val unknown = List(80) { item("clip$it").apply { uploaderUrl = "https://example.org/channel/unknown" } }
+        val familiar = List(5) { item("lesson$it").apply { uploaderUrl = "https://example.org/channel/teacher" } }
+        val all = unknown + familiar
+        LocalRecommendations.observe(context, all)
+        assertEquals(all.size, LocalRecommendations.feed(context, 0).size)
+        LocalRecommendations.watched(context, info("watched lesson", "Teacher"), 45)
+        val result = LocalRecommendations.feed(context, 0)
+        assertEquals(familiar.map { it.url }, result.take(5).map { it.url })
+        assertEquals(3, result.count { it.uploaderUrl == "https://example.org/channel/unknown" })
+        assertEquals(all.size, LocalRecommendations.rank(context, all).size)
+    }
+
+    @Test
+    fun channelPagesBypassPassiveObservation() {
+        val fragment = org.schabi.newpipe.fragments.list.channel.ChannelTabFragment()
+        val display = fragment.javaClass.getDeclaredMethod("getDisplayItems", List::class.java).apply { isAccessible = true }
+        val page = List(200) { item("channel$it") }
+        // No attached context is needed since passive observations are skipped entirely.
+        assertTrue(display.invoke(fragment, page) === page)
+    }
+
+    @Test
     fun storageIsBoundedAndCorruptModelRecovers() {
         enable()
         repeat(4) { batch -> LocalRecommendations.observe(context, (0 until 100).map { item("video${batch * 100 + it}") }) }
