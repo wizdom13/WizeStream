@@ -375,7 +375,7 @@ class FeedFilterControlsLayoutTest {
         assertFilterHeaderFits(fixture)
         val filters = binding.listControls.streamFilterChips
         val rows = listOf(filters.streamFilterScroll, filters.streamFilterDownloadedControls)
-        assertEquals("Shared filters must use two rows", 2, filters.root.childCount)
+        assertEquals("Both filter groups must remain available", 2, filters.root.childCount)
         rows.forEach { row ->
             assertEquals(View.VISIBLE, row.visibility)
             assertTrue("Each filter row must have a visible height", row.height > 0)
@@ -383,13 +383,21 @@ class FeedFilterControlsLayoutTest {
             assertContained(binding.feedHeader, row)
         }
         val rectangles = rows.map { bounds(binding.feedControlsRow, it) }
-        rectangles.zipWithNext().forEach { (above, below) ->
-            assertTrue("Content and watch/download filters must occupy separate rows", above.bottom <= below.top)
+        val (contentBounds, watchBounds) = rectangles
+        val scale = filters.root.resources.configuration.fontScale.coerceAtLeast(1f)
+        if (filters.root.width >= (dp(filters.root.context, 352) * scale).roundToInt()) {
+            assertEquals(contentBounds.top, watchBounds.top)
+            assertTrue(
+                "Adjacent filter groups must not overlap",
+                if (filters.root.layoutDirection == View.LAYOUT_DIRECTION_RTL) watchBounds.right < contentBounds.left else contentBounds.right < watchBounds.left
+            )
+        } else {
+            assertTrue("Narrow or large-text groups need separate rows", contentBounds.bottom <= watchBounds.top)
         }
         assertEquals("Downloaded must be a sibling of the watch group", filters.watchFilterChipGroup.parent, filters.filterDownloaded.parent)
         val watch = bounds(filters.watchFilterScroll, filters.watchFilterChipGroup)
         val downloaded = bounds(filters.watchFilterScroll, filters.filterDownloaded)
-        assertTrue("Watch status and Downloaded must share the second row", watch.top < downloaded.bottom && downloaded.top < watch.bottom)
+        assertTrue("Watch status and Downloaded must share a row", watch.top < downloaded.bottom && downloaded.top < watch.bottom)
         assertTrue(
             "Downloaded must follow the watch choices in the layout direction",
             if (filters.root.layoutDirection == View.LAYOUT_DIRECTION_RTL) downloaded.right <= watch.left else watch.right <= downloaded.left
@@ -477,6 +485,7 @@ class FeedFilterControlsLayoutTest {
         Case("phone", 360),
         Case("phone-large", 360, fontScale = 2f),
         Case("wide", 960, heightDp = 640, fontScale = 1.3f),
+        Case("rtl-phone", 360, language = "ar"),
         Case("rtl-large", 360, fontScale = 1.5f, language = "ar")
     )
 

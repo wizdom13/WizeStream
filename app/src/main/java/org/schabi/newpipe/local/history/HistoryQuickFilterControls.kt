@@ -17,6 +17,7 @@ internal object HistoryQuickFilterControls {
 
     @JvmStatic
     fun bind(binding: FragmentPlaylistBinding, enabled: Boolean, collapsed: Boolean, changed: EnabledListener, toggle: Runnable) {
+        ListControlsHeader.placeHistoryActions(binding.listControls)
         header(binding).bind(enabled, collapsed, true, { changed.changed(it) }, toggle)
     }
 

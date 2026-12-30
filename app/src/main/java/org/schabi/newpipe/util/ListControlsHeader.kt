@@ -77,10 +77,21 @@ class ListControlsHeader @JvmOverloads constructor(
             org.schabi.newpipe.themes.LiquidMotion.bindPress(binding.sortButton)
         }
 
-        /** Keep the feed sort action at the start of the filter row. */
+        /** Share a single header row on Feed and History. */
         @JvmStatic
         fun placeFeedSortBesideFilters(binding: ListControlsHeaderBinding) {
             if (binding.sortButton.parent === binding.historyQuickFiltersPanel) return
+            binding.streamFilterChips.root.compact = true
+            val iconSize = (20f * binding.root.resources.displayMetrics.density).roundToInt()
+            binding.sortButtonIcon.layoutParams.apply {
+                width = iconSize
+                height = iconSize
+            }
+            binding.historyQuickFiltersExpand.apply {
+                val padding = (14f * resources.displayMetrics.density).roundToInt()
+                setPadding(padding, padding, padding, padding)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            }
             binding.listControlsActions.removeView(binding.sortButton)
             binding.historyQuickFiltersPanel.addView(
                 binding.sortButton,
@@ -97,6 +108,22 @@ class ListControlsHeader @JvmOverloads constructor(
                 ellipsize = TextUtils.TruncateAt.END
                 switchPadding = (8f * resources.displayMetrics.density).roundToInt()
             }
+            updateActions(binding)
+        }
+
+        fun placeHistoryActions(binding: ListControlsHeaderBinding) {
+            placeFeedSortBesideFilters(binding)
+            val date = binding.historyDateJumpButton
+            if (date.parent === binding.historyQuickFiltersPanel) return
+            binding.listControlsActions.removeView(date)
+            val target = (48f * date.resources.displayMetrics.density).roundToInt()
+            date.contentDescription = date.text
+            TooltipCompat.setTooltipText(date, date.text)
+            date.text = null
+            date.iconPadding = 0
+            date.setPadding(0, 0, 0, 0)
+            date.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+            binding.historyQuickFiltersPanel.addView(date, 1, LinearLayout.LayoutParams(target, target))
             updateActions(binding)
         }
 
@@ -121,7 +148,11 @@ class ListControlsHeader @JvmOverloads constructor(
 
         private fun updateActions(binding: ListControlsHeaderBinding) {
             val sort = binding.sortButton.parent === binding.listControlsActions && binding.sortButton.isVisible
-            val date = binding.historyDateJumpButton.isVisible
+            val date = binding.historyDateJumpButton.parent === binding.listControlsActions && binding.historyDateJumpButton.isVisible
+            if (binding.sortButton.parent === binding.historyQuickFiltersPanel) {
+                binding.historyQuickFiltersPanel.isVisible = binding.historyQuickFiltersEnabled.isVisible ||
+                    binding.sortButton.isVisible || binding.historyDateJumpButton.isVisible
+            }
             binding.listControlsActions.isVisible = sort || date
             binding.listControlsActionSpacer.isVisible = sort && !date
         }
