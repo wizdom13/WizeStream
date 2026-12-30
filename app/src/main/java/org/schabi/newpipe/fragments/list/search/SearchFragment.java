@@ -208,6 +208,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     @State
     long maximumDuration = 0;
 
+    private SoundcloudTagFilter trackTags;
     private final List<InfoItem> collectedSearchItems = new ArrayList<>();
     private SearchPageBudget deepSearchBudget;
     private boolean deepSearchRunning;
@@ -343,6 +344,15 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             searchFilterMemory = new SearchFilterMemorySession(requireContext(), this);
         }
         searchFilterMemory.restore(this, service, savedInstanceState != null);
+        if (serviceId == ServiceList.SoundCloud.getServiceId()
+                && savedSearchFeedId == SavedSearchFeedManager.NO_SAVED_SEARCH_FEED) {
+            if (trackTags == null) {
+                trackTags = new SoundcloudTagFilter(requireContext(),
+                        searchFilterProfileId, searchScreenPrivacy);
+            }
+            trackTags.search(searchString);
+            trackTags.bind(searchBinding.soundcloudTags, this::applyLocalFilters);
+        }
         PodcastSearchPresentation.configure(this, searchBinding);
         updateSearchFilterVisibility();
         LoadedSearchFilters.bind(searchBinding, loadedTypes, selection -> {
@@ -1311,6 +1321,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             savedSearchFeedId = SavedSearchFeedManager.NO_SAVED_SEARCH_FEED;
             activity.invalidateOptionsMenu();
         }
+        if (trackTags != null) {
+            trackTags.search(theSearchString);
+            trackTags.bind(searchBinding.soundcloudTags, this::applyLocalFilters);
+        }
         lastSearchedString = this.searchString;
         this.searchString = theSearchString;
         activity.invalidateOptionsMenu();
@@ -1474,7 +1488,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private void renderSearchItems() {
         final List<InfoItem> ordered = SearchResultOrdering.arrange(collectedSearchItems,
                 durationOrder, minimumDuration, maximumDuration);
-        final List<InfoItem> filtered = LoadedSearchFilters.filter(ordered, loadedTypes);
+        final List<InfoItem> loaded = LoadedSearchFilters.filter(ordered, loadedTypes);
+        final List<InfoItem> filtered = trackTags == null ? loaded : trackTags.filter(loaded);
         final List<InfoItem> displayed = downloadedOnly
                 ? filtered.stream()
                         .filter(item -> item instanceof StreamInfoItem
@@ -1489,6 +1504,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private void applyLocalFilters() {
         if (searchBinding == null || infoListAdapter == null) {
             return;
+        }
+        if (trackTags != null) {
+            trackTags.bind(searchBinding.soundcloudTags, this::applyLocalFilters);
         }
         renderSearchItems();
         if (infoListAdapter.getItemsList().isEmpty()) {
@@ -1506,6 +1524,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         final Context context = searchBinding.getRoot().getContext();
         searchBinding.deepSearchControls.setVisibility(
                 hasDurationOptions() || deepSearchRunning || !loadedTypes.isEmpty()
+                        || trackTags != null && trackTags.getActive()
                         ? View.VISIBLE : View.GONE);
         searchBinding.deepSearchButton.setText(deepSearchRunning
                 ? R.string.cancel : R.string.search_fetch_more);
@@ -1674,10 +1693,12 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         if (service == null || !SearchFilterDialog.hasFilters(service)) {
             return;
         }
-        SearchFilterDialog.showExtended(requireContext(), service, contentFilter, sortFilter,
+        SearchFilterDialog.showWithTags(requireContext(), service, contentFilter, sortFilter,
                 serviceId == ServiceList.YouTube.getServiceId()
                         && ServiceHelper.isYoutubeMusicMode(requireContext()),
                 searchAfter, searchBefore, durationOrder, minimumDuration, maximumDuration,
+                trackTags == null ? null
+                        : trackTags.picker(collectedSearchItems, this::applyLocalFilters),
                 (selectedContent, selectedSort, after, before, order, minimum, maximum) -> {
                     final boolean durationChanged = durationOrder != order
                             || minimumDuration != minimum || maximumDuration != maximum;
@@ -1895,7 +1916,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         cacheSavedSearchResults(result.getItems(), false);
         showListFooter(false);
         final List<InfoItem> added = collectSearchItems(result.getItems());
-        if (hasDurationOptions() || downloadedOnly || !loadedTypes.isEmpty()) {
+        if (hasDurationOptions() || downloadedOnly || !loadedTypes.isEmpty()
+                || trackTags != null && trackTags.getActive()) {
             renderSearchItems();
         } else {
             infoListAdapter.addInfoItemList(added);

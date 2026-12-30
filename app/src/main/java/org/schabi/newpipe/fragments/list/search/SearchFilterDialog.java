@@ -76,6 +76,7 @@ final class SearchFilterDialog {
     }
 
     private final DurationListener advancedListener;
+    private SoundcloudTagFilter.Picker tagPicker;
     private int durationOrder;
     private long minimumDuration;
     private long maximumDuration;
@@ -150,8 +151,23 @@ final class SearchFilterDialog {
                              final boolean musicOnly, final String after, final String before,
                              final int order, final long minimum, final long maximum,
                              @NonNull final DurationListener listener) {
-        new SearchFilterDialog(context, service, currentContentFilters, currentSortFilters,
-                musicOnly, after, before, order, minimum, maximum, listener).show();
+        showWithTags(context, service, currentContentFilters, currentSortFilters,
+                musicOnly, after, before, order, minimum, maximum, null, listener);
+    }
+
+    static void showWithTags(@NonNull final Context context,
+                             @NonNull final StreamingService service,
+                             @NonNull final String[] currentContentFilters,
+                             @NonNull final int[] currentSortFilters,
+                             final boolean musicOnly, final String after, final String before,
+                             final int order, final long minimum, final long maximum,
+                             @Nullable final SoundcloudTagFilter.Picker picker,
+                             @NonNull final DurationListener listener) {
+        final SearchFilterDialog dialog = new SearchFilterDialog(context, service,
+                currentContentFilters, currentSortFilters, musicOnly, after, before,
+                order, minimum, maximum, listener);
+        dialog.tagPicker = picker;
+        dialog.show();
     }
 
     static boolean hasFilters(@Nullable final StreamingService service) {
@@ -177,6 +193,9 @@ final class SearchFilterDialog {
             buildDates();
         }
         rebuildSortFilters(false);
+        if (tagPicker != null) {
+            tagPicker.attach(content);
+        }
         buildDuration();
 
         final ScrollView scrollView = new ScrollView(context);
@@ -194,6 +213,9 @@ final class SearchFilterDialog {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(view -> {
                 if (!validateOptions()) {
                     return;
+                }
+                if (tagPicker != null) {
+                    tagPicker.commit();
                 }
                 advancedListener.onSearchFiltersApplied(selectedContentFilter == null
                                 ? "" : selectedContentFilter.getName(),
@@ -540,6 +562,9 @@ final class SearchFilterDialog {
     }
 
     private void reset() {
+        if (tagPicker != null) {
+            tagPicker.reset();
+        }
         selectedContentFilter = contentFilters.isEmpty() ? null : contentFilters.get(0);
         selectedSortFilters.clear();
         if (contentFilterGroup != null && contentFilterGroup.getChildCount() > 0) {

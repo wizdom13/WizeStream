@@ -16,6 +16,7 @@ import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler;
 import org.schabi.newpipe.extractor.MultiInfoItemsCollector;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
+import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.utils.Parser;
 
 import javax.annotation.Nonnull;
@@ -116,7 +117,12 @@ public class SoundcloudSearchExtractor extends SearchExtractor {
                     collector.commit(new SoundcloudChannelInfoItemExtractor(searchResult));
                     break;
                 case "track":
+                    final int index = collector.getItems().size();
                     collector.commit(new SoundcloudStreamInfoItemExtractor(searchResult));
+                    if (collector.getItems().size() > index
+                            && collector.getItems().get(index) instanceof StreamInfoItem track) {
+                        track.setSearchTags(SoundcloudSearchTags.read(searchResult));
+                    }
                     break;
                 case "playlist":
                     collector.commit(new SoundcloudPlaylistInfoItemExtractor(searchResult));

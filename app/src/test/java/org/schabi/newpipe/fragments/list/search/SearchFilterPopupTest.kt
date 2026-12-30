@@ -126,6 +126,29 @@ class SearchFilterPopupTest {
         assertEquals(Triple(1, 54_000L, 180_000L), applied)
     }
 
+    @Test
+    fun soundcloudTagsApplyOnlyAfterConfirmationAndResetWithFilters() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.LightTheme)
+        val tags = SoundcloudTagFilter(context, "profile", SearchScreenPrivacy(context))
+        val track = org.schabi.newpipe.extractor.stream.StreamInfoItem(1, "a", "Song", org.schabi.newpipe.extractor.stream.StreamType.AUDIO_STREAM)
+        track.searchTags = listOf("Deep House")
+        fun open(): AlertDialog {
+            val picker = tags.picker(listOf(track)) {}
+            SearchFilterDialog.showWithTags(context, ServiceList.SoundCloud, arrayOf("tracks"), intArrayOf(), false, "", "", 0, 0, 0, picker) { _, _, _, _, _, _, _ -> }
+            shadowOf(Looper.getMainLooper()).idle()
+            return ShadowDialog.getLatestDialog() as AlertDialog
+        }
+        val dialog = open()
+        descendants(dialog.window!!.decorView).filterIsInstance<Chip>().single { it.text == "Deep House" }.performClick()
+        assertFalse(tags.active)
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        assertTrue(tags.active)
+        val reset = open()
+        reset.getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
+        reset.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        assertFalse(tags.active)
+    }
+
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup) {
         (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) }
     } else {

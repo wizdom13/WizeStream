@@ -29,6 +29,17 @@ import javax.annotation.Nullable;
  * Info object for previews of unopened videos, eg search results, related videos
  */
 public class StreamInfoItem extends InfoItem {
+    @Nullable
+    private java.util.List<String> searchTags;
+
+    public java.util.List<String> getSearchTags() {
+        return searchTags == null ? java.util.Collections.emptyList() : searchTags;
+    }
+
+    public void setSearchTags(final java.util.List<String> tags) {
+        searchTags = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+    }
+
     private static final long serialVersionUID = 3952272970319787469L;
 
     private String albumUrl;

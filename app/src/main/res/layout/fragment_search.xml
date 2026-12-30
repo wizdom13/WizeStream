@@ -69,6 +69,13 @@
                 android:id="@+id/search_loaded_filters"
                 layout="@layout/list_stream_filter_chips" />
 
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/soundcloud_tags"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:visibility="gone" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/search_downloaded_only"
                 style="@style/Widget.Material3.Chip.Filter"
