@@ -38,8 +38,15 @@ object YoutubeScheduledTime {
         epoch(video.getObject("upcomingEventData")["startTime"])?.let {
             return Scheduled(DateWrapper(it), it.toString())
         }
-        for (text in YoutubeUpcomingMetadata.schedulingTexts(video)) {
+        val metadata = YoutubeUpcomingMetadata.schedulingTexts(video)
+        for (text in metadata) {
             parse(text, localization)?.let { return Scheduled(DateWrapper(it), text.trim()) }
+        }
+        // Some compact premiere cards split the calendar date and clock across parts.
+        for ((date, clock) in metadata.zipWithNext()) {
+            if (!YoutubeUpcomingMetadata.isScheduleLabel(date) || ':' !in clock) continue
+            val combined = "$date, $clock"
+            parse(combined, localization)?.let { return Scheduled(DateWrapper(it), combined) }
         }
         return null
     }

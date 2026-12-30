@@ -36,6 +36,7 @@ import static org.schabi.newpipe.extractor.utils.Utils.isNullOrEmpty;
 
 public class YoutubeChannelTabExtractor extends ChannelTabExtractor {
     private JsonObject jsonResponse;
+    private final YoutubePremiereTimes premieres = new YoutubePremiereTimes();
     private JsonObject tabData;
     @Nullable
     private String continuationTargetId;
@@ -156,6 +157,7 @@ public class YoutubeChannelTabExtractor extends ChannelTabExtractor {
         if (ServiceList.YouTube.getFilterTypes().contains("channels")) {
             collector.applyBlocking(ServiceList.YouTube.getFilterConfig());
         }
+        premieres.fill(getTab(), collector.getItems(), getExtractorContentCountry());
         return YoutubeChannelInitialPage.resolve(new InfoItemsPage<>(collector, nextPage), this);
     }
 
@@ -251,6 +253,7 @@ public class YoutubeChannelTabExtractor extends ChannelTabExtractor {
         if (ServiceList.YouTube.getFilterTypes().contains("channels")) {
             collector.applyBlocking(ServiceList.YouTube.getFilterConfig());
         }
+        premieres.fill(getTab(), collector.getItems(), getExtractorContentCountry());
         return new InfoItemsPage<>(collector,
                 getNextPageFrom(continuation, channelIds));
     }
