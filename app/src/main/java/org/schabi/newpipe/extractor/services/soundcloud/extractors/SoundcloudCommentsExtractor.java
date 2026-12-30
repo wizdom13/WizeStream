@@ -1,6 +1,5 @@
 package org.schabi.newpipe.extractor.services.soundcloud.extractors;
 
-import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
@@ -10,7 +9,6 @@ import org.schabi.newpipe.extractor.Page;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.comments.CommentsExtractor;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
-import org.schabi.newpipe.extractor.comments.CommentsInfoItemsCollector;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
@@ -34,24 +32,27 @@ public class SoundcloudCommentsExtractor extends CommentsExtractor {
     @Override
     public InfoItemsPage<CommentsInfoItem> getInitialPage() throws ExtractionException,
             IOException {
-        return getPage(getUrl());
+        return fetch(new Page(getUrl()));
     }
 
     @Override
     public InfoItemsPage<CommentsInfoItem> getPage(final Page page) throws ExtractionException,
             IOException {
+        if (page instanceof SoundcloudThreads.Replies replies) {
+            return replies.read();
+        }
         if (page == null || isNullOrEmpty(page.getUrl())) {
             return InfoItemsPage.emptyPage();
         }
-        return getPage(page.getUrl());
+        return fetch(page);
     }
 
     @Nonnull
-    private InfoItemsPage<CommentsInfoItem> getPage(@Nonnull final String url)
+    private InfoItemsPage<CommentsInfoItem> fetch(@Nonnull final Page page)
             throws ParsingException, IOException, ReCaptchaException {
 
         final Downloader downloader = NewPipe.getDownloader();
-        final Response response = downloader.get(url);
+        final Response response = downloader.get(page.getUrl());
 
         final JsonObject json;
         try {
@@ -60,24 +61,9 @@ public class SoundcloudCommentsExtractor extends CommentsExtractor {
             throw new ParsingException("Could not parse json", e);
         }
 
-        final CommentsInfoItemsCollector collector = new CommentsInfoItemsCollector(
-                getServiceId());
-
-        collectStreamsFrom(collector, json.getArray("collection"));
-
-        final String nextHref = json.getString("next_href");
-        return new InfoItemsPage<>(collector, isNullOrEmpty(nextHref) ? null : new Page(nextHref));
+        return SoundcloudThreads.collect(getServiceId(), getOriginalUrl(), json, page);
     }
 
     @Override
     public void onFetchPage(@Nonnull final Downloader downloader) { }
-
-    private void collectStreamsFrom(final CommentsInfoItemsCollector collector,
-                                    final JsonArray entries) throws ParsingException {
-        // Comment actions belong to the public track, not the paginated API endpoint.
-        final String url = getOriginalUrl();
-        for (final Object comment : entries) {
-            collector.commit(new SoundcloudCommentsInfoItemExtractor((JsonObject) comment, url));
-        }
-    }
 }

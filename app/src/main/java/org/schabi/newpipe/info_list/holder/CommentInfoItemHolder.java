@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.FragmentActivity;
 
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.extractor.services.soundcloud.extractors.SoundcloudThreads;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
@@ -164,6 +165,10 @@ public class CommentInfoItemHolder extends InfoItemHolder {
         repliesButton.setVisibility(hasReplies ? View.VISIBLE : View.GONE);
         repliesButton.setText(hasReplies
                 ? Localization.replyCount(itemBuilder.getContext(), item.getReplyCount()) : "");
+        if (item.getReplies() instanceof SoundcloudThreads.Replies) {
+            repliesButton.setText(itemBuilder.getContext().getString(
+                    R.string.soundcloud_likely_replies, item.getReplyCount()));
+        }
         setupTranslation(item);
 
         // setup comment content and click listeners to expand/ellipsize it

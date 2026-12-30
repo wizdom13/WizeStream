@@ -29,10 +29,7 @@ public final class SoundcloudCommentsLinkHandlerFactory extends ListLinkHandlerF
                          final List<FilterItem> sortFilter) throws ParsingException {
         try {
             return "https://api-v2.soundcloud.com/tracks/" + id + "/comments" + "?client_id="
-                    + clientId() + "&threaded=0" + "&filter_replies=1";
-            // Anything but 1 = sort by new
-            // + "&limit=NUMBER_OF_ITEMS_PER_REQUEST". We let the API control (default = 10)
-            // + "&offset=OFFSET". We let the API control (default = 0, then we use nextPageUrl)
+                    + clientId() + "&threaded=1&limit=100";
         } catch (final ExtractionException | IOException e) {
             throw new ParsingException("Could not get comments");
         }
