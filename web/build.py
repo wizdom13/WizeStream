@@ -495,7 +495,8 @@ def about():
 def releases():
     p='releases.html'
     cards=[
-      ('1.71.0','Latest published release (' + PUBLISHED_RELEASE_DATE + ')',['Pin settings to the settings screen.','Play audio alongside other apps.','Find comments by the video creator.']),
+      ('1.72.0','Latest published release (' + PUBLISHED_RELEASE_DATE + ')',['Search a Home tab or its service.','Filter SoundCloud tracks by tag.','Navigate channels and the mini-player with a TV remote.']),
+      ('1.71.0','Earlier stable milestone',['Pin settings to the settings screen.','Play audio alongside other apps.','Find comments by the video creator.']),
       ('1.70.0','Earlier stable milestone',['Move popup playback to background audio.','Review subscription activity and transfer podcasts with OPML.','Add existing audio and video files to Downloads.']),
       ('1.69.0','Earlier stable milestone',['Choose separate layouts for playlists and For You.','Restore bookmarked playlists from NewPipe backups.','See premiere countdowns in What’s New.']),
       ('1.68.0','Earlier stable milestone',['Pin favorite tags across providers.','Manage notifications for several channels at once.','See playback time in Your Taste and adjust live chat opacity.']),
@@ -545,10 +546,10 @@ def releases():
         f'<p><strong>Latest published: {link(p,PUBLISHED_RELEASE_URL,"WizeStream "+DATA["latestPublishedRelease"])}</strong> ({PUBLISHED_RELEASE_DATE}), tagged at {link(p,REPO+"/tree/"+DATA["latestPublishedReleaseCommit"],DATA["latestPublishedReleaseCommit"][:8])}. The full comparison remains pinned to its earlier reviewed release.</p>'
         '<p>The milestone summaries below describe released features. They do not establish that every reported '
         'playback, memory, synchronization or service problem has been resolved.</p></section>'
-        '<section class="next-release"><h2>WizeStream 1.72.0 in preparation</h2>'
-        '<p>Search Home tabs or services, filter SoundCloud results by tag and navigate channels on TV. '
-        'Home startup and play queue updates are more reliable.</p>'
-        f'{link(p,REPO+"/blob/pipe/docs/changelogs.md#wizestream-1720-1072000","Read the 1.72.0 changelog "+icon("external"),"text-link")}</section>'
+        '<section class="next-release"><h2>WizeStream 1.73.0 in preparation</h2>'
+        '<p>Add Recent Actions to Home, hide selected videos from All and sort loaded comments. '
+        'Translate visible transcript lines on device and play local videos with matching subtitle files.</p>'
+        f'{link(p,REPO+"/blob/pipe/docs/changelogs.md#wizestream-1730-1073000","Read the 1.73.0 changelog "+icon("external"),"text-link")}</section>'
         f'<div class="release-timeline">{timeline}</div><section class="help-band"><div><h2>Need the complete history?</h2>'
         '<p>This page summarizes recent milestones. The repository maintains the detailed changelog and all published APK releases.</p></div>'
         f'<div class="button-row">{link(p,REPO+"/blob/pipe/docs/changelogs.md","Full changelog ↗","button button-secondary")}'

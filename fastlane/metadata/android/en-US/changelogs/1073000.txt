@@ -1,0 +1,1 @@
+Add Recent Actions to Home, hide selected videos from All and restore them later. Sort loaded comments by likes or age and translate visible transcript lines on device. Play local videos with matching subtitle files and pull down in live chat to reveal the player. Autoplay now waits three seconds before learning your preferences. Full live recovery accounts for playback speed.

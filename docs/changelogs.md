@@ -4,6 +4,29 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+## WizeStream 1.73.0 (`1073000`)
+
+### Home and feeds
+- Add **Recent Actions** to Home to revisit actions from the current profile.
+- Select videos in What’s New and choose **Hide from All**. Restore hidden videos later without changing which channels you exclude.
+- Autoplay waits for three seconds of playback before a video starts influencing recommendations.
+- Scheduled video cards include the year when calendar dates are enabled. Long group names and tablet sort labels have more space.
+- Bilibili search and channel pages stop retrying when the service explicitly requests verification.
+
+### Comments and transcripts
+- Sort loaded comments by likes or show the oldest first. Jump to the first comment or return to the provider’s order.
+- Translate visible transcript lines on device where supported.
+
+### Playback
+- Open a local video with matching SRT, WebVTT or TTML subtitle files in the same accessible folder.
+- Pull down in live chat to reveal the collapsed player. Mouse clicks on expanded player controls reach the selected action.
+- Fullscreen orientation checks the video dimensions again when the first frame appears.
+- Full live accounts for playback speed when calculating how much buffered time remains to recover from a 403 error.
+
+### Playback diagnostics
+- Record a local 90-second playback report with codec, speed, live window, transfer ranges and error codes. It omits video titles and URLs.
+- New tests compare rewound live streams at different speeds, check 720p playback past one minute, track brief title fades on Android 10 and compare source failures in Normal live and Full live.
+
 ## WizeStream 1.72.0 (`1072000`)
 
 ### Home, search and discovery

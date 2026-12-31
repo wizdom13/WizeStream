@@ -19,7 +19,8 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <body>
 <header><h1>WizeStream changelog</h1><p>Release history, newest first.</p></header>
 <details><summary>Browse releases</summary><nav aria-label="Releases"><ul>
-<li><a href="#release-1072000">WizeStream 1.72.0</a></li>
+<li><a href="#release-1073000">WizeStream 1.73.0</a></li>
+<li><a href="#release-1072000">WizeStream 1.72.0 (2026-12-30)</a></li>
 <li><a href="#release-1071000">WizeStream 1.71.0 (2026-12-29)</a></li>
 <li><a href="#release-1070000">WizeStream 1.70.0 (2026-12-27)</a></li>
 <li><a href="#release-1069000">WizeStream 1.69.0 (2026-12-23)</a></li>
@@ -151,8 +152,38 @@ nav ul { columns: 2 14rem; } code { white-space: pre-wrap; }
 <li><a href="#release-101201">WizeStream 0.28.7-m1</a></li>
 </ul></nav></details>
 <main>
+<section id="release-1073000" data-version="1.73.0" data-version-code="1073000">
+<h2>WizeStream 1.73.0</h2>
+<div class="release-notes">
+<h3>Home and feeds</h3>
+<ul>
+<li>Add <strong>Recent Actions</strong> to Home to revisit actions from the current profile.</li>
+<li>Select videos in What’s New and choose <strong>Hide from All</strong>. Restore hidden videos later without changing which channels you exclude.</li>
+<li>Autoplay waits for three seconds of playback before a video starts influencing recommendations.</li>
+<li>Scheduled video cards include the year when calendar dates are enabled. Long group names and tablet sort labels have more space.</li>
+<li>Bilibili search and channel pages stop retrying when the service explicitly requests verification.</li>
+</ul>
+<h3>Comments and transcripts</h3>
+<ul>
+<li>Sort loaded comments by likes or show the oldest first. Jump to the first comment or return to the provider’s order.</li>
+<li>Translate visible transcript lines on device where supported.</li>
+</ul>
+<h3>Playback</h3>
+<ul>
+<li>Open a local video with matching SRT, WebVTT or TTML subtitle files in the same accessible folder.</li>
+<li>Pull down in live chat to reveal the collapsed player. Mouse clicks on expanded player controls reach the selected action.</li>
+<li>Fullscreen orientation checks the video dimensions again when the first frame appears.</li>
+<li>Full live accounts for playback speed when calculating how much buffered time remains to recover from a 403 error.</li>
+</ul>
+<h3>Playback diagnostics</h3>
+<ul>
+<li>Record a local 90-second playback report with codec, speed, live window, transfer ranges and error codes. It omits video titles and URLs.</li>
+<li>New tests compare rewound live streams at different speeds, check 720p playback past one minute, track brief title fades on Android 10 and compare source failures in Normal live and Full live.</li>
+</ul>
+</div>
+</section>
 <section id="release-1072000" data-version="1.72.0" data-version-code="1072000">
-<h2>WizeStream 1.72.0</h2>
+<h2>WizeStream 1.72.0 (<time datetime="2026-12-30">2026-12-30</time>)</h2>
 <div class="release-notes">
 <h3>Home, search and discovery</h3>
 <ul>
