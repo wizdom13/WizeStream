@@ -196,6 +196,10 @@ internal class PlayerMedia3ListenerController(
     }
 
     fun onRenderedFirstFrame() {
+        player.getExoPlayer()?.let { engine ->
+            videoSizeState.firstFrameSize(engine.currentMediaItem, player.currentItem, engine.videoSize)
+                ?.let(::onVideoSizeChanged)
+        }
         player.UIs().call(PlayerUi::onRenderedFirstFrame)
     }
 

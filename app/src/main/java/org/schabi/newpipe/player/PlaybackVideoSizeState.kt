@@ -51,6 +51,14 @@ internal class PlaybackVideoSizeState {
         return size
     }
 
+    // A size callback can precede the media tag or the detail fragment. The first
+    // rendered frame gives us another chance to deliver settled geometry to that UI.
+    fun firstFrameSize(media: MediaItem?, current: PlayQueueItem?, decoded: VideoSize): VideoSize? {
+        onMediaItemChanged(media)
+        if (current == null || itemKey != ItemKey(current.serviceId, current.url)) return null
+        return decoded.takeIf { it.width > 0 && it.height > 0 } ?: size
+    }
+
     fun clear() {
         itemKey = null
         size = null

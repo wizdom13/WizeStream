@@ -25,6 +25,19 @@ class PlaybackVideoSizeStateTest {
     private val landscape = VideoSize(1280, 720)
 
     @Test
+    fun firstFrameRecoversEarlyLandscapeGeometryAndRejectsThePreviousPortraitItem() {
+        val item = queueItem(0, "landscape")
+        val media = mediaItem(0, "landscape")
+        state.onVideoSizeChanged(mediaItem(0, "portrait"), portrait)
+        assertNull(state.firstFrameSize(mediaItem(0, "portrait"), item, portrait))
+        assertNull(state.firstFrameSize(media, item, VideoSize.UNKNOWN))
+        state.onVideoSizeChanged(null, landscape)
+        assertSame(landscape, state.firstFrameSize(media, item, landscape))
+        state.onVideoSizeChanged(media, landscape)
+        assertSame(landscape, state.firstFrameSize(media, item, VideoSize.UNKNOWN))
+    }
+
+    @Test
     fun dimensionsArrivingBeforeQueueSynchronizationCanBeRestoredForTheirOwnItem() {
         val media = mediaItem(0, "portrait")
         state.onVideoSizeChanged(media, portrait)
