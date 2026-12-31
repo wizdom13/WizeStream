@@ -29,7 +29,11 @@ object UpcomingStreamCountdown {
     private data class Label(val inlineText: String, val stackedText: String? = null)
 
     private fun describe(context: Context, futureStart: Long, nowMillis: Long, mode: String?): Label {
-        fun localTime() = DateUtils.formatDateTime(context, futureStart, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        fun localTime(): String {
+            val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME
+            val absolute = PreferenceManager.getDefaultSharedPreferences(context).getBoolean("absolute_video_dates", false)
+            return DateUtils.formatDateTime(context, futureStart, if (absolute) flags or DateUtils.FORMAT_SHOW_YEAR else flags)
+        }
         if (mode == "date") return Label(localTime())
         val remaining = (futureStart - nowMillis - 1) / 1000 + 1
         val countdown = context.getString(R.string.scheduled_countdown, DateUtils.formatElapsedTime(remaining))
@@ -72,7 +76,7 @@ object UpcomingStreamCountdown {
         private val originalEllipsize = view.ellipsize
         private val prefs = PreferenceManager.getDefaultSharedPreferences(view.context)
         private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == view.context.getString(R.string.scheduled_card_display_key)) run()
+            if (key == null || key == "absolute_video_dates" || key == view.context.getString(R.string.scheduled_card_display_key)) run()
         }
         private var label: Label? = null
 

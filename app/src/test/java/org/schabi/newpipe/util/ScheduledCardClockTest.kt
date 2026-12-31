@@ -41,6 +41,21 @@ class ScheduledCardClockTest {
     }
 
     @Test
+    fun calendarDatesIncludeYearWithoutOverridingCountdownOnly() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(app)
+        val item = StreamInfoItem(0, "https://example.org/live", "Live", StreamType.VIDEO_STREAM)
+        val now = System.currentTimeMillis()
+        item.startAt = now + 3600000L
+        prefs.edit().putBoolean("absolute_video_dates", true).putString("scheduled_card_display", "date").commit()
+        val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR
+        assertEquals(DateUtils.formatDateTime(app, item.startAt, flags), UpcomingStreamCountdown.label(app, item, now))
+        prefs.edit().putString("scheduled_card_display", "countdown").commit()
+        val countdown = app.getString(R.string.scheduled_countdown, DateUtils.formatElapsedTime(3600))
+        assertEquals(countdown, UpcomingStreamCountdown.label(app, item, now))
+    }
+
+    @Test
     fun displayModesUseLocalTimeAndPreserveTheDefaultForUnknownValues() {
         val app = RuntimeEnvironment.getApplication()
         val stream = StreamInfoItem(0, "https://example.org/live", "Live", StreamType.VIDEO_STREAM)
