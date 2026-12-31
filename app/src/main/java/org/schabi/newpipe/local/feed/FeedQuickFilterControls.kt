@@ -11,6 +11,8 @@ internal object FeedQuickFilterControls {
 
     fun bind(binding: FragmentFeedBinding, state: FeedQuickFilterState, onEnabledChanged: () -> Unit) {
         ListControlsHeader.placeFeedSortBesideFilters(binding.listControls)
+        val sort = binding.listControls.sortButtonText
+        if (sort.resources.configuration.screenWidthDp >= 600) sort.maxLines = 2
         binding.listControls.root.isVisible = true
         header(binding).bind(state.enabled, state.collapsed, true, { enabled ->
             state.enabled = enabled
