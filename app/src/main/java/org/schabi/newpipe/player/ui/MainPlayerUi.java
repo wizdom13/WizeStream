@@ -126,6 +126,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private boolean areSegmentsVisible = false;
     @Nullable
     private ChapterNavigationControls chapterNavigation;
+    private final NowPlayingPanel nowPlaying;
     private ChapterPlaybackUpdater chapterPlaybackUpdater;
 
     // fullscreen player
@@ -146,6 +147,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                         @NonNull final PlayerBinding playerBinding) {
         super(player, playerBinding);
         ambientMode = new PlayerAmbientMode(binding);
+        nowPlaying = new NowPlayingPanel(binding, player, this);
         layoutEditor = new PlayerLayoutEditor(binding,
                 () -> getParentActivity().ifPresent(activity -> openLayoutEditor(activity)),
                 this::refreshPlayerLayout);
@@ -412,6 +414,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     @Override
     public void destroy() {
+        nowPlaying.destroy();
         layoutEditor.close();
         stopChapterUpdates();
         if (chapterNavigation != null) {
@@ -658,6 +661,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                                  final int duration,
                                  final int bufferPercent) {
         super.onUpdateProgress(currentProgress, duration, bufferPercent);
+        nowPlaying.refresh();
         updateScreenDimming();
 
         updateChapterSelection(currentProgress);
