@@ -1,9 +1,11 @@
 package org.schabi.newpipe.player.ui
 
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import java.util.Locale
@@ -48,6 +50,23 @@ class FullscreenCommentsReadabilityTest {
                         label.layout?.let { layout ->
                             repeat(layout.lineCount) { assertEquals("No abbreviated filter labels", 0, layout.getEllipsisCount(it)) }
                         }
+                    }
+                    val gap = context.resources.getDimensionPixelSize(R.dimen.margin_small)
+                    val bounds = listOf(
+                        R.id.comments_top,
+                        R.id.comments_newest,
+                        R.id.comment_order,
+                        R.id.comments_pinned_only,
+                        R.id.comments_creator_only,
+                        R.id.comments_date_toggle
+                    ).map { id ->
+                        val control = root.findViewById<View>(id)
+                        Rect(0, 0, control.width, control.height).also {
+                            (root as ViewGroup).offsetDescendantRectToMyCoords(control, it)
+                        }
+                    }.sortedBy { it.left }
+                    bounds.zipWithNext().forEach { (left, right) ->
+                        assertEquals("Equal gaps across the sort group and filters", gap, right.left - left.right)
                     }
                     val list = root.findViewById<View>(R.id.items_list)
                     assertTrue("Comments retain space below their controls", list.height > 0 && list.top < height)
