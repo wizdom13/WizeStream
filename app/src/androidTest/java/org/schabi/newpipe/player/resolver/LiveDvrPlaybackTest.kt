@@ -106,7 +106,15 @@ class LiveDvrPlaybackTest {
     }
 
     @Test
-    fun fasterRewoundDvrPlaybackCrossesOriginalSnapshotWithoutRecreatingPlayer() {
+    fun fasterRewoundDvrPlaybackCrossesOriginalSnapshotWithoutRecreatingPlayer() = crossSnapshotAt(2f)
+
+    @Test
+    fun normalSpeedRewoundDvrCrossesOriginalSnapshot() = crossSnapshotAt(1f)
+
+    @Test
+    fun acceleratedRewoundDvrCrossesOriginalSnapshot() = crossSnapshotAt(4.5f)
+
+    private fun crossSnapshotAt(speed: Float) {
         val fixture = Fixture()
         ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
             lateinit var engine: ExoPlayer
@@ -117,7 +125,7 @@ class LiveDvrPlaybackTest {
                     setVideoSurfaceView(surface)
                     setMediaSource(fixture.source())
                     seekTo(4_000)
-                    setPlaybackSpeed(2f)
+                    setPlaybackSpeed(speed)
                     prepare()
                     play()
                 }
@@ -142,7 +150,7 @@ class LiveDvrPlaybackTest {
                 }
                 instrumentation.runOnMainSync {
                     assertTrue(engine.isCurrentMediaItemDynamic)
-                    assertEquals(2f, engine.playbackParameters.speed, 0f)
+                    assertEquals(speed, engine.playbackParameters.speed, 0f)
                     engine.seekTo(4_000)
                 }
                 awaitProgress(engine) {
@@ -150,7 +158,7 @@ class LiveDvrPlaybackTest {
                 }
                 instrumentation.runOnMainSync {
                     assertTrue(engine.playWhenReady)
-                    assertEquals(2f, engine.playbackParameters.speed, 0f)
+                    assertEquals(speed, engine.playbackParameters.speed, 0f)
                 }
                 assertTrue(fixture.dashLoads.get() >= 2)
                 assertEquals(0, fixture.hlsLoads.get())
