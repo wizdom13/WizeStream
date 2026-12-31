@@ -101,6 +101,21 @@ class LiveChatPanelLayout @JvmOverloads constructor(
         upstreamConsumed.fill(0)
         dispatchNestedPreScroll(0, remainingY, upstreamConsumed, null, type)
         consumed[1] += upstreamConsumed[1]
+        // A detail AppBar without enterAlways expands only on unconsumed scroll.
+        // While reading recent messages the list might consume the entire drag.
+        // Give a collapsed detail header the reverse touch before moving messages.
+        val reverse = dy - consumed[1]
+        if (reverse < 0 && type == ViewCompat.TYPE_TOUCH && target.canScrollVertically(-1)) {
+            val outer = generateSequence(parent as? View) { it.parent as? View }
+                .filterIsInstance<CoordinatorLayout>()
+                .mapNotNull { it.findViewById<AppBarLayout>(R.id.app_bar_layout) }
+                .firstOrNull()
+            if (outer != null && outer.top < 0) {
+                upstreamConsumed.fill(0)
+                dispatchNestedScroll(0, 0, 0, maxOf(reverse, outer.top), null, type, upstreamConsumed)
+                consumed[1] += upstreamConsumed[1]
+            }
+        }
     }
 
     override fun onNestedScroll(

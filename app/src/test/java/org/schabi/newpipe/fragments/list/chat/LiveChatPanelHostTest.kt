@@ -65,6 +65,19 @@ class LiveChatPanelHostTest {
     }
 
     @Test
+    fun downwardDragAtLatestMessagesCanRevealTheDetailHeaderOnSmallScreens() {
+        fixture(widthDp = 360, heightDp = 640).use { panel ->
+            val outer = requireNotNull(panel.outerHeader)
+            outer.setExpanded(false, false)
+            panel.layout()
+            panel.followLatest()
+            assertTrue(panel.offsets().first < 0)
+            panel.dragBeforeMessages(outer.totalScrollRange)
+            assertEquals(0, panel.offsets().first)
+        }
+    }
+
+    @Test
     fun userScrollingAndHostResizingPreserveAVisibleMessageViewport() {
         fixture().use { panel ->
             val outer = requireNotNull(panel.outerHeader)
@@ -201,6 +214,19 @@ class LiveChatPanelHostTest {
             list.setSelection(0)
             layout()
             assertEquals(0, list.firstVisiblePosition)
+        }
+
+        fun dragBeforeMessages(distance: Int) {
+            assertTrue(list.canScrollVertically(-1))
+            assertTrue(list.startNestedScroll(View.SCROLL_AXIS_VERTICAL))
+            try {
+                val consumed = IntArray(2)
+                list.dispatchNestedPreScroll(0, -distance, consumed, null)
+                assertTrue(consumed[1] in -distance..-1)
+            } finally {
+                list.stopNestedScroll()
+            }
+            layout()
         }
 
         fun scroll(distance: Int) {
