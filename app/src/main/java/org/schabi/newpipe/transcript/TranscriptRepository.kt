@@ -22,7 +22,12 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.network.CaptionHttpSource
 
-internal data class TranscriptLine(val timeMillis: Long, val text: String)
+internal data class TranscriptLine(val timeMillis: Long, val text: String) {
+    fun translated(display: (String) -> String): TranscriptLine {
+        val result = display(text)
+        return if (text == result || result.isBlank()) this else copy(text = result)
+    }
+}
 
 internal object TranscriptRepository {
     const val MAX_BYTES = 4 * 1024 * 1024

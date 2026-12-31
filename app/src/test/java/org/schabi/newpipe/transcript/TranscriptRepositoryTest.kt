@@ -23,6 +23,13 @@ import org.schabi.newpipe.extractor.stream.SubtitlesStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class TranscriptRepositoryTest {
+    @Test fun translationChangesOnlyTheVisibleText() {
+        val original = TranscriptLine(12345, "Bonjour")
+        assertEquals(TranscriptLine(12345, "Hello"), original.translated { "Hello" })
+        assertEquals("Bonjour", original.text)
+        assertEquals(original, original.translated { "" })
+    }
+
     @Test fun webVttPreservesTimestampsMarkupAndRepeatedPhrases() {
         val text = "WEBVTT\n\n00:01.500 --> 00:02.500\n<b>Hello</b> &amp; welcome\n\n00:04.000 --> 00:06.000\nHello &amp; welcome\n"
         assertEquals(
