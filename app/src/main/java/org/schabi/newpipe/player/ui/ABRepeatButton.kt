@@ -33,11 +33,28 @@ class ABRepeatButton @JvmOverloads constructor(context: Context, attrs: Attribut
             }
             val start = repeat.startMs?.let { "${it / 60000}:${(it / 1000 % 60).toString().padStart(2, '0')}" } ?: "—"
             val end = repeat.endMs?.let { "${it / 60000}:${(it / 1000 % 60).toString().padStart(2, '0')}" } ?: "—"
+            val skips = value.personalSkips
+            val owner = value.currentItem
+            val rows = mutableListOf(context.getString(R.string.ab_repeat_start), context.getString(R.string.ab_repeat_end), context.getString(R.string.ab_repeat_clear))
+            val saved = skips.ranges
+            val ready = skips.available()
+            if (ready) {
+                rows.add(context.getString(R.string.skip_save))
+                saved.forEach { rows.add(context.getString(R.string.skip_remove, it.label())) }
+            }
             dialog?.dismiss()
             dialog = MaterialAlertDialogBuilder(PlayerPopupMenu.dialogContext(this))
                 .setTitle(context.getString(R.string.ab_repeat_range, start, end))
-                .setItems(arrayOf(context.getString(R.string.ab_repeat_start), context.getString(R.string.ab_repeat_end), context.getString(R.string.ab_repeat_clear))) { _, index ->
-                    if (!repeat.enabled) return@setItems
+                .setItems(rows.toTypedArray()) { _, index ->
+                    if (!repeat.enabled || owner !== value.currentItem || !repeat.available()) return@setItems
+                    if (index >= 3) {
+                        if (index == 3) {
+                            skips.save(repeat.startMs ?: -1L, repeat.endMs ?: value.exoPlayer.currentPosition)
+                        } else {
+                            skips.remove(saved[index - 4])
+                        }
+                        return@setItems
+                    }
                     val success = when (index) {
                         0 -> repeat.markStart()
 

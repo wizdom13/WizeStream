@@ -283,6 +283,7 @@ internal class PlayerLifecycleController(
             { player.radioNowPlayingController.detach() },
             { player.playbackInformation.detach() },
             { player.abRepeat.detach() },
+            { player.personalSkips.clear() },
             { exoPlayer?.removeListener(player.subtitleTiming) },
             { player.subtitleTiming.setOffset(0) },
             { exoPlayer?.removeListener(player) },

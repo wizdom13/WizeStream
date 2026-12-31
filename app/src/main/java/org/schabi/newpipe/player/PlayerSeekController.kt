@@ -74,6 +74,7 @@ internal class PlayerSeekController(private val player: Player) {
         }
         player.cancelLiveResume()
         player.channelSkipController.manualSeek(positionMillis)
+        player.personalSkips.manualSeek(positionMillis)
         if (Player.DEBUG) {
             Log.d(Player.TAG, "seekBy() called with: position = [$positionMillis]")
         }
@@ -115,6 +116,7 @@ internal class PlayerSeekController(private val player: Player) {
         val position = if (backward) userHistory.back(mediaIdentity()) else userHistory.forward(mediaIdentity())
         if (position == null) return false
         player.channelSkipController.manualSeek(position)
+        player.personalSkips.manualSeek(position)
         player.exoPlayer.seekTo(resolveSeekPosition(position, player.exoPlayer.duration))
         player.triggerProgressUpdate()
         return true

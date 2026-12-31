@@ -7,4 +7,9 @@
     <string name="ab_repeat_updated">Repeat range updated</string>
     <string name="ab_repeat_invalid">Set A first, then B at least half a second later</string>
     <string name="ab_repeat_unavailable">A–B repeat requires a seekable, non-live video or audio track</string>
+    <string name="skip_save">Save A–B as a private skip</string>
+    <string name="skip_remove">Remove skip · %1$s</string>
+    <string name="skip_updated">Private skips updated on this device</string>
+    <string name="skip_invalid">Choose a new range of at least half a second (up to 100 ranges)</string>
+    <string name="skip_write_failed">Could not save private skips</string>
 </resources>
