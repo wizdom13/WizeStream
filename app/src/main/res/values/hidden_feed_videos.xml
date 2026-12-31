@@ -1,0 +1,8 @@
+<resources>
+    <item name="selection_hide_from_all" type="id" />
+    <item name="restore_all_videos" type="id" />
+    <string name="hide_videos_all">Hide from All</string>
+    <string name="hidden_videos_all">Videos hidden from All</string>
+    <string name="restore_hidden_videos">Restore videos hidden from All</string>
+    <string name="restore_hidden_video_count">Restore all individually hidden videos (%1$d) to All? Excluded channels will stay hidden.</string>
+</resources>

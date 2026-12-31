@@ -251,6 +251,20 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             }
         )
 
+        streamSelection?.setHideFromAll({ groupId == FeedGroupEntity.GROUP_ALL_ID }) { items ->
+            val profile = ProfileManager.getActiveProfileId(requireContext())
+            val keys = items.map { FeedSeenLedger.identity(it.serviceId, it.url) }.toSet()
+            val added = HiddenFeedVideos.hide(requireContext(), profile, keys)
+            refreshHiddenVideos()
+            Snackbar.make(feedBinding.root, R.string.hidden_videos_all, Snackbar.LENGTH_LONG)
+                .setAction(R.string.undo) {
+                    if (isAdded && _feedBinding != null && ProfileManager.getActiveProfileId(requireContext()) == profile) {
+                        HiddenFeedVideos.restore(requireContext(), profile, added)
+                        refreshHiddenVideos()
+                    }
+                }.show()
+        }
+
         val restoreFeedHeaderExpanded = feedHeaderExpanded
         feedBinding.feedHeader.addOnOffsetChangedListener(feedHeaderOffsetListener)
         feedBinding.feedHeader.post {
@@ -620,6 +634,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateOptionsMenu(menu, inflater)
+        menu.add(Menu.NONE, R.id.restore_all_videos, Menu.NONE, R.string.restore_hidden_videos)
 
         // Home owns its selected tab title; a retained Feed page must not overwrite it.
         if (parentFragment !is MainFragment) {
@@ -654,6 +669,8 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
 
     override fun onPrepareOptionsMenu(menu: Menu) {
         super.onPrepareOptionsMenu(menu)
+        menu.findItem(R.id.restore_all_videos)?.isVisible = groupId == FeedGroupEntity.GROUP_ALL_ID &&
+            HiddenFeedVideos.read(requireContext(), ProfileManager.getActiveProfileId(requireContext())).isNotEmpty()
         menu.findItem(R.id.menu_item_feed_mark_group_watched)?.isVisible = groupWatchAction?.available() == true
         val chronological = viewModel.getSortMode() in listOf(FeedSortMode.PUBLICATION, FeedSortMode.DISCOVERY)
         menu.findItem(R.id.menu_item_feed_older_cached)?.setTitle(
@@ -668,7 +685,26 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
             viewModel.hasNewerCachedPage()
     }
 
+    private fun refreshHiddenVideos() {
+        restartFilteredPagination()
+        activity.invalidateOptionsMenu()
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.restore_all_videos && groupId == FeedGroupEntity.GROUP_ALL_ID) {
+            val profile = ProfileManager.getActiveProfileId(requireContext())
+            val hidden = HiddenFeedVideos.read(requireContext(), profile)
+            MaterialAlertDialogBuilder(requireContext())
+                .setMessage(getString(R.string.restore_hidden_video_count, hidden.size))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    if (isAdded && _feedBinding != null && ProfileManager.getActiveProfileId(requireContext()) == profile) {
+                        HiddenFeedVideos.restore(requireContext(), profile, hidden)
+                        refreshHiddenVideos()
+                    }
+                }.show()
+            return true
+        }
         if (item.itemId == R.id.menu_item_feed_mark_group_watched) {
             groupWatchAction?.show()
             return true
@@ -1251,6 +1287,11 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
         val showPartiallyWatched = viewModel.getShowPartiallyPlayedItemsFromPreferences()
         val itemFilter = FeedItemFilter(selection, shownStreamCategories, showWatched, showPartiallyWatched, hideMembersOnly, thresholdTime)
         val query = contextualSearchQuery
+        val hidden = if (groupId == FeedGroupEntity.GROUP_ALL_ID) {
+            HiddenFeedVideos.read(applicationContext, quickFilters.profileId)
+        } else {
+            emptySet()
+        }
         val currentSeenStore = seenStore
         val byRelevance = viewModel.getSortMode() == FeedSortMode.RELEVANCE
         val request = ++relevanceSortRequest
@@ -1264,7 +1305,11 @@ class FeedFragment : BaseStateFragment<FeedState>(), ContextualSearchable {
                 applicationContext,
                 ContentBlockingHelper.Target.SUBSCRIPTIONS
             )
-            val streamFilteredItems = loadedState.items.filter { item -> itemFilter.matches(item.streamWithState, blockingRules) }
+            val streamFilteredItems = loadedState.items.filter { item ->
+                val stream = item.streamWithState.stream
+                itemFilter.matches(item.streamWithState, blockingRules) &&
+                    (hidden.isEmpty() || FeedSeenLedger.identity(stream.serviceId, stream.url) !in hidden)
+            }
             val searchedItems = ContextualSearchHelper.filter(
                 streamFilteredItems,
                 query

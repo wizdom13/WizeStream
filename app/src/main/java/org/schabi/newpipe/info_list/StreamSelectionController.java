@@ -25,6 +25,8 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.util.NavigationHelper;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -40,6 +42,14 @@ public final class StreamSelectionController implements ActionMode.Callback {
     private final CompositeDisposable disposables = new CompositeDisposable();
     private final RecyclerView.ItemDecoration decoration;
     private ActionMode actionMode;
+    private BooleanSupplier canHide;
+    private Consumer<List<StreamInfoItem>> hide;
+
+    public void setHideFromAll(final BooleanSupplier available,
+                               final Consumer<List<StreamInfoItem>> action) {
+        canHide = available;
+        hide = action;
+    }
 
     public StreamSelectionController(final Fragment fragment, final RecyclerView recycler,
                                      final Supplier<List<StreamInfoItem>> items,
@@ -119,6 +129,9 @@ public final class StreamSelectionController implements ActionMode.Callback {
 
     @Override
     public boolean onCreateActionMode(final ActionMode mode, final Menu menu) {
+        if (canHide != null) {
+            menu.add(0, R.id.selection_hide_from_all, 4, R.string.hide_videos_all);
+        }
         menu.add(0, R.id.selection_all, 0, R.string.stream_select_all_loaded);
         menu.add(0, R.id.selection_enqueue, 1, R.string.enqueue_stream);
         menu.add(0, R.id.selection_playlist, 2, R.string.add_to_playlist);
@@ -129,6 +142,10 @@ public final class StreamSelectionController implements ActionMode.Callback {
     @Override
     public boolean onPrepareActionMode(final ActionMode mode, final Menu menu) {
         final boolean anySelected = !selection.itemsInDisplayOrder(items.get()).isEmpty();
+        if (canHide != null) {
+            menu.findItem(R.id.selection_hide_from_all).setVisible(canHide.getAsBoolean())
+                    .setEnabled(anySelected);
+        }
         menu.findItem(R.id.selection_enqueue).setEnabled(anySelected);
         menu.findItem(R.id.selection_playlist).setEnabled(anySelected);
         menu.findItem(R.id.selection_download).setEnabled(anySelected);
@@ -146,7 +163,10 @@ public final class StreamSelectionController implements ActionMode.Callback {
         if (selected.isEmpty()) {
             return true;
         }
-        if (action.getItemId() == R.id.selection_enqueue) {
+        if (action.getItemId() == R.id.selection_hide_from_all
+                && canHide != null && canHide.getAsBoolean()) {
+            hide.accept(selected);
+        } else if (action.getItemId() == R.id.selection_enqueue) {
             NavigationHelper.enqueueOnPlayer(fragment.requireContext(),
                     new SinglePlayQueue(selected, 0));
         } else if (action.getItemId() == R.id.selection_playlist) {
