@@ -138,7 +138,17 @@ internal class PlayerStreamController(
         val offline = org.schabi.newpipe.download.OfflinePlaybackMetadata.resolve(context, item.url)
         val media = dataSource.progressiveMediaSourceFactory
             .createMediaSource(LocalMediaItemTag.of(item, offline.chapters, OfflineCommentSource.from(offline)).asMediaItem())
-        return org.schabi.newpipe.player.resolver.OfflineSubtitleSources.merge(context, media, offline.subtitles)
+        // Only infer captions for standalone video. Keep download identity and partial
+        // download checks authoritative when a mission or a saved record exists.
+        val tracks = if (item.streamType == org.schabi.newpipe.extractor.stream.StreamType.VIDEO_STREAM &&
+            !offline.staleDownload && !offline.verifiedDownload && offline.sourceInfo == null &&
+            offline.subtitles.isEmpty() && offline.identity.isNotEmpty()
+        ) {
+            org.schabi.newpipe.fragments.detail.LocalSubtitleMetadata.playableSidecars(context, item.url)
+        } else {
+            offline.subtitles
+        }
+        return org.schabi.newpipe.player.resolver.OfflineSubtitleSources.merge(context, media, tracks)
     }
 
     fun sourceOfDownloaded(item: PlayQueueItem): MediaSource? {

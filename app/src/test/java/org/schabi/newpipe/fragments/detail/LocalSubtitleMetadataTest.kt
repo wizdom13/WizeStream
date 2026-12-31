@@ -45,6 +45,21 @@ class LocalSubtitleMetadataTest {
     }
 
     @Test
+    fun restoredVideoFindsPlayableCaptionsWithoutDownloadRecords() {
+        val folder = temporary.newFolder()
+        val media = folder.resolve("Film.mp4").apply { writeText("fixture") }
+        val srt = folder.resolve("Film.srt").apply { writeText("1\n00:00:01,000 --> 00:00:02,000\nHello") }
+        val vtt = folder.resolve("Film.fr.vtt").apply { writeText("WEBVTT") }
+        folder.resolve("Film.ru.srt").createNewFile()
+        folder.resolve("Film.ja.ass").writeText("unsupported")
+        folder.resolve("Film trailer.srt").writeText("unrelated")
+        val tracks = LocalSubtitleMetadata.playableSidecars(RuntimeEnvironment.getApplication(), Uri.fromFile(media).toString())
+        assertEquals(setOf(srt, vtt).map { Uri.fromFile(it).toString() }.toSet(), tracks.map { it.content }.toSet())
+        assertEquals(setOf("text/vtt", "application/x-subrip"), tracks.map { it.format?.mimeType }.toSet())
+        assertEquals(emptyList<Any>(), LocalSubtitleMetadata.playableSidecars(RuntimeEnvironment.getApplication(), "content://other/video"))
+    }
+
+    @Test
     fun localFileSiblingsExcludePreviouslyVerifiedAndUnrelatedCaptions() {
         val folder = temporary.newFolder()
         val media = folder.resolve("Film.mkv").apply { writeText("fixture") }
