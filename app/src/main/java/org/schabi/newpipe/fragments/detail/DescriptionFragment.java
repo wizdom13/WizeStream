@@ -93,6 +93,7 @@ public class DescriptionFragment extends BaseDescriptionFragment {
 
         org.schabi.newpipe.transcript.TranscriptDialog.addButton(layout, this, streamInfo);
         ContentDisclosureView.addTo(layout, streamInfo.getMetaInfo());
+        YoutubeCollaborators.addTo(layout, this, streamInfo);
 
         addMetadataItem(inflater, layout, false, R.string.metadata_category,
                 streamInfo.getCategory());
