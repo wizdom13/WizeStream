@@ -29,32 +29,39 @@ object RecentActionsDialog {
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.recent_actions_title)
             .setItems(entries.map { fragment.getString(R.string.recent_action_undo, it.title) }.toTypedArray()) { _, which ->
-                if (!fragment.isAdded || ProfileManager.getActiveProfileId(appContext) != profile) {
-                    return@setItems
-                }
-                val action = entries[which]
-                val undo = RecentUndoActions.claim(action.id, profile) ?: return@setItems
-                Single.fromCallable {
-                    runCatching {
-                        executeRecentUndo(profile, { ProfileManager.getActiveProfileId(appContext) }, undo)
-                    }.getOrDefault(false)
-                }
-                    .subscribeOn(Schedulers.io())
-                    .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe({ success ->
-                        RecentUndoActions.finish(action.id, success)
-                        if (fragment.isAdded && ProfileManager.getActiveProfileId(fragment.requireContext()) == profile) {
-                            Toast.makeText(
-                                fragment.requireContext(),
-                                if (success) R.string.recent_action_undone else R.string.recent_action_unavailable,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }, {
-                        RecentUndoActions.finish(action.id, false)
-                    })
+                undo(fragment, profile, entries[which].id) {}
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    internal fun undo(fragment: Fragment, profile: String, id: Long, refresh: () -> Unit) {
+        if (!fragment.isAdded) return
+        val appContext = fragment.requireContext().applicationContext
+        if (ProfileManager.getActiveProfileId(appContext) != profile) {
+            return
+        }
+        val undo = RecentUndoActions.claim(id, profile) ?: return
+        Single.fromCallable {
+            runCatching {
+                executeRecentUndo(profile, { ProfileManager.getActiveProfileId(appContext) }, undo)
+            }.getOrDefault(false)
+        }
+            .subscribeOn(Schedulers.io())
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe({ success ->
+                RecentUndoActions.finish(id, success)
+                refresh()
+                if (fragment.isAdded && ProfileManager.getActiveProfileId(fragment.requireContext()) == profile) {
+                    Toast.makeText(
+                        fragment.requireContext(),
+                        if (success) R.string.recent_action_undone else R.string.recent_action_unavailable,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }, {
+                RecentUndoActions.finish(id, false)
+                refresh()
+            })
     }
 }

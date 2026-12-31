@@ -202,7 +202,8 @@ public abstract class Tab {
         LOCAL_MEDIA(new LocalMediaTab()),
         LEARNING(new LearningTab()),
         RECOMMENDATIONS(new RecommendationsTab()),
-        TAGS(new TagsTab());
+        TAGS(new TagsTab()),
+        RECENT_ACTIONS(new RecentActionsTab());
 
         private final Tab tab;
 
