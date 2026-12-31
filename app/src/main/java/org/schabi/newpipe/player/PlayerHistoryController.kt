@@ -104,7 +104,7 @@ internal class PlayerHistoryController(private val player: Player) {
                 downloadedRecommendations.start(item, source)
             } else {
                 downloadedRecommendations.clear()
-                if (info != null) recommendations.start(info)
+                if (info != null) recommendations.start(info, autoplay = item?.isAutoQueued == true)
             }
             if (info != null) updates.add(records().onViewed(info, item).onErrorComplete().subscribe())
         }

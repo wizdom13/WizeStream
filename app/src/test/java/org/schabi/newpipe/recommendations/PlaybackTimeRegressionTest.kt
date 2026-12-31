@@ -42,6 +42,40 @@ class PlaybackTimeRegressionTest {
         LocalRecommendations.configure(ctx, mapOf("enabled" to true), "")
     }
 
+    private fun watchedCount(): Int {
+        val preferences = ctx.getSharedPreferences(LocalRecommendations.PREFERENCES, 0)
+        return JSONObject(preferences.getString("$id:model", "{}")!!).optJSONArray("watched")?.length() ?: 0
+    }
+
+    @Test fun briefAutoplayIsDiscardedAndIdleTimeDoesNotQualify() {
+        val tracker = RecommendationWatchTracker(ctx)
+        tracker.start(info(), autoplay = true)
+        tracker.update(true)
+        SystemClock.sleep(2000)
+        tracker.update(false)
+        SystemClock.sleep(60000)
+        tracker.update(true)
+        SystemClock.sleep(500)
+        tracker.close()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertEquals(0L, JSONObject(storage.getString(id, "{}")!!).optLong("vod"))
+        assertEquals(0, watchedCount())
+    }
+
+    @Test fun autoplayCombinesPlayingIntervalsAcrossPause() {
+        val tracker = RecommendationWatchTracker(ctx)
+        tracker.start(info(), autoplay = true)
+        repeat(2) {
+            tracker.update(true)
+            SystemClock.sleep(1500)
+            tracker.update(false)
+        }
+        tracker.close()
+        assertTrue(RecommendationWorkDispatcher.awaitIdleForTesting())
+        assertEquals(3000L, JSONObject(storage.getString(id, "{}")!!).optLong("vod"))
+        assertEquals(1, watchedCount())
+    }
+
     @Test fun kidsModeExit() {
         kids.edit().putStringSet("profiles", setOf(id)).commit()
         assertTrue(KidsMode.isEnabled(ctx))

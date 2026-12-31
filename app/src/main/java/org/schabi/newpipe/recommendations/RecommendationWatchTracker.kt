@@ -49,11 +49,22 @@ class RecommendationWatchTracker(private val context: Context) {
         kids.registerOnSharedPreferenceChangeListener(kidsListener)
         timeStore.registerOnSharedPreferenceChangeListener(resetListener)
     }
-    fun start(value: StreamInfo) {
+    private var waitingForAutoplay = false
+    private var initialToken: RecommendationWorkDispatcher.LearningToken? = null
+
+    @JvmOverloads
+    fun start(value: StreamInfo, autoplay: Boolean = false) {
         stop()
         session = TastePlaybackTime.Session()
         resume(value, ProfileManager.getActiveProfileId(context))
-        profile?.let { RecommendationWorkDispatcher.watched(context, value, 0, it) }
+        waitingForAutoplay = autoplay
+        profile?.let {
+            if (autoplay) {
+                initialToken = RecommendationWorkDispatcher.captureLearningToken(context, it)
+            } else {
+                RecommendationWorkDispatcher.watched(context, value, 0, it)
+            }
+        }
     }
 
     internal fun startCaptured(value: StreamInfo, profileId: String, token: RecommendationWorkDispatcher.LearningToken?) {
@@ -115,6 +126,14 @@ class RecommendationWatchTracker(private val context: Context) {
             pendingTime += delta
         }
         lastSample = if (playing) now else null
+        // Keep partial intervals across pauses. A skip before three seconds must not
+        // mark the item watched, train channel/title weights or flush taste statistics.
+        if (waitingForAutoplay) {
+            if (pendingTime < 3000L) return
+            waitingForAutoplay = false
+            RecommendationWorkDispatcher.watched(context, value, 0, initialToken)
+            initialToken = null
+        }
         if (playing) {
             if (pendingTime >= 15000) flushTime()
             if (elapsedMillis >= 15000) {
@@ -129,6 +148,9 @@ class RecommendationWatchTracker(private val context: Context) {
     }
     fun stop() {
         update(false)
+        waitingForAutoplay = false
+        initialToken = null
+        pendingTime = 0
         info = null
         privacyTicket = -1L
         lastSample = null
