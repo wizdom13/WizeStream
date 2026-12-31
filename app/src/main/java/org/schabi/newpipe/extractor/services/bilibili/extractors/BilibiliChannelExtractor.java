@@ -85,6 +85,10 @@ public class BilibiliChannelExtractor extends ChannelExtractor {
                 setCurrentVideoApiMode(mode);
                 return mode;
             } catch (final ServiceTemporaryBlockedException block) {
+                if (block instanceof ProviderRejection) {
+                    // A provider challenge applies to the session. Stop here until a manual retry.
+                    throw block;
+                }
                 lastBlock = block;
                 if (offset + 1 < SIZE_USER_VIDEO_API_MODE) {
                     DeviceForger.regenerateRandomDevice();
@@ -621,11 +625,16 @@ public class BilibiliChannelExtractor extends ChannelExtractor {
             String url,
             Map<String, List<String>> headers
     ) throws ParsingException, IOException, ReCaptchaException {
-        final Response response = downloader.get(url, headers);
+        return parseApiResponse(downloader.get(url, headers), "channel");
+    }
+
+    static JsonObject parseApiResponse(final Response response, final String operation)
+            throws ParsingException {
         final String responseBody = stripLeadingBomAndWhitespace(response.responseBody());
 
         if (isRiskControlResponse(response.responseCode(), responseBody)) {
-            throw temporaryBlock();
+            throw new ProviderRejection(operation,
+                    response.responseCode() == 412 ? "HTTP 412" : "HTML challenge");
         }
 
         final JsonObject responseJson;
@@ -641,7 +650,7 @@ public class BilibiliChannelExtractor extends ChannelExtractor {
 
         final long code = responseJson.getLong("code");
         if (code == -352) {
-            throw temporaryBlock();
+            throw new ProviderRejection(operation, "API -352");
         }
         if (code != 0) {
             throw new ParsingException("BiliBili API returned error code " + code);
@@ -679,10 +688,11 @@ public class BilibiliChannelExtractor extends ChannelExtractor {
         return responseBody.substring(offset);
     }
 
-    private static ServiceTemporaryBlockedException temporaryBlock() {
-        return new ServiceTemporaryBlockedException(
-                "BiliBili temporarily blocked requests from this network"
-        );
+    private static final class ProviderRejection extends ServiceTemporaryBlockedException {
+        private ProviderRejection(final String operation, final String reason) {
+            super("BiliBili temporarily blocked requests from this network ("
+                    + operation + ", " + reason + ")");
+        }
     }
 
 }

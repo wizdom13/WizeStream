@@ -4,8 +4,6 @@ import java.io.IOException;
 
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
-import com.grack.nanojson.JsonParser;
-import com.grack.nanojson.JsonParserException;
 
 import org.schabi.newpipe.extractor.*;
 import org.schabi.newpipe.extractor.downloader.Downloader;
@@ -59,12 +57,8 @@ public class BilibiliSearchExtractor extends SearchExtractor{
 
     @Override
     public InfoItemsPage<InfoItem> getPageInternal(Page page) throws IOException, ExtractionException {
-        try {
-            final String html = getDownloader().get(page.getUrl(), getHeaders(getOriginalUrl())).responseBody();
-            searchCollection = JsonParser.object().from(html);
-        } catch (JsonParserException e) {
-            e.printStackTrace();
-        }
+        searchCollection = BilibiliChannelExtractor.parseApiResponse(
+                getDownloader().get(page.getUrl(), getHeaders(getOriginalUrl())), "search page");
 
         if(searchCollection.getObject("data").getArray("result").isEmpty()){
             return new InfoItemsPage<>(new MultiInfoItemsCollector(getServiceId()), null);
@@ -78,12 +72,7 @@ public class BilibiliSearchExtractor extends SearchExtractor{
 
     @Override
     public void onFetchPage(Downloader downloader) throws IOException, ExtractionException {
-        try {
-            final String response = getDownloader().get(
-                    getLinkHandler().getUrl(), getHeaders(getOriginalUrl())).responseBody();
-            searchCollection = JsonParser.object().from(response);
-        } catch (final JsonParserException e) {
-            throw new ExtractionException("could not parse search results.");
-        }
+        searchCollection = BilibiliChannelExtractor.parseApiResponse(
+                downloader.get(getLinkHandler().getUrl(), getHeaders(getOriginalUrl())), "search");
     }
 }

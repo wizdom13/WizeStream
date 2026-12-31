@@ -44,7 +44,7 @@ public class BilibiliChannelExtractorRiskControlTest {
                         downloaderReturning(412, body), URL, Collections.emptyMap())
         );
 
-        assertEquals("BiliBili temporarily blocked requests from this network",
+        assertEquals("BiliBili temporarily blocked requests from this network (channel, HTTP 412)",
                 exception.getMessage());
         assertFalse(exception.getMessage().contains("<!DOCTYPE"));
     }
@@ -63,6 +63,24 @@ public class BilibiliChannelExtractorRiskControlTest {
     }
 
     @Test
+    public void challengesStopFallbackAndRedactSearchData() throws Exception {
+        final Downloader blockedSearch = downloaderReturning(200,
+                "<html>security.bilibili.com private</html>");
+        final List<Integer> attempts = new ArrayList<>();
+        final ServiceTemporaryBlockedException block = assertThrows(
+                ServiceTemporaryBlockedException.class,
+                () -> BilibiliChannelExtractor.runVideoApiFallback(USER_VIDEO_API_MODE_WEB,
+                        mode -> {
+                            attempts.add(mode);
+                            BilibiliChannelExtractor.parseApiResponse(
+                                    blockedSearch.get(URL, Collections.emptyMap()), "search");
+                        }));
+        assertEquals(List.of(USER_VIDEO_API_MODE_WEB), attempts);
+        assertTrue(block.getMessage().contains("search, HTML challenge"));
+        assertFalse(block.getMessage().contains("private"));
+    }
+
+    @Test
     public void recognizesJsonRiskControlCode() throws Exception {
         final String body = "{\"code\":-352,\"message\":\"risk control\","
                 + "\"data\":{\"v_voucher\":\"private-value\"}}";
@@ -73,6 +91,7 @@ public class BilibiliChannelExtractorRiskControlTest {
                         downloaderReturning(200, body), URL, Collections.emptyMap())
         );
 
+        assertTrue(exception.getMessage().contains("API -352"));
         assertFalse(exception.getMessage().contains("private-value"));
         assertEquals(USER_VIDEO_API_MODE_SEARCH, getCurrentVideoApiMode());
     }
