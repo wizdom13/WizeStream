@@ -115,6 +115,28 @@ class LiveMedia403RecoveryPolicyTest {
         assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_VIDEO, 300, 350, 100))
     }
 
+    @Test
+    fun nearSimultaneousRejectionsUseTheRemainingFullLiveBufferOnce() {
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 0, 1098))
+        assertTrue(policy.onRejectedSegment(key, C.TRACK_TYPE_VIDEO, 100, 3, 1095))
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 543, 555))
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_VIDEO, 100, 544, 554))
+    }
+
+    @Test
+    fun fullLiveDoesNotCombineDifferentSegmentsOrLateRejections() {
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 0, 1098))
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_VIDEO, 101, 3, 1095))
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_VIDEO, 100, 543, 555))
+    }
+
+    @Test
+    fun acceleratedPlaybackDoesNotRefreshEarlyAtNormalSpeed() {
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 0, 9000))
+        assertFalse(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 144, 9000))
+        assertTrue(policy.onRejectedSegment(key, C.TRACK_TYPE_AUDIO, 100, 288, 9000, 4.5f))
+    }
+
     private fun reject(trackType: Int, mediaStartMs: Long, nowMs: Long): Boolean {
         return policy.onRejectedSegment(key, trackType, mediaStartMs, nowMs)
     }

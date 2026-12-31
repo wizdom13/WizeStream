@@ -161,6 +161,25 @@ class PlayerLiveHttpRecoveryTest {
     }
 
     @Test
+    fun acceleratedDvrRefreshesWhileNineSecondsOfMediaStillRemain() = forVideoPlayers { fixture ->
+        val engine = fixture.engine
+        `when`(fixture.resolver.isDvrRequiredForLiveStream(fixture.item.url)).thenReturn(true)
+        `when`(engine.totalBufferedDuration).thenReturn(9000L)
+        `when`(engine.playbackParameters).thenReturn(androidx.media3.common.PlaybackParameters(4.5f))
+        fixture.state(Media3Player.STATE_READY)
+        mockStatic(InfoCache::class.java).use { cache ->
+            cache.`when`<InfoCache> { InfoCache.getInstance() }.thenReturn(mock(InfoCache::class.java))
+            repeat(2) {
+                fixture.controller.onLiveMediaSegmentRejected(engine, C.TRACK_TYPE_AUDIO, 14_461_194)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(144))
+            }
+            verify(fixture.player).setRecovery()
+            verify(fixture.player).reloadPlayQueueManager()
+            verify(fixture.resolver, never()).preferHlsForLiveStream(anyString())
+        }
+    }
+
+    @Test
     fun normalLiveDoesNotUseUrgentFullLiveAudioRetries() = forVideoPlayers { fixture ->
         fixture.state(Media3Player.STATE_READY)
         `when`(fixture.engine.totalBufferedDuration).thenReturn(415L)
@@ -893,6 +912,7 @@ class PlayerLiveHttpRecoveryTest {
             for (type in PlayerType.entries) {
                 doCallRealMethod().`when`(player).setPlayerTypeForIntent(type)
             }
+            `when`(engine.playbackParameters).thenReturn(androidx.media3.common.PlaybackParameters.DEFAULT)
             doCallRealMethod().`when`(player).videoPlayerSelected()
             doCallRealMethod().`when`(player).popupPlayerSelected()
             doCallRealMethod().`when`(player).audioPlayerSelected()

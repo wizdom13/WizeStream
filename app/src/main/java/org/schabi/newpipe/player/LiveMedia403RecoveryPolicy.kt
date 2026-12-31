@@ -27,7 +27,8 @@ internal class LiveMedia403RecoveryPolicy {
         trackType: Int,
         mediaStartMs: Long,
         nowMs: Long,
-        fullLiveBufferMs: Long = C.TIME_UNSET
+        fullLiveBufferMs: Long = C.TIME_UNSET,
+        playbackSpeed: Float = 1f
     ): Boolean {
         select(key)
         healthySinceMs = null
@@ -54,9 +55,16 @@ internal class LiveMedia403RecoveryPolicy {
         val repeated = failure.count >= MIN_ERRORS && nowMs - failure.firstAtMs >= MIN_ERROR_SPAN_MS
         // One failed audio retry at the Full live edge can leave less time than
         // the backoff before the next attempt. Keep normal live on the usual policy.
-        val urgentAudio = trackType == C.TRACK_TYPE_AUDIO && failure.count >= 2 &&
-            nowMs > failure.firstAtMs && fullLiveBufferMs in 0L..LOW_BUFFER_MS
-        if ((!paired && !repeated && !urgentAudio) ||
+        // Media3 reports buffered media time. The retry budget is in wall time.
+        val rate = playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+        val urgent = fullLiveBufferMs >= 0L && fullLiveBufferMs <= LOW_BUFFER_MS * rate
+        val urgentAudio = urgent && trackType == C.TRACK_TYPE_AUDIO && failure.count >= 2 &&
+            nowMs > failure.firstAtMs
+        // At the edge, both tracks can reject the same segment within milliseconds.
+        // Waiting for a second rejection costs most of the remaining playable buffer.
+        val urgentPair = urgent && other != null && other.mediaStartMs == mediaStartMs &&
+            nowMs - other.lastAtMs in 0L..250L
+        if ((!paired && !repeated && !urgentAudio && !urgentPair) ||
             refreshesWithoutStablePlayback >= MAX_EARLY_REFRESHES ||
             (lastRefreshAtMs != Long.MIN_VALUE && nowMs - lastRefreshAtMs < REFRESH_COOLDOWN_MS)
         ) {
