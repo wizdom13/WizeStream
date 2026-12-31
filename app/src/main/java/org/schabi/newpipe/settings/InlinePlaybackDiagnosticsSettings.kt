@@ -18,12 +18,21 @@ object InlinePlaybackDiagnosticsSettings {
     fun bind(fragment: DebugSettingsFragment) {
         val capture = requireNotNull(fragment.findPreference<Preference>(fragment.getString(R.string.inline_diagnostics_capture_key)))
         val report = requireNotNull(fragment.findPreference<Preference>(fragment.getString(R.string.inline_diagnostics_report_key)))
+        val extended = requireNotNull(fragment.findPreference<Preference>("playback_stall_trace"))
         if (!InlinePlaybackDiagnostics.isAvailable()) {
+            fragment.preferenceScreen.removePreference(extended)
             fragment.preferenceScreen.removePreference(capture)
             fragment.preferenceScreen.removePreference(report)
             return
         }
         report.isEnabled = InlinePlaybackDiagnostics.report() != null
+        extended.setOnPreferenceClickListener {
+            if (InlinePlaybackDiagnostics.startCapture(fragment.requireContext(), extended = true)) {
+                report.isEnabled = true
+                Toast.makeText(fragment.requireContext(), R.string.stall_trace_started, Toast.LENGTH_LONG).show()
+            }
+            true
+        }
         capture.setOnPreferenceClickListener {
             if (InlinePlaybackDiagnostics.startCapture(fragment.requireContext())) {
                 report.isEnabled = true

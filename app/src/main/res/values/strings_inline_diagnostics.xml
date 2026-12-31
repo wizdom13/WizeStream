@@ -7,4 +7,7 @@
     <string name="inline_diagnostics_started">Capture armed. Return to inline video playback within two minutes, then keep Details open for 30 seconds.</string>
     <string name="inline_diagnostics_report_title">Inline playback performance report</string>
     <string name="inline_diagnostics_report_summary">View or copy the latest local capture. Nothing is sent automatically.</string>
+    <string name="stall_trace_title">Record playback stalls for 90 seconds</string>
+    <string name="stall_trace_summary">Adds codec, playback speed, live window, transfer ranges and error codes to the local inline playback report. No URLs or media titles are recorded.</string>
+    <string name="stall_trace_started">Return to the video within two minutes and keep Details open for 90 seconds.</string>
 </resources>

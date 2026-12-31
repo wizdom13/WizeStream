@@ -48,7 +48,7 @@ object InlinePlaybackDiagnostics {
     @JvmStatic
     fun isAvailable(): Boolean = BuildConfig.DEBUG
 
-    fun startCapture(context: Context): Boolean {
+    fun startCapture(context: Context, extended: Boolean = false): Boolean {
         if (!isAvailable()) return false
         clear()
         val environment = JSONObject()
@@ -60,7 +60,8 @@ object InlinePlaybackDiagnostics {
         val current = Session(
             ProfileManager.getActiveProfileId(context),
             SystemClock.elapsedRealtime(),
-            environment.toString()
+            environment.toString(),
+            extended
         )
         session = current
         handler.postAtTime(
@@ -109,7 +110,7 @@ object InlinePlaybackDiagnostics {
         return samplers.mapNotNull { it.get() }
     }
 
-    private class Session(val profile: String, val armedAt: Long, val environment: String) {
+    private class Session(val profile: String, val armedAt: Long, val environment: String, val extended: Boolean) {
         val token = Any()
         val pendingMainAt = AtomicLong()
 
@@ -164,6 +165,24 @@ object InlinePlaybackDiagnostics {
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) = event(InlinePlaybackTrace.Event.DROPPED_VIDEO, droppedFrames)
             override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) = event(InlinePlaybackTrace.Event.PLAYER_ERROR, error.errorCode)
             override fun onVideoCodecError(eventTime: AnalyticsListener.EventTime, videoCodecError: Exception) = event(InlinePlaybackTrace.Event.VIDEO_CODEC_ERROR)
+            override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
+                recordTransfer(loadEventInfo, mediaLoadData, 0)
+            }
+
+            private fun recordTransfer(info: LoadEventInfo, data: MediaLoadData, status: Int) {
+                val current = owned ?: return
+                if (!current.extended) return
+                current.trace?.transfer(
+                    SystemClock.elapsedRealtime(),
+                    data.trackType,
+                    info.dataSpec.position,
+                    info.dataSpec.length,
+                    info.bytesLoaded,
+                    info.loadDurationMs,
+                    status
+                )
+            }
+
             override fun onLoadError(
                 eventTime: AnalyticsListener.EventTime,
                 loadEventInfo: LoadEventInfo,
@@ -173,6 +192,7 @@ object InlinePlaybackDiagnostics {
             ) {
                 val status = generateSequence(error as Throwable) { it.cause }.take(8)
                     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+                recordTransfer(loadEventInfo, mediaLoadData, if (status == 0) -1 else status)
                 event(InlinePlaybackTrace.Event.LOAD_ERROR, status)
             }
         }
@@ -239,7 +259,7 @@ object InlinePlaybackDiagnostics {
             itemIdentity = identity(player)
             clearProbedPlayback()
             refreshRateHz = view.display?.refreshRate ?: 60f
-            val trace = InlinePlaybackTrace(SystemClock.elapsedRealtime())
+            val trace = InlinePlaybackTrace(SystemClock.elapsedRealtime(), if (current.extended) 90_000 else 30_000)
             current.trace = trace
             val pendingMainAt = current.pendingMainAt
             candidate.addAnalyticsListener(analytics)
@@ -318,7 +338,22 @@ object InlinePlaybackDiagnostics {
                     counters?.renderedOutputBufferCount ?: -1,
                     counters?.droppedBufferCount ?: -1,
                     commentsProvider?.asBoolean ?: false,
-                    refreshRateHz
+                    refreshRateHz,
+                    when {
+                        !value.isCurrentMediaItemLive -> InlinePlaybackTrace.Mode.VOD
+                        playerProvider?.get()?.isNormalLive() == true -> InlinePlaybackTrace.Mode.NORMAL_LIVE
+                        else -> InlinePlaybackTrace.Mode.FULL_LIVE
+                    },
+                    when (value.videoFormat?.sampleMimeType) {
+                        "video/avc" -> InlinePlaybackTrace.Codec.AVC
+                        "video/av01" -> InlinePlaybackTrace.Codec.AV1
+                        "video/x-vnd.on2.vp9" -> InlinePlaybackTrace.Codec.VP9
+                        else -> InlinePlaybackTrace.Codec.OTHER
+                    },
+                    value.videoFormat?.height ?: 0,
+                    value.playbackParameters.speed,
+                    value.duration.coerceAtLeast(0),
+                    value.currentLiveOffset.coerceAtLeast(0)
                 )
             )
         }

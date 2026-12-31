@@ -14,6 +14,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player as Media3Player
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.ExoPlayer
@@ -170,7 +171,9 @@ class InlinePlaybackDiagnosticsLifecycleTest {
         advance(250)
 
         assertEquals("capturing", state())
-        assertEquals(51, report().getJSONArray("playback").getJSONObject(0).getInt("renderedVideoFrames"))
+        val sample = report().getJSONArray("playback").getJSONObject(0)
+        assertEquals(51, sample.getInt("renderedVideoFrames"))
+        assertEquals(1.5, sample.getDouble("speed"), 0.0)
         verify(previousEngine, never()).addAnalyticsListener(any(AnalyticsListener::class.java))
         verify(engine).addAnalyticsListener(any(AnalyticsListener::class.java))
         assertEquals(1, workers.size)
@@ -280,6 +283,7 @@ class InlinePlaybackDiagnosticsLifecycleTest {
 
     private fun prepareEngine(value: ExoPlayer, decoded: DecoderCounters) {
         `when`(value.videoDecoderCounters).thenReturn(decoded)
+        `when`(value.playbackParameters).thenReturn(PlaybackParameters(1.5f))
         `when`(value.isPlaying).thenReturn(true)
         `when`(value.playWhenReady).thenReturn(true)
         `when`(value.playbackState).thenReturn(Media3Player.STATE_READY)

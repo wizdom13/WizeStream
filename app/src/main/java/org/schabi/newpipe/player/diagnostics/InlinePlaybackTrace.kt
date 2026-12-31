@@ -12,6 +12,9 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
     enum class End { COMPLETED, VIEW_LEFT, PLAYER_CHANGED, PROFILE_CHANGED, CLEARED, CAPTURE_FAILED }
     enum class Event { STATE, LOADING, FIRST_FRAME, DROPPED_VIDEO, LOAD_ERROR, PLAYER_ERROR, VIDEO_CODEC_ERROR }
 
+    enum class Mode { VOD, NORMAL_LIVE, FULL_LIVE }
+    enum class Codec { AVC, AV1, VP9, OTHER }
+
     data class Playback(
         val state: Int,
         val playWhenReady: Boolean,
@@ -23,7 +26,13 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
         val renderedVideoFrames: Int,
         val droppedVideoFrames: Int,
         val commentsVisible: Boolean,
-        val refreshRateHz: Float
+        val refreshRateHz: Float,
+        val mode: Mode = Mode.VOD,
+        val codec: Codec = Codec.OTHER,
+        val height: Int = 0,
+        val speed: Float = 1f,
+        val windowDurationMs: Long = 0L,
+        val liveOffsetMs: Long = 0L
     )
 
     private data class Bucket(
@@ -36,6 +45,19 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
         var mainResponses: Int = 0,
         var maximumMainDelayMs: Long = 0
     )
+    private val transfers = ArrayDeque<JSONObject>()
+
+    @Synchronized
+    fun transfer(now: Long, track: Int, position: Long, length: Long, bytes: Long, duration: Long, status: Int) {
+        if (!accept(now)) return
+        if (transfers.size >= 256) transfers.removeFirst()
+        transfers.addLast(
+            JSONObject().put("elapsedMs", now - startedAtMs).put("trackType", track)
+                .put("position", position).put("length", length).put("bytes", bytes)
+                .put("durationMs", duration).put("errorStatus", status)
+        )
+    }
+
     private val buckets = sortedMapOf<Int, Bucket>()
     private val samples = mutableListOf<Pair<Long, Playback>>()
     private val events = ArrayDeque<Triple<Long, Event, Int>>()
@@ -47,7 +69,7 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
     private var end: End? = null
 
     init {
-        require(durationMs in 1_000..30_000)
+        require(durationMs in 1_000..90_000)
     }
 
     @Synchronized
@@ -117,6 +139,7 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
     @Synchronized
     fun json(): JSONObject = JSONObject()
         .put("state", end?.name?.lowercase() ?: "capturing")
+        .put("transfers", JSONArray(transfers.toList()))
         .put("durationMs", durationMs)
         .put("elapsedMs", endedAtMs?.minus(startedAtMs) ?: samples.lastOrNull()?.first ?: 0)
         .put("unfinishedFrameGapMs", endedAtMs?.let { endMs -> lastFrameAtMs?.let { endMs - it } } ?: 0)
@@ -149,6 +172,12 @@ internal class InlinePlaybackTrace(val startedAtMs: Long, val durationMs: Long =
                             .put("playWhenReady", value.playWhenReady)
                             .put("playing", value.playing)
                             .put("loading", value.loading)
+                            .put("mode", value.mode.name)
+                            .put("codec", value.codec.name)
+                            .put("height", value.height)
+                            .put("speed", value.speed)
+                            .put("windowDurationMs", value.windowDurationMs)
+                            .put("liveOffsetMs", value.liveOffsetMs)
                             .put("positionMs", value.positionMs)
                             .put("bufferedPositionMs", value.bufferedPositionMs)
                             .put("bufferedDurationMs", value.bufferedDurationMs)

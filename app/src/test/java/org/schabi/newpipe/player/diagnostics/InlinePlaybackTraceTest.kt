@@ -17,6 +17,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28], application = Application::class)
 class InlinePlaybackTraceTest {
     @Test
+    fun extendedTraceKeepsOneMinuteStallAndBoundsTransferDetails() {
+        val trace = InlinePlaybackTrace(0, 90_000)
+        repeat(300) { trace.transfer(it.toLong(), 1, 0, 100, 100, 10, 0) }
+        trace.transfer(59_000, 1, 100, 200, 0, 300, 403)
+        trace.sample(59_000, playing(58_900).copy(speed = 4.5f, mode = InlinePlaybackTrace.Mode.FULL_LIVE))
+        trace.finish(InlinePlaybackTrace.End.COMPLETED, 90_000)
+        trace.transfer(91_000, 1, 0, 0, 0, 0, 500)
+        val json = trace.json()
+        val transfers = json.getJSONArray("transfers")
+        assertEquals(256, transfers.length())
+        assertEquals(403, transfers.getJSONObject(255).getInt("errorStatus"))
+        assertEquals("FULL_LIVE", json.getJSONArray("playback").getJSONObject(0).getString("mode"))
+    }
+
+    @Test
     fun correlatesUiDelaysWithPlaybackWithoutEquatingDecoderAndUiFrames() {
         val trace = InlinePlaybackTrace(1_000)
         trace.frame(1_000, 1_000_000_000, 60f)

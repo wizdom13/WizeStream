@@ -86,6 +86,13 @@
         app:iconSpaceReserved="false" />
 
     <Preference
+        android:key="playback_stall_trace"
+        android:title="@string/stall_trace_title"
+        android:summary="@string/stall_trace_summary"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
         android:key="@string/inline_diagnostics_report_key"
         android:title="@string/inline_diagnostics_report_title"
         android:summary="@string/inline_diagnostics_report_summary"
