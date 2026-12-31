@@ -235,7 +235,7 @@ class FullscreenCallbackIntegrationTest {
         listOf(
             "qualityFeedback", "replayHeatmapController", "danmakuController", "chapterController", "chapterOverlay",
             "playerUiTheme", "dualCaptionController", "videoSurface", "seekbarPreviewThumbnailHolder",
-            "playbackTimeDisplay"
+            "playbackTimeDisplay", "artworkPrivacy"
         )
             .forEach { mockField(VideoPlayerUi::class.java, ui, it) }
         mockField(MainPlayerUi::class.java, ui, "ambientMode")

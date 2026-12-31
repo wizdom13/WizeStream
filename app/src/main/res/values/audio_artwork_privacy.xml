@@ -1,0 +1,4 @@
+<resources>
+    <string name="hide_audio_player_artwork">Hide artwork in audio mode</string>
+    <string name="hide_audio_player_artwork_summary">Use a solid black background for audio tracks and headphone mode, including the visualizer. Notification artwork stays visible.</string>
+</resources>

@@ -3,6 +3,7 @@ package org.schabi.newpipe.settings.preferencesearch
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -107,13 +108,13 @@ class SettingsSearchTest {
                 assertTrue(current(activity) is PreferenceSearchFragment)
                 query(activity, activity.getString(R.string.list_view_mode))
             }
-            idle()
+            awaitFirstResult(scenario)
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.searchResults)
                 assertTrue(list.adapter!!.itemCount > 0)
             }
             scenario.recreate()
-            idle()
+            awaitFirstResult(scenario)
             scenario.onActivity { activity ->
                 assertTrue(current(activity) is PreferenceSearchFragment)
                 assertEquals(activity.getString(R.string.list_view_mode), input(activity).text.toString())
@@ -228,6 +229,21 @@ class SettingsSearchTest {
     private fun query(activity: SettingsActivity, text: String) {
         input(activity).setText(text)
         input(activity).onEditorAction(EditorInfo.IME_ACTION_SEARCH)
+    }
+
+    // ListAdapter computes diffs off the main thread, so an idle looper can precede the first row.
+    private fun awaitFirstResult(scenario: ActivityScenario<SettingsActivity>) {
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        do {
+            var ready = false
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<RecyclerView>(R.id.searchResults)
+                ready = list.findViewHolderForAdapterPosition(0) != null
+            }
+            if (ready) return
+            SystemClock.sleep(25)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        throw AssertionError("Settings search did not render a result within five seconds")
     }
 
     private fun idle() = InstrumentationRegistry.getInstrumentation().waitForIdleSync()

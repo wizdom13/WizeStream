@@ -117,6 +117,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     // Views
 
     protected PlayerBinding binding;
+    private final AudioArtworkPrivacy artworkPrivacy;
     private final BottomPlayerControls bottomPlayerControls;
     private final VideoScreenshotControls screenshotControls;
     private final PlayerUiTheme playerUiTheme;
@@ -164,6 +165,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                             @NonNull final PlayerBinding playerBinding) {
         super(player);
         binding = playerBinding;
+        artworkPrivacy = new AudioArtworkPrivacy(binding, player);
         chapterOverlay = new ChapterOverlayControls(binding, player);
         videoSurface = org.schabi.newpipe.player.video.PlayerVideoSurface.forUi(this);
         binding.abRepeatButton.bind(player);
@@ -489,6 +491,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     @Override
     public void destroy() {
+        artworkPrivacy.destroy();
         screenshotControls.close();
         chapterOverlay.close();
         dismissPopupMenus();
@@ -580,17 +583,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         }
     }
     //endregion
-    // Thumbnail
     //region Thumbnail
-
-    /**
-     * Scale the player audio / end screen thumbnail down if necessary.
-     * <p>
-     * This is necessary when the thumbnail's height is larger than the device's height
-     * and thus is enlarging the player's height
-     * causing the bottom playback controls to be out of the visible screen.
-     * </p>
-     */
+    /** Scale tall artwork so playback controls remain on screen. */
     @Override
     public void onThumbnailLoaded(@Nullable final Bitmap bitmap) {
         super.onThumbnailLoaded(bitmap);
@@ -1168,6 +1162,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onMetadataChanged(@NonNull final StreamInfo info) {
         super.onMetadataChanged(info);
+        artworkPrivacy.refresh(info.getStreamType());
         videoSurface.selectItem(info.getServiceId() + ":" + info.getUrl(), info.isSpherical());
         chapterController.setChapters(binding, info.getStreamSegments());
         chapterOverlay.setChapters(info.getStreamSegments());
@@ -1193,6 +1188,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onMetadataChanged(@NonNull final MediaItemTag tag) {
         super.onMetadataChanged(tag);
+        artworkPrivacy.refresh(tag.getStreamType());
         binding.sponsorBlockContributeButton.setVisibility(View.GONE);
         videoSurface.selectItem(tag.getServiceId() + ":" + tag.getStreamUrl(), false);
         chapterController.setChapters(binding, tag.getStreamSegments());
@@ -1984,6 +1980,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     @Override
     public void onPlaybackPresentationModeChanged(@NonNull final PlaybackPresentationMode mode) {
         videoSurface.presentationChanged();
+        artworkPrivacy.refresh();
         screenshotControls.refresh();
     }
     //endregion
