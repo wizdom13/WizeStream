@@ -47,31 +47,33 @@ class PlayerMouseControlsTest {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             for (width in listOf(900, 320, 720)) {
                 for (button in buttons) {
-                    scenario.onActivity { activity ->
-                        val pixels = (width * activity.resources.displayMetrics.density).toInt()
-                        host.measure(View.MeasureSpec.makeMeasureSpec(pixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-                        host.layout(0, 0, pixels, host.measuredHeight)
-                        val bounds = Rect()
-                        button.getDrawingRect(bounds)
-                        host.offsetDescendantRectToMyCoords(button, bounds)
-                        controls.scrollBy(bounds.centerX() - pixels / 2, 0)
-                        button.getDrawingRect(bounds)
-                        host.offsetDescendantRectToMyCoords(button, bounds)
-                        val x = bounds.exactCenterX()
-                        val y = bounds.exactCenterY()
-                        assertTrue(x > 0 && x < pixels)
-                        val now = SystemClock.uptimeMillis()
-                        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP)) {
-                            val event = MotionEvent.obtain(now, now, action, x, y, 0)
-                            event.source = InputDevice.SOURCE_MOUSE
-                            host.dispatchTouchEvent(event)
-                            event.recycle()
+                    for ((horizontal, vertical) in listOf(0.5f to 0.5f, 0.05f to 0.5f, 0.95f to 0.5f, 0.5f to 0.05f, 0.5f to 0.95f)) {
+                        scenario.onActivity { activity ->
+                            val pixels = (width * activity.resources.displayMetrics.density).toInt()
+                            host.measure(View.MeasureSpec.makeMeasureSpec(pixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+                            host.layout(0, 0, pixels, host.measuredHeight)
+                            val bounds = Rect()
+                            button.getDrawingRect(bounds)
+                            host.offsetDescendantRectToMyCoords(button, bounds)
+                            controls.scrollBy(bounds.centerX() - pixels / 2, 0)
+                            button.getDrawingRect(bounds)
+                            host.offsetDescendantRectToMyCoords(button, bounds)
+                            val x = bounds.left + bounds.width() * horizontal
+                            val y = bounds.top + bounds.height() * vertical
+                            assertTrue(x > 0 && x < pixels)
+                            val now = SystemClock.uptimeMillis()
+                            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP)) {
+                                val event = MotionEvent.obtain(now, now, action, x, y, 0)
+                                event.source = InputDevice.SOURCE_MOUSE
+                                host.dispatchTouchEvent(event)
+                                event.recycle()
+                            }
+                            assertFalse(controls.interacting)
                         }
-                        assertFalse(controls.interacting)
+                        instrumentation.waitForIdleSync()
+                        assertEquals(listOf(button.id), clicks)
+                        clicks.clear()
                     }
-                    instrumentation.waitForIdleSync()
-                    assertEquals(listOf(button.id), clicks)
-                    clicks.clear()
                 }
             }
         }

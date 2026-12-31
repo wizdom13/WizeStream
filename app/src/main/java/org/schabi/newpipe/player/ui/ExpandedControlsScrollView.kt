@@ -12,6 +12,14 @@ class ExpandedControlsScrollView(context: Context, attrs: AttributeSet?) : Horiz
     var interacting = false
         private set
 
+    // HorizontalScrollView can take the first down of a new gesture while it
+    // finishes scrolling. Give mouse presses to the action under the pointer.
+    // Wheel scrolling uses generic motion and touch drags retain normal handling.
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
+        return super.onInterceptTouchEvent(event)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) setActive(true)
         val handled = super.dispatchTouchEvent(event)
