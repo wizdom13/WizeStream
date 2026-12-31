@@ -104,6 +104,14 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
             commentSearch.setExpanded(savedInstanceState.getBoolean("comment_search_expanded"));
             commentSearch.setPinnedOnly(savedInstanceState.getBoolean("comments_pinned_only"));
         }
+        if (savedInstanceState != null) {
+            commentSearch.setOrder(CommentSearchController.Order.valueOf(
+                    savedInstanceState.getString("loaded_order", "PROVIDER")));
+        }
+        commentSearch.bindOrder(rootView, () -> {
+            applyCommentSearch();
+            itemsList.scrollToPosition(0);
+        });
         commentSearch.bind(rootView, this::applyCommentSearch, this::loadMoreItems);
         final View cachedAction = rootView.findViewById(R.id.comments_show_cached);
         cachedAction.setVisibility(CommentArchive.isEnabled(requireContext())
@@ -226,6 +234,7 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
         infoListAdapter.clearStreamItemList();
         infoListAdapter.addInfoItemList(commentSearch.matches());
         final boolean filtered = !commentSearch.getQuery().trim().isEmpty()
+                || commentSearch.getOrder() != CommentSearchController.Order.PROVIDER
                 || commentSearch.getPinnedOnly() || commentSearch.getCreatorOnly();
         showListFooter(hasMoreItems() && !filtered);
         commentSearch.updatePagination(hasMoreItems(), isLoading.get());
@@ -249,6 +258,7 @@ public class CommentsFragment extends BaseListInfoFragment<CommentsInfoItem, Com
     public void onSaveInstanceState(@NonNull final Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("creator_url", commentSearch.getCreatorUrl());
+        state.putString("loaded_order", commentSearch.getOrder().name());
         state.putBoolean("creator_only", commentSearch.getCreatorOnly());
         state.putBoolean("comments_newest", sortOrder == CommentSortOrder.NEWEST);
         state.putBoolean("comments_pinned_only", commentSearch.getPinnedOnly());

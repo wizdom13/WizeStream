@@ -85,6 +85,24 @@ class CommentSearchControllerTest {
         assertEquals(listOf(viewer, pinned), state.matches())
     }
 
+    @Test
+    fun localOrderKeepsProviderPagesIntactAndUnknownDatesLast() {
+        val controller = CommentSearchController()
+        val undated = comment("one", "a").apply { likeCount = 3 }
+        val dated = comment("two", "b").apply {
+            likeCount = 1
+            uploadDate = org.schabi.newpipe.extractor.localization.DateWrapper(java.time.OffsetDateTime.now())
+        }
+        controller.initial(listOf(undated))
+        controller.append(listOf(dated))
+        controller.order = CommentSearchController.Order.OLDEST
+        assertEquals(listOf(dated, undated), controller.matches())
+        controller.order = CommentSearchController.Order.LIKES
+        assertEquals(listOf(undated, dated), controller.matches())
+        controller.order = CommentSearchController.Order.PROVIDER
+        assertEquals(controller.snapshot(), controller.matches())
+    }
+
     private fun comment(text: String, author: String) = CommentsInfoItem(0, "https://example.org/$author", text).apply {
         setCommentText(text)
         uploaderName = author

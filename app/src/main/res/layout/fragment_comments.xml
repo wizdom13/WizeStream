@@ -50,6 +50,12 @@
                 android:layout_height="wrap_content"
                 android:text="@string/comments_sort_newest" />
                 </com.google.android.material.chip.ChipGroup>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/comment_order"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/comment_order_original" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/comments_pinned_only"
                         style="@style/Widget.Material3.Chip.Filter"
