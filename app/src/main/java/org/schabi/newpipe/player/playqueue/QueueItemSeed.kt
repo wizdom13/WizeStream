@@ -16,7 +16,8 @@ internal class QueueItemSeed private constructor(
     private val shortForm: Boolean,
     private val inlineDetails: HistoryMetadataWindow.Details?,
     private val page: HistoryMetadataWindow.Page? = null,
-    private val offset: Int = 0
+    private val offset: Int = 0,
+    private val audioOnly: Boolean = false
 ) : java.io.Serializable {
     fun isLocalMedia(): Boolean = sourceType == StreamEntity.SOURCE_TYPE_LOCAL
 
@@ -56,7 +57,8 @@ internal class QueueItemSeed private constructor(
         shortForm,
         null,
         page,
-        offset
+        offset,
+        audioOnly
     )
 
     fun materialize(): PlayQueueItem {
@@ -76,7 +78,7 @@ internal class QueueItemSeed private constructor(
             localAlbum = metadata.album,
             localFolder = metadata.folder,
             isShortFormContent = shortForm
-        ).toPlayQueueItem()
+        ).toPlayQueueItem().apply { playlistAudioOnly = audioOnly }
     }
 
     companion object {
@@ -99,7 +101,7 @@ internal class QueueItemSeed private constructor(
             )
         )
 
-        fun from(stream: StreamEntity): QueueItemSeed = QueueItemSeed(
+        fun from(stream: StreamEntity, audioOnly: Boolean = false): QueueItemSeed = QueueItemSeed(
             stream.serviceId,
             stream.url,
             stream.streamType,
@@ -115,7 +117,8 @@ internal class QueueItemSeed private constructor(
                 stream.mimeType,
                 stream.localAlbum,
                 stream.localFolder
-            )
+            ),
+            audioOnly = audioOnly
         )
     }
 }

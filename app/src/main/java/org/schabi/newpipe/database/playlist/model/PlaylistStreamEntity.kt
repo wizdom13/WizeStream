@@ -53,7 +53,10 @@ data class PlaylistStreamEntity(
     val streamUid: Long,
 
     @ColumnInfo(name = JOIN_INDEX)
-    val index: Int
+    val index: Int,
+
+    @ColumnInfo(name = "audio_only", defaultValue = "0")
+    val audioOnly: Boolean = false
 ) : LocalItem {
 
     override val localItemType: LocalItem.LocalItemType

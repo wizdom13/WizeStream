@@ -985,7 +985,7 @@ class Player(
         get() = presentationController.isAudioOnly
 
     val playbackPresentationMode: PlaybackPresentationMode
-        get() = presentationController.mode
+        get() = presentationController.effectiveMode
 
     val visualizerAudioProcessor: VisualizerAudioProcessor
         get() = playerVisualizerAudioProcessor
@@ -1030,6 +1030,7 @@ class Player(
 
     fun setCurrentItemForPlaybackSynchronization(item: PlayQueueItem) {
         activeItem = item
+        presentationController.beginPlaylistEntry(item.playlistAudioOnly)
         audioController.beginItem(item)
     }
 
@@ -1062,6 +1063,7 @@ class Player(
 
     fun clearCurrentPlaybackForBlock() {
         activeItem = null
+        presentationController.beginPlaylistEntry(false)
         metadataController.clear()
     }
 

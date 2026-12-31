@@ -1,0 +1,4 @@
+<resources>
+    <string name="playlist_audio_on">Play audio only for this entry</string>
+    <string name="playlist_audio_off">Restore normal playback for this entry</string>
+</resources>

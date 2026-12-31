@@ -1715,6 +1715,17 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrateDatabaseFrom39to40AddsPlaylistPlaybackMode() {
+        testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_39).close()
+        testHelper.runMigrationsAndValidate(
+            MIGRATION_DATABASE_NAME,
+            Migrations.DB_VER_40,
+            true,
+            Migrations.MIGRATION_39_40
+        ).close()
+    }
+
+    @Test
     fun migrateDatabaseFrom38to39PreservesMembershipAndCascadesPlaylistCache() {
         val profile = "00000000-0000-0000-0000-000000000000"
         testHelper.createDatabase(MIGRATION_DATABASE_NAME, Migrations.DB_VER_38).use { database ->
@@ -1800,7 +1811,8 @@ class DatabaseMigrationTest {
                 Migrations.MIGRATION_35_36,
                 Migrations.MIGRATION_36_37,
                 Migrations.MIGRATION_37_38,
-                Migrations.MIGRATION_38_39
+                Migrations.MIGRATION_38_39,
+                Migrations.MIGRATION_39_40
             )
             .build()
         testHelper.closeWhenFinished(database)

@@ -37,6 +37,7 @@ public class PlayQueueItem implements Serializable {
     private String title;
     @NonNull
     private final String url;
+    private boolean playlistAudioOnly;
     private final int serviceId;
     private long duration;
     @NonNull
@@ -182,6 +183,14 @@ public class PlayQueueItem implements Serializable {
     @NonNull
     public String getUrl() {
         return url;
+    }
+
+    public boolean getPlaylistAudioOnly() {
+        return playlistAudioOnly;
+    }
+
+    public void setPlaylistAudioOnly(final boolean enabled) {
+        playlistAudioOnly = enabled;
     }
 
     public int getServiceId() {

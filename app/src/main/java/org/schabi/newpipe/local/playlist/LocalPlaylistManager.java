@@ -105,7 +105,7 @@ public class LocalPlaylistManager {
 
         for (int index = 0; index < streamIds.size(); index++) {
             joinEntities.add(new PlaylistStreamEntity(playlistId, streamIds.get(index),
-                    index + indexOffset));
+                    index + indexOffset, false));
         }
         return playlistStreamTable.insertAllForProfile(profileId, playlistId, joinEntities);
     }
@@ -113,7 +113,7 @@ public class LocalPlaylistManager {
     public Completable updateJoin(final long playlistId, final List<Long> streamIds) {
         final List<PlaylistStreamEntity> joinEntities = new ArrayList<>(streamIds.size());
         for (int i = 0; i < streamIds.size(); i++) {
-            joinEntities.add(new PlaylistStreamEntity(playlistId, streamIds.get(i), i));
+            joinEntities.add(new PlaylistStreamEntity(playlistId, streamIds.get(i), i, false));
         }
 
         return Completable.fromRunnable(() -> database.runInTransaction(() -> {

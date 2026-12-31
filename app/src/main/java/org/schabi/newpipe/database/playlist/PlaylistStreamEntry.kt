@@ -28,7 +28,10 @@ data class PlaylistStreamEntry(
     val streamId: Long,
 
     @ColumnInfo(name = PlaylistStreamEntity.JOIN_INDEX)
-    val joinIndex: Int
+    val joinIndex: Int,
+
+    @ColumnInfo(name = "audio_only")
+    var audioOnly: Boolean = false
 ) : LocalItem {
 
     override val localItemType: LocalItem.LocalItemType
@@ -58,6 +61,6 @@ data class PlaylistStreamEntry(
     }
 
     fun toPlayQueueItem(): PlayQueueItem {
-        return streamEntity.toPlayQueueItem()
+        return streamEntity.toPlayQueueItem().apply { playlistAudioOnly = audioOnly }
     }
 }

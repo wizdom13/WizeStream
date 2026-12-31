@@ -28,11 +28,12 @@ internal data class QueueEntry(
     val folder: String?,
     val localId: Long,
     val uploaderUrl: String,
-    val shortForm: Boolean
+    val shortForm: Boolean,
+    val audioOnly: Boolean = false
 ) {
     fun item(): PlayQueueItem {
         val streamType = StreamType.valueOf(type)
-        return if (local) {
+        val result = if (local) {
             PlayQueueItem.localMedia(title, url, duration, uploader, album, folder, mime, localId, streamType == StreamType.VIDEO_STREAM, null)
         } else {
             PlayQueueItem(
@@ -44,19 +45,21 @@ internal data class QueueEntry(
                 }
             )
         }
+        result.playlistAudioOnly = audioOnly
+        return result
     }
 
     fun json(): JSONObject = JSONObject().put("service", service).put("url", url)
         .put("title", title).put("duration", duration).put("uploader", uploader)
         .put("type", type).put("local", local).put("mime", mime)
         .put("album", album).put("folder", folder).put("localId", localId)
-        .put("uploaderUrl", uploaderUrl).put("shortForm", shortForm)
+        .put("uploaderUrl", uploaderUrl).put("shortForm", shortForm).put("audioOnly", audioOnly)
 
     companion object {
         fun from(item: PlayQueueItem): QueueEntry = QueueEntry(
             item.serviceId, item.url, item.title, item.duration, item.uploader,
             item.streamType.name, item.isLocalMedia, item.mimeType, item.album, item.folder, item.localMediaId,
-            item.uploaderUrl.orEmpty(), item.isShortFormContent
+            item.uploaderUrl.orEmpty(), item.isShortFormContent, item.playlistAudioOnly
         )
 
         fun parse(json: JSONObject): QueueEntry {
@@ -65,7 +68,7 @@ internal data class QueueEntry(
                 json.getLong("duration"), json.getString("uploader"), json.getString("type"),
                 json.getBoolean("local"), json.optString("mime").ifEmpty { null },
                 json.optString("album").ifEmpty { null }, json.optString("folder").ifEmpty { null }, json.getLong("localId"),
-                json.optString("uploaderUrl"), json.optBoolean("shortForm")
+                json.optString("uploaderUrl"), json.optBoolean("shortForm"), json.optBoolean("audioOnly")
             )
             require(entry.url.isNotBlank() && entry.url.length <= 16384)
             require(entry.local || entry.service >= 0)

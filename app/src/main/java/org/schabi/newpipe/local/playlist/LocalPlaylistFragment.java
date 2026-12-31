@@ -1159,9 +1159,11 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         final List<? extends LocalItem> items = isPlaylistFiltered() || isPlaylistSortActive()
                 ? unfilteredItems : itemListAdapter.getItemsList();
         final List<Long> streamIds = new ArrayList<>(items.size());
+        final List<Boolean> modes = new ArrayList<>(items.size());
         for (final LocalItem item : items) {
             if (item instanceof PlaylistStreamEntry entry) {
                 streamIds.add(entry.getStreamId());
+                modes.add(entry.getAudioOnly());
             }
         }
 
@@ -1172,7 +1174,7 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
         final Disposable disposable = selectionSaveGate.write(
                 NewPipeDatabase.getInstance(requireContext()), playlistProfileId,
-                playlistId, streamIds)
+                playlistId, streamIds, modes)
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
                         saved -> {
@@ -1392,7 +1394,19 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
         return getPlayQueue(Math.max(itemListAdapter.getItemsList().indexOf(infoItem), 0));
     }
 
+    private void togglePlaylistAudio(final PlaylistStreamEntry item) {
+        if (debounceSaver == null
+                || selectionController != null && selectionController.isWriting()) {
+            return;
+        }
+        item.setAudioOnly(!item.getAudioOnly());
+        debounceSaver.setHasChangesToSave();
+        saveImmediate();
+    }
+
     protected void showInfoItemDialog(final PlaylistStreamEntry item) {
+        final int audioLabel = item.getAudioOnly()
+                ? R.string.playlist_audio_off : R.string.playlist_audio_on;
         if (item.getStreamEntity().isLocalMedia()) {
             final boolean learningEnabled = LearningMode.isEnabled(requireContext());
             final boolean marked = learningContentManager.isStreamSourceMarked(
@@ -1414,13 +1428,17 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
                         getString(R.string.playlist_video_notes)
                     };
             final List<String> menuActions = new ArrayList<>(java.util.Arrays.asList(actions));
+            final int audioIndex = menuActions.size();
+            menuActions.add(getString(audioLabel));
             if (!isPlaylistFiltered() && !isPlaylistSortActive()) {
                 menuActions.add(getString(R.string.list_separator_add));
             }
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(item.getStreamEntity().getTitle())
                     .setItems(menuActions.toArray(new String[0]), (dialog, which) -> {
-                        if (which == actions.length) {
+                        if (which == audioIndex) {
+                            togglePlaylistAudio(item);
+                        } else if (which == actions.length + 1) {
                             editSeparatorAt(itemListAdapter.getItemsList().indexOf(item));
                         } else if (which == 0) {
                             NavigationHelper.playOnMainPlayer(requireContext(),
@@ -1467,6 +1485,8 @@ public class LocalPlaylistFragment extends BaseLocalListFragment<List<PlaylistSt
 
             dialogBuilder.addEntry(new org.schabi.newpipe.info_list.dialog.StreamDialogEntry(
                     R.string.playlist_video_notes, (f, i) -> showVideoNotes(item)));
+            dialogBuilder.addEntry(new org.schabi.newpipe.info_list.dialog.StreamDialogEntry(
+                    audioLabel, (f, i) -> togglePlaylistAudio(item)));
 
             if (!isPlaylistFiltered() && !isPlaylistSortActive()) {
                 dialogBuilder.addEntry(new org.schabi.newpipe.info_list.dialog.StreamDialogEntry(

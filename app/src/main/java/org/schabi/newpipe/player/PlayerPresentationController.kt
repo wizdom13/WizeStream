@@ -28,6 +28,30 @@ internal class PlayerPresentationController(
     var mode: PlaybackPresentationMode = PlaybackPresentationMode.VIDEO
         private set
 
+    private var playlistAudio = false
+    val effectiveMode: PlaybackPresentationMode
+        get() = if (playlistAudio && mode.rendersVideo()) PlaybackPresentationMode.LISTEN_VISUALIZER else mode
+
+    // Apply only to the active renderer. The next queue item can still preload video.
+    fun beginPlaylistEntry(audioOnly: Boolean) {
+        if (!playlistAudio && !audioOnly) return
+        val previous = effectiveMode
+        playlistAudio = audioOnly
+        val disabled = audioOnly || isAudioOnly || !mode.rendersVideo()
+        trackSelectorProvider()?.let { selector ->
+            selector.setParameters(
+                selector.buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, disabled)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disabled)
+            )
+        }
+        if (previous != effectiveMode) {
+            visualizerAudioProcessor.setEnabled(effectiveMode.allowsVisualizer())
+            player.updateAudioTunneling()
+            player.UIs().call { ui -> ui.onPlaybackPresentationModeChanged(effectiveMode) }
+        }
+    }
+
     fun updateFromIntent(
         audioPlayerSelected: Boolean,
         requestedMode: PlaybackPresentationMode?,
@@ -40,7 +64,7 @@ internal class PlayerPresentationController(
             } else {
                 PlaybackPresentationMode.VIDEO
             }
-            visualizerAudioProcessor.setEnabled(mode.allowsVisualizer())
+            visualizerAudioProcessor.setEnabled(effectiveMode.allowsVisualizer())
         }
     }
 
@@ -78,13 +102,14 @@ internal class PlayerPresentationController(
         val trackSelector = trackSelectorProvider() ?: return
         trackSelector.setParameters(
             trackSelector.buildUponParameters()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled && !retainVideo)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, playlistAudio || !enabled)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, playlistAudio || !enabled && !retainVideo)
         )
     }
 
     fun setMode(newMode: PlaybackPresentationMode) {
-        if (mode == newMode) return
+        if (mode == newMode && !playlistAudio) return
+        playlistAudio = false
         mode = newMode
         visualizerAudioProcessor.setEnabled(newMode.allowsVisualizer())
         useVideoAndSubtitles(newMode.rendersVideo())

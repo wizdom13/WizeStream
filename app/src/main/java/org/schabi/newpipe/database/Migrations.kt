@@ -59,7 +59,8 @@ object Migrations {
     const val DB_VER_37 = 37
     const val DB_VER_38 = 38
     const val DB_VER_39 = 39
-    const val DB_VER_CURRENT = DB_VER_39
+    const val DB_VER_40 = 40
+    const val DB_VER_CURRENT = DB_VER_40
 
     private val TAG = Migrations::class.java.getName()
     private val isDebug = MainActivity.DEBUG
@@ -1162,5 +1163,9 @@ object Migrations {
                 "playlist_id INTEGER NOT NULL PRIMARY KEY, last_updated INTEGER NOT NULL, " +
                 "FOREIGN KEY(playlist_id) REFERENCES remote_playlists(uid) ON UPDATE CASCADE ON DELETE CASCADE)"
         )
+    }
+
+    val MIGRATION_39_40 = Migration(DB_VER_39, DB_VER_40) { db ->
+        db.execSQL("ALTER TABLE playlist_stream_join ADD COLUMN audio_only INTEGER NOT NULL DEFAULT 0")
     }
 }

@@ -4,6 +4,8 @@ Release history is listed newest first. The number beside each release is its An
 
 ## Unreleased
 
+- Long-press a local playlist entry to play only its audio. Other occurrences keep their own playback mode.
+
 ## WizeStream 1.73.0 (`1073000`)
 
 ### Home and feeds

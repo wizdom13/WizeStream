@@ -59,14 +59,17 @@ class PlaylistSelectionSaveGate : AutoCloseable {
         }
     }
 
-    fun write(database: AppDatabase, profileId: String, playlistId: Long, streamIds: List<Long>): Single<SavedOrder> {
+    @JvmOverloads
+    fun write(database: AppDatabase, profileId: String, playlistId: Long, streamIds: List<Long>, audioOnly: List<Boolean> = List(streamIds.size) { false }): Single<SavedOrder> {
         val ids = streamIds.toList()
+        val flags = audioOnly.toList()
+        require(ids.size == flags.size)
         return submit(ids) {
             database.runInTransaction {
                 val streams = database.playlistStreamDAO()
                 check(streams.playlistBelongsToProfile(profileId, playlistId)) { "Playlist no longer belongs to this profile" }
                 streams.deleteBatchForProfile(profileId, playlistId)
-                streams.insertAllForProfile(profileId, playlistId, ids.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index) })
+                streams.insertAllForProfile(profileId, playlistId, ids.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index, flags[index]) })
             }
         }
     }

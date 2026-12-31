@@ -50,7 +50,7 @@ class PlaylistSelectionStore(private val database: AppDatabase, private val acti
         validateReplacement(expected, result)
         return Single.fromCallable {
             separators.commitSelection(source, oldHeadings, newHeadings) {
-                replaceNow(profileId, playlistId, expected, result)
+                replaceNow(profileId, playlistId, expected, result, replacement.map { it.audioOnly })
             }
         }.subscribeOn(Schedulers.io())
     }
@@ -73,6 +73,7 @@ class PlaylistSelectionStore(private val database: AppDatabase, private val acti
         val expected = source.map { it.streamId }
         val moving = selected.map(expected::get)
         val selectedSet = selected.toSet()
+        val retained = source.filterIndexed { index, _ -> index !in selectedSet }
         val remaining = expected.filterIndexed { index, _ -> index !in selectedSet }
         val oldHeadings = expectedHeadings.toMap()
         val newHeadings = replacementHeadings.toMap()
@@ -108,9 +109,9 @@ class PlaylistSelectionStore(private val database: AppDatabase, private val acti
                         if (maximumIndex.toLong() + moving.size > Int.MAX_VALUE) return@Callable false
                         if (target is PlaylistTransferDestination.Create) to.uid = playlists.insert(to)
                         // Any insertion failure rolls back both playlists, including a new target.
-                        check(streams.insertAllForProfile(profileId, to.uid, moving.mapIndexed { index, id -> PlaylistStreamEntity(to.uid, id, maximumIndex + 1 + index) }).size == moving.size)
+                        check(streams.insertAllForProfile(profileId, to.uid, moving.mapIndexed { index, id -> PlaylistStreamEntity(to.uid, id, maximumIndex + 1 + index, source[selected[index]].audioOnly) }).size == moving.size)
                         streams.deleteBatchForProfile(profileId, playlistId)
-                        check(streams.insertAllForProfile(profileId, playlistId, remaining.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index) }).size == remaining.size)
+                        check(streams.insertAllForProfile(profileId, playlistId, remaining.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index, retained[index].audioOnly) }).size == remaining.size)
                         if (!from.isThumbnailPermanent) {
                             from.thumbnailStreamId = remaining.firstOrNull() ?: PlaylistEntity.DEFAULT_THUMBNAIL_ID
                             playlists.updateForProfile(profileId, from)
@@ -126,14 +127,17 @@ class PlaylistSelectionStore(private val database: AppDatabase, private val acti
         }.subscribeOn(Schedulers.io())
     }
 
-    private fun replaceNow(profileId: String, playlistId: Long, expected: List<Long>, replacement: List<Long>): Boolean = database.runInTransaction(
+    private fun replaceNow(profileId: String, playlistId: Long, expected: List<Long>, replacement: List<Long>, flags: List<Boolean>? = null): Boolean = database.runInTransaction(
         Callable {
             val streams = database.playlistStreamDAO()
             if (activeProfileId() != profileId || !streams.playlistBelongsToProfile(profileId, playlistId)) return@Callable false
             if (streams.getQuickAddEntries(playlistId).map { it.streamUid } != expected) return@Callable false
+            val modes = streams.getQuickAddEntries(playlistId).groupBy { it.streamUid }.mapValues { (_, rows) ->
+                ArrayDeque(rows.map { it.audioOnly })
+            }
             val playlist = database.playlistDAO().getPlaylistDirectForProfile(profileId, playlistId) ?: return@Callable false
             streams.deleteBatchForProfile(profileId, playlistId)
-            streams.insertAllForProfile(profileId, playlistId, replacement.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index) })
+            streams.insertAllForProfile(profileId, playlistId, replacement.mapIndexed { index, id -> PlaylistStreamEntity(playlistId, id, index, flags?.get(index) ?: modes.getValue(id).removeFirst()) })
             if (!playlist.isThumbnailPermanent) {
                 playlist.thumbnailStreamId = replacement.firstOrNull() ?: PlaylistEntity.DEFAULT_THUMBNAIL_ID
                 database.playlistDAO().updateForProfile(profileId, playlist)

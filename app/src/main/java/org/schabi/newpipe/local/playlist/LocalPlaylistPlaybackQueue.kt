@@ -14,7 +14,7 @@ object LocalPlaylistPlaybackQueue {
     fun create(items: List<LocalItem>, index: Int): PlayQueue {
         val seeds = ArrayList<QueueItemSeed>(items.size)
         for (item in items) {
-            if (item is PlaylistStreamEntry) seeds.add(QueueItemSeed.from(item.streamEntity))
+            if (item is PlaylistStreamEntry) seeds.add(QueueItemSeed.from(item.streamEntity, item.audioOnly))
         }
         return LocalMediaPlayQueue(LazyQueueItems.fromSeeds(seeds), index)
     }

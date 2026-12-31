@@ -154,7 +154,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
         """
         SELECT * FROM streams
         INNER JOIN (
-            SELECT stream_id, join_index
+            SELECT stream_id, join_index, audio_only
             FROM playlist_stream_join
             WHERE playlist_id = :playlistId
         )
@@ -173,7 +173,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
     @Transaction
     @Query(
         """
-        SELECT streams.*, psj.stream_id, psj.join_index,
+        SELECT streams.*, psj.stream_id, psj.audio_only, psj.join_index,
             COALESCE(state.progress_time, 0) AS progress_time
         FROM playlist_stream_join psj
         INNER JOIN playlists p ON p.uid = psj.playlist_id
@@ -253,7 +253,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
         """
         SELECT *, MIN(join_index) FROM streams
         INNER JOIN (
-            SELECT stream_id, join_index
+            SELECT stream_id, join_index, audio_only
             FROM playlist_stream_join
             WHERE playlist_id = :playlistId
         )
@@ -273,7 +273,7 @@ interface PlaylistStreamDAO : BasicDAO<PlaylistStreamEntity> {
     @Transaction
     @Query(
         """
-        SELECT streams.*, psj.stream_id, MIN(psj.join_index) AS join_index,
+        SELECT streams.*, psj.stream_id, psj.audio_only, MIN(psj.join_index) AS join_index,
             COALESCE(state.progress_time, 0) AS progress_time
         FROM playlist_stream_join psj
         INNER JOIN playlists p ON p.uid = psj.playlist_id
