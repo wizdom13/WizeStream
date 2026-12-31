@@ -83,6 +83,40 @@ class RecommendationsRefreshTest {
     }
 
     @Test
+    fun scrollingAppendsTheRankedTailAndFiltersApplyToTheWholePool() {
+        LocalRecommendations.configure(context, mapOf("paused" to false, "extended_feed" to true), "")
+        val items = List(50) { index ->
+            item(index.toString().padStart(11, '0'), "Video $index").apply { uploaderName = "Channel $index" }
+        }
+        LocalRecommendations.observe(context, items)
+        LocalRecommendations.configure(context, mapOf("paused" to true), "")
+        val expected = LocalRecommendations.feed(context, 0).map { it.url }
+        assertTrue(expected.size > 40)
+        withFeed { scenario ->
+            finishLoad(scenario)
+            awaitCondition {
+                var ready = false
+                onActivity(scenario) { activity ->
+                    val fragment = fragment(activity)
+                    val list = fragment.requireView().findViewById<NewPipeRecyclerView>(R.id.items_list)
+                    ready = rows(fragment) == expected.take(40) && list.canScrollVertically(1)
+                    if (ready) list.scrollBy(0, 100000)
+                }
+                ready
+            }
+            awaitCondition {
+                var complete = false
+                onActivity(scenario) { complete = rows(fragment(it)) == expected }
+                complete
+            }
+            onActivity(scenario) {
+                fragment(it).requireView().findViewById<NewPipeRecyclerView>(R.id.items_list).scrollToPosition(0)
+            }
+            selectShortsAndAstronomy(scenario)
+        }
+    }
+
+    @Test
     fun menuForcesUnchangedSnapshotAndPreservesFilterInterestAndRestoredState() {
         val before = modelPreferences.all.toMap()
         withFeed { scenario ->

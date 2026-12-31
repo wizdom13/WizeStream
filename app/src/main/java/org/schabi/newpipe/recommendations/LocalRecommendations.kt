@@ -27,6 +27,10 @@ import org.schabi.newpipe.util.ContentBlockingHelper
 object LocalRecommendations {
     const val PREFERENCES = "local_recommendations"
     private const val MAX_CANDIDATES = 200
+    internal const val EXTENDED_FEED = "extended_feed"
+
+    private fun candidateLimit(context: Context, profileId: String): Int = if (prefs(context).getBoolean("$profileId:$EXTENDED_FEED", false)) MAX_CANDIDATES * 2 else MAX_CANDIDATES
+
     private const val MAX_TERMS = 200
     private const val MAX_CHANNELS = 100
     private const val ACTIVE_CHANNEL_DAYS = 30L
@@ -85,6 +89,18 @@ object LocalRecommendations {
         }
         if (learningChanged) {
             editor.putLong(prefix + "generation", System.nanoTime())
+        }
+        if (values[EXTENDED_FEED] == false && preferences.getBoolean(prefix + EXTENDED_FEED, false)) {
+            // Discard the extra rows immediately, preserving all other model fields.
+            preferences.getString(prefix + "model", null)?.let { raw ->
+                val json = runCatching { JSONObject(raw) }.getOrNull()
+                val rows = json?.optJSONArray("candidates")
+                if (rows != null && rows.length() > MAX_CANDIDATES) {
+                    val recent = JSONArray()
+                    for (i in rows.length() - MAX_CANDIDATES until rows.length()) recent.put(rows.get(i))
+                    editor.putString(prefix + "model", json.put("candidates", recent).toString())
+                }
+            }
         }
         values.forEach { (name, value) -> editor.putBoolean(prefix + name, value) }
         editor.putString(prefix + "topics", excludedTopics.take(4000)).apply()
@@ -158,7 +174,7 @@ object LocalRecommendations {
         if (profileId != profile(context) || !learns(context, profileId)) return
         val model = read(context, profileId)
         val isEligible = eligibility(context, profileId)
-        items.filterIsInstance<StreamInfoItem>().take(MAX_CANDIDATES).forEach { item ->
+        items.filterIsInstance<StreamInfoItem>().take(candidateLimit(context, profileId)).forEach { item ->
             if (isEligible(item) && id(item) !in model.watched) {
                 model.candidates.remove(id(item))
                 model.candidates[id(item)] = Candidate.from(item)
@@ -733,7 +749,7 @@ object LocalRecommendations {
             }
         }
         json.optJSONArray("candidates")?.let { array ->
-            for (i in 0 until minOf(array.length(), MAX_CANDIDATES)) {
+            for (i in (array.length() - candidateLimit(context, profileId)).coerceAtLeast(0) until array.length()) {
                 val candidate = Candidate.parse(array.getJSONObject(i))
                 model.candidates["${candidate.service}:${candidate.url}"] = candidate
             }
@@ -774,7 +790,7 @@ object LocalRecommendations {
         extra: (SharedPreferences.Editor) -> Unit = {}
     ) {
         val watched = model.watched.toList().takeLast(MAX_CANDIDATES)
-        val candidates = JSONArray(model.candidates.values.toList().takeLast(MAX_CANDIDATES).map { it.json() })
+        val candidates = JSONArray(model.candidates.values.toList().takeLast(candidateLimit(context, profileId)).map { it.json() })
         val weights = model.weights.entries.sortedByDescending { it.value }.take(MAX_TERMS).associate { it.key to it.value }
         val channels = model.channels.entries.sortedByDescending { it.value }.take(MAX_CHANNELS).associate { it.key to it.value }
         val likeWeights = model.likeWeights.entries.sortedByDescending { it.value }.take(MAX_TERMS).associate { it.key to it.value }

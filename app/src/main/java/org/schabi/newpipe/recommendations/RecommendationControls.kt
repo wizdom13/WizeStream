@@ -35,6 +35,7 @@ object RecommendationControls {
         val options = listOf(
             "enabled" to R.string.local_recommendations_enable,
             "paused" to R.string.local_recommendations_pause,
+            LocalRecommendations.EXTENDED_FEED to R.string.extended_for_you,
             "shorts" to R.string.local_recommendations_shorts,
             "autoplay" to R.string.local_recommendations_autoplay,
             "reduce_shorts" to R.string.local_recommendations_reduce_shorts,

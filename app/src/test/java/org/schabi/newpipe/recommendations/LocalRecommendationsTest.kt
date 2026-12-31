@@ -36,6 +36,28 @@ class LocalRecommendationsTest {
     private val prefs get() = context.getSharedPreferences(LocalRecommendations.PREFERENCES, Context.MODE_PRIVATE)
     private val profile get() = ProfileManager.getActiveProfileId(context)
 
+    @Test
+    fun optionalPagingRetainsRecentSuggestionsWithoutChangingDefaultLimit() {
+        enable(LocalRecommendations.EXTENDED_FEED to true)
+        repeat(3) { batch ->
+            LocalRecommendations.observe(context, List(150) { item("video${batch * 150 + it}") })
+        }
+        val ranked = LocalRecommendations.feed(context, 0)
+        assertEquals(400, ranked.size)
+        val filtered = ranked.take(87)
+        val pages = RecommendationPages(filtered, true)
+        assertEquals(filtered.take(40), pages.next())
+        assertEquals(filtered.slice(40..79), pages.next())
+        assertEquals(filtered.drop(80), pages.next())
+        assertFalse(pages.hasMore)
+        assertTrue(pages.next().isEmpty())
+        enable(LocalRecommendations.EXTENDED_FEED to false)
+        assertEquals(200, model().getJSONArray("candidates").length())
+        val normal = LocalRecommendations.feed(context, 0)
+        assertEquals((250..449).map { "video$it" }.toSet(), normal.map { it.name }.toSet())
+        assertEquals(normal, RecommendationPages(normal).next())
+    }
+
     @Before
     fun setup() {
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()

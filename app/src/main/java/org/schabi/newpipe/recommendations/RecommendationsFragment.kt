@@ -34,6 +34,7 @@ import org.schabi.newpipe.util.ServiceHelper
 /** A home tab backed exclusively by the local candidate pool. */
 class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() {
     private var sourceItems: List<StreamInfoItem> = emptyList()
+    private var pages = RecommendationPages(emptyList<StreamInfoItem>())
     private var quickAdd: FeedQuickAddController? = null
     private var selectedInterest: String? = null
     private var contentFilter = ContentFilter.ALL
@@ -213,6 +214,7 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         loadedRevision = null
         tagMatches = emptyMap()
         visibleInterests = emptyList()
+        pages = RecommendationPages(emptyList())
         sourceItems = emptyList()
         interestGroup = null
         interestLabel = null
@@ -241,9 +243,26 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
         }
     }
 
-    override fun loadMoreItems() = Unit
+    override fun loadMoreItems() {
+        val owner = itemsList ?: return
+        val current = pages
+        val start = current.offset
+        // RecyclerView may still be dispatching scroll callbacks.
+        owner.post {
+            if (itemsList === owner && current === pages && current.offset == start && !isLoading.get() && current.hasMore) {
+                appendPage()
+            }
+        }
+    }
 
-    override fun hasMoreItems(): Boolean = false
+    private fun appendPage() {
+        val before = infoListAdapter.itemsList.size
+        do {
+            infoListAdapter.addInfoItemList(pages.next())
+        } while (pages.hasMore && infoListAdapter.itemsList.size == before)
+    }
+
+    override fun hasMoreItems(): Boolean = pages.hasMore
 
     override fun handleNextItems(result: Void?) = Unit
 
@@ -330,7 +349,8 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
 
         val shown = filteredItems()
         infoListAdapter.clearStreamItemList()
-        infoListAdapter.addInfoItemList(shown)
+        pages = RecommendationPages(shown, LocalRecommendations.setting(requireContext(), LocalRecommendations.EXTENDED_FEED))
+        appendPage()
         updateFilterEmptyState(shown)
     }
 
@@ -364,5 +384,19 @@ class RecommendationsFragment : BaseListFragment<List<StreamInfoItem>, Void?>() 
     private companion object {
         const val STATE_INTEREST = "recommendation_interest"
         const val STATE_FILTER = "recommendation_filter"
+    }
+}
+
+/** Page a single filtered ranking without re-scoring or repeating the previous tail. */
+internal class RecommendationPages<T>(private val ranked: List<T>, extended: Boolean = false) {
+    private val size = if (extended) 40 else ranked.size
+    var offset = 0
+        private set
+    val hasMore: Boolean get() = offset < ranked.size
+
+    fun next(): List<T> {
+        val start = offset
+        offset = minOf(offset + size, ranked.size)
+        return ranked.subList(start, offset)
     }
 }
