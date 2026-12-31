@@ -225,6 +225,20 @@ class DetailRenderingDiagnosticsTest {
         layout()
     }
 
+    @Test
+    fun capturesBriefTitleFadesBetweenHalfSecondSamples() {
+        val binding = requireNotNull(showDetails().binding)
+        armAndReturnToDetails()
+        advance(500)
+        val title = binding.detailVideoTitleView
+        val before = report().getInt("titleFadedPasses")
+        title.alpha = 0.2f
+        title.viewTreeObserver.dispatchOnPreDraw()
+        title.alpha = 1f
+        assertEquals(before + 1, report().getInt("titleFadedPasses"))
+        assertFalse(report().toString().contains(SECRET_TITLE))
+    }
+
     private fun armAndReturnToDetails() {
         controller.pause()
         assertTrue(DetailRenderingDiagnostics.startCapture(activity))

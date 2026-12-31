@@ -53,7 +53,7 @@ object DetailRenderingDiagnostics {
     }
 
     fun clear() {
-        session?.let { handler.removeCallbacksAndMessages(it.token) }
+        session?.let { stop(it, "cleared") }
         session = null
     }
 
@@ -65,6 +65,10 @@ object DetailRenderingDiagnostics {
             .put("state", current.state)
             .put("environment", JSONObject(current.environment))
             .put("sampleCount", current.sampleCount)
+            .put("titleDrawPasses", current.draws)
+            .put("titleHiddenPasses", current.hidden)
+            .put("titleFadedPasses", current.faded)
+            .put("titleMissingLayoutPasses", current.missingLayout)
             .put("omittedFrames", 0)
             .put(
                 "frames",
@@ -102,6 +106,7 @@ object DetailRenderingDiagnostics {
 
     private fun stop(current: Session, state: String) {
         current.state = state
+        current.detach?.invoke()
         handler.removeCallbacksAndMessages(current.token)
     }
 
@@ -127,6 +132,7 @@ object DetailRenderingDiagnostics {
                     }
                     if (current.startedAt == null) current.startedAt = now
                     current.state = "capturing"
+                    observeDraws(view, current)
                     val elapsed = now - requireNotNull(current.startedAt)
                     val snapshot = capture(view)
                     val previous = current.frames.lastOrNull()
@@ -150,13 +156,50 @@ object DetailRenderingDiagnostics {
             lifecycle.addObserver(this)
         }
 
+        private var observer: android.view.ViewTreeObserver? = null
+        private var drawing: Session? = null
+        private val drawListener = android.view.ViewTreeObserver.OnPreDrawListener {
+            val current = drawing
+            if (current != null && current === session && current.state == "capturing") {
+                val title = root?.findViewById<TextView>(R.id.detail_video_title_view)
+                current.draws++
+                if (title == null || !title.isShown) current.hidden++
+                if (title?.layout == null) current.missingLayout++
+                var view: View? = title
+                var alpha = 1f
+                while (view != null) {
+                    alpha *= view.alpha
+                    view = view.parent as? View
+                }
+                if (alpha < 0.99f) current.faded++
+            }
+            true
+        }
+
+        private fun observeDraws(view: View, current: Session) {
+            if (observer?.isAlive == true && drawing === current) return
+            stopDraws()
+            drawing = current
+            observer = view.viewTreeObserver.also { it.addOnPreDrawListener(drawListener) }
+            current.detach = { stopDraws() }
+        }
+
+        private fun stopDraws() {
+            drawing?.detach = null
+            drawing = null
+            observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(drawListener)
+            observer = null
+        }
+
         override fun onResume(owner: LifecycleOwner) = sample.run()
 
         override fun onPause(owner: LifecycleOwner) {
+            stopDraws()
             handler.removeCallbacks(sample)
         }
 
         override fun onDestroy(owner: LifecycleOwner) {
+            stopDraws()
             handler.removeCallbacks(sample)
             root = null
             lifecycle.removeObserver(this)
@@ -254,6 +297,11 @@ object DetailRenderingDiagnostics {
         var startedAt: Long? = null
         var state = "armed"
         var sampleCount = 0
+        var draws = 0
+        var hidden = 0
+        var faded = 0
+        var missingLayout = 0
+        var detach: (() -> Unit)? = null
         val frames = mutableListOf<Frame>()
     }
 
