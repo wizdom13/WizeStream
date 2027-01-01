@@ -5,4 +5,7 @@
     <string name="cast_loading">Starting playback on %1$s…</string>
     <string name="cast_connection_timed_out">The TV did not finish connecting</string>
     <string name="cast_playback_timed_out">The TV connected but did not start playback</string>
+    <string name="cast_reconnecting">Reconnecting to %1$s…</string>
+    <string name="cast_reconnect_failed">Could not reconnect to the TV</string>
+    <string name="cast_reconnect_timed_out">The TV did not finish reconnecting</string>
 </resources>

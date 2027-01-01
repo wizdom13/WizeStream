@@ -135,7 +135,7 @@ class CastSessionTest {
         f.scheduler.advanceBy(CastSession.STARTUP_TIMEOUT_MILLIS - f.scheduler.now - 1)
         assertTrue(f.failures.isEmpty())
         f.scheduler.advanceBy(1)
-        assertEquals(listOf(StartupStage.CONNECT to State.CONNECTING), f.failures)
+        assertEquals(listOf(StartupStage.RECONNECT to State.CONNECTING), f.failures)
         assertEquals(0, f.confirmations)
     }
 
@@ -151,7 +151,7 @@ class CastSessionTest {
         assertEquals(1, f.confirmations)
         f.session.connecting()
         f.scheduler.advanceBy(CastSession.CONNECT_TIMEOUT_MILLIS)
-        assertEquals(listOf(StartupStage.CONNECT to State.CONNECTING), f.failures)
+        assertEquals(listOf(StartupStage.RECONNECT to State.CONNECTING), f.failures)
         assertEquals(1, f.confirmations)
     }
 
@@ -201,7 +201,64 @@ class CastSessionTest {
         scheduler.advanceBy(120_000)
     }
 
-    private class Fixture {
+    @Test
+    fun chromecastReconnectionAndLoadShareTheOriginalNinetySeconds() {
+        var retries = 0
+        val f = Fixture(chromecast = true) {
+            retries++
+            true
+        }
+        f.scheduler.advanceBy(29_999)
+        assertEquals(0, retries)
+        assertTrue(f.failures.isEmpty())
+        f.scheduler.advanceBy(1)
+        assertEquals(1, retries)
+        f.scheduler.advanceBy(25_000)
+        assertTrue(f.session.connected())
+        f.scheduler.advanceBy(34_999)
+        assertTrue(f.failures.isEmpty())
+        f.scheduler.advanceBy(1)
+        assertEquals(listOf(StartupStage.LOAD to State.LOADING), f.failures)
+        assertEquals(0, f.confirmations)
+    }
+
+    @Test
+    fun noRetryDuringLoadOrAfterRemotePlaybackOrForFCast() {
+        val f = Fixture(chromecast = true) { error("Should not restart a load") }
+        f.session.connected()
+        f.scheduler.advanceBy(60_000)
+        assertEquals(listOf(StartupStage.LOAD to State.LOADING), f.failures)
+
+        val playing = Fixture(chromecast = true) { error("Should not replay from the beginning") }
+        playing.session.connected()
+        playing.session.playback(State.PLAYING)
+        playing.session.connecting()
+        playing.scheduler.advanceBy(30_000)
+        assertEquals(listOf(StartupStage.RECONNECT to State.CONNECTING), playing.failures)
+        assertEquals(1, playing.confirmations)
+
+        val other = Fixture { error("FCast keeps its existing deadline") }
+        other.scheduler.advanceBy(15_000)
+        assertEquals(listOf(StartupStage.CONNECT to State.CONNECTING), other.failures)
+    }
+
+    @Test
+    fun sdkRetryDoesNotResetConnectionTimerOrAllowRetryAfterCancellation() {
+        val f = Fixture(chromecast = true) { error("Should not retry after stop") }
+        f.scheduler.advanceBy(20_000)
+        f.session.connecting(reconnecting = true)
+        f.session.disconnect()
+        f.scheduler.advanceBy(90_000)
+        assertTrue(f.failures.isEmpty())
+
+        val pending = Fixture(chromecast = true)
+        pending.scheduler.advanceBy(29_000)
+        pending.session.connecting(reconnecting = true)
+        pending.scheduler.advanceBy(1000)
+        assertEquals(listOf(StartupStage.RECONNECT to State.CONNECTING), pending.failures)
+    }
+
+    private class Fixture(chromecast: Boolean = false, retry: () -> Boolean = { false }) {
         val scheduler = Scheduler()
         val failures = mutableListOf<Pair<StartupStage, State>>()
         var confirmations = 0
@@ -210,7 +267,9 @@ class CastSessionTest {
             { scheduler.now },
             scheduler::schedule,
             {},
-            { stage, state -> failures += stage to state }
+            { stage, state -> failures += stage to state },
+            chromecast,
+            retry
         ).apply { start() }
     }
 

@@ -8,6 +8,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.io.IOException
 import java.time.Duration
+import org.fcast.sender_sdk.ApplicationInfo
 import org.fcast.sender_sdk.CastingDevice
 import org.fcast.sender_sdk.DeviceConnectionState
 import org.fcast.sender_sdk.DeviceEventHandler
@@ -110,7 +111,7 @@ class CastLoadDiagnosticsTest {
             assertEquals(2, f.reports.size)
             assertEquals(0, f.confirmations)
             assertTrue(f.reports.first().request.contains("failure=UNSUPPORTED_FORMAT"))
-            assertTrue(f.reports.last().request.contains("failure=RECEIVER_PLAYBACK_ERROR"))
+            assertTrue(f.reports.last().request.contains("stage=CONNECT failure=RECEIVER_PLAYBACK_ERROR"))
             f.reports.forEach { report ->
                 assertFalse((report.request + report.stackTraces.joinToString()).contains("secret"))
             }
@@ -169,7 +170,7 @@ class CastLoadDiagnosticsTest {
         Fixture().use { f ->
             assertTrue(f.device.isReady())
             assertFalse(FCastManager.isCasting())
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CastSession.CONNECT_TIMEOUT_MILLIS))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CastSession.CHROMECAST_CONNECT_TIMEOUT_MILLIS))
             assertEquals(1, f.reports.size)
             assertTrue(f.reports.single().request.contains("stage=CONNECT failure=TIMEOUT state=CONNECTING"))
             assertEquals(1, f.device.disconnects)
@@ -306,9 +307,9 @@ class CastLoadDiagnosticsTest {
                 assertEquals(activity.get().getString(R.string.play), labels().first())
                 f.handler.connectionStateChanged(DeviceConnectionState.Reconnecting)
                 shadowOf(Looper.getMainLooper()).idle()
-                assertEquals(activity.get().getString(R.string.cast_connecting, "Private TV name"), title())
+                assertEquals(activity.get().getString(R.string.cast_reconnecting, "Private TV name"), title())
                 assertEquals(2, labels().size)
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CastSession.CONNECT_TIMEOUT_MILLIS))
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CastSession.CHROMECAST_CONNECT_TIMEOUT_MILLIS))
                 assertFalse(dialog.isShowing)
                 assertEquals(1, f.reports.size)
                 assertEquals(1, f.confirmations)
@@ -341,12 +342,110 @@ class CastLoadDiagnosticsTest {
         }
     }
 
+    @Test
+    fun retryUsesFreshAddressAndRetiresOldCallbacksBeforePlaybackHandoff() {
+        Fixture().use { f ->
+            val first = f.handler
+            val updated = f.selected.copy(addresses = listOf(IpAddr.V4(127u, 0u, 0u, 2u)))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29))
+            assertEquals(0, f.replacements.size)
+            f.discovered = listOf(updated)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf(updated), f.replacements)
+            assertEquals(1, f.device.disconnects)
+            assertTrue(f.reports.isEmpty())
+            first.connectionStateChanged(f.connected)
+            first.playbackStateChanged(PlaybackState.PLAYING)
+            first.connectionStateChanged(DeviceConnectionState.Disconnected)
+            first.playbackError("stale")
+            val retry = requireNotNull(f.replacement.listener)
+            repeat(2) { retry.connectionStateChanged(f.connected) }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(f.device.loads.isEmpty())
+            val request = f.replacement.loads.single() as LoadRequest.Video
+            assertEquals(12.5, request.resumePosition!!, 0.0)
+            assertEquals(0, f.confirmations)
+            assertTrue(FCastManager.isCasting())
+            retry.playbackStateChanged(PlaybackState.PLAYING)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2))
+            assertEquals(1, f.confirmations)
+            assertTrue(f.reports.isEmpty())
+        }
+    }
+
+    @Test
+    fun onlyOneRetryAndOneSanitizedTimeoutReport() {
+        Fixture().use { f ->
+            f.discovered = listOf(f.selected)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2))
+            assertEquals(1, f.replacements.size)
+            assertEquals(1, f.replacement.disconnects)
+            assertEquals(0, f.confirmations)
+            val report = f.reports.single().request
+            assertTrue(report.contains("stage=RECONNECT failure=TIMEOUT state=CONNECTING attempt=2 elapsedMs=60000"))
+            listOf("secret", "Private TV", "127.0", "https://").forEach { assertFalse(report.contains(it)) }
+        }
+    }
+
+    @Test
+    fun retrySkipsMissingAmbiguousUnresolvedOrDifferentReceivers() {
+        Fixture().use { f ->
+            val selected = f.selected
+            val other = selected.copy(txtRecords = mapOf("id" to "different"))
+            val unresolved = selected.copy(addresses = emptyList())
+            val fcast = selected.copy(protocol = ProtocolType.F_CAST)
+            val noId = selected.copy(txtRecords = emptyMap())
+            val moved = noId.copy(addresses = listOf(IpAddr.V4(127u, 0u, 0u, 2u)))
+            assertEquals(null, FCastManager.refreshedReceiver(selected, listOf(other, unresolved, fcast)))
+            assertEquals(null, FCastManager.refreshedReceiver(selected, listOf(selected, selected)))
+            assertEquals(null, FCastManager.refreshedReceiver(noId, listOf(moved)))
+            assertEquals(noId, FCastManager.refreshedReceiver(noId, listOf(noId)))
+            f.discovered = listOf(other)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
+            assertTrue(f.replacements.isEmpty())
+            assertTrue(f.reports.single().request.contains("stage=CONNECT failure=TIMEOUT"))
+        }
+    }
+
+    @Test
+    fun thrownRetryFailureRetiresBothTransportsAndReportsOnce() {
+        Fixture().use { f ->
+            f.discovered = listOf(f.selected)
+            f.replacement.connectFailure = IOException("secret")
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2))
+            assertEquals(1, f.device.disconnects)
+            assertEquals(1, f.replacement.disconnects)
+            val request = f.reports.single().request
+            assertTrue(request.contains("stage=RECONNECT failure=IO_ERROR"))
+            assertFalse(request.contains("secret"))
+            assertEquals(0, f.confirmations)
+        }
+    }
+
+    @Test
+    fun receiverErrorsDistinguishStartupFromPlayback() {
+        listOf(false, true).forEach { played ->
+            Fixture().use { f ->
+                f.handler.connectionStateChanged(f.connected)
+                if (played) f.handler.playbackStateChanged(PlaybackState.PLAYING)
+                f.handler.playbackError("private receiver text")
+                shadowOf(Looper.getMainLooper()).idle()
+                val stage = if (played) "PLAYBACK" else "LOAD"
+                assertTrue(f.reports.single().request.contains("stage=$stage failure=RECEIVER_PLAYBACK_ERROR"))
+            }
+        }
+    }
+
     private class Fixture : AutoCloseable {
         val device = FakeDevice()
         val reports = mutableListOf<ErrorInfo>()
         var confirmations = 0
         private val address = IpAddr.V4(127u, 0u, 0u, 1u)
         val connected = DeviceConnectionState.Connected(address, address, null)
+        val selected = DeviceInfo("Private TV name", ProtocolType.CHROMECAST, listOf(address), 8009u, mapOf("id" to "secret"))
+        var discovered = emptyList<DeviceInfo>()
+        val replacements = mutableListOf<DeviceInfo>()
+        val replacement = FakeDevice()
         lateinit var handler: DeviceEventHandler
             private set
 
@@ -358,16 +457,22 @@ class CastLoadDiagnosticsTest {
             handler = FCastManager.startSession(
                 RuntimeEnvironment.getApplication(),
                 device,
-                DeviceInfo("Private TV name", ProtocolType.CHROMECAST, listOf(address), 8009u, emptyMap()),
+                selected,
                 FCastManager.CastSource("https://media.test/?token=secret", "application/vnd.apple.mpegurl", SourceKind.HLS, 0),
                 PlaybackHandoff({ 12.5 }) { confirmations++ },
-                CastLoadDiagnostics(ProtocolType.CHROMECAST, SourceKind.HLS, "application/vnd.apple.mpegurl", 0) { report, _ -> reports += report }
+                CastLoadDiagnostics(ProtocolType.CHROMECAST, SourceKind.HLS, "application/vnd.apple.mpegurl", 0) { report, _ -> reports += report },
+                { discovered },
+                { refreshed ->
+                    replacements += refreshed
+                    replacement
+                }
             )
         }
 
         override fun close() {
-            handler.connectionStateChanged(DeviceConnectionState.Disconnected)
+            (replacement.listener ?: handler).connectionStateChanged(DeviceConnectionState.Disconnected)
             shadowOf(Looper.getMainLooper()).idle()
+            replacement.close()
             device.close()
         }
     }
@@ -378,6 +483,13 @@ class CastLoadDiagnosticsTest {
         var failure: IOException? = null
         var disconnects = 0
         var stops = 0
+
+        var listener: DeviceEventHandler? = null
+        var connectFailure: IOException? = null
+        override fun connect(appInfo: ApplicationInfo?, eventHandler: DeviceEventHandler, reconnectIntervalMillis: ULong) {
+            listener = eventHandler
+            connectFailure?.let { throw it }
+        }
 
         override fun isReady(): Boolean = true
         override fun disconnect() {

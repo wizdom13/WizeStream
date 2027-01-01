@@ -243,15 +243,7 @@ object FCastManager {
                 handoff,
                 diagnostics
             )
-            device.connect(
-                ApplicationInfo(
-                    "WizeStream",
-                    BuildConfig.VERSION_NAME,
-                    "${Build.MANUFACTURER} ${Build.MODEL}"
-                ),
-                handler,
-                1000uL
-            )
+            connectDevice(device, handler)
         }.onFailure {
             handoff?.cancel()
             val session = activeSession?.takeIf { session -> session.diagnostics === diagnostics }
@@ -261,6 +253,18 @@ object FCastManager {
                 diagnostics.connectionFailed(it, CastSession.State.CONNECTING)
             }
         }
+    }
+
+    private fun connectDevice(device: CastingDevice, handler: DeviceEventHandler) {
+        device.connect(
+            ApplicationInfo(
+                "WizeStream",
+                BuildConfig.VERSION_NAME,
+                "${Build.MANUFACTURER} ${Build.MODEL}"
+            ),
+            handler,
+            1000uL
+        )
     }
 
     private fun showActiveControls(
@@ -300,6 +304,7 @@ object FCastManager {
                 }
                 actions.addAll(homeAudioRows(context, info))
                 val title = when {
+                    session.startup.startupStage == CastSession.StartupStage.RECONNECT -> R.string.cast_reconnecting
                     !session.startup.isConnected -> R.string.cast_connecting
                     session.startup.isStarting -> R.string.cast_loading
                     else -> R.string.casting_to
@@ -330,7 +335,9 @@ object FCastManager {
         deviceInfo: DeviceInfo,
         source: CastSource,
         handoff: PlaybackHandoff?,
-        diagnostics: CastLoadDiagnostics
+        diagnostics: CastLoadDiagnostics,
+        discovered: () -> List<DeviceInfo> = ::snapshot,
+        createDevice: (DeviceInfo) -> CastingDevice = { castContext.createDeviceFromInfo(it) }
     ): DeviceEventHandler {
         activeSession?.let { finishSession(it) }
         lateinit var session: ActiveSession
@@ -348,18 +355,65 @@ object FCastManager {
                     diagnostics.startupTimedOut(stage, state)
                     finishSession(session)
                 }
+            },
+            chromecast = deviceInfo.protocol == ProtocolType.CHROMECAST,
+            retryConnection = {
+                val refreshed = refreshedReceiver(deviceInfo, discovered())
+                if (activeSession !== session || refreshed == null) {
+                    false
+                } else {
+                    diagnostics.beginRetry()
+                    try {
+                        val replacement = createDevice(refreshed)
+                        val old = session.device
+                        session.device = replacement
+                        session.handler = eventHandler(context, session, source)
+                        runCatching { old.disconnect() }
+                        showToast(context, context.getString(R.string.cast_reconnecting, session.name))
+                        connectDevice(replacement, session.handler)
+                        true
+                    } catch (error: Exception) {
+                        failSession(session) { state -> diagnostics.reconnectFailed(error, state) }
+                        false
+                    }
+                }
             }
         )
         session = ActiveSession(device, deviceInfo.name, startup, diagnostics)
-        session.handler = object : DeviceEventHandler {
+        session.handler = eventHandler(context, session, source)
+        activeSession = session
+        startup.start()
+        return session.handler
+    }
+
+    /** Read ongoing discovery again. A friendly name alone cannot identify a TV. */
+    internal fun refreshedReceiver(selected: DeviceInfo, current: List<DeviceInfo>): DeviceInfo? {
+        if (selected.protocol != ProtocolType.CHROMECAST) return null
+        val id = selected.txtRecords["id"]?.takeIf { it.isNotBlank() }
+        return current.singleOrNull { candidate ->
+            candidate.protocol == selected.protocol && isResolved(candidate) &&
+                if (id != null) {
+                    candidate.txtRecords["id"] == id
+                } else {
+                    candidate.name == selected.name && candidate.port == selected.port &&
+                        candidate.addresses.any { it in selected.addresses }
+                }
+        }
+    }
+
+    private fun eventHandler(context: Context, session: ActiveSession, source: CastSource): DeviceEventHandler {
+        val startup = session.startup
+        val diagnostics = session.diagnostics
+        val device = session.device
+        return object : DeviceEventHandler {
             private fun dispatch(action: () -> Unit) {
-                mainHandler.post { if (activeSession === session) action() }
+                mainHandler.post { if (activeSession === session && session.handler === this) action() }
             }
 
             override fun connectionStateChanged(state: DeviceConnectionState) = dispatch {
                 when (state) {
                     is DeviceConnectionState.Connected -> if (startup.connected()) {
-                        showToast(context, context.getString(R.string.cast_loading, deviceInfo.name))
+                        showToast(context, context.getString(R.string.cast_loading, session.name))
                         diagnostics.beginLoad()
                         runCatching {
                             device.load(
@@ -379,8 +433,9 @@ object FCastManager {
 
                     DeviceConnectionState.Disconnected -> finishSession(session, disconnectDevice = false)
 
-                    DeviceConnectionState.Connecting,
-                    DeviceConnectionState.Reconnecting -> startup.connecting()
+                    DeviceConnectionState.Connecting -> startup.connecting()
+
+                    DeviceConnectionState.Reconnecting -> startup.connecting(reconnecting = true)
                 }
             }
 
@@ -397,12 +452,15 @@ object FCastManager {
                         PlaybackState.ENDED -> CastSession.State.ENDED
                     }
                 )
-                if (starting && startup.state == CastSession.State.PLAYING) showToast(context, context.getString(R.string.cast_connected, deviceInfo.name))
+                if (starting && startup.state == CastSession.State.PLAYING) showToast(context, context.getString(R.string.cast_connected, session.name))
             }
             override fun durationChanged(duration: Double) = Unit
             override fun speedChanged(speed: Double) = Unit
             override fun sourceChanged(source: Source) = Unit
-            override fun playbackError(message: String) = dispatch { failSession(session, diagnostics::playbackFailed) }
+            override fun playbackError(message: String) = dispatch {
+                val phase = startup.startupStage
+                failSession(session) { state -> diagnostics.playbackFailed(state, phase) }
+            }
             override fun tracksAvailable(tracks: List<MediaTrack>) = Unit
             override fun trackSelected(id: UInt?, typ: MediaTrackType) = Unit
             override fun playbackStopped() = dispatch { finishSession(session) }
@@ -410,9 +468,6 @@ object FCastManager {
             override fun queueChanged(queue: QueueState) = Unit
             override fun commandError(error: ReceiverError) = dispatch { failSession(session) { state -> diagnostics.commandFailed(error, state) } }
         }
-        activeSession = session
-        startup.start()
-        return session.handler
     }
 
     /** TubeBeam cannot confirm remote playback: cancellation and failures must leave audio alone. */
@@ -490,7 +545,7 @@ object FCastManager {
     }
 
     private class ActiveSession(
-        val device: CastingDevice,
+        var device: CastingDevice,
         val name: String,
         val startup: CastSession,
         val diagnostics: CastLoadDiagnostics
