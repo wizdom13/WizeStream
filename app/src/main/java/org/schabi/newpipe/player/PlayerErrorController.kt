@@ -59,6 +59,7 @@ internal class PlayerErrorController(
     private val autoplaySession: AutoplaySession? = null
 ) {
     private var networkFailure: Pair<PlaybackException, PlaybackNetworkDiagnostics.Snapshot>? = null
+    val youtubeHttpDiagnostics = YoutubeHttpDiagnostics(player)
     private val recoveryGuard = PlayerHttpErrorRecovery.RecoveryGuard()
     private val background403Policy = Background403RecoveryPolicy()
     private data class PendingBackground403(val queue: PlayQueue, val item: PlayQueueItem, val task: Runnable)
@@ -111,6 +112,7 @@ internal class PlayerErrorController(
     )
 
     fun onPlayerError(error: PlaybackException) {
+        youtubeHttpDiagnostics.finish(resumed = false)
         bufferingWatchdog.cancel()
         clearVodFailures()
         networkFailure = if (PlaybackNetworkDiagnostics.isRelevant(error)) {
@@ -400,6 +402,7 @@ internal class PlayerErrorController(
     }
 
     fun resetRecovery() {
+        youtubeHttpDiagnostics.reset()
         autoplaySession?.cancelReadyCheck()
         clearVodFailures()
         vodRejections.reset()
@@ -495,6 +498,7 @@ internal class PlayerErrorController(
             bufferingWatchdog.cancel()
             refreshVodSource(engine, item, "repeated HTTP 403, track=$track, segmentMs=$start")
             player.setRecovery()
+            youtubeHttpDiagnostics.refreshing(item)
             player.reloadPlayQueueManager()
         }
         pendingVodRefresh = PendingVodRefresh(track, start, refresh)
@@ -928,6 +932,7 @@ internal class PlayerErrorController(
                     videoResolver.rejectVideoStreamOnce(recoveryItemUrl, stream.itag)
                 }
             invalidateMediaCaches(item)
+            if (responseCode == 403) youtubeHttpDiagnostics.refreshing(item)
             player.reloadPlayQueueManager()
         }
         pendingMediaUrlRecovery = recovery
@@ -962,6 +967,7 @@ internal class PlayerErrorController(
 
             Log.w(Player.TAG, "Refreshing background VOD after exhausted quick HTTP 403 retries (delayed attempt ${attempt.number})")
             invalidateMediaCaches(item)
+            youtubeHttpDiagnostics.refreshing(item)
             player.reloadPlayQueueManager()
         }
         pendingBackground403 = PendingBackground403(queue, item, recovery)
@@ -995,6 +1001,7 @@ internal class PlayerErrorController(
         player.setRecovery()
         player.onBuffering()
         videoResolver.rejectVideoStreamForCurrentItem(item.url, selected.itag)
+        youtubeHttpDiagnostics.refreshing(item)
         player.reloadPlayQueueManager()
         return true
     }

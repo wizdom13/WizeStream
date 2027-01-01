@@ -241,6 +241,7 @@ internal class PlayerLifecycleController(
         exoPlayer.addListener(player.subtitleTiming)
         exoPlayer.addListener(player)
         exoPlayer.addAnalyticsListener(LiveMediaLoadRecovery(exoPlayer, errorController))
+        exoPlayer.addAnalyticsListener(errorController.youtubeHttpDiagnostics.listener(exoPlayer))
         if (Player.DEBUG) {
             exoPlayer.addAnalyticsListener(
                 LiveLoadDiagnostics(exoPlayer) {

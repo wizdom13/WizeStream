@@ -431,7 +431,8 @@ public final class YoutubeHttpDataSource extends BaseDataSource implements HttpD
 
             final String requestDiagnostic = buildSafeRequestDiagnostic(
                     httpURLConnection.getURL().toString());
-            Log.w(TAG, "YouTube media request rejected: " + requestDiagnostic);
+            Log.w(TAG, "YouTube media request rejected: status=" + responseCode
+                    + ", " + requestDiagnostic);
             closeConnectionQuietly();
             final IOException cause = responseCode == 416 ? new DataSourceException(
                     PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
