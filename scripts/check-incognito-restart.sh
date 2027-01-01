@@ -18,9 +18,15 @@ adb install -t app/build/outputs/apk/androidTest/debug/*.apk
 trap 'adb uninstall "$package.test" >/dev/null; adb uninstall "$package" >/dev/null' EXIT
 for phase in seed private verify; do
     adb shell am force-stop "$package"
+    # Hosted actions can supply a socket for stderr. Write to the inherited
+    # descriptor directly and check the complete output without reopening it.
     timeout 90s adb shell am instrument -w \
         -e class org.schabi.newpipe.local.history.IncognitoRestartTest \
         -e incognitoRestart "$phase" \
         "$package.test/androidx.test.runner.AndroidJUnitRunner" \
-        | tr -d '\r' | tee /dev/stderr | grep -Fx 'OK (1 test)'
+        | tr -d '\r' | awk '
+            { print }
+            $0 == "OK (1 test)" { passed = 1 }
+            END { exit !passed }
+        ' >&2
 done

@@ -266,6 +266,9 @@ jobs:
           - api-level: 35
             target: default
             arch: x86_64
+            # Snapshot creation can hang at shutdown before the full suite starts.
+            cold-boot: true
+            extra-emulator-options: -no-snapshot
           # Cover playback bounds, RTL layouts and interface preferences on Android 17.
           - api-level: '37.0'
             target: default
