@@ -79,7 +79,8 @@ object DownloadedCopyRepository {
         info.uploaderName = mission.uploader?.takeIf { it.isNotBlank() } ?: item?.uploader.orEmpty()
         info.uploaderUrl = mission.channelUrl?.takeIf { it.isNotBlank() && mission.channelServiceId == service }
             ?: item?.uploaderUrl.orEmpty()
-        info.thumbnails = mission.thumbnailUrl?.takeIf { it.isNotBlank() }
+        val cover = PodcastCovers.find(context, uri)?.let { android.net.Uri.fromFile(it).toString() }
+        info.thumbnails = (cover ?: mission.thumbnailUrl)?.takeIf { it.isNotBlank() }
             ?.let { listOf(Image(it, Image.HEIGHT_UNKNOWN, Image.WIDTH_UNKNOWN, Image.ResolutionLevel.UNKNOWN)) }
             ?: item?.thumbnails.orEmpty()
         info.duration = mission.duration.takeIf { it > 0 }

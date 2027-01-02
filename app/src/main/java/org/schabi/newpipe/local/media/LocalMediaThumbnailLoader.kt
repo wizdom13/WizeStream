@@ -248,6 +248,11 @@ object LocalMediaThumbnailLoader {
         generation: Long
     ): Bitmap? {
         if (generation != cacheGeneration.get()) return null
+        if (!key.isVideo) {
+            org.schabi.newpipe.download.PodcastCovers.find(context, key.contentUri)?.let {
+                BitmapFactory.decodeFile(it.path)?.let { cover -> return cover }
+            }
+        }
         cached(key, generation)?.let { return it }
         val artwork = key.thumbnailUri
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }

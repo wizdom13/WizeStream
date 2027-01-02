@@ -517,6 +517,8 @@ public class DownloadManagerService extends Service {
             mission.source += (mission.source.contains("#") ? "&" : "#")
                     + "wizestream-segments=" + psArgs[0];
         }
+        org.schabi.newpipe.download.PodcastCovers.prepare(this, mission, streamInfo,
+                intent.getStringExtra("automatic_profile"));
         mission.nearLength = nearLength;
         mission.offlineMetadata = org.schabi.newpipe.download.OfflinePlaybackMetadata.capture(
                 this, streamInfo, kind, mission.source,

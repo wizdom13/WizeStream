@@ -46,6 +46,8 @@ public class DownloadMission extends Mission {
     public long duration = -1L;
     public String tags;
     public String thumbnailUrl;
+    public String podcastCoverProfile;
+    public String podcastShowArtwork;
     public org.schabi.newpipe.download.artwork.DownloadArtworkRequest artworkRequest;
     public org.schabi.newpipe.download.OfflineDownloadMetadata offlineMetadata;
     public transient volatile boolean deleteFileOnCancel;

@@ -129,6 +129,7 @@ public class DownloadManager {
             if (!mission.storage.existsAsFile()) {
                 if (DEBUG) Log.d(TAG, "downloaded file removed: " + mission.storage.getName());
 
+                org.schabi.newpipe.download.PodcastCovers.forget(appContext, mission);
                 mFinishedMissionStore.deleteMission(mission);
                 finishedMissions.remove(i);
             }
@@ -340,6 +341,7 @@ public class DownloadManager {
                 org.schabi.newpipe.download.offline.OfflineLibrary.forget(appContext,
                         (FinishedMission) mission);
                 mMissionsFinished.remove(mission);
+                org.schabi.newpipe.download.PodcastCovers.forget(appContext, mission);
                 mFinishedMissionStore.deleteMission(mission);
                 if (alsoDeleteFile) {
                     mission.delete();
@@ -361,6 +363,7 @@ public class DownloadManager {
                 org.schabi.newpipe.download.offline.OfflineLibrary.forget(appContext,
                         (FinishedMission) mission);
                 mMissionsFinished.remove(mission);
+                org.schabi.newpipe.download.PodcastCovers.forget(appContext, mission);
                 mFinishedMissionStore.deleteMission(mission);
             }
 
@@ -425,6 +428,8 @@ public class DownloadManager {
                         Log.d(TAG, "matched downloaded file removed: " + storage.getName());
                     }
 
+                    org.schabi.newpipe.download.PodcastCovers.forget(appContext,
+                            mMissionsFinished.get(i));
                     mFinishedMissionStore.deleteMission(mMissionsFinished.get(i));
                     mMissionsFinished.remove(i);
                     return -1; // finished mission whose associated file was removed
@@ -498,6 +503,7 @@ public class DownloadManager {
             FinishedMission finishedMission = new FinishedMission(mission);
             mMissionsFinished.add(0, finishedMission);
             mFinishedMissionStore.addFinishedMission(finishedMission);
+            org.schabi.newpipe.download.PodcastCovers.completed(appContext, mission);
             us.shandian.giga.get.InlineCaptionInputs.completed(mission);
             return finishedMission;
         }
@@ -560,6 +566,7 @@ public class DownloadManager {
         synchronized (this) {
             for (FinishedMission mission : mMissionsFinished) {
                 org.schabi.newpipe.download.offline.OfflineLibrary.forget(appContext, mission);
+                org.schabi.newpipe.download.PodcastCovers.forget(appContext, mission);
                 mFinishedMissionStore.deleteMission(mission);
             }
             mMissionsFinished.clear();
