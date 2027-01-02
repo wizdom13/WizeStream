@@ -3,6 +3,9 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <item android:id="@+id/select_downloads"
+        android:title="@string/select_downloads" app:showAsAction="never" />
+
     <item android:id="@+id/import_existing_downloads"
         android:title="@string/download_import_title" app:showAsAction="never" />
 

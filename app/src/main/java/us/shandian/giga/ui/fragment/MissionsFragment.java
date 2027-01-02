@@ -370,6 +370,10 @@ public class MissionsFragment extends Fragment {
 
     private boolean handleMenuItemSelected(final MenuItem item) {
         int itemId = item.getItemId();
+        if (itemId == R.id.select_downloads) {
+            if (mAdapter != null) mAdapter.selectDownloads(this);
+            return true;
+        }
         if (itemId == R.id.import_existing_downloads) {
             imports.start();
             return true;

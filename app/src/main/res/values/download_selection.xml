@@ -1,0 +1,7 @@
+<resources>
+    <string name="select_downloads">Select downloads</string>
+    <string name="download_selection_empty">No completed audio or video files in this list</string>
+    <string name="download_selection_skipped">Skipped %1$d missing, changed or inaccessible files.</string>
+    <string name="download_selection_delete">Permanently delete %1$d downloaded files (%2$s) from this device?</string>
+    <string name="download_selection_imported">Imported files can only be removed individually from the list.</string>
+</resources>

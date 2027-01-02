@@ -668,6 +668,11 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
                         request.toString(), service, reason));
     }
 
+    public void selectDownloads(final androidx.fragment.app.Fragment fragment) {
+        org.schabi.newpipe.download.DownloadSelection.show(fragment, mIterator,
+                mDownloadManager, this::refreshMissionItems);
+    }
+
     public void clearFinishedDownloads(boolean delete) {
         if (delete && mIterator.hasLocalFinishedMissions() && mHidden.isEmpty()) {
             for (int i = 0; i < mIterator.getOldListSize(); i++) {
