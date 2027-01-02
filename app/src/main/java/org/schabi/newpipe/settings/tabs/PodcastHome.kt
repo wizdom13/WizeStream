@@ -14,4 +14,6 @@ object PodcastHome : org.schabi.newpipe.podcasts.PodcastSections {
 
     @JvmStatic
     fun usesSubscriptions(context: Context, tabs: List<Tab>): Boolean = isSelected(context) && tabs.any { it is Tab.DefaultKioskTab }
+
+    override val episodeChart: Int get() = org.schabi.newpipe.R.string.podcast_trending_episodes
 }
