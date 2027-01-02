@@ -2,6 +2,14 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/settings_category_downloads_title">
+    <SwitchPreferenceCompat
+        android:key="private_downloads"
+        android:defaultValue="false"
+        android:title="@string/private_downloads"
+        android:summary="@string/private_downloads_summary"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
     <org.schabi.newpipe.download.schedule.DownloadWindowPreference
         android:key="download_window_settings"
         android:title="@string/download_window_title"

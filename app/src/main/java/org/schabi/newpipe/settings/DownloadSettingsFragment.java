@@ -93,7 +93,19 @@ public class DownloadSettingsFragment extends BasePreferenceFragment {
         }
 
         updatePreferencesSummary();
-        updatePathPickers(!defaultPreferences.getBoolean(downloadStorageAsk, false));
+        final SwitchPreferenceCompat internal = findPreference("private_downloads");
+        final boolean isPrivate = internal.isChecked();
+        prefStorageAsk.setEnabled(!isPrivate);
+        prefUseSaf.setEnabled(!isPrivate && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q);
+        updatePathPickers(!isPrivate && !defaultPreferences.getBoolean(downloadStorageAsk, false));
+        internal.setOnPreferenceChangeListener((preference, value) -> {
+            final boolean external = !(boolean) value;
+            prefStorageAsk.setEnabled(external);
+            prefUseSaf.setEnabled(external && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q);
+            updatePathPickers(external
+                    && !defaultPreferences.getBoolean(downloadStorageAsk, false));
+            return true;
+        });
 
         if (hasInvalidPath(downloadPathVideoPreference)
                 || hasInvalidPath(downloadPathAudioPreference)) {

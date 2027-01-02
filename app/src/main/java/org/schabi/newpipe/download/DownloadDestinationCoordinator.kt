@@ -78,13 +78,18 @@ internal class DownloadDestinationCoordinator(
         outputPlan: DownloadOutputPlan,
         askForSavePath: Boolean
     ): Boolean {
-        val useStorageAccessFramework = NewPipeSettings.useStorageAccessFramework(context)
+        val privateStorage = PrivateDownloads.enabled(context)
+        if (privateStorage && (mainStorage == null || !PrivateDownloads.accepts(context, mainStorage))) {
+            Toast.makeText(context, R.string.private_download_unavailable, Toast.LENGTH_LONG).show()
+            return false
+        }
+        val useStorageAccessFramework = !privateStorage && NewPipeSettings.useStorageAccessFramework(context)
         return when (
             DownloadDestinationPolicy.resolve(
-                askForSavePath,
+                askForSavePath && !privateStorage,
                 mainStorage,
                 useStorageAccessFramework,
-                outputPlan.estimatedSize
+                if (privateStorage) maxOf(outputPlan.estimatedSize, 8L * 1024 * 1024) else outputPlan.estimatedSize
             )
         ) {
             DownloadDestinationAction.PICK_DIRECTORY -> {

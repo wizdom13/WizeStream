@@ -427,11 +427,19 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
         }
     }
 
+    private org.schabi.newpipe.download.DownloadExport exportCopy;
+
+    public void setExportCopy(final org.schabi.newpipe.download.DownloadExport action) {
+        exportCopy = action;
+    }
+
     private void openFinishedMission(@NonNull final FinishedMission mission) {
         if (org.schabi.newpipe.download.DownloadPlayback.canPlay(mission)) {
             if (!checkInvalidFile(mission)) {
                 org.schabi.newpipe.download.DownloadPlayback.play(mContext, mission);
             }
+        } else if (org.schabi.newpipe.download.PrivateDownloads.owns(mContext, mission.storage.getUri())) {
+            if (exportCopy != null) exportCopy.start(mission);
         } else {
             viewWithFileProvider(mission);
         }
@@ -717,7 +725,9 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
             Mission mission = i.next();
             if (mission != null) {
                 mDownloadManager.deleteMission(mission, true);
-                mContext.sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mission.storage.getUri()));
+                if (!org.schabi.newpipe.download.PrivateDownloads.owns(mContext, mission.storage.getUri())) {
+                    mContext.sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mission.storage.getUri()));
+                }
             }
             i.remove();
         }
@@ -785,6 +795,8 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
                         (FinishedMission) h.item.mission);
             }
             return true;
+        } else if (id == R.id.export_download_copy) {
+            if (exportCopy != null) exportCopy.start((FinishedMission) h.item.mission);
         } else if (id == R.id.open_download_externally) {
             viewWithFileProvider(h.item.mission);
             return true;
@@ -1226,6 +1238,17 @@ public class MissionAdapter extends Adapter<ViewHolder> implements Handler.Callb
                 source.setVisible(true);
             }
 
+            final boolean internal = item.mission instanceof FinishedMission
+                    && !(item.mission instanceof MetadataOnlyFinishedMission)
+                    && !item.mission.storage.isInvalid()
+                    && org.schabi.newpipe.download.PrivateDownloads.owns(mContext,
+                            item.mission.storage.getUri());
+            popupMenu.getMenu().findItem(R.id.export_download_copy).setVisible(internal);
+            if (internal) {
+                open.setVisible(false);
+                openExternally.setVisible(false);
+                deleteEntry.setVisible(false);
+            }
             popupMenu.show();
         }
 

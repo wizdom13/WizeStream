@@ -51,6 +51,7 @@ final class BulkDownloadMissionFactory {
             throw new IllegalStateException("Unable to create the download directory");
         }
 
+        PrivateDownloads.checkSpace(context, directory);
         final String filename = FilenameUtils.createFilename(context, title)
                 + "." + selection.suffix;
         final StoredFileHelper storage = directory.createUniqueFile(filename, selection.mimeType);

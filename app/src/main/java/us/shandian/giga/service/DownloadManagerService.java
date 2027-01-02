@@ -133,7 +133,9 @@ public class DownloadManagerService extends Service {
      * @param file the downloaded file uri
      */
     private void notifyMediaScanner(Uri file) {
-        sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, file));
+        if (!org.schabi.newpipe.download.PrivateDownloads.owns(this, file)) {
+            sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, file));
+        }
     }
 
     @Override
@@ -685,15 +687,18 @@ public class DownloadManagerService extends Service {
 
         @Nullable
         public StoredDirectoryHelper getMainStorageVideo() {
-            return mManager.mMainStorageVideo;
+            return org.schabi.newpipe.download.PrivateDownloads.destination(
+                    DownloadManagerService.this, DownloadManager.TAG_VIDEO, mManager.mMainStorageVideo);
         }
 
         @Nullable
         public StoredDirectoryHelper getMainStorageAudio() {
-            return mManager.mMainStorageAudio;
+            return org.schabi.newpipe.download.PrivateDownloads.destination(
+                    DownloadManagerService.this, DownloadManager.TAG_AUDIO, mManager.mMainStorageAudio);
         }
 
         public boolean askForSavePath() {
+            if (org.schabi.newpipe.download.PrivateDownloads.enabled(DownloadManagerService.this)) return false;
             return DownloadManagerService.this.mPrefs.getBoolean(
                     DownloadManagerService.this.getString(R.string.downloads_storage_ask),
                     false

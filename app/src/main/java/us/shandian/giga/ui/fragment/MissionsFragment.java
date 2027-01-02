@@ -71,6 +71,8 @@ public class MissionsFragment extends Fragment {
     private RecyclerView mList;
     private View mEmpty;
     private MissionAdapter mAdapter;
+    private final org.schabi.newpipe.download.DownloadExport exportCopy =
+            new org.schabi.newpipe.download.DownloadExport(this);
     private GridLayoutManager mGridManager;
     private LinearLayoutManager mLinearManager;
     private Context mContext;
@@ -107,6 +109,7 @@ public class MissionsFragment extends Fragment {
             mAdapter.setSearchQuery(mSearchQuery);
 
             mAdapter.setRecover(MissionsFragment.this::recoverMission);
+            mAdapter.setExportCopy(exportCopy);
 
             setAdapterButtons();
 
@@ -175,6 +178,7 @@ public class MissionsFragment extends Fragment {
     public void onViewCreated(@NonNull final View view, final Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         imports.restore(savedInstanceState);
+        exportCopy.restore(savedInstanceState);
         if (savedInstanceState != null && requireActivity() instanceof DownloadActivity) {
             mSearchQuery = ContextualSearchHelper.normalizeQuery(
                     savedInstanceState.getString(STATE_SEARCH_QUERY));
@@ -192,6 +196,7 @@ public class MissionsFragment extends Fragment {
         outState.putBoolean(STATE_STANDALONE_SEARCH_EXPANDED,
                 mStandaloneSearchExpanded);
         imports.save(outState);
+        exportCopy.save(outState);
         super.onSaveInstanceState(outState);
     }
 
@@ -480,6 +485,11 @@ public class MissionsFragment extends Fragment {
     }
 
     private void recoverMission(@NonNull DownloadMission mission) {
+        if (org.schabi.newpipe.download.PrivateDownloads.privateTag(mission.storage.getTag())) {
+            android.widget.Toast.makeText(mContext, R.string.private_download_unavailable,
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         unsafeMissionTarget = mission;
 
         final Uri initialPath;

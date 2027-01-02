@@ -147,7 +147,9 @@ public class Deleter {
             mDownloadManager.deleteMission(mission, pendingDeletion.alsoDeleteFile);
 
             if (mission instanceof FinishedMission) {
-                mContext.sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mission.storage.getUri()));
+                if (!org.schabi.newpipe.download.PrivateDownloads.owns(mContext, mission.storage.getUri())) {
+                    mContext.sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, mission.storage.getUri()));
+                }
             }
             break;
         }

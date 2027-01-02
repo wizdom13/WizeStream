@@ -30,7 +30,8 @@ public final class PermissionHelper {
     private PermissionHelper() { }
 
     public static boolean hasStoragePermissions(final Context context) {
-        if (NewPipeSettings.useStorageAccessFramework(context)) {
+        if (org.schabi.newpipe.download.PrivateDownloads.enabled(context)
+                || NewPipeSettings.useStorageAccessFramework(context)) {
             return true; // Storage permissions are not needed for SAF
         }
 
@@ -47,7 +48,8 @@ public final class PermissionHelper {
     }
 
     public static boolean checkStoragePermissions(final Activity activity, final int requestCode) {
-        if (NewPipeSettings.useStorageAccessFramework(activity)) {
+        if (org.schabi.newpipe.download.PrivateDownloads.enabled(activity)
+                || NewPipeSettings.useStorageAccessFramework(activity)) {
             return true; // Storage permissions are not needed for SAF
         }
 

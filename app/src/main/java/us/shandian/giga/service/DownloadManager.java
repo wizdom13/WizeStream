@@ -565,11 +565,13 @@ public class DownloadManager {
     public void forgetFinishedDownloads() {
         synchronized (this) {
             for (FinishedMission mission : mMissionsFinished) {
+                if (org.schabi.newpipe.download.PrivateDownloads.owns(appContext, mission.storage.getUri())) continue;
                 org.schabi.newpipe.download.offline.OfflineLibrary.forget(appContext, mission);
                 org.schabi.newpipe.download.PodcastCovers.forget(appContext, mission);
                 mFinishedMissionStore.deleteMission(mission);
             }
-            mMissionsFinished.clear();
+            mMissionsFinished.removeIf(item -> !org.schabi.newpipe.download.PrivateDownloads
+                    .owns(appContext, item.storage.getUri()));
         }
     }
 
@@ -669,6 +671,9 @@ public class DownloadManager {
 
     @Nullable
     private StoredDirectoryHelper getMainStorage(@NonNull String tag) {
+        if (org.schabi.newpipe.download.PrivateDownloads.privateTag(tag)) {
+            return org.schabi.newpipe.download.PrivateDownloads.destination(appContext, tag, null);
+        }
         if (tag.equals(TAG_AUDIO)) return mMainStorageAudio;
         if (tag.equals(TAG_VIDEO)) return mMainStorageVideo;
 

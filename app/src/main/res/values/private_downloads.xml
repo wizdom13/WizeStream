@@ -1,0 +1,8 @@
+<resources>
+    <string name="private_downloads">Save downloads inside WizeStream</string>
+    <string name="private_downloads_summary">Use private storage instead of public folders or Ask each time for new downloads. Existing files stay where they are. Clearing app data or uninstalling deletes private files. Use Export a copy first.</string>
+    <string name="private_download_unavailable">Private storage is unavailable. Free up space and retry.</string>
+    <string name="private_download_export">Export a copy</string>
+    <string name="private_download_export_done">Copy exported</string>
+    <string name="private_download_export_failed">Could not export a copy. The original is unchanged.</string>
+</resources>

@@ -27,7 +27,6 @@ import org.schabi.newpipe.local.feed.service.FeedLoadManager
 import org.schabi.newpipe.local.subscription.PodcastEpisodeStorage
 import org.schabi.newpipe.plugin.PluginManager
 import org.schabi.newpipe.profiles.ProfileManager
-import org.schabi.newpipe.settings.NewPipeSettings
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.SavedServicePolicy
 import org.schabi.newpipe.util.StreamTypeUtil
@@ -118,7 +117,7 @@ class AutomaticDownloadWorker(context: Context, parameters: WorkerParameters) : 
                         }
                         try {
                             val directory = if (rule.audio) service.mainStorageAudio else service.mainStorageVideo
-                            if (directory == null || directory.isDirect == NewPipeSettings.useStorageAccessFramework(context) || directory.isInvalidSafStorage || !directory.canWrite()) throw IOException(context.getString(R.string.bulk_download_folder_error))
+                            if (directory == null || !PrivateDownloads.accepts(context, directory) || directory.isInvalidSafStorage || !directory.canWrite()) throw IOException(context.getString(R.string.bulk_download_folder_error))
                             val info = PodcastEpisodeStorage.withProfile(profileId) {
                                 ExtractorHelper.getStreamInfo(rule.serviceId, stream.url, false).blockingGet()
                             }

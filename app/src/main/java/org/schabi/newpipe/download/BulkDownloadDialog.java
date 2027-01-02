@@ -24,7 +24,6 @@ import org.schabi.newpipe.databinding.BulkDownloadDialogBinding;
 import org.schabi.newpipe.error.ErrorInfo;
 import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.error.UserAction;
-import org.schabi.newpipe.settings.NewPipeSettings;
 import org.schabi.newpipe.streams.io.StoredDirectoryHelper;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.PermissionHelper;
@@ -158,8 +157,7 @@ public final class BulkDownloadDialog extends DialogFragment {
             return;
         }
         if (directory == null
-                || directory.isDirect() == NewPipeSettings.useStorageAccessFramework(
-                        requireContext())
+                || !PrivateDownloads.accepts(requireContext(), directory)
                 || directory.isInvalidSafStorage()) {
             showInlineError(R.string.bulk_download_folder_error);
             return;
