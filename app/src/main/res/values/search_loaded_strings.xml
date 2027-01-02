@@ -2,4 +2,5 @@
 <resources>
     <string name="search_loaded_results">Loaded results</string>
     <string name="soundcloud_loaded_tags">Genres and tags in loaded tracks · Match any</string>
+    <string name="soundcloud_remember_tags">Use these tags for future SoundCloud searches</string>
 </resources>

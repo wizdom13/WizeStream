@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.preference.PreferenceManager
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import java.security.MessageDigest
@@ -19,6 +20,8 @@ import org.schabi.newpipe.profiles.ProfileManager
 internal class SoundcloudTagFilter(context: Context, private val profile: String, private val privacy: SearchScreenPrivacy) {
     private val app = context.applicationContext
     private val preferences = PreferenceManager.getDefaultSharedPreferences(app)
+    private val defaultKey = "remembered_search_filters_${profile}_soundcloud_default"
+    private var queryOnly = false
     private var queryKey: String? = null
     private val selected = linkedSetOf<String>()
     val active: Boolean get() = selected.isNotEmpty()
@@ -37,21 +40,30 @@ internal class SoundcloudTagFilter(context: Context, private val profile: String
         if (queryKey == key) return
         queryKey = key
         selected.clear()
+        queryOnly = false
         if (key != null && canRemember()) {
-            selected.addAll(preferences.getStringSet(key, emptySet()).orEmpty().filter { it.length in 1..80 }.take(80))
+            // Older versions stored a separate set for each query. Keep those overrides.
+            queryOnly = preferences.contains(key)
+            val stored = preferences.getStringSet(if (queryOnly) key else defaultKey, emptySet())
+            selected.addAll(stored.orEmpty().filter { it.length in 1..80 }.take(80))
         }
     }
 
-    fun select(tags: Collection<String>) {
+    fun select(tags: Collection<String>, onlyThisQuery: Boolean = queryOnly) {
+        queryOnly = onlyThisQuery
         selected.clear()
-        selected.addAll(tags.take(80))
+        selected.addAll(tags.filter { it.length in 1..80 }.take(80))
         val key = queryKey ?: return
         if (!canRemember()) return
-        if (active) {
-            preferences.edit().putStringSet(key, selected.toSet()).apply()
+        val editor = preferences.edit()
+        if (queryOnly) {
+            // An empty override allows this artist to show all tracks despite a default.
+            editor.putStringSet(key, selected.toSet())
         } else {
-            preferences.edit().remove(key).apply()
+            editor.remove(key)
+            if (active) editor.putStringSet(defaultKey, selected.toSet()) else editor.remove(defaultKey)
         }
+        editor.apply()
     }
 
     fun filter(items: List<InfoItem>): List<InfoItem> {
@@ -87,10 +99,11 @@ internal class SoundcloudTagFilter(context: Context, private val profile: String
 
     inner class Picker(private val options: List<String>, private val changed: Runnable) {
         private val pending = selected.toMutableSet()
+        private var onlyThisQuery = queryOnly
         private var chips: ChipGroup? = null
 
         fun attach(content: LinearLayout) {
-            if (options.isEmpty()) return
+            if (options.isEmpty() && !queryOnly) return
             val context = content.context
             content.addView(TextView(context).apply { setText(R.string.soundcloud_loaded_tags) })
             val group = ChipGroup(context)
@@ -108,6 +121,14 @@ internal class SoundcloudTagFilter(context: Context, private val profile: String
                 )
             }
             content.addView(group)
+            if (queryKey != null && canRemember()) {
+                val remember = MaterialCheckBox(context).apply {
+                    setText(R.string.soundcloud_remember_tags)
+                    isChecked = !onlyThisQuery
+                    setOnCheckedChangeListener { _, checked -> onlyThisQuery = !checked }
+                }
+                content.addView(remember)
+            }
         }
 
         fun reset() {
@@ -116,8 +137,8 @@ internal class SoundcloudTagFilter(context: Context, private val profile: String
         }
 
         fun commit() {
-            if (pending != selected) {
-                select(pending)
+            if (pending != selected || onlyThisQuery != queryOnly) {
+                select(pending, onlyThisQuery)
                 changed.run()
             }
         }
