@@ -1,0 +1,9 @@
+<resources>
+    <item name="podcast_discover" type="id" />
+    <string name="podcast_discover">Discover podcasts</string>
+    <string name="podcast_charts_source">Charts from Apple Podcasts</string>
+    <string name="podcast_chart_title">%1$s · %2$s</string>
+    <string name="podcast_chart_entry">%1$d. %2$s\n%3$s</string>
+    <string name="podcast_chart_loading">Loading chart…</string>
+    <string name="podcast_chart_retry">Chart unavailable. Retry</string>
+</resources>

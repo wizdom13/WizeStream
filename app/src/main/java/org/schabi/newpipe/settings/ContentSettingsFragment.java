@@ -51,6 +51,8 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
         youtubeRestrictedModeEnabledKey = getString(R.string.youtube_restricted_mode_enabled);
 
         addPreferencesFromResourceRegistry();
+        org.schabi.newpipe.podcasts.PodcastCountries.bind(
+                findPreference("podcast_discovery_countries"));
 
         org.schabi.newpipe.util.OfflineTranslator.bind(this);
         setupAppLanguagePreferences();

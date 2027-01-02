@@ -626,6 +626,12 @@ public class MainActivity extends AppCompatActivity {
                     KioskTranslator.getTranslatedKioskName(kioskId, this))
                     .setIcon(KioskTranslator.getKioskIcon(kioskId));
         }
+        if (org.schabi.newpipe.settings.tabs.PodcastHome.isSelected(this)
+                && !KidsMode.isEnabled(this)
+                && !org.schabi.newpipe.local.history.IncognitoMode.isEnabled(this)) {
+            menu.add(R.id.menu_kiosks_group, R.id.podcast_discover, ORDER,
+                    R.string.podcast_discover).setIcon(R.drawable.ic_podcasts);
+        }
         // Tags follows the selected provider, even when it is also pinned on Home.
         if (!KidsMode.isEnabled(this)) {
             menu.add(R.id.menu_kiosks_group, ITEM_ID_TAGS, ORDER, R.string.tags_home_title)
@@ -725,6 +731,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void kioskSelected(final MenuItem item) throws ExtractionException {
+        if (item.getItemId() == R.id.podcast_discover) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.fragment_holder,
+                            new org.schabi.newpipe.podcasts.PodcastDiscover())
+                    .addToBackStack(null)
+                    .commit();
+            return;
+        }
         if (item.getItemId() == ITEM_ID_TAGS) {
             if (!KidsMode.isEnabled(this)) {
                 NavigationHelper.openTagsFragment(getSupportFragmentManager());

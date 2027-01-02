@@ -1,0 +1,5 @@
+<resources>
+    <string name="podcast_countries">Podcast discovery countries</string>
+    <string name="podcast_countries_summary">Off. Choose countries to request public podcast charts and catalog details from Apple Podcasts.</string>
+    <string name="podcast_country_prompt">Choose up to %1$d countries for Apple Podcasts. Clear all to turn off.</string>
+</resources>

@@ -3,6 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/content">
 
+    <Preference
+        android:key="podcast_discovery_countries"
+        android:persistent="false"
+        android:title="@string/podcast_countries"
+        android:summary="@string/podcast_countries_summary"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
     <SwitchPreferenceCompat
         android:key="@string/external_translator_key"
         android:persistent="false"

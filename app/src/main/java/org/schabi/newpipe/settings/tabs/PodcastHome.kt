@@ -5,10 +5,12 @@ import android.content.Context
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.util.ServiceHelper
 
-/** Podcasts have no discovery kiosk; their default Home destination is the subscription library. */
-object PodcastHome {
+/** Discover is optional. The default Home destination remains the subscription library. */
+object PodcastHome : org.schabi.newpipe.podcasts.PodcastSections {
     @JvmStatic
     fun isSelected(context: Context): Boolean = ServiceHelper.getSelectedServiceId(context) == ServiceList.Podcasts.serviceId
+
+    override val showChart: Int get() = org.schabi.newpipe.R.string.podcast_top_shows
 
     @JvmStatic
     fun usesSubscriptions(context: Context, tabs: List<Tab>): Boolean = isSelected(context) && tabs.any { it is Tab.DefaultKioskTab }
