@@ -97,16 +97,54 @@ internal class NowPlayingPanel(
     fun destroy() {
         parent.removeOnAttachStateChangeListener(this)
         onViewDetachedFromWindow(parent)
+        arrange(null)
         parent.removeView(panel)
     }
 
     override fun onGlobalLayout() = refresh()
+
+    private var arrangement: CoverSpace? = null
+
+    private fun arrange(space: CoverSpace?) {
+        if (space == arrangement) return
+        arrangement = space
+        val side = space?.side ?: 0
+        val gap = dp(12)
+        val stacked = space?.stacked == true
+        // Change the view bounds so ImageView recomputes its drawable matrix on every
+        // transition. Changing only the padding can leave a full-size bitmap behind controls.
+        binding.endScreen.layoutParams = if (space == null) {
+            RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT)
+        } else {
+            RelativeLayout.LayoutParams(side, side).apply {
+                marginStart = if (stacked) (space.width - side) / 2 else gap
+                topMargin = if (stacked) gap else (space.height - side) / 2
+                addRule(RelativeLayout.ALIGN_PARENT_START)
+            }
+        }
+        val params = panel.layoutParams as RelativeLayout.LayoutParams
+        params.removeRule(RelativeLayout.CENTER_IN_PARENT)
+        params.removeRule(RelativeLayout.CENTER_VERTICAL)
+        params.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+        params.marginStart = if (space != null && !stacked) side + 2 * gap else dp(18)
+        params.marginEnd = dp(18)
+        params.bottomMargin = if (stacked) gap else 0
+        params.addRule(if (stacked) RelativeLayout.ALIGN_PARENT_BOTTOM else RelativeLayout.CENTER_VERTICAL)
+        panel.layoutParams = params
+    }
 
     fun refresh() {
         val tag = player.presentationMetadata
         panel.isVisible = tag != null && show(tag.streamType, player.playbackPresentationMode) &&
             !binding.playbackControlRoot.isVisible && !binding.videoSurfaceContainer.miniPlayerMode &&
             !ui.isTouchLocked && !ui.isAnyListViewOpen && parent.width >= dp(232) && parent.height >= dp(144)
+        arrange(
+            if (panel.isVisible && binding.endScreen.isVisible && binding.endScreen.drawable != null) {
+                coverSpace(parent.width, parent.height, maxOf(panel.measuredHeight, dp(120)), dp(12), dp(196))
+            } else {
+                null
+            }
+        )
         if (!panel.isVisible || tag == null) return
         if (title.text != tag.title) title.text = tag.title
         val subtitle = tag.uploaderName.orEmpty()
@@ -125,7 +163,16 @@ internal class NowPlayingPanel(
         }
     }
 
+    internal data class CoverSpace(val width: Int, val height: Int, val side: Int, val stacked: Boolean)
+
     companion object {
+        internal fun coverSpace(width: Int, height: Int, controlsHeight: Int, gap: Int, controlsWidth: Int): CoverSpace? {
+            val horizontal = minOf(height - 2 * gap, width - controlsWidth - 4 * gap, width * 2 / 5)
+            val vertical = minOf(width - 2 * gap, height - controlsHeight - 3 * gap)
+            val size = maxOf(horizontal, vertical)
+            return if (size >= 6 * gap) CoverSpace(width, height, size, vertical > horizontal) else null
+        }
+
         fun show(type: StreamType, mode: PlaybackPresentationMode): Boolean = mode == PlaybackPresentationMode.LISTEN_VISUALIZER ||
             mode == PlaybackPresentationMode.VIDEO && StreamTypeUtil.isAudio(type)
     }
