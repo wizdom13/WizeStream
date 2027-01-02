@@ -238,6 +238,26 @@ public class RouterActivity extends AppCompatActivity {
     }
 
     private void handleUrl(final String url) {
+        if (TextUtils.isEmpty(url)) {
+            finish();
+            return;
+        }
+        final var podcast = org.schabi.newpipe.podcasts.ApplePodcastLinks.parse(url);
+        if (podcast != null && !org.schabi.newpipe.profiles.KidsMode.isEnabled(this)) {
+            disposables.add(Observable.fromCallable(() ->
+                            org.schabi.newpipe.podcasts.ApplePodcastLinks.resolve(podcast))
+                    .subscribeOn(Schedulers.io())
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(target -> {
+                        org.schabi.newpipe.podcasts.ApplePodcastLinks.open(this, target);
+                        finish();
+                    }, failure -> {
+                        Toast.makeText(this, R.string.apple_podcast_unavailable,
+                                Toast.LENGTH_LONG).show();
+                        finish();
+                    }));
+            return;
+        }
         disposables.add(Observable
                 .fromCallable(() -> {
                     try {

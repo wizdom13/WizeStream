@@ -1,0 +1,4 @@
+<resources>
+    <string name="apple_episode_missing">This episode could not be matched to the public feed. Opening the show instead.</string>
+    <string name="apple_podcast_unavailable">Could not load the public podcast feed. It may be unavailable or require a subscription.</string>
+</resources>
