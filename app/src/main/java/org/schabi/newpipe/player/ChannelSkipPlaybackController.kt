@@ -2,7 +2,6 @@ package org.schabi.newpipe.player
 
 import androidx.media3.common.Player as Media3Player
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.helper.ChannelSkipPreferences
 import org.schabi.newpipe.player.playqueue.PlayQueueItem
 
@@ -65,7 +64,7 @@ internal class ChannelSkipPlaybackController(private val player: Player) {
         if (
             item !== currentItem || info.url != currentItem.url ||
             info.serviceId != currentItem.serviceId || engine.isCurrentMediaItemDynamic ||
-            info.streamType != StreamType.VIDEO_STREAM ||
+            !ChannelSkipPreferences.isAvailable(info) ||
             engine.currentMediaItemIndex != player.playQueue?.index ||
             engine.duration <= 0 || engine.playbackState != Media3Player.STATE_READY
         ) {

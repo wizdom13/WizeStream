@@ -47,7 +47,6 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
 import org.schabi.newpipe.extractor.sponsorblock.SponsorBlockSegment;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
-import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.extractor.stream.StreamSegment;
 import org.schabi.newpipe.fragments.OnScrollBelowItemsListener;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
@@ -1323,8 +1322,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                                 player.getPlaybackSkipSilenceAvailable(),
                                 player::setPlaybackParameters)
                         .withChannelSkippingAction(player.getCurrentStreamInfo()
-                                .filter(info -> info.getStreamType() == StreamType.VIDEO_STREAM
-                                        && ChannelSkipPreferences.isAvailable(info))
+                                .filter(ChannelSkipPreferences::isAvailable)
                                 .<Runnable>map(info -> () -> ChannelSkipDialog.show(activity, info,
                                         () -> player.onChannelSkipSettingsChanged(info)))
                                 .orElse(null))

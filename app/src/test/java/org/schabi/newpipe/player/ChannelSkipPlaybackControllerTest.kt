@@ -209,6 +209,34 @@ class ChannelSkipPlaybackControllerTest {
         verify(engine, never()).seekTo(20_000L)
     }
 
+    @Test
+    fun recordedPodcastResumesPastIntroAndCompletesAtOutro() {
+        val service = org.schabi.newpipe.extractor.ServiceList.Podcasts.serviceId
+        val show = org.schabi.newpipe.extractor.services.rss.RssLinks.channelUrl("https://example.org/feed")
+        info = StreamInfo(service, "episode", "https://example.org/e", "Episode").apply {
+            streamType = StreamType.AUDIO_STREAM
+            uploaderUrl = show
+        }
+        ChannelSkipPreferences.save(context, service, show, 20, 5)
+        position = 3_000
+        begin(info)
+        controller.onProgress()
+        verify(engine).seekTo(20_000L)
+        position = 95_000
+        controller.onProgress()
+        verify(engine).seekTo(100_000L)
+        info.streamType = StreamType.AUDIO_LIVE_STREAM
+        org.junit.Assert.assertFalse(ChannelSkipPreferences.isAvailable(info))
+    }
+
+    @Test
+    fun ordinaryAudioIsUnchanged() {
+        info.streamType = StreamType.AUDIO_STREAM
+        save(10, 10)
+        controller.onProgress()
+        verify(engine, never()).seekTo(10_000L)
+    }
+
     private fun save(start: Int, end: Int) = ChannelSkipPreferences.save(context, info, start, end)
 
     private fun begin(stream: StreamInfo) {

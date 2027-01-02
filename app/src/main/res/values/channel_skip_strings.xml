@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_skip_settings">Skip this channel’s intro/outro</string>
+    <string name="podcast_skip_settings">Skip intro and outro for this show</string>
     <string name="channel_skip_title">Intro/outro: %1$s</string>
-    <string name="channel_skip_summary">Apply to this channel’s recorded videos in the current profile. Use 0 to disable. Videos shorter than the combined skip durations are played normally. Changes apply during playback. Manual seeks into the intro or outro are respected.</string>
+    <string name="channel_skip_summary">Apply to recorded videos or podcast episodes from this channel in the current profile. Use 0 to disable. Shorter items play normally. Manual seeks into the intro or outro are respected.</string>
     <string name="channel_skip_start">Skip from start (seconds)</string>
     <string name="channel_skip_end">Skip before end (seconds)</string>
     <string name="channel_skip_invalid">Enter a whole number from 0 to 3600</string>

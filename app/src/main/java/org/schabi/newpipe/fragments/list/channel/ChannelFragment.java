@@ -175,6 +175,16 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             public void onCreateMenu(@NonNull final Menu menu,
                                      @NonNull final MenuInflater inflater) {
                 inflater.inflate(R.menu.menu_channel, menu);
+                if (org.schabi.newpipe.player.helper.ChannelSkipPreferences
+                        .isShow(serviceId, url)) {
+                    menu.add(R.string.podcast_skip_settings).setOnMenuItemClickListener(entry -> {
+                        if (currentInfo != null) {
+                            org.schabi.newpipe.player.helper.ChannelSkipDialog
+                                    .showForPodcast(requireContext(), currentInfo);
+                        }
+                        return true;
+                    });
+                }
                 org.schabi.newpipe.shortcuts.LauncherShortcuts.addMenu(
                         ChannelFragment.this, menu,
                         () -> org.schabi.newpipe.shortcuts.LauncherShortcutTarget
