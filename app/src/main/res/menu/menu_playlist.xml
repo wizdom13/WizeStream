@@ -21,7 +21,7 @@
         android:icon="@drawable/ic_search"
         android:orderInCategory="2"
         android:title="@string/search"
-        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:actionViewClass="org.schabi.newpipe.views.ContextualSearchView"
         app:showAsAction="always|collapseActionView"
         tools:ignore="AlwaysShowAction" />
 

@@ -1,11 +1,11 @@
-package org.schabi.newpipe.fragments.list.channel
+package org.schabi.newpipe.util
 
 import android.view.MenuItem
 import android.view.ViewGroup
 import androidx.appcompat.widget.SearchView
 
 /** A menu rebuild is not a user request to open the keyboard. */
-internal class ChannelSearchRestore(private val expanded: Boolean, private val query: String) {
+internal class ToolbarSearchRestore(private val expanded: Boolean, private val query: String) {
     var isRestoring = false
         private set
 

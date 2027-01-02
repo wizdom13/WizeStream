@@ -1,4 +1,4 @@
-package org.schabi.newpipe.fragments.list.channel
+package org.schabi.newpipe.util
 
 import android.app.Application
 import android.view.MenuItem
@@ -20,7 +20,7 @@ import org.schabi.newpipe.R
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
-class ChannelSearchRestoreTest {
+class ToolbarSearchRestoreTest {
     @Test
     fun restoresQueryWithoutFocusAndDoesNotReexpand() {
         val context = RuntimeEnvironment.getApplication()
@@ -29,14 +29,14 @@ class ChannelSearchRestoreTest {
         val policy = field.descendantFocusability
         val item = mock(MenuItem::class.java)
         `when`(item.actionView).thenReturn(field)
-        val restore = ChannelSearchRestore(true, "music")
+        val restore = ToolbarSearchRestore(true, "music")
         `when`(item.expandActionView()).thenAnswer {
             assertTrue(restore.isRestoring)
             assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, field.descendantFocusability)
             field.onActionViewExpanded()
             true
         }
-        ChannelSearchRestore(false, "").applyTo(item)
+        ToolbarSearchRestore(false, "").applyTo(item)
         restore.applyTo(item)
         `when`(item.isActionViewExpanded).thenReturn(true)
         restore.applyTo(item)

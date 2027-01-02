@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SearchView;
 
+import org.schabi.newpipe.views.ContextualSearchView;
+
 import java.util.function.Consumer;
 
 /** Configures a toolbar SearchView with consistent query and expansion behavior. */
@@ -42,6 +44,8 @@ public final class ExpandableSearchViewHelper {
                                  @Nullable final Consumer<String> submitConsumer,
                                  @NonNull final Consumer<Boolean> expansionConsumer) {
         final SearchView searchView = (SearchView) searchItem.getActionView();
+        final ToolbarSearchRestore restore = new ToolbarSearchRestore(
+                restoredExpanded, restoredQuery);
         searchView.setMaxWidth(Integer.MAX_VALUE);
         searchView.setQueryHint(hint);
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
@@ -57,7 +61,10 @@ public final class ExpandableSearchViewHelper {
 
             @Override
             public boolean onQueryTextChange(final String newText) {
-                queryConsumer.accept(newText);
+                if (!restore.isRestoring() && !(searchView instanceof ContextualSearchView field
+                        && field.isChangingActionView())) {
+                    queryConsumer.accept(newText);
+                }
                 return true;
             }
         });
@@ -76,9 +83,6 @@ public final class ExpandableSearchViewHelper {
             }
         });
 
-        if (restoredExpanded) {
-            searchItem.expandActionView();
-            searchView.setQuery(restoredQuery, false);
-        }
+        restore.applyTo(searchItem);
     }
 }

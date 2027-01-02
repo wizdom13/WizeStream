@@ -12,7 +12,7 @@
         android:icon="@drawable/ic_search"
         android:title="@string/search"
         android:visible="false"
-        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:actionViewClass="org.schabi.newpipe.views.ContextualSearchView"
         app:showAsAction="always|collapseActionView" />
 
     <item

@@ -190,7 +190,7 @@ public class ContextualSearchIntegrationTest {
         final String menu = readResource(relativePath);
         assertTrue(menu.contains("android:id=\"@+id/menu_item_search_content\""));
         assertTrue(menu.contains(
-                "app:actionViewClass=\"androidx.appcompat.widget.SearchView\""));
+                "app:actionViewClass=\"org.schabi.newpipe.views.ContextualSearchView\""));
         assertTrue(menu.contains("app:showAsAction=\"always|collapseActionView\""));
     }
 

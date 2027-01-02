@@ -34,6 +34,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.ActionBar;
 import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -224,7 +225,10 @@ public class MainFragment extends BaseFragment
             }
         });
         setupTabs();
-        if (savedInstanceState == null && !tabsList.isEmpty()) {
+        if (contextualSearchOpen && contextualSearchTabPosition >= 0
+                && contextualSearchTabPosition < tabsList.size()) {
+            binding.pager.setCurrentItem(contextualSearchTabPosition, false);
+        } else if (savedInstanceState == null && !tabsList.isEmpty()) {
             binding.pager.setCurrentItem(
                     HomeStartupTab.startupIndex(requireContext(), tabsList), false);
         }
@@ -234,7 +238,8 @@ public class MainFragment extends BaseFragment
         initContextualSearchToolbar();
         initContextualSearchInsets();
         if (contextualSearchOpen) {
-            binding.pager.post(this::restoreContextualSearch);
+            // Wait until ViewPager has populated the primary tab during layout.
+            OneShotPreDrawListener.add(binding.pager, this::restoreContextualSearch);
         }
     }
 
@@ -424,6 +429,10 @@ public class MainFragment extends BaseFragment
         }
 
         final ContextualSearchable target = getCurrentContextualSearchable();
+        if (contextualSearchOpen && contextualSearchTarget == null && target != null
+                && binding != null && contextualSearchEditText != null) {
+            restoreContextualSearch();
+        }
         final boolean dual = showBothSearchActions();
         if (target != null && ownsMainNavigation() && !contextualSearchOpen
                 && (dual || prefersGlobalSearch() && target instanceof FeedFragment)) {
@@ -879,12 +888,17 @@ public class MainFragment extends BaseFragment
         if (!ownsMainNavigation()) {
             return;
         }
-        if (!contextualSearchOpen || binding == null
-                || binding.pager.getCurrentItem() != contextualSearchTabPosition) {
+        if (!contextualSearchOpen || binding == null || contextualSearchTarget != null) {
+            return;
+        }
+        if (binding.pager.getCurrentItem() != contextualSearchTabPosition) {
             abandonContextualSearchRestore();
             return;
         }
 
+        if (pagerAdapter == null || pagerAdapter.getPrimaryFragment() == null) {
+            return;
+        }
         contextualSearchTarget = getCurrentContextualSearchable();
         if (contextualSearchTarget == null) {
             abandonContextualSearchRestore();
