@@ -1224,6 +1224,8 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             binding.subChannelAvatarView.setVisibility(View.VISIBLE);
         }
 
+        org.schabi.newpipe.podcasts.PodcastCreator.bind(this, binding.subChannelTitleView,
+                result);
         updateRssButton();
         updateSubscribeProfileButton();
 

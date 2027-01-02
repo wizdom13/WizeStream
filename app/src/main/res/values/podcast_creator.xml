@@ -1,0 +1,9 @@
+<resources>
+    <item name="podcast_creator_request" type="id" />
+    <string name="podcast_creator_more">More from %1$s</string>
+    <string name="podcast_creator_find">Find creator</string>
+    <string name="podcast_creator_ask">Search Apple Podcasts for “%1$s” in %2$s? Only the show title and country are sent. The feed address is matched on this device.</string>
+    <string name="podcast_creator_empty">No other public shows found for a verified creator in this country.</string>
+    <string name="podcast_creator_error">Could not load creator details. Try again later.</string>
+    <string name="podcast_creator_catalog">%1$s · Apple Podcasts</string>
+</resources>
