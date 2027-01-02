@@ -53,12 +53,15 @@ class QueueTransportTest {
                     controls.controlForward.left - controls.controlBackward.right,
                     controls.controlShuffle.left - controls.controlForward.right
                 )
-                assertTrue(gaps.all { it >= 0 })
-                assertTrue(gaps.max() - gaps.min() <= 1)
-                if (orientation == Configuration.ORIENTATION_PORTRAIT) {
-                    assertTrue(gaps.min() > 16 * density)
-                    assertTrue(controls.controlFastRewind.left > 16 * density)
-                }
+                val expectedGap = if (orientation == Configuration.ORIENTATION_PORTRAIT) 8 else 2
+                assertTrue(gaps.all { kotlin.math.abs(it - expectedGap * density) <= 1 })
+                assertEquals(0, controls.controlRepeat.left)
+                assertEquals(controls.orderRow.width, controls.controlShuffle.right)
+                assertEquals(0, controls.controlFastRewind.left)
+                assertEquals(controls.seekRow.width, controls.controlFastForward.right)
+                assertTrue(controls.controlPlayPause.width > controls.controlFastRewind.width)
+                assertTrue(kotlin.math.abs(controls.controlFastRewind.width - controls.controlRepeat.width) <= gaps.first() / 2 + 1)
+                assertTrue(buttons.all { it.isFocusable && it.isClickable })
                 QueueTransport.updatePlayback(controls, Player.STATE_BUFFERING)
                 assertFalse(controls.controlPlayPause.isEnabled)
                 assertEquals(View.VISIBLE, controls.controlProgressBar.visibility)
