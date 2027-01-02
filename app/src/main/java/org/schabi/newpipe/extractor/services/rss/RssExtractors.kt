@@ -105,6 +105,8 @@ internal class RssChannelExtractor(service: StreamingService, handler: ListLinkH
 
     override fun getFeedUrl(): String = feedUrl
 
+    override fun getTags(): List<String> = feed.categories
+
     override fun getInitialPage(): InfoItemsPage<StreamInfoItem> {
         val (items, next) = RssFeedLoader.browsePage(serviceId, feed)
         return InfoItemsPage(items, next, emptyList())

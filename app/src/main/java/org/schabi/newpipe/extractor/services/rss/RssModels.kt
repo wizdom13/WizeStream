@@ -42,7 +42,7 @@ data class RssEpisode(
     val explicit: Boolean = false
 ) : Serializable
 
-data class RssFeed(val metadata: RssFeedMetadata, val episodes: List<RssEpisode>) : Serializable
+data class RssFeed(val metadata: RssFeedMetadata, val episodes: List<RssEpisode>, val categories: List<String> = emptyList()) : Serializable
 
 data class RssEpisodeSnapshot(val feed: RssFeedMetadata, val episode: RssEpisode) : Serializable
 

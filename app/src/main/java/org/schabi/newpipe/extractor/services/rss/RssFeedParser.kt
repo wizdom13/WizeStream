@@ -59,7 +59,12 @@ object RssFeedParser {
                 episode.copy(title = episode.title.ifBlank { title }, explicit = episode.explicit || inherit)
             }
         }
-        return RssFeed(metadata, resolved)
+        val categories = channel.children.asSequence()
+            .filter { it.name == "category" && it.namespace == RssXml.ITUNES }
+            .flatMap { sequenceOf(it) + it.children.asSequence().filter { child -> child.name == "category" && child.namespace == RssXml.ITUNES } }
+            .mapNotNull { it.attributes["text"]?.trim()?.take(128)?.takeIf(String::isNotBlank) }
+            .distinct().take(16).toList()
+        return RssFeed(metadata, resolved, categories)
     }
 
     private fun episode(entry: RssXml.Node, isExplicit: Boolean): RssEpisode? {

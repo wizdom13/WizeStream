@@ -1210,6 +1210,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 ExtractorImageCompat.parentChannelAvatarImages(result));
 
         binding.channelTitleView.setText(result.getName());
+        org.schabi.newpipe.podcasts.SimilarPodcasts.bind(this, binding.appBarLayout, result);
         binding.channelGroupButton.setVisibility(View.VISIBLE);
         ChannelItemCounts.bindSubscriberCount(binding.channelSubscriberView,
                 result.getServiceId(), result.getSubscriberCount());

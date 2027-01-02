@@ -1,0 +1,5 @@
+<resources>
+    <item name="similar_podcast_row" type="id" />
+    <string name="similar_podcasts">Similar podcasts · Apple Podcasts</string>
+    <string name="similar_podcast_entry">%1$s\n%2$s</string>
+</resources>
