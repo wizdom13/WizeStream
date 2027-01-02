@@ -47,23 +47,12 @@ internal object QuickSpeedSheet {
             player.setPlaybackParameters(speed, player.playbackPitch, player.playbackSkipSilence)
         }
 
-        val slider = Slider(context).apply {
-            contentDescription = title
-            valueFrom = 5f
-            valueTo = 80f
-            stepSize = 1f
-            value = tick(player.playbackSpeed).toFloat()
-            setTickVisible(false)
-            setLabelFormatter { PlayerHelper.formatSpeed(it / 20.0) }
-            addOnChangeListener { _, progress, user ->
-                if (user) {
-                    val speed = progress / 20f
-                    display(speed)
-                    applySpeed(speed)
-                }
+        content.addView(
+            speedControls(context, player.playbackSpeed) { speed ->
+                display(speed)
+                applySpeed(speed)
             }
-        }
-        content.addView(slider)
+        )
         val columns = if (context.resources.configuration.fontScale > 1.3f) 2 else 4
         for (group in speeds.chunked(columns)) {
             val row = LinearLayout(context)
@@ -93,6 +82,46 @@ internal object QuickSpeedSheet {
         content.addView(more)
         installControls(sheet, content)
         sheet.show()
+    }
+
+    internal fun speedControls(context: Context, initial: Float, change: (Float) -> Unit): LinearLayout {
+        val slider = Slider(context).apply {
+            contentDescription = context.getString(R.string.playback_speed_control)
+            valueFrom = 5f
+            valueTo = 80f
+            stepSize = 1f
+            value = tick(initial).toFloat()
+            setTickVisible(false)
+            setLabelFormatter { PlayerHelper.formatSpeed(it / 20.0) }
+        }
+
+        val target = (48 * context.resources.displayMetrics.density).roundToInt()
+        fun step(delta: Int, label: Int) = MaterialButton(context).apply {
+            text = if (delta < 0) "−" else "+"
+            contentDescription = context.getString(label)
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                slider.value = (slider.value + delta).coerceIn(slider.valueFrom, slider.valueTo)
+            }
+        }
+
+        val decrease = step(-1, R.string.quick_speed_decrease)
+        val increase = step(1, R.string.quick_speed_increase)
+        fun updateBounds() {
+            decrease.isEnabled = slider.value > slider.valueFrom
+            increase.isEnabled = slider.value < slider.valueTo
+        }
+        updateBounds()
+        slider.addOnChangeListener { _, progress, _ ->
+            updateBounds()
+            change(progress / 20f)
+        }
+        return LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(decrease, target, target)
+            addView(slider, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(increase, target, target)
+        }
     }
 
     internal fun installControls(sheet: BottomSheetDialog, content: LinearLayout) {

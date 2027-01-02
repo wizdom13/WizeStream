@@ -1,3 +1,5 @@
 <resources>
     <string name="quick_speed_advanced">Advanced settings</string>
+    <string name="quick_speed_decrease">Decrease playback speed by 0.05×</string>
+    <string name="quick_speed_increase">Increase playback speed by 0.05×</string>
 </resources>
