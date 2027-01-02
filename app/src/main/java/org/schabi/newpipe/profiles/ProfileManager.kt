@@ -56,6 +56,13 @@ object ProfileManager {
             ?.takeIf { it in ids } ?: ids.sorted().first()
     }
 
+    /** Deleting a second profile must not expose its unscoped learning notes. */
+    internal fun hasOnlyOriginalProfile(context: Context): Boolean = synchronized(lock) {
+        val prefs = preferences(context)
+        ensureInitialized(context, prefs)
+        profileIds(prefs).singleOrNull() == DEFAULT_PROFILE_ID && syncTombstones(prefs).isEmpty()
+    }
+
     @JvmStatic
     fun getProfiles(context: Context): List<ProfileRecord> = synchronized(lock) {
         val prefs = preferences(context)
@@ -250,6 +257,7 @@ object ProfileManager {
             .remove(profileKey(profileId, CREATED_AT_SUFFIX))
             .remove(profileKey(profileId, UPDATED_AT_SUFFIX))
             .remove("smart_playlists_$profileId")
+            .remove(LearningMode.noteCollectionKey(profileId))
             .remove(org.schabi.newpipe.local.playlist.LikedVideosStore.preferenceKey(profileId))
         if (prefs.getString(ACTIVE_PROFILE_ID_PREFERENCE_KEY, DEFAULT_PROFILE_ID) == profileId) {
             editor.putString(ACTIVE_PROFILE_ID_PREFERENCE_KEY, fallbackId(prefs))

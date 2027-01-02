@@ -20,4 +20,11 @@
         <item>Unwatched</item>
         <item>Partially watched</item>
     </string-array>
+    <item type="id" name="videos_with_notes" />
+    <string name="videos_with_notes">Videos with notes</string>
+    <string name="videos_with_notes_show">Show Videos with notes</string>
+    <string name="videos_with_notes_summary">Show this collection in Bookmarked Playlists for the current profile. Hiding it keeps your notes.</string>
+    <string name="videos_with_notes_key" translatable="false">show_videos_with_notes</string>
+    <string name="videos_with_notes_copy">Add all to playlist</string>
+    <string name="videos_with_notes_empty">No videos with notes in this library yet</string>
 </resources>

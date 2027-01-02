@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.database.AppDatabase
+import org.schabi.newpipe.database.learning.model.LearningNoteEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistEntity
 import org.schabi.newpipe.database.playlist.model.PlaylistStreamEntity
 import org.schabi.newpipe.database.stream.model.StreamEntity
@@ -69,5 +70,33 @@ class SmartPlaylistDAOTest {
         add("Lesson")
         val result = database.smartPlaylistDAO().observe(owner, 0, 0, "", false, listOf(999), false).blockingFirst()
         assertEquals(0, result.size)
+    }
+
+    @Test fun noteCollectionGroupsByVideoAndUpdatesAfterTheLastDeletion() {
+        val a = add("First")
+        val b = add("Second")
+        val foreign = add("Other library", other)
+        val notes = database.learningNoteDAO()
+        fun note(id: String, stream: Long, updated: Long) = notes.upsert(LearningNoteEntity(id, stream, 0, "Text", 0, updated))
+        fun results() = database.smartPlaylistDAO().videosWithNotes(owner, false).blockingFirst().map { it.stream.uid }
+        assertEquals(emptyList<Long>(), results())
+        note("a", a, 1)
+        note("b", b, 2)
+        note("again", a, 3)
+        note("foreign", foreign, 4)
+        database.streamStateDAO().insert(StreamStateEntity(a, 10_000, other))
+        assertEquals(listOf(a, b), results())
+        assertEquals(null, database.smartPlaylistDAO().videosWithNotes(owner, false).blockingFirst().first().stateProgressMillis)
+        notes.delete("again")
+        assertEquals(listOf(b, a), results())
+        notes.delete("a")
+        assertEquals(listOf(b), results())
+    }
+
+    @Test fun personalCollectionKeepsUnbookmarkedVideosWithoutWatchHistory() {
+        val id = database.streamDAO().insert(StreamEntity(serviceId = 0, url = "https://example.com/single", title = "Single", streamType = StreamType.VIDEO_STREAM, duration = 600, uploader = "Teacher"))
+        database.learningNoteDAO().upsert(LearningNoteEntity("single", id, 0, "Text", 0, 1))
+        assertEquals(id, database.smartPlaylistDAO().videosWithNotes(owner, true).blockingFirst().single().stream.uid)
+        assertEquals(emptyList<Long>(), database.smartPlaylistDAO().videosWithNotes(other, false).blockingFirst().map { it.stream.uid })
     }
 }

@@ -12,6 +12,26 @@ import org.schabi.newpipe.database.stream.StreamWithState
 
 @Dao
 interface SmartPlaylistDAO {
+    // Notes predate profiles. On shared installations only include videos in this profile’s library.
+    @Query(
+        """
+        SELECT s.*, st.progress_time FROM streams s
+        JOIN (SELECT stream_id, MAX(updated_at) AS latest FROM learning_notes GROUP BY stream_id) n
+            ON n.stream_id = s.uid
+        LEFT JOIN stream_state st ON st.stream_id = s.uid AND st.profile_id = :profile
+        WHERE :personalLibrary OR st.stream_id IS NOT NULL
+            OR EXISTS (SELECT 1 FROM stream_history h WHERE h.stream_id = s.uid AND h.profile_id = :profile)
+            OR EXISTS (SELECT 1 FROM playlist_stream_join ps JOIN playlists p ON p.uid = ps.playlist_id
+                       WHERE ps.stream_id = s.uid AND p.profile_id = :profile)
+            OR EXISTS (SELECT 1 FROM feed f JOIN subscriptions sub ON sub.uid = f.subscription_id
+                       WHERE f.stream_id = s.uid AND sub.profile_id = :profile)
+            OR EXISTS (SELECT 1 FROM feed_remote_playlist_stream fp JOIN remote_playlists rp
+                       ON rp.uid = fp.playlist_id WHERE fp.stream_id = s.uid AND rp.profile_id = :profile)
+        ORDER BY n.latest DESC, s.uid DESC
+        """
+    )
+    fun videosWithNotes(profile: String, personalLibrary: Boolean): Flowable<List<StreamWithState>>
+
     @Query(
         """
         SELECT s.*, st.progress_time FROM streams s

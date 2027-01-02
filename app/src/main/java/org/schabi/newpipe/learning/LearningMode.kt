@@ -43,6 +43,12 @@ object LearningMode {
         true
     )
 
+    fun noteCollectionKey(profileId: String) = "videos_with_notes_$profileId"
+
+    fun showsNoteCollection(context: Context, profileId: String) = PreferenceManager
+        .getDefaultSharedPreferences(context.applicationContext)
+        .getBoolean(noteCollectionKey(profileId), true)
+
     @JvmStatic
     fun isPlaylistProgressEnabled(context: Context): Boolean = isEnabled(context) && preference(
         context,

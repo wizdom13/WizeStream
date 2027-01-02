@@ -6,10 +6,12 @@ import android.provider.Settings
 import android.view.View
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
+import androidx.preference.SwitchPreferenceCompat
 import androidx.work.impl.WorkManagerImpl
 import com.google.android.material.timepicker.MaterialTimePicker
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -21,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
+import org.schabi.newpipe.learning.LearningMode
 import org.schabi.newpipe.learning.LearningReminders
 import org.schabi.newpipe.profiles.ProfileManager
 
@@ -94,6 +97,19 @@ class LearningReminderPickerTest {
             settlePickers(activity)
             assertEquals(ORIGINAL_MINUTE, LearningReminders.minuteOfDay(context, PROFILE))
         }
+    }
+
+    @Test
+    fun noteCollectionSwitchHidesOnlyTheCollectionAndSurvivesRecreation() {
+        val key = context.getString(R.string.videos_with_notes_key)
+        val toggle = requireNotNull(screen.findPreference<SwitchPreferenceCompat>(key))
+        assertTrue(toggle.isEnabled && toggle.isChecked)
+        toggle.performClick()
+        assertFalse(LearningMode.showsNoteCollection(context, PROFILE))
+        assertTrue(LearningMode.areNotesEnabled(context))
+        host.recreate()
+        settlePickers(activity)
+        assertFalse(requireNotNull(screen.findPreference<SwitchPreferenceCompat>(key)).isChecked)
     }
 
     private fun openPicker(): MaterialTimePicker {

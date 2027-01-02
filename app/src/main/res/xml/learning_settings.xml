@@ -20,6 +20,15 @@
         app:singleLineTitle="false" />
 
     <SwitchPreferenceCompat
+        android:key="@string/videos_with_notes_key"
+        android:dependency="@string/learning_notes_key"
+        android:persistent="false"
+        android:title="@string/videos_with_notes_show"
+        android:summary="@string/videos_with_notes_summary"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
         android:key="@string/learning_profile_included_key"
         android:persistent="false"
         android:title="@string/learning_profile_included_title"

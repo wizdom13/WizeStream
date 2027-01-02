@@ -50,6 +50,7 @@ import org.schabi.newpipe.local.feed.FeedScope;
 import org.schabi.newpipe.local.playlist.LocalPlaylistManager;
 import org.schabi.newpipe.local.playlist.PlaylistCompactControls;
 import org.schabi.newpipe.local.playlist.RemotePlaylistManager;
+import org.schabi.newpipe.local.playlist.smart.VideosWithNotesDialog;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlaylistPlayQueue;
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
@@ -175,6 +176,12 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     public void onCreateOptionsMenu(@NonNull final android.view.Menu menu,
                                     @NonNull final android.view.MenuInflater inflater) {
         super.onCreateOptionsMenu(menu, inflater);
+        menu.add(android.view.Menu.NONE, R.id.videos_with_notes,
+                android.view.Menu.NONE, R.string.videos_with_notes)
+                .setOnMenuItemClickListener(item -> {
+                    VideosWithNotesDialog.show(getParentFragmentManager(), requireContext());
+                    return true;
+                });
         menu.add(android.view.Menu.NONE, R.id.smart_playlists,
                 android.view.Menu.NONE, R.string.smart_playlists_title);
         menu.add(android.view.Menu.NONE, R.id.text_playlist_import,
@@ -183,6 +190,15 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
             showBulkBookmarkRemoval(null);
             return true;
         });
+    }
+
+    @Override
+    public void onPrepareOptionsMenu(@NonNull final android.view.Menu menu) {
+        super.onPrepareOptionsMenu(menu);
+        final android.view.MenuItem notes = menu.findItem(R.id.videos_with_notes);
+        if (notes != null) {
+            notes.setVisible(VideosWithNotesDialog.available(requireContext()));
+        }
     }
 
     @Override

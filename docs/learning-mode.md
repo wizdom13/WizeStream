@@ -134,3 +134,19 @@ UTF-8 text or CSV, or deletes them after confirmation. Android's document picker
 choose where to save exports. Notes are shared by video: deleting a note also removes it
 from any other playlist containing that video. Remote playlist notes use the indexed
 playlist contents, so open/load the playlist first to update its membership.
+
+## Videos with notes
+
+Open **Bookmarked Playlists > More > Videos with notes**. The list updates when notes change,
+shows each video once, and puts the most recently edited notes first. Tap a video to play from
+that point in the list, long-press one to copy it to a playlist, or choose **Add all to playlist**.
+Deleting the last note removes the video from this collection. Copies remain in your playlists.
+
+To hide this entry for the active profile, turn off **Settings > Learning Mode > Show Videos
+with notes**. This keeps the notes intact. The entry is hidden in Incognito and while parental
+access is required.
+
+Notes are shared by video on the device. If you have only ever used the original profile,
+the collection includes videos even when watch history is off. On shared installations, even
+after another profile is removed, a video must also be in the active
+profile’s library, feed, history or playback progress. The collection has no independent sync data.

@@ -33,6 +33,10 @@ class LearningSettingsFragment : BasePreferenceFragment() {
             refreshPreferences()
             true
         }
+        requirePreference<SwitchPreferenceCompat>(R.string.videos_with_notes_key).setOnPreferenceChangeListener { _, value ->
+            defaultPreferences.edit().putBoolean(LearningMode.noteCollectionKey(profileId), value as Boolean).apply()
+            true
+        }
         requirePreference<SwitchPreferenceCompat>(R.string.learning_profile_included_key).setOnPreferenceChangeListener { _, value ->
             LearningMode.setProfileIncluded(requireContext(), profileId, value as Boolean)
             refreshPreferences()
@@ -94,6 +98,10 @@ class LearningSettingsFragment : BasePreferenceFragment() {
         val enabled = masterEnabled && included.isChecked
         listOf(R.string.learning_notes_key, R.string.learning_playlist_progress_key, R.string.learning_playlist_navigation_key, R.string.learning_count_background_key).forEach {
             requirePreference<Preference>(it).isEnabled = enabled
+        }
+        requirePreference<SwitchPreferenceCompat>(R.string.videos_with_notes_key).apply {
+            isChecked = LearningMode.showsNoteCollection(context, profileId)
+            isEnabled = enabled
         }
         val reminder = requirePreference<SwitchPreferenceCompat>(R.string.learning_reminders_key)
         reminder.isEnabled = enabled
