@@ -40,6 +40,9 @@ object LocalRecommendations {
     private const val DISCLOSED_AI_LEARNING_MULTIPLIER = 0.10
     private const val DISCLOSED_CONTENT_RANKING_PENALTY = 1.0
 
+    private const val MAX_PAIR_BOOST = 0.50
+    private val spanishFillerWords = setOf("con", "del", "las", "los", "para", "por", "que", "una")
+    private val tokenSeparator = Regex("[^\\p{L}\\p{N}]+")
     private val englishFillerWords = setOf(
         "and", "are", "for", "from", "had", "has", "have", "its", "that", "the", "their",
         "them", "these", "they", "this", "those", "was", "were", "with", "you", "your"
@@ -321,7 +324,8 @@ object LocalRecommendations {
         model: Model,
         items: List<StreamInfoItem>,
         avoidWatched: Boolean = true,
-        tags: YoutubeTagTaste.Matches = YoutubeTagTaste.Matches()
+        tags: YoutubeTagTaste.Matches = YoutubeTagTaste.Matches(),
+        forYou: Boolean = false
     ): List<StreamInfoItem> {
         val isEligible = eligibility(context)
         val options = rankingOptions(context, model)
@@ -329,7 +333,8 @@ object LocalRecommendations {
             .distinctBy(::id)
             .map { item ->
                 val boost = tags.boosts[item.url] ?: 0.0
-                // Preserve the original ordering when no candidate shares a learned tag.
+                val pairBoost = if (forYou) titlePair(model, item)?.boost ?: 0.0 else 0.0
+                // Preserve the existing tag and familiar-channel tiers.
                 val tier = if (tags.boosts.isEmpty()) {
                     0
                 } else {
@@ -337,7 +342,7 @@ object LocalRecommendations {
                     val familiar = channel in model.channels || channel in model.likeChannels
                     (if (familiar) 2 else 0) + (if (boost > 0) 1 else 0)
                 }
-                RankedCandidate(item, tier, recommendationScore(model, item, options) + boost)
+                RankedCandidate(item, tier, recommendationScore(model, item, options) + boost + pairBoost)
             }
             .sortedWith(compareByDescending<RankedCandidate> { it.tier }.thenByDescending { it.score })
             .map { it.item }
@@ -376,7 +381,7 @@ object LocalRecommendations {
         val tags = if (serviceId == 0) tagTaste(context, profileId, model, candidates) else YoutubeTagTaste.Matches()
         if (profile(context) != profileId || !enabled(context)) return FeedSnapshot(emptyList(), emptyList())
         return FeedSnapshot(
-            diversifyFeed(model, rankFromModel(context, model, candidates, tags = tags)),
+            diversifyFeed(model, rankFromModel(context, model, candidates, tags = tags, forYou = true)),
             summarize(model, tags.interests).interests,
             tags.byUrl
         )
@@ -415,6 +420,7 @@ object LocalRecommendations {
 
     @JvmStatic
     fun explanation(context: Context, item: StreamInfoItem): String {
+        if (!enabled(context)) return context.getString(R.string.local_recommendations_reason_local)
         if (setting(context, "reduce_shorts") && item.isShortFormContent) {
             return context.getString(R.string.local_recommendations_reason_reduce_shorts)
         }
@@ -425,6 +431,9 @@ object LocalRecommendations {
             return context.getString(R.string.local_recommendations_reason_provider_disclosure)
         }
         val model = rankingModel(context)
+        titlePair(model, item)?.let {
+            return context.getString(R.string.local_recommendations_reason_pair, it.first, it.second)
+        }
         val channelKey = channelId(item.serviceId, item.uploaderUrl, item.uploaderName)
         val channelWeight = channelKey?.let {
             (model.channels[it] ?: 0.0) + (model.likeChannels[it] ?: 0.0)
@@ -494,10 +503,39 @@ object LocalRecommendations {
         }
     }
 
-    internal fun tokens(text: String): Set<String> = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
+    internal fun tokens(text: String): Set<String> = text.lowercase(Locale.ROOT).split(tokenSeparator)
         .filter { it.length in 3..40 }.take(40).toSet()
 
-    internal fun score(weights: Map<String, Double>, service: Int, text: String): Double = tokens(text).sumOf { weights["$service:$it"] ?: 0.0 }
+    internal fun score(weights: Map<String, Double>, service: Int, text: String): Double = score(weights, service, tokens(text))
+
+    private fun score(weights: Map<String, Double>, service: Int, terms: Set<String>): Double = terms.sumOf { weights["$service:$it"] ?: 0.0 }
+
+    private data class TitlePair(val first: String, val second: String, val boost: Double)
+
+    // One bonus per title, bounded by the weaker interest. Never count uploader words,
+    // repeated terms or a second signal for the same word as a second interest.
+    private fun titlePair(model: Model, item: StreamInfoItem): TitlePair? {
+        var first = ""
+        var second = ""
+        var strongest = 0.0
+        var runnerUp = 0.0
+        for (term in tokens(item.name.orEmpty())) {
+            if (term in model.pairFillers || term.none { it.isLetter() }) continue
+            val key = "${item.serviceId}:$term"
+            val weight = (model.weights[key] ?: 0.0) + (model.likeWeights[key] ?: 0.0)
+            if (weight > strongest) {
+                second = first
+                runnerUp = strongest
+                first = term
+                strongest = weight
+            } else if (weight > runnerUp) {
+                second = term
+                runnerUp = weight
+            }
+        }
+        if (runnerUp <= 0.0) return null
+        return TitlePair(first, second, (runnerUp * 0.25).coerceAtMost(MAX_PAIR_BOOST))
+    }
 
     internal fun qualityBoost(likes: Long, views: Long): Double {
         if (likes < 0) return 0.0
@@ -567,9 +605,9 @@ object LocalRecommendations {
         item: StreamInfoItem,
         options: RankingOptions
     ): Double {
-        val text = "${item.name} ${item.uploaderName}"
-        val terms = score(model.weights, item.serviceId, text) +
-            score(model.likeWeights, item.serviceId, text)
+        val words = tokens("${item.name} ${item.uploaderName}")
+        val terms = score(model.weights, item.serviceId, words) +
+            score(model.likeWeights, item.serviceId, words)
         val channel = channelId(item.serviceId, item.uploaderUrl, item.uploaderName)
             ?.let {
                 (model.channels[it] ?: 0.0) + (model.likeChannels[it] ?: 0.0)
@@ -627,7 +665,12 @@ object LocalRecommendations {
         val manual: LinkedHashMap<String, ManualWatch> = linkedMapOf(),
         val watched: MutableSet<String> = linkedSetOf(),
         val tagSignals: MutableMap<String, YoutubeTagTaste.Signal> = linkedMapOf(),
-        val ignoredInterests: Set<String> = emptySet()
+        val ignoredInterests: Set<String> = emptySet(),
+        val pairFillers: Set<String> = when (NewPipe.getPreferredLocalization().languageCode) {
+            "es" -> spanishFillerWords
+            "en" -> englishFillerWords
+            else -> emptySet()
+        }
     )
 
     private data class Candidate(

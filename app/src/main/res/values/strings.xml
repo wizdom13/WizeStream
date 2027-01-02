@@ -1973,6 +1973,7 @@
     <string name="local_recommendations_exclude">Exclude from local recommendations</string>
     <string name="local_recommendations_why">Why this recommendation</string>
     <string name="local_recommendations_reason_channel">Because you often watch %1$s.</string>
+    <string name="local_recommendations_reason_pair">The title matches two of your interests, “%1$s” and “%2$s”.</string>
     <string name="local_recommendations_reason_interest">Because it matches your interest in “%1$s”.</string>
     <string name="local_recommendations_reason_recent">Recent content from %1$s, a channel you watch.</string>
     <string name="local_recommendations_reason_local">Selected from videos you browsed using interests learned only on this device.</string>

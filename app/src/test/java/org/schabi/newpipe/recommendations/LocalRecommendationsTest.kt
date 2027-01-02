@@ -19,6 +19,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.MetaInfo
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeContentDisclosure
 import org.schabi.newpipe.extractor.stream.ProviderContentDisclosure
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -366,6 +368,101 @@ class LocalRecommendationsTest {
         val interests = LocalRecommendations.tasteSummary(context).interests
         assertFalse("astronomy" in interests)
         assertTrue("geology" in interests)
+    }
+
+    @Test
+    fun twoTitleInterestsWinANearTieOnlyInForYou() {
+        enable()
+        search("bat fruit baseball")
+        search("baseball")
+        val single = item("Baseball")
+        val pair = item("Fruit BAT")
+        val rows = listOf(single, pair)
+        LocalRecommendations.observe(context, rows)
+        val before = prefs.all.toMap()
+
+        assertEquals(listOf(pair.url, single.url), LocalRecommendations.feed(context, 0).map { it.url })
+        assertEquals(context.getString(R.string.local_recommendations_reason_pair, "fruit", "bat"), LocalRecommendations.explanation(context, pair))
+        assertEquals(rows, LocalRecommendations.rank(context, rows))
+        assertEquals(rows, LocalRecommendations.autoplayRank(context, rows, true))
+        assertEquals(0, LocalRecommendations.relevanceOrder(context, rows)["0:${single.url}"])
+        assertEquals(before, prefs.all)
+
+        search("baseball")
+        assertEquals(single.url, LocalRecommendations.feed(context, 0).first().url)
+    }
+
+    @Test
+    fun titlePairsIgnoreRepetitionNumbersAndUploaderMatches() {
+        enable()
+        search("bat fruit 2026")
+        val title = item("bat fruit")
+        val uploader = item("bat").apply { uploaderName = "Fruit" }
+        val numeric = item("Bat 2026")
+        LocalRecommendations.observe(context, listOf(uploader, numeric, title))
+        assertEquals(title.url, LocalRecommendations.feed(context, 0).first().url)
+        for (row in listOf(item("bat BAT Bat"), uploader, numeric)) {
+            assertEquals(context.getString(R.string.local_recommendations_reason_interest, "bat"), LocalRecommendations.explanation(context, row))
+        }
+        LocalRecommendations.removeInterests(context, profile, setOf("fruit"))
+        assertEquals(context.getString(R.string.local_recommendations_reason_interest, "bat"), LocalRecommendations.explanation(context, title))
+    }
+
+    @Test
+    fun explainsTheTwoStrongestDistinctTitleInterestsWithTheirAccents() {
+        enable()
+        search("agüita cañón colorado")
+        search("cañón colorado")
+        val pair = item("Agüita CAÑÓN Colorado")
+        assertEquals(context.getString(R.string.local_recommendations_reason_pair, "cañón", "colorado"), LocalRecommendations.explanation(context, pair))
+        assertEquals(context.getString(R.string.local_recommendations_reason_interest, "colorado"), LocalRecommendations.explanation(context, item("canon Colorado")))
+        assertEquals(context.getString(R.string.local_recommendations_reason_local), LocalRecommendations.explanation(context, item("cañón Colorado", 1)))
+        IncognitoMode.setEnabled(context, true)
+        assertEquals(context.getString(R.string.local_recommendations_reason_local), LocalRecommendations.explanation(context, pair))
+    }
+
+    @Test
+    fun multipleMatchesHaveOneCappedBonusAndRespectPenaltyReasons() {
+        enable("reduce_shorts" to true)
+        repeat(3) { search("space telescope nebula") }
+        val title = item("Space telescope nebula")
+        val channel = item("Space").apply { uploaderName = "Telescope nebula" }
+        val short = item("Telescope nebula space", short = true)
+        LocalRecommendations.observe(context, listOf(channel, short, title))
+        assertEquals(listOf(title.url, channel.url, short.url), LocalRecommendations.feed(context, 0).map { it.url })
+        assertEquals(context.getString(R.string.local_recommendations_reason_reduce_shorts), LocalRecommendations.explanation(context, short))
+    }
+
+    @Test
+    fun oneBonusIsLimitedByBothTheWeakerTermAndTheCap() {
+        enable()
+        val above = item("Above")
+        val below = item("Below")
+        val pair = item("Fruit bat")
+        LocalRecommendations.observe(context, listOf(above, below, pair))
+        fun verify(weaker: Double, expected: Double) {
+            val total = 5.0 + weaker + expected
+            val weights = JSONObject().put("0:fruit", 5.0).put("0:bat", weaker)
+                .put("0:above", total + 0.01).put("0:below", total - 0.01)
+            prefs.edit().putString("$profile:model", model().put("weights", weights).toString()).commit()
+            assertEquals(listOf(above.url, pair.url, below.url), LocalRecommendations.feed(context, 0).map { it.url })
+        }
+        verify(0.4, 0.1)
+        verify(4.0, 0.5)
+    }
+
+    @Test
+    fun spanishConnectingWordsDoNotCountAsASecondInterest() {
+        val previous = NewPipe.getPreferredLocalization()
+        try {
+            NewPipe.setPreferredLocalization(Localization("es", "ES"))
+            enable()
+            search("cañón del colorado")
+            assertEquals(context.getString(R.string.local_recommendations_reason_interest, "cañón"), LocalRecommendations.explanation(context, item("cañón del norte")))
+            assertEquals(context.getString(R.string.local_recommendations_reason_pair, "cañón", "colorado"), LocalRecommendations.explanation(context, item("Cañón del Colorado")))
+        } finally {
+            NewPipe.setPreferredLocalization(previous)
+        }
     }
 
     @Test
